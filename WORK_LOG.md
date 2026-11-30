@@ -2,8 +2,22 @@
 
 Chronological record of merged PRs and closed issues. Maintained by the Guide role.
 
+### 2026-11-30
+
+- **PR #327**: refactor: dedupe helpers in test_runner_provenance.py
+- **PR #311**: refactor(flow): share jq-mutant helpers in test-check-evidence.sh
+- **Issue #325** (closed): Share config, header-line, PDK-checkout, and fake-klt helpers in sim/tests/test_runner_provenance.py
+- **Issue #310** (closed): Share jq-mutant helpers and drop duplicate empty-STA test in flow/test-check-evidence.sh
+
+### 2026-11-29
+
+- **PR #322**: refactor: call gen_layouts in-process and share layout test helpers
+- **Issue #321** (closed): Call gen_layouts in-process and consolidate refusal, census, and fake-process helpers in layout/tests/test_gen_layouts.py
+
 ### 2026-11-28
 
+- **PR #328**: refactor: share envelope builders and item-9 setup in attestation tests
+- **Issue #326** (closed): Share envelope builders, empty-repo fixture, run_manifest, and run_item9 in manifests/tests/test_check_attestations.py
 - **PR #320**: refactor: call gen_netlists in-process in run_lvs and netlist tests
 - **Issue #319** (closed): Call gen_netlists in-process and share demo-config helpers across design/tests/test_gen_netlists.py and layout/run_lvs.py
 - **PR #307**: refactor: share layout test fixtures and failure checks
