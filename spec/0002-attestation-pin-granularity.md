@@ -43,14 +43,17 @@ check_attestations: 44 recorded hashes across 7 envelopes all match the tree   (
 (exit 0)
 ```
 
-The five-envelope measurement finds **19 matching member pins** with the loop
-below: 16 in the four policy envelopes plus 3 in item 8's. The checker counts 23
-recorded hashes because each inventory-backed envelope also records its
-inventory file (items 1, 8, 9 and 10 add `manifests/inventories/<item>.json`),
-and the checker deduplicates. Against the 2026-11-15 table, three digests have
-moved since: `design/gen_netlists.py`, `.github/workflows/ci.yml` and
-`README.md` (rows below carry the current values), each re-minted by an ordinary
-edit and re-attestation — the same churn this record is about.
+At the merged head (2026-11-30) the loop below finds **32 matching member pins**
+across the five policy envelopes, plus **6** in item 8's two envelopes
+(`item8.analog` 2, `item8.digital` 4), which are outside the policy. (At
+`396de0f`, 2026-11-23, the same loop found 16 in four policy envelopes plus 3 in
+item 8's: 19; that is dated history.) The checker counts 44 recorded hashes
+because each inventory-backed envelope also records its inventory file (items 1,
+8, 9 and 10 add `manifests/inventories/<item>.json`), and the checker
+deduplicates. Against the 2026-11-15 table, member digests have moved since
+(for example `design/gen_netlists.py`, `.github/workflows/ci.yml` and
+`README.md`; rows below carry the current values), each re-minted by an ordinary
+edit and re-attestation, the same churn this record is about.
 
 ### Committed grade vs fresh grade
 
@@ -58,25 +61,27 @@ edit and re-attestation — the same churn this record is about.
 $ klt signoff --manifest manifests/sg13g2-stdcells.json \
       --check manifests/signoff-report.json
 status: drifted                                            (exit 3; read-only)
-  items.0.citation.content_hash                      (committed != fresh)
-  items.0.citation.artifact_binding.content_hash     (committed != fresh)
-  items.0.citation.artifact_binding.members.0.content_hash
-                                                     (committed != fresh)
-  items.0.citation.artifact_binding.attestation.description
-                                                     (committed: absent)
+doc_drift: false
+  items.8.citation.sim_closure                       (committed: None, fresh: verified)
+  items.8.citations.{2..5}.input_verified            (committed: True, fresh: False)
+  items.8.citations.{2,3,4,5}.sim_closure            (committed: None, fresh: stale)
+  ...                                                (item 8 rows only)
 ```
 
-Both the committed and the fresh grade give `t1_met_count = 12` with item 1
-(`Design sources`) `met`, so today `main` does **not** overstate its T1 count:
-the 2026-11-15 gap (committed 11 vs fresh 10, item 1 `met -> unmet`,
-`stale_evidence`) was closed by later re-minting and report regeneration. What
-remains is a report-citation drift: the committed report still carries item 1's
-old citation hashes (for example the `design/gen_netlists.py` member pin
-`758eab5f13e4853c…`, now `2fcf40fa59c33608…`), so `--check` exits 3 even though
-the count agrees. The 2026-11-15 mechanism is unchanged and is the point for
-this record: the report pins the envelope's input digest, so *the re-mint itself
-is churn that re-stales a pin*, and regenerating the report follows whoever
-re-mints. Regeneration is out of scope for this record's issue (#110).
+(Condensed: the real output lists 17 drifting paths, all under item 8 (the
+characterization record, outside this record's policy scope). No item 1 row
+drifts at this head.) The committed report and the fresh grade agree on
+`t1_met_count = 17` of 22 (`manifests/signoff-report.txt:6`: `T1: 17/22 items
+met, 1 not_applicable`), so today `main` does **not** overstate its T1 count. The
+2026-11-15 gap (committed 11 vs fresh 10, item 1 `met -> unmet`,
+`stale_evidence`) was closed by later re-minting and report regeneration, and
+the 2026-11-23 item 1 citation drift is likewise gone. What remains is item 8:
+`layout/lvs/netlists/sg13g2_inv_2.spice` moved after the item 8 sim closure was
+recorded, so its `sim_closure` is `stale` under `--check`. The 2026-11-15
+mechanism is unchanged and is the point for this record: the report pins the
+envelope's input digest, so *the re-mint itself is churn that re-stales a pin*,
+and regenerating the report follows whoever re-mints. Regeneration is out of
+scope for this record's issue (#110).
 
 ### Churn history of one predicate pin
 
@@ -86,7 +91,7 @@ point: the filing, the body's `ef9e57f` table, and the champion's re-measure),
 with `fresh_status: pass` every time it was checked — every one of those drifts
 came from an ordinary README edit, and every one invalidated an attestation
 that was still true. It matched a fourth pair at the 2026-11-15 snapshot and matches a fifth
-(`32469df8c38f84ccb`) at this head: the churn continued after the snapshot.
+(`00ae975fee0365d0d`) at this head: the churn continued after the snapshot.
 
 ## Classification of every pinned path
 
@@ -118,8 +123,8 @@ for c in d['attestation']['checks']:
 ```
 
 (the two commands this section and the previous one summarize are #110's own
-implementation guidance, re-run at this head; the loop also prints item 8's 3
-member pins, which are outside this table).
+implementation guidance, re-run at this head; the loop also prints item 8's 6
+member pins (`item8.analog` 2, `item8.digital` 4), which are outside this table).
 
 | envelope | pinned path | pin (sha256:…) | class | why |
 |---|---|---|---|---|
@@ -139,7 +144,6 @@ member pins, which are outside this table).
 | item10 | `.github/workflows/ci.yml` | `42495d4a48f73f78b` | predicate-bearing | none of the inventory's three checks (`netlists-fresh`, `layouts-fresh`, `flow-evidence-accepts-committed-record`) reads it; the envelope names it via a path-bearing hygiene check (the workflow exists and names the gates) plus the hash. A presence-only entry would drop the hash, so gutting a gate in this file would no longer be caught by the pin, and nothing the inventory runs reads it. Upstream's canonical-YAML binding (`"attest": "yaml"`, klayout-tools#5862) removes that cost for this file; see Policy, "The `ci.yml` pin" |
 | item10 | `README.md` | `00ae975fee0365d0d` | predicate-bearing | hygiene predicate (exists, passes the hygiene gate; the inventory defines no such gate beyond the file's presence, so this predicate is weaker than its name); the highest-churn pin, stale at three observed hash pairs during this issue's lifetime, `fresh_status: pass` every time. Upstream also documents moving the churning content into an uninventoried file (klayout-tools#5603; see the rejected alternatives) |
 | item10 | `LICENSE` | `cfc7749b96f63bd31` | predicate-bearing | recognized-licence predicate (the inventory does not define "recognized"; presence is what upstream's presence-only entry would assert); near-frozen in practice, so the churn cost is low — but the pin still over-asserts |
-
 | item10 | `check-ci.sh` | `8145173163f7aa75a` | content-bearing | the file's bytes *are* the three audit gates the inventory's `netlists-fresh`, `layouts-fresh` and `flow-evidence-accepts-committed-record` checks run (`./check-ci.sh <stage>`); its own inventory description says it is pinned so that a weakening edit to a stage function stales the attestation. A presence-only entry would let a gutted gate keep a passing attestation, so it keeps its byte pin (`README.md` already states this: editing it "requires re-minting the item 10 envelope") |
 | item9.analog | `design/gen_netlists.py` | `ca3a7ca13f49f74e8` | content-bearing | listed in the inventory's `testbenches`; the file is a bench input, and the measurements are made from it. **Pinned in two envelopes with different classes** (predicate-bearing under item1.analog above): see the rule below |
 | item9.analog | `layout/example_config.json` | `a9431e088eebbca9b` | content-bearing | listed in the inventory's `testbenches`; the file is a bench input, and the measurements are made from it. **Pinned in two envelopes with different classes** (predicate-bearing under item1.analog above): see the rule below |
@@ -156,6 +160,7 @@ member pins, which are outside this table).
 | item9.analog | `sim/item5/request.py` | `7cabb58c93584236c` | content-bearing | listed in the inventory's `testbenches`: "the file *is* the bench"; same two guarantees as the item 9 digital bench (reviewed bytes vs. rerun behavior). Upstream refuses presence-only for `testbenches` |
 | item9.analog | `sim/item5/runner.py` | `98cefdb99c61e2534` | content-bearing | listed in the inventory's `testbenches`: "the file *is* the bench"; same two guarantees as the item 9 digital bench (reviewed bytes vs. rerun behavior). Upstream refuses presence-only for `testbenches` |
 | item9.analog | `sim/item5/tests/test_request.py` | `868d548eef7a33d74` | content-bearing | listed in the inventory's `testbenches`: "the file *is* the bench"; same two guarantees as the item 9 digital bench (reviewed bytes vs. rerun behavior). Upstream refuses presence-only for `testbenches` |
+
 **One class per (envelope, path), and the stricter class wins across envelopes.**
 `design/gen_netlists.py` and `layout/example_config.json` appear in both
 `item1.analog` (predicate-bearing: the evidence is the relation generator +
@@ -391,7 +396,7 @@ compares recorded hashes to the tree. Under the interim (a):
   evidence pin that names the envelope: `klt signoff --repin` is the mechanical
   half of that step (klayout-tools#5527), rewriting only pins whose live hash
   the grader re-derived (`./check-ci.sh manifest-pins` checks
-  those bindings separately and reports nine matching pins at this head), then
+  those bindings separately and reports 28 matching pins at this head; nine at `396de0f`), then
   regenerate both formats, `manifests/signoff-report.json` and
   `manifests/signoff-report.txt`, then verify with `klt signoff --manifest
   manifests/sg13g2-stdcells.json --check manifests/signoff-report.json`.
