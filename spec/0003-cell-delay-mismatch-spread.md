@@ -75,7 +75,14 @@ with identical input/output delays on both libraries, post-synthesis, at TT
 
 1. **Composition.** A path's delay is the sum of its cell-arc delays (slew
    propagation through the path treated as second-order — assumption A1,
-   standard for a first statistical row). If every arc of a path is within
+   standard for a first statistical row). A1 also covers representativeness
+   of the single pinned measurement point (0.05 ns input edge, 10 fF load,
+   about FO-3.8 for the pilot inverter): arcs inside a path see slower,
+   load-dependent slews, where delay sensitivity to Vth shifts is higher,
+   and that is not measured here. The per-arc row therefore supports the
+   path-level claim only to the extent A1 holds at the benchmark paths'
+   slew/load operating points; a campaign at another point commits its own
+   testbench and limits (see Definitions). If every arc of a path is within
    1.10× its own nominal delay, the path is within 1.10× its nominal delay —
    for any path length, and under the worst-case correlation in which every
    arc of a path is slow in the same draw. Independent per-instance mismatch
@@ -83,8 +90,12 @@ with identical input/output delays on both libraries, post-synthesis, at TT
    path); the row does not take that credit.
 2. **Nominal parity (assumption A2).** The 10 % per-arc allowance is the
    row-12 budget exactly when our nominal path delay is at or below the
-   stock library's on the benchmark paths (≤ 1.00× — the working target of
-   rows 10–12; their benchmark is unrun, README Status "unmeasured"). Then
+   stock library's on the benchmark paths (≤ 1.00×). This is stronger than
+   row 12 itself requires: row 12's ratified target is ≤ 1.10× (the ≤ 1.00×
+   figure belongs to rows 10 and 11, not to row 12), and row 12 would
+   admit a nominal ratio up to 1.10×, leaving no margin for mismatch. A2
+   is this record's own assumption, not a row-12 term; the benchmark is
+   unrun (README Status "unmeasured"). Then
    path ≤ 1.10 × ours-nominal ≤ 1.10 × stock-nominal = the row-12 budget.
    The remaining margin row 12 offers for statistical spread is therefore
    10 % per arc — that is the bound. The pilot did not set it and cannot
