@@ -18,14 +18,16 @@ paid on every ordinary edit to a pinned file.
 
 ## Measured state at this PR's head
 
-Current snapshot, 2026-11-23, measured at `396de0f` (this PR's head, with
-`origin/main` at `cc907ef` merged in), `klt 0.9.3.dev3562+g4c56d2ca052a`. The
-delivering PR changes only `spec/`, so every hash below is also the hash at this
-PR's head. **Scope, stated separately:** the *policy* in this record covers four
-envelopes (items 1, 2, 9, 10; 16 member pins), because #110 excludes item 8 (the
+Current snapshot, 2026-11-30, measured at this PR's head with `origin/main`
+(222 commits ahead of the 2026-11-23 snapshot) merged in. **Scope, stated
+separately:** the *policy* in this record covers five envelopes (items 1, 2, 9
+digital, 9 analog, 10; **32 member pins**), because #110 excludes item 8 (the
 characterization record, Liberty view and sidecar are a separate lane, #82 /
-PR #98). The *measurement* below covers all five envelopes on disk, because
-`check_attestations.py` does not exclude item 8.
+PR #98). The *measurement* covers all seven envelopes on disk, because
+`check_attestations.py` does not exclude item 8. The tables below that were
+measured at `396de0f` (2026-11-23: 4 policy envelopes, 16 pins) are kept as
+dated history; the classification table has been re-derived at the merged head
+and carries the current digests and the rows that `main` added since.
 
 History, retained and not current: the 2026-11-15 snapshot was measured at
 `206dac144633` (19 recorded hashes across 4 envelopes, all matching; committed
@@ -37,7 +39,7 @@ number in this section was re-measured at the head above, not copied forward.
 
 ```
 $ python3 manifests/check_attestations.py
-check_attestations: 23 recorded hashes across 5 envelopes all match the tree
+check_attestations: 44 recorded hashes across 7 envelopes all match the tree   (at the merged head; 23 / 5 at `396de0f`)
 (exit 0)
 ```
 
@@ -99,9 +101,9 @@ Two classes:
   repo document, a recognized-licence check, or an input whose *output* the
   check verifies. The byte pin asserts strictly more than the check verifies.
 
-All 16 member pins across the four envelopes
-(`manifests/envelopes/{item1.analog,item2.analog,item9.digital,item10}.attest.json`),
-hashed at `396de0f` with
+All 32 member pins across the five policy envelopes
+(`manifests/envelopes/{item1.analog,item2.analog,item9.digital,item9.analog,item10}.attest.json`),
+re-hashed at the merged head (all 32 match; the loop was first run at `396de0f`) with
 
 ```bash
 for f in manifests/envelopes/*.json; do python3 -I -c "
@@ -121,24 +123,62 @@ member pins, which are outside this table).
 
 | envelope | pinned path | pin (sha256:…) | class | why |
 |---|---|---|---|---|
-| item1.analog | `design/gen_netlists.py` | `2fcf40fa59c33608b` | predicate-bearing | the evidence is the relation generator+config → committed netlists (`gen_netlists.py --check` passes iff the netlists match its output); #105's edit to the generator left all four netlists matching while staling the pin |
+| item1.analog | `design/gen_netlists.py` | `ca3a7ca13f49f74e8` | predicate-bearing | the evidence is the relation generator+config → committed netlists (`gen_netlists.py --check` passes iff the netlists match its output); #105's edit to the generator left all four netlists matching while staling the pin |
 | item1.analog | `layout/example_config.json` | `a9431e088eebbca9b` | predicate-bearing | same relation, as the config input to it |
 | item1.analog | `layout/lvs/netlists/sg13g2_inv_1.spice` | `65aa1e3c6e10bc76c` | content-bearing | the attested design source itself; the check regenerates and compares these bytes |
-| item1.analog | `layout/lvs/netlists/sg13g2_inv_2.spice` | `da42c9d5d4790a03f` | content-bearing | as above |
-| item1.analog | `layout/lvs/netlists/sg13g2_inv_4.spice` | `f350f0e6257207c94` | content-bearing | as above |
+| item1.analog | `layout/lvs/netlists/sg13g2_inv_2.spice` | `1eadd5b3f14c1a474` | content-bearing | as above |
+| item1.analog | `layout/lvs/netlists/sg13g2_inv_4.spice` | `18fcc23dcf1c42005` | content-bearing | as above |
 | item1.analog | `layout/lvs/netlists/sg13g2_nand2_1.spice` | `1fc9770ab7c6d2a87` | content-bearing | as above |
-| item2.analog | `layout/gds/sg13g2_inv_1.gds` | `91c226f6336a7fb8e` | content-bearing | the attested layout artifact; the DRC/LVS evidence was produced from these bytes |
-| item2.analog | `layout/gds/sg13g2_inv_2.gds` | `b7f96fccc399bc987` | content-bearing | as above |
-| item2.analog | `layout/gds/sg13g2_inv_4.gds` | `e6d2fc1fb4b6a0a0f` | content-bearing | as above |
-| item2.analog | `layout/gds/sg13g2_nand2_1.gds` | `9bef3c012a6e531bb` | content-bearing | as above |
+| item2.analog | `layout/gds/sg13g2_inv_1.gds` | `e5942af435743be27` | content-bearing | the attested layout artifact; the DRC/LVS evidence was produced from these bytes |
+| item2.analog | `layout/gds/sg13g2_inv_2.gds` | `73f8d732af8418431` | content-bearing | as above |
+| item2.analog | `layout/gds/sg13g2_inv_4.gds` | `9ef5817bbba510eab` | content-bearing | as above |
+| item2.analog | `layout/gds/sg13g2_nand2_1.gds` | `12f02067276b8d3c9` | content-bearing | as above |
 | item9.digital | `verification/test_add8.py` | `095bf6541170ee425` | content-bearing | the file is the bench. The digest identifies the exact bench bytes that were reviewed; the item's `cold_start` command (`sh verification/cold_start.sh`, `timeout_s` 1800) separately verifies their behavior, and it **does run** under `--check` (the inventory does not declare `local_only`; measured below). Two different guarantees, both kept: an edit to the bench stales the pin even if the rerun still passes, which is the point of reviewing bench bytes |
 | item9.digital | `verification/Makefile` | `c9e504120822d2c10` | content-bearing | drives the same bench; same two guarantees |
 | item9.digital | `verification/cold_start.sh` | `7bf48dc164e2f6fc6` | content-bearing | provisions and runs the bench, and is itself the command the rerun executes; same two guarantees |
-| item10 | `.github/workflows/ci.yml` | `e362c2ca3e291e380` | predicate-bearing | none of the inventory's three checks (`netlists-fresh`, `layouts-fresh`, `flow-evidence-accepts-committed-record`) reads it; the envelope names it via a path-bearing hygiene check (the workflow exists and names the gates) plus the hash. A presence-only entry would drop the hash, so gutting a gate in this file would no longer be caught by the pin, and nothing the inventory runs reads it. Upstream's canonical-YAML binding (`"attest": "yaml"`, klayout-tools#5862) removes that cost for this file; see Policy, "The `ci.yml` pin" |
-| item10 | `README.md` | `32469df8c38f84ccb` | predicate-bearing | hygiene predicate (exists, passes the hygiene gate; the inventory defines no such gate beyond the file's presence, so this predicate is weaker than its name); the highest-churn pin, stale at three observed hash pairs during this issue's lifetime, `fresh_status: pass` every time. Upstream also documents moving the churning content into an uninventoried file (klayout-tools#5603; see the rejected alternatives) |
+| item10 | `.github/workflows/ci.yml` | `42495d4a48f73f78b` | predicate-bearing | none of the inventory's three checks (`netlists-fresh`, `layouts-fresh`, `flow-evidence-accepts-committed-record`) reads it; the envelope names it via a path-bearing hygiene check (the workflow exists and names the gates) plus the hash. A presence-only entry would drop the hash, so gutting a gate in this file would no longer be caught by the pin, and nothing the inventory runs reads it. Upstream's canonical-YAML binding (`"attest": "yaml"`, klayout-tools#5862) removes that cost for this file; see Policy, "The `ci.yml` pin" |
+| item10 | `README.md` | `00ae975fee0365d0d` | predicate-bearing | hygiene predicate (exists, passes the hygiene gate; the inventory defines no such gate beyond the file's presence, so this predicate is weaker than its name); the highest-churn pin, stale at three observed hash pairs during this issue's lifetime, `fresh_status: pass` every time. Upstream also documents moving the churning content into an uninventoried file (klayout-tools#5603; see the rejected alternatives) |
 | item10 | `LICENSE` | `cfc7749b96f63bd31` | predicate-bearing | recognized-licence predicate (the inventory does not define "recognized"; presence is what upstream's presence-only entry would assert); near-frozen in practice, so the churn cost is low — but the pin still over-asserts |
 
-Count: **5 predicate-bearing, 11 content-bearing**. The content-bearing set is
+| item10 | `check-ci.sh` | `8145173163f7aa75a` | content-bearing | the file's bytes *are* the three audit gates the inventory's `netlists-fresh`, `layouts-fresh` and `flow-evidence-accepts-committed-record` checks run (`./check-ci.sh <stage>`); its own inventory description says it is pinned so that a weakening edit to a stage function stales the attestation. A presence-only entry would let a gutted gate keep a passing attestation, so it keeps its byte pin (`README.md` already states this: editing it "requires re-minting the item 10 envelope") |
+| item9.analog | `design/gen_netlists.py` | `ca3a7ca13f49f74e8` | content-bearing | listed in the inventory's `testbenches`; the file is a bench input, and the measurements are made from it. **Pinned in two envelopes with different classes** (predicate-bearing under item1.analog above): see the rule below |
+| item9.analog | `layout/example_config.json` | `a9431e088eebbca9b` | content-bearing | listed in the inventory's `testbenches`; the file is a bench input, and the measurements are made from it. **Pinned in two envelopes with different classes** (predicate-bearing under item1.analog above): see the rule below |
+| item9.analog | `sim/characterize/__main__.py` | `a60b7526de2d6fca4` | content-bearing | listed in the inventory's `testbenches`: "the file *is* the bench"; same two guarantees as the item 9 digital bench (reviewed bytes vs. rerun behavior). Upstream refuses presence-only for `testbenches` |
+| item9.analog | `sim/characterize/check_library.py` | `64256c062f0ff3db9` | content-bearing | the freshness checker the cold start runs; weakening it would still exit 0, so only the byte pin records which checker was reviewed |
+| item9.analog | `sim/characterize/cold_start.sh` | `df5e9a92f2678cf51` | content-bearing | the attested cold-start script and the command the rerun executes; the digest identifies the reviewed bytes, the rerun separately verifies behavior |
+| item9.analog | `sim/characterize/request.py` | `432aa501dbdf51cea` | content-bearing | listed in the inventory's `testbenches`: "the file *is* the bench"; same two guarantees as the item 9 digital bench (reviewed bytes vs. rerun behavior). Upstream refuses presence-only for `testbenches` |
+| item9.analog | `sim/characterize/runner.py` | `b617298bcdfad7235` | content-bearing | listed in the inventory's `testbenches`: "the file *is* the bench"; same two guarantees as the item 9 digital bench (reviewed bytes vs. rerun behavior). Upstream refuses presence-only for `testbenches` |
+| item9.analog | `sim/characterize/tests/test_request.py` | `0df999ec8aab400ad` | content-bearing | listed in the inventory's `testbenches`: "the file *is* the bench"; same two guarantees as the item 9 digital bench (reviewed bytes vs. rerun behavior). Upstream refuses presence-only for `testbenches` |
+| item9.analog | `sim/harness/corners.py` | `34003179d1a15168b` | content-bearing | listed in the inventory's `testbenches`: "the file *is* the bench"; same two guarantees as the item 9 digital bench (reviewed bytes vs. rerun behavior). Upstream refuses presence-only for `testbenches` |
+| item9.analog | `sim/harness/evidence.py` | `8cc00316d8b59bea8` | content-bearing | listed in the inventory's `testbenches`: "the file *is* the bench"; same two guarantees as the item 9 digital bench (reviewed bytes vs. rerun behavior). Upstream refuses presence-only for `testbenches` |
+| item9.analog | `sim/harness/report.py` | `a616f08ff790f4216` | content-bearing | listed in the inventory's `testbenches`: "the file *is* the bench"; same two guarantees as the item 9 digital bench (reviewed bytes vs. rerun behavior). Upstream refuses presence-only for `testbenches` |
+| item9.analog | `sim/item5/__main__.py` | `a60b7526de2d6fca4` | content-bearing | listed in the inventory's `testbenches`: "the file *is* the bench"; same two guarantees as the item 9 digital bench (reviewed bytes vs. rerun behavior). Upstream refuses presence-only for `testbenches` |
+| item9.analog | `sim/item5/request.py` | `7cabb58c93584236c` | content-bearing | listed in the inventory's `testbenches`: "the file *is* the bench"; same two guarantees as the item 9 digital bench (reviewed bytes vs. rerun behavior). Upstream refuses presence-only for `testbenches` |
+| item9.analog | `sim/item5/runner.py` | `98cefdb99c61e2534` | content-bearing | listed in the inventory's `testbenches`: "the file *is* the bench"; same two guarantees as the item 9 digital bench (reviewed bytes vs. rerun behavior). Upstream refuses presence-only for `testbenches` |
+| item9.analog | `sim/item5/tests/test_request.py` | `868d548eef7a33d74` | content-bearing | listed in the inventory's `testbenches`: "the file *is* the bench"; same two guarantees as the item 9 digital bench (reviewed bytes vs. rerun behavior). Upstream refuses presence-only for `testbenches` |
+**One class per (envelope, path), and the stricter class wins across envelopes.**
+`design/gen_netlists.py` and `layout/example_config.json` appear in both
+`item1.analog` (predicate-bearing: the evidence is the relation generator +
+config → netlists) and `item9.analog` (content-bearing: bench inputs). This
+record does not give one path two answers: where a path is pinned in more than
+one envelope, the stricter class governs, so both paths are **content-bearing**
+as a policy matter. Nothing changes in practice: item 1 `sources` cannot be made
+presence-only upstream (`input_binding()` hashes them regardless), and item 9
+`testbenches` are refused presence-only, so both pins stay byte-pinned in both
+envelopes. The 2 item 1 pins are therefore not a separate "predicate-bearing,
+schema-held" class any more; they are content-bearing by the item 9 reading and
+shown as predicate-bearing in the item 1 row only to record the argument that
+applied before item 9's analog envelope existed.
+
+Count at the merged head: **32 member pins across 5 envelopes: 3 predicate-bearing
+(`README.md`, `LICENSE`, `.github/workflows/ci.yml`) and 29 content-bearing**
+(item 1: 6 = 4 netlists + 2 sources; item 2: 4 GDS; item 9 digital: 3; item 9
+analog: 15; item 10: `check-ci.sh`; 6+4+3+15+1 = 29; the 2 item 1 sources and
+the same 2 paths in item 9 analog are two pin entries each, one per envelope). The earlier
+count below (5 predicate-bearing, 11 content-bearing) is the measurement at
+`396de0f` and is superseded by this one.
+
+Count at `396de0f` (superseded by the merged-head count above): **5 predicate-bearing, 11 content-bearing**. The content-bearing set is
 the generated artifacts (4 LVS netlists, 4 GDS) plus the 3 item 9 bench files,
 which are content-bearing because the digest identifies the reviewed bench
 bytes, a guarantee the cold-start rerun does not give (the rerun checks
@@ -229,8 +269,8 @@ refuses item 1 `sources` and item 9 `testbenches` outright (an
 gap, 2AMLogic/klayout-tools#5831, was closed as a duplicate of #5615, so
 #5615 is the live route and its scoping is upstream's measurement, not a
 position this record can argue away by re-stating its classification. Policy
-(b) is therefore implementable upstream for **3 of the 5 predicate-bearing
-pins** (`README.md`, `LICENSE`, `.github/workflows/ci.yml`) and refused for
+(b) is therefore implementable upstream for **all 3 of the predicate-bearing
+pins at the merged head** (`README.md`, `LICENSE`, `.github/workflows/ci.yml`) and refused for
 the 2 item 1 pins (and for item 9, whose pins are content-bearing here). The two upstream reasons, which this record
 adopts rather than rebuts:
 
@@ -266,8 +306,9 @@ adopts rather than rebuts:
   classification gets stronger, not weaker. Dropping the pins in either case
   would lose the reviewed-bytes guarantee, which the rerun cannot give.
 
-**Stated precisely, then: (b) means the 11 content-bearing paths (4 netlists,
-4 GDS, 3 item 9 bench files) keep byte pins, the 3 item 10 hygiene pins leave
+**Stated precisely, then: (b) means the 29 content-bearing pin entries (4 netlists,
+4 GDS, 3 item 9 digital and 15 item 9 analog bench files, `check-ci.sh`, and the
+2 item 1 sources) keep byte pins, the 3 item 10 hygiene pins leave
 byte-pinning: `README.md` and `LICENSE` become presence-only, and `ci.yml`
 becomes canonical-YAML-bound (`attest: "yaml"`) once the checker follow-up
 above lands, presence-only otherwise (upstream #5615 closed as completed on
@@ -369,20 +410,29 @@ inventory is re-authored: the `README.md` and `LICENSE` pins disappear from the
 gate's and grader's input, so their triggers vanish. The `ci.yml` entry, if
 bound with `attest: "yaml"`, stays in the gate's input under a different
 algorithm: **`check_attestations.py` must first learn
-`sha256-canonical-yaml-v1`, or skip entries whose `hash_algorithm` it does not
-recognise**, otherwise it reports a false drift on `ci.yml` and `main` goes red
-(measured above). That checker change is a follow-up to this record and, like
-the inventory change, outside this PR. Recomputing canonical YAML would need a
-YAML parser, which the tool-free gate (`ci.yml:1`, stdlib only) does not have,
-so the cheaper variant is to skip unrecognised algorithms and leave the
-canonical-YAML check to `klt signoff --attest 10 … --check` and to `--manifest`
-grading. A re-mint is still
+`sha256-canonical-yaml-v1`, or defer exactly that binding**, otherwise it reports a
+false drift on `ci.yml` and `main` goes red (measured above). Deferral is scoped,
+not general: the checker may skip a hash comparison only for an entry that is
+both (i) `attest: "yaml"` with `hash_algorithm: "sha256-canonical-yaml-v1"` and
+(ii) the item 10 `.github/workflows/ci.yml` entry. For a deferred entry it must
+still check that the file exists (`is_file()`), and the record states what is
+deferred: `klt` detects semantic drift at the next `--check` or `--manifest`
+grading or re-attestation, not on each PR. **Any other unrecognised
+`hash_algorithm`, on any path, is an error**, never a skip: a skip rule keyed
+on "unrecognised algorithm" would let a content-bearing design artifact be
+stamped with an unknown algorithm and silently drop out of verification. That
+checker change is a follow-up to this record and, like the inventory change,
+outside this PR. Recomputing canonical YAML would need a YAML parser, which the
+tool-free gate (`ci.yml:1`, stdlib only) does not have, so the cheaper variant
+is the scoped deferral above, leaving the canonical-YAML comparison to `klt
+signoff --attest 10 … --check` and to `--manifest` grading. A re-mint is still
 required for a canonical-YAML (semantic) change to `.github/workflows/ci.yml`,
 which stales `item10.attest.json` at `--check` and `--manifest` grading time,
-and for an edit to any of the 13 remaining byte-pinned paths: the 4
-netlists and 4 GDS, the 3 item 9 bench files (including a
-`verification/test_add8.py` edit that leaves the bench passing), and the 2 item
-1 sources (including a generator edit that leaves its netlists identical).
+and for an edit to any of the 29 byte-pinned pin entries: the 4
+netlists and 4 GDS, the 3 item 9 digital bench files (including a
+`verification/test_add8.py` edit that leaves the bench passing), the 15 item 9
+analog bench files, `check-ci.sh`, and the 2 item 1 sources (including a
+generator edit that leaves its netlists identical).
 Their triggers remain (policy scope above).
 
 **What the adoption gives up and gains.** The gain is avoided re-mints: any edit to
@@ -403,9 +453,7 @@ mismatches and checked only the inventory hash (reported in review on
 2026-11-23, not re-run here). The tool-free hash stage
 (`check_attestations.py`) therefore stops reporting a deleted `README.md` or
 `LICENSE` once their hashes are gone (`ci.yml` keeps its `content_hash`, so
-whether a missing `ci.yml` is caught depends on whether the checker follow-up
-checks `f.is_file()` before skipping the unrecognised `hash_algorithm`, or
-implements `sha256-canonical-yaml-v1`), and a presence-only deletion is no longer caught by the
+the scoped deferral above requires `f.is_file()`, so a missing `ci.yml` is caught), and a presence-only deletion is no longer caught by the
 hash gate between attestation runs. It is caught only when someone reruns
 `klt signoff --attest 10 … --check` or re-mints, not on every PR. The
 inventory does not define "recognized" licence or "passes the hygiene gate", so
