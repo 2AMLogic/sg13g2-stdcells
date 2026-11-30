@@ -109,7 +109,7 @@ with identical input/output delays on both libraries, post-synthesis, at TT
    path of N arcs each meeting 0.99 has path-level yield ≥ 1 − N·0.01 by the
    union bound (≥ 0.95 at N = 5, ≥ 0.90 at N = 10). 0.99 is also the
    smallest round fraction a zero-failure campaign can claim at 95 %
-   confidence at this repo's feasible campaign size: n ≥ 367 samples are
+   confidence at this repo's feasible campaign size: n ≥ 368 samples are
    required, and the committed pilot draws n = 400 (the
    `required_n_for_target` verdict in its yield report checks exactly this).
 
