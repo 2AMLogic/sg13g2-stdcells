@@ -416,19 +416,6 @@ def _assemble_request(netlist: str, stop_s: float, measurements: list[dict],
     }
 
 
-def build_timing_request(cell: CellSpec, arcs: list[Arc], view: LibertyView,
-                         pdk_dir: str | Path, spec_row: str = SPEC_ROW,
-                         tol: float = TIMING_TOLERANCE) -> dict:
-    """The timing ``klt sim`` request for one cell, at the view's corner.
-
-    One measurement per (arc, slew, load, quantity); every measurement's
-    limit is agreement with the view's own value at that same point, every
-    measurement is tagged with the spec row it grades.
-    """
-    request, _ = build_timing_request_with_targets(cell, arcs, view, pdk_dir, spec_row, tol)
-    return request
-
-
 def build_timing_request_with_targets(
     cell: CellSpec, arcs: list[Arc], view: LibertyView, pdk_dir: str | Path,
     spec_row: str = SPEC_ROW, tol: float = TIMING_TOLERANCE,
@@ -497,14 +484,6 @@ def build_timing_request_with_targets(
                     )
     return _assemble_request(f"{cell.name}.timing.spice", TRAN_STOP_S, measurements,
                              supply, pdk_dir), targets
-
-
-def build_function_request(cell: CellSpec, pdk_dir: str | Path,
-                           supply_v: float, spec_row: str = SPEC_ROW,
-                           rail_tol_v: float = RAIL_TOLERANCE_V) -> dict:
-    """The function ``klt sim`` request for one cell, at the view's corner."""
-    request, _ = build_function_request_with_targets(cell, pdk_dir, supply_v, spec_row, rail_tol_v)
-    return request
 
 
 def build_function_request_with_targets(

@@ -83,9 +83,9 @@ T1: 17/22 items met, 1 not_applicable
         cite: manifests/envelopes/item8.digital.attest.json (kind=generic, status=pass, content_hash=sha256:08735f860f673c4d92524fbc500bdcb055a38c1a4177d9ce39bc584774329f07, exit_status=0)
         input: re-hashed the artifact this envelope names -- matches
 [MET  ] T1 #9 [analog] Testbenches shipped
-        cite: manifests/envelopes/item9.analog.attest.json (kind=generic, status=pass, content_hash=sha256:6a5c363dfabf8da6e1f2d1fc44f1407be783ff7008e43a4a8ff9d4ffacca77a5, exit_status=0)
+        cite: manifests/envelopes/item9.analog.attest.json (kind=generic, status=pass, content_hash=sha256:e787abf3d4610f5bb995d01deb88292885e31b9265b01c5ef264a06452a7709f, exit_status=0)
         input: re-hashed the artifact this envelope names -- matches
-        bound: T1 item #9 -> manifests/inventories/item9.analog.json (content_hash=sha256:6a5c363dfabf8da6e1f2d1fc44f1407be783ff7008e43a4a8ff9d4ffacca77a5)
+        bound: T1 item #9 -> manifests/inventories/item9.analog.json (content_hash=sha256:e787abf3d4610f5bb995d01deb88292885e31b9265b01c5ef264a06452a7709f)
 [MET  ] T1 #9 [digital] Testbenches shipped
         cite: manifests/envelopes/item9.digital.attest.json (kind=generic, status=pass, content_hash=sha256:4bd2c9878210e148c0e5d5ee31f893de1a0c92ab230afc5908ead1cb34004f85, exit_status=0)
         input: re-hashed the artifact this envelope names -- matches
@@ -878,4 +878,4 @@ spec rows (1):
         from: sim/item5/records/20261121-135717-f5cb68a/sg13g2_nand2_1.timing.report.json (B_s0p4_l0p1_in_slew_fall)
 
 source: docs/design-evidence-tiers.md (content_hash=sha256:589f39656b16d78d72504caff9088eddeed49136e2513d074cae1bc95e53837c)
-build: klt 0.9.3.dev5425+gfcb95f422140
+build: klt 0.9.3.dev6167+g368d3dedaf37
