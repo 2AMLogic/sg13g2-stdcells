@@ -308,7 +308,7 @@ adopts rather than rebuts:
 
 **Stated precisely, then: (b) means the 29 content-bearing pin entries (4 netlists,
 4 GDS, 3 item 9 digital and 15 item 9 analog bench files, `check-ci.sh`, and the
-2 item 1 sources) keep byte pins, the 3 item 10 hygiene pins leave
+2 item 1 sources) keep byte pins, 3 of the 4 item 10 hygiene pins (all but `check-ci.sh`) leave
 byte-pinning: `README.md` and `LICENSE` become presence-only, and `ci.yml`
 becomes canonical-YAML-bound (`attest: "yaml"`) once the checker follow-up
 above lands, presence-only otherwise (upstream #5615 closed as completed on
