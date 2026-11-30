@@ -4,6 +4,8 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-11-30
 
+- **PR #330**: refactor: remove unused build_timing/function_request wrappers
+- **Issue #329** (closed): Remove unused build_timing_request/build_function_request wrappers from sim/item5/request.py
 - **PR #327**: refactor: dedupe helpers in test_runner_provenance.py
 - **PR #311**: refactor(flow): share jq-mutant helpers in test-check-evidence.sh
 - **Issue #325** (closed): Share config, header-line, PDK-checkout, and fake-klt helpers in sim/tests/test_runner_provenance.py
