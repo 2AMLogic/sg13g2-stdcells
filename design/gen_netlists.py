@@ -31,7 +31,12 @@ Sizing rule (numbers injected):
     first stage of a non-inverting cell it is max(1, drive // 2); input
     inverters for inverted literals are unit size;
   * the width is the TOTAL device width, split into `ng` equal fingers, each
-    at most finger_max_n / finger_max_p.
+    at most finger_max_n / finger_max_p;
+  * devices on one gate net are then folded to that gate's largest `ng` (same
+    total width): a layout gate column crosses both pull networks, so the
+    drawn fingers are shared, and the netlist must state the drawn
+    decomposition or a resimulation folds the representation difference into
+    the parasitic delta.
 """
 import argparse
 import difflib
@@ -183,6 +188,31 @@ class Cell:
                 raise ValueError(f"no finger split of {w_nm} nm fits finger cap {cap} nm on the {grid} nm grid")
         self.devices.append((kind, d, g, s, w_nm, ng))
 
+    def reconcile_gate_fingers(self):
+        """Fold every device to the largest ng on its gate net.
+
+        A layout gate column crosses both pull networks, so the layout draws
+        all devices on one gate net with the same finger count (the larger;
+        layout/gen_layouts.py draws exactly this fold). The netlist must
+        state the same decomposition -- same total width, more fingers -- or
+        resimulating it against the extracted layout compares a different
+        device than the layout drew and folds the representation difference
+        (fingering, AS/AD) into the parasitic delta.
+        """
+        grid = grid_nm(self.proc)
+        top = {}
+        for d in self.devices:
+            top[d[2]] = max(top.get(d[2], 1), d[5])
+        folded = []
+        for kind, drn, gate, src, w_nm, ng in self.devices:
+            k = top[gate]
+            if w_nm % (k * grid):
+                raise ValueError(
+                    f"device of {w_nm} nm on gate {gate} cannot share the gate's "
+                    f"{k}-finger split on the {grid} nm grid")
+            folded.append((kind, drn, gate, src, w_nm, k))
+        self.devices = folded
+
     def network(self, tree, kind, top, bot, signal, unit, scale, outside=0):
         """Emit tree between top and bot. `kind` n: AND=series; p: AND=parallel."""
         if tree[0] == "lit":
@@ -234,6 +264,7 @@ def build(cell, proc):
             mid = f"{pin}_i"
             c.stage(g, mid, signal, max(1, drive // 2))
             c.inverter(mid, pin, drive)
+    c.reconcile_gate_fingers()
     return c
 
 
@@ -351,16 +382,28 @@ def generate(config, config_name="config"):
 
 def describe_text_diff(name, path, text):
     """Stale-file message for text outputs: a unified diff, committed vs regenerated."""
-    diff = difflib.unified_diff(
-        path.read_text().splitlines(), text.splitlines(), f"{name} (committed)", f"{name} (regenerated)", lineterm="", n=0
-    )
+    diff = list(difflib.unified_diff(
+        path.read_bytes().decode(errors="replace").splitlines(), text.splitlines(),
+        f"{name} (committed)", f"{name} (regenerated)", lineterm="", n=0
+    ))
+    if not diff:
+        # same lines, different bytes: the compare is byte-exact, so a
+        # line-ending rewrite (e.g. LF -> CRLF) is stale without a line diff
+        diff.append("(same lines, different bytes: line endings or trailing bytes differ)")
     return f"stale: {path}\n" + "\n".join(diff)
+
+
+def raw_bytes(data):
+    """The exact bytes a generated file lands on disk as (text is UTF-8)."""
+    return data if isinstance(data, bytes) else data.encode()
 
 
 def sync_outputs(files, outdir, glob, *, check, tool, script, plural, out_of_date, describe_stale=None):
     """Shared tail of every generator CLI: write ``files`` ({name: str | bytes})
     into ``outdir`` and prune strays matching ``glob``, or with ``check`` report
-    missing / stale / stray files without touching disk. Returns the exit code
+    missing / stale / stray files without touching disk. Files are compared
+    byte-for-byte against the exact bytes write mode produces, so a text file
+    whose line endings were rewritten is stale, not fresh. Returns the exit code
     (0 ok, 1 out of date). ``describe_stale(name, path, data)`` customizes the
     stale message; default is a size comparison."""
     if not check:
@@ -369,8 +412,7 @@ def sync_outputs(files, outdir, glob, *, check, tool, script, plural, out_of_dat
             if stale.name not in files:
                 stale.unlink()
         for name, data in files.items():
-            path = outdir / name
-            path.write_text(data) if isinstance(data, str) else path.write_bytes(data)
+            (outdir / name).write_bytes(raw_bytes(data))
         print(f"{tool}: wrote {len(files)} {plural} to {outdir}")
         return 0
     errs = []
@@ -380,12 +422,11 @@ def sync_outputs(files, outdir, glob, *, check, tool, script, plural, out_of_dat
         if name not in on_disk:
             errs.append(f"missing: {path}")
             continue
-        committed = path.read_text() if isinstance(data, str) else path.read_bytes()
-        if committed != data:
+        if path.read_bytes() != raw_bytes(data):
             if describe_stale:
                 errs.append(describe_stale(name, path, data))
             else:
-                errs.append(f"stale: {path} (committed {path.stat().st_size} B differs from regenerated {len(data)} B)")
+                errs.append(f"stale: {path} (committed {path.stat().st_size} B differs from regenerated {len(raw_bytes(data))} B)")
     for name in sorted(on_disk - set(files)):
         errs.append(f"stray: {outdir / name} is not in the config")
     for e in errs:

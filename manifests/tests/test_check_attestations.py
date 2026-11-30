@@ -51,12 +51,12 @@ def single_shape_envelope(rel: str, content: bytes, checks=()) -> dict:
     }
 
 
-def list_shape_envelope(entries: list, aggregate: str) -> dict:
+def list_shape_envelope(entries: list, aggregate: str, checks=()) -> dict:
     return {
         "schema_version": 1,
         "kind": "generic",
         "status": "pass",
-        "attestation": {"producer": "klt signoff --attest", "checks": []},
+        "attestation": {"producer": "klt signoff --attest", "checks": list(checks)},
         "provenance": {"input": {"paths": entries, "content_hash": aggregate}},
     }
 
@@ -164,26 +164,19 @@ def test_malformed_content_hash_fails(tmp_path):
 
 
 def test_invalid_json_fails(tmp_path):
-    root = tmp_path / "repo"
-    env_dir = root / "envelopes"
-    env_dir.mkdir(parents=True)
+    root, env_dir = make_repo(tmp_path, {}, {})
     (env_dir / "broken.attest.json").write_text("{not json")
     assert run(root, env_dir) == 2
 
 
 def test_zero_hash_envelope_fails_not_vacuously(tmp_path):
-    envelope = {
-        "schema_version": 1,
-        "kind": "generic",
-        "status": "pass",
-        "attestation": {
-            "producer": "klt signoff --attest",
-            "checks": [
-                {"check": "command", "role": "audit", "name": "c", "argv": ["true"], "passed": True}
-            ],
-        },
-        "provenance": {"input": {"paths": [], "content_hash": sha(b"")}},
-    }
+    envelope = list_shape_envelope(
+        [],
+        aggregate=sha(b""),
+        checks=[
+            {"check": "command", "role": "audit", "name": "c", "argv": ["true"], "passed": True}
+        ],
+    )
     root, env_dir = make_repo(tmp_path, {}, {"item.attest.json": envelope})
     assert run(root, env_dir) == 2
 
@@ -222,10 +215,30 @@ def run_manifest(root: Path, manifest: Path) -> int:
     return ca.main(["--manifest", str(manifest), "--repo-root", str(root)])
 
 
+def run_evidence(root: Path, evidence: dict) -> int:
+    manifest = write_manifest(root, {"block": "fake", "evidence": evidence})
+    return run_manifest(root, manifest)
+
+
+@pytest.fixture
+def single_envelope_repo(tmp_path):
+    root, _ = make_repo(
+        tmp_path,
+        {"f.txt": b"f"},
+        {"item.attest.json": single_shape_envelope("f.txt", b"f")},
+    )
+    return root
+
+
+@pytest.fixture
+def empty_repo(tmp_path):
+    return make_repo(tmp_path, {}, {})[0]
+
+
 def test_real_committed_manifest_pins_match_envelopes():
     manifest = Path(__file__).resolve().parents[1] / "sg13g2-stdcells.json"
     repo_root = Path(__file__).resolve().parents[2]
-    assert ca.main(["--manifest", str(manifest), "--repo-root", str(repo_root)]) == 0
+    assert run_manifest(repo_root, manifest) == 0
 
 
 def test_manifest_pin_match_passes_both_provenance_shapes(tmp_path):
@@ -238,23 +251,17 @@ def test_manifest_pin_match_passes_both_provenance_shapes(tmp_path):
         "item9.attest.json": single_shape_envelope("design/gen.py", b"gen"),
     }
     root, _ = make_repo(tmp_path, files, envelopes)
-    manifest = write_manifest(
-        root,
-        {
-            "block": "fake",
-            "evidence": {
-                "1.analog": {
-                    "file": "envelopes/item1.attest.json",
-                    "content_hash": "sha256:" + "ab" * 32,
-                },
-                "9.digital": {
-                    "file": "envelopes/item9.attest.json",
-                    "content_hash": sha(b"gen"),
-                },
-            },
+    evidence = {
+        "1.analog": {
+            "file": "envelopes/item1.attest.json",
+            "content_hash": "sha256:" + "ab" * 32,
         },
-    )
-    assert run_manifest(root, manifest) == 0
+        "9.digital": {
+            "file": "envelopes/item9.attest.json",
+            "content_hash": sha(b"gen"),
+        },
+    }
+    assert run_evidence(root, evidence) == 0
 
 
 @pytest.fixture
@@ -275,8 +282,7 @@ def item6_documents(tmp_path):
 
 
 def run_item6_manifest(root, documents):
-    manifest = {"evidence": {"6.digital": {"not_applicable": documents}}}
-    return run_manifest(root, write_manifest(root, manifest))
+    return run_evidence(root, {"6.digital": {"not_applicable": documents}})
 
 
 def test_not_applicable_document_pins_match(tmp_path, item6_documents, capsys):
@@ -336,19 +342,13 @@ def test_manifest_pin_mismatch_fails_naming_key_envelope_and_digests(tmp_path, c
         )
     }
     root, _ = make_repo(tmp_path, files, envelopes)
-    manifest = write_manifest(
-        root,
-        {
-            "block": "fake",
-            "evidence": {
-                "1.analog": {
-                    "file": "envelopes/item1.attest.json",
-                    "content_hash": "sha256:" + "cd" * 32,
-                }
-            },
+    evidence = {
+        "1.analog": {
+            "file": "envelopes/item1.attest.json",
+            "content_hash": "sha256:" + "cd" * 32,
         },
-    )
-    assert run_manifest(root, manifest) == 1
+    }
+    assert run_evidence(root, evidence) == 1
     err = capsys.readouterr().err
     assert 'evidence["1.analog"]' in err
     assert "envelopes/item1.attest.json" in err
@@ -357,213 +357,288 @@ def test_manifest_pin_mismatch_fails_naming_key_envelope_and_digests(tmp_path, c
     assert "klt signoff --attest" in err  # the message names the repair
 
 
-def test_manifest_single_input_envelope_pin_mismatch_fails(tmp_path, capsys):
-    files = {"f.txt": b"f"}
-    envelopes = {"item.attest.json": single_shape_envelope("f.txt", b"f")}
-    root, _ = make_repo(tmp_path, files, envelopes)
-    manifest = write_manifest(
-        root,
-        {
-            "block": "fake",
-            "evidence": {
-                "9.digital": {
-                    "file": "envelopes/item.attest.json",
-                    "content_hash": sha(b"not f"),
-                }
-            },
-        },
-    )
-    assert run_manifest(root, manifest) == 1
+def test_manifest_single_input_envelope_pin_mismatch_fails(
+    single_envelope_repo, capsys
+):
+    pin = {"file": "envelopes/item.attest.json", "content_hash": sha(b"not f")}
+    assert run_evidence(single_envelope_repo, {"9.digital": pin}) == 1
     err = capsys.readouterr().err
     assert 'evidence["9.digital"]' in err
 
 
-def test_manifest_bare_path_entries_are_skipped_not_errors(tmp_path, capsys):
+def test_manifest_bare_path_entries_are_skipped_not_errors(
+    single_envelope_repo, capsys
+):
     # Several evidence entries today are bare path strings or lists of them
     # (e.g. 4.digital); they record locations without a pin and must not
     # trip the check. One object pin rides along so the manifest is checkable
     # at all -- a manifest with no pins at all is the zero-pin error (#129).
-    files = {"f.txt": b"f"}
-    envelopes = {"item.attest.json": single_shape_envelope("f.txt", b"f")}
-    root, _ = make_repo(tmp_path, files, envelopes)
-    manifest = write_manifest(
-        root,
-        {
-            "block": "fake",
-            "evidence": {
-                "1.digital": "flow/records/r/synthesize.json",
-                "3.analog": "layout/drc/cell.json",
-                "4.analog": ["layout/lvs/cell_1.json", "layout/lvs/cell_2.json"],
-                "11.digital": ["flow/records/r/erc.json"],
-                "9.digital": {
-                    "file": "envelopes/item.attest.json",
-                    "content_hash": sha(b"f"),
-                },
-            },
-        },
-    )
-    assert run_manifest(root, manifest) == 0
+    evidence = {
+        "1.digital": "flow/records/r/synthesize.json",
+        "3.analog": "layout/drc/cell.json",
+        "4.analog": ["layout/lvs/cell_1.json", "layout/lvs/cell_2.json"],
+        "11.digital": ["flow/records/r/erc.json"],
+        "9.digital": {"file": "envelopes/item.attest.json", "content_hash": sha(b"f")},
+    }
+    assert run_evidence(single_envelope_repo, evidence) == 0
     assert capsys.readouterr().err == ""
 
 
-def test_manifest_with_zero_pins_fails_not_vacuously(tmp_path, capsys):
+def netlist_report_envelope(netlist_rel: str, content: bytes) -> dict:
+    # The klt sim report shape item 5's analog citations name: a JSON
+    # envelope whose provenance.input.content_hash pins the netlist the
+    # run consumed (role: netlist).
+    return {
+        "schema_version": 3,
+        "status": "pass",
+        "provenance": {
+            "input": {
+                "content_hash": sha(content),
+                "role": "netlist",
+                "path": {"path": netlist_rel, "scope": "repo"},
+            }
+        },
+    }
+
+
+@pytest.fixture
+def item5_reports(tmp_path):
+    netlists = {"a": b"a netlist", "b": b"b netlist"}
+    files = {f"sim/records/{name}.spice": content for name, content in netlists.items()}
+    for name, content in netlists.items():
+        report = netlist_report_envelope(f"sim/records/{name}.spice", content)
+        files[f"sim/records/{name}.report.json"] = (json.dumps(report, indent=1) + "\n").encode()
+    return make_repo(tmp_path, files, {})[0]
+
+
+def run_item5_manifest(root, pins):
+    return run_evidence(root, {"5.analog": pins})
+
+
+def test_manifest_list_of_pinned_objects_checked_and_counted(item5_reports, capsys):
+    # #220: item-5 analog evidence is a list of {file, content_hash, rows}
+    # citations. Each element pins the provenance.input.content_hash of the
+    # report envelope it names -- the same comparison a top-level object
+    # pin gets -- and each must be checked and counted instead of the whole
+    # list being skipped.
+    assert run_item5_manifest(
+        item5_reports,
+        [
+            {"file": "sim/records/a.report.json",
+             "content_hash": sha(b"a netlist"), "rows": ["9"]},
+            {"file": "sim/records/b.report.json",
+             "content_hash": sha(b"b netlist"), "rows": ["9"]},
+        ],
+    ) == 0
+    assert "2 evidence pins" in capsys.readouterr().out
+
+
+def test_manifest_list_of_pinned_objects_wrong_pin_fails(item5_reports, capsys):
+    assert run_item5_manifest(
+        item5_reports,
+        [
+            {"file": "sim/records/a.report.json",
+             "content_hash": sha(b"a netlist")},
+            {"file": "sim/records/b.report.json",
+             "content_hash": sha(b"tampered")},
+        ],
+    ) == 1
+    err = capsys.readouterr().err
+    assert 'evidence["5.analog"][1]' in err
+    assert "sim/records/b.report.json" in err
+    assert sha(b"tampered") in err
+    assert sha(b"b netlist") in err
+
+
+def test_manifest_list_pinned_object_naming_missing_report_fails(empty_repo, capsys):
+    pins = [{"file": "sim/records/gone.report.json", "content_hash": sha(b"x")}]
+    assert run_item5_manifest(empty_repo, pins) == 2
+    err = capsys.readouterr().err
+    assert 'evidence["5.analog"][0]' in err
+    assert "does not exist" in err
+
+
+def test_manifest_list_pinned_object_naming_non_json_report_fails(
+    tmp_path, capsys
+):
+    root, _ = make_repo(tmp_path, {"sim/records/plain.report.json": b"not json"}, {})
+    pins = [{"file": "sim/records/plain.report.json", "content_hash": sha(b"x")}]
+    assert run_item5_manifest(root, pins) == 2
+    err = capsys.readouterr().err
+    assert 'evidence["5.analog"][0]' in err
+    assert "not valid JSON" in err
+
+
+def test_manifest_mixed_list_strings_and_pinned_objects(item5_reports, capsys):
+    # A list may mix bare path strings with pinned objects: element by
+    # element, strings are skipped as locations without a pin, objects are
+    # checked (#220).
+    assert run_item5_manifest(
+        item5_reports,
+        [
+            "sim/records/old-run/a.report.json",
+            {"file": "sim/records/a.report.json",
+             "content_hash": sha(b"a netlist")},
+        ],
+    ) == 0
+    assert "1 evidence pins" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "element",
+    [
+        {"file": "sim/records/a.report.json"},
+        {"file": "sim/records/a.report.json", "content_hash": "deadbeef"},
+        42,
+        None,
+        [["too deep"]],
+    ],
+)
+def test_manifest_list_malformed_element_exits_2_not_traceback(
+    item5_reports, capsys, element
+):
+    # A malformed list element -- an object missing its pin fields, a bad
+    # hash format, or a non-string/non-object element -- is a structural
+    # error (exit 2) naming the key and the element index, never a
+    # traceback.
+    assert run_item5_manifest(item5_reports, [element]) == 2
+    assert 'evidence["5.analog"][0]' in capsys.readouterr().err
+
+
+def test_manifest_nested_group_pins_checked_and_counted(item5_reports, capsys):
+    # Item 11's analog evidence is a list of cited groups, each a list of a
+    # pinned record plus bare paths. A group's pinned object is checked and
+    # counted; its bare strings are locations without a pin.
+    group = [
+        {"file": "sim/records/a.report.json", "content_hash": sha(b"a netlist")},
+        "sim/records/b.report.json",
+    ]
+    assert run_item5_manifest(item5_reports, [group]) == 0
+    assert "1 evidence pins" in capsys.readouterr().out
+
+
+def test_manifest_nested_group_wrong_pin_fails_naming_group(item5_reports, capsys):
+    group = [{"file": "sim/records/a.report.json", "content_hash": sha(b"x")}]
+    assert run_item5_manifest(item5_reports, [group]) == 1
+    assert 'evidence["5.analog"][0][0]' in capsys.readouterr().err
+
+
+def test_manifest_empty_or_string_only_list_still_pins_nothing(empty_repo, capsys):
+    # Edge cases (#220 test plan): an empty list and a string-only list pin
+    # nothing -- skipped element by element -- so a manifest with no other
+    # pins still hits the zero-pin error (#129).
+    evidence = {"5.analog": [], "11.digital": ["flow/records/r/erc.json"]}
+    assert run_evidence(empty_repo, evidence) == 2
+    assert "no evidence pins" in capsys.readouterr().err
+
+
+def test_manifest_with_zero_pins_fails_not_vacuously(empty_repo, capsys):
     # Negative control (#129): a manifest whose evidence carries only bare
     # path strings and lists pins nothing, so the run verifies nothing -- the
     # sibling of an empty envelope dir in the default mode. It must exit 2
     # naming the manifest, never print the success line.
-    root, _ = make_repo(tmp_path, {}, {})
-    manifest = write_manifest(
-        root,
-        {
-            "block": "fake",
-            "evidence": {
-                "1.digital": "flow/records/r/synthesize.json",
-                "4.analog": ["layout/lvs/cell_1.json", "layout/lvs/cell_2.json"],
-            },
-        },
-    )
-    assert run_manifest(root, manifest) == 2
+    evidence = {
+        "1.digital": "flow/records/r/synthesize.json",
+        "4.analog": ["layout/lvs/cell_1.json", "layout/lvs/cell_2.json"],
+    }
+    assert run_evidence(empty_repo, evidence) == 2
     captured = capsys.readouterr()
     assert captured.out == ""
     assert MANIFEST_NAME in captured.err
     assert "no evidence pins" in captured.err
 
 
-def test_manifest_missing_file_exits_2_not_traceback(tmp_path, capsys):
+def test_manifest_missing_file_exits_2_not_traceback(empty_repo, capsys):
     # #129 gap 2: a --manifest path that does not exist must report a
     # readable error and exit 2, not traceback with FileNotFoundError (exit 1).
-    missing = tmp_path / "repo" / "does-not-exist.json"
-    assert ca.main(["--manifest", str(missing), "--repo-root", str(tmp_path)]) == 2
+    missing = empty_repo / "does-not-exist.json"
+    assert run_manifest(empty_repo, missing) == 2
     err = capsys.readouterr().err
     assert err.strip()
     assert "cannot read" in err
     assert "does-not-exist.json" in err
 
 
-def test_manifest_directory_path_exits_2_not_traceback(tmp_path, capsys):
-    d = tmp_path / "repo" / "a-directory"
-    d.mkdir(parents=True)
-    assert ca.main(["--manifest", str(d), "--repo-root", str(tmp_path)]) == 2
+def test_manifest_directory_path_exits_2_not_traceback(empty_repo, capsys):
+    d = empty_repo / "a-directory"
+    d.mkdir()
+    assert run_manifest(empty_repo, d) == 2
     assert "cannot read" in capsys.readouterr().err
 
 
-def test_manifest_non_utf8_file_exits_2_not_traceback(tmp_path, capsys):
-    root = tmp_path / "repo"
-    root.mkdir(parents=True)
-    path = root / "binary.json"
+def test_manifest_non_utf8_file_exits_2_not_traceback(empty_repo, capsys):
+    path = empty_repo / "binary.json"
     path.write_bytes(b"\x80\x81\xfe\xff")
-    assert ca.main(["--manifest", str(path), "--repo-root", str(root)]) == 2
+    assert run_manifest(empty_repo, path) == 2
     assert "cannot read" in capsys.readouterr().err
 
 
-def test_manifest_invalid_json_keeps_specific_message(tmp_path, capsys):
+def test_manifest_invalid_json_keeps_specific_message(empty_repo, capsys):
     # Regression: a readable file holding invalid JSON keeps the existing
     # "not valid JSON" message rather than the generic "cannot read" one.
-    root = tmp_path / "repo"
-    root.mkdir(parents=True)
-    path = root / "broken.json"
+    path = empty_repo / "broken.json"
     path.write_text("{not json")
-    assert ca.main(["--manifest", str(path), "--repo-root", str(root)]) == 2
+    assert run_manifest(empty_repo, path) == 2
     err = capsys.readouterr().err
     assert "not valid JSON" in err
     assert "cannot read" not in err
 
 
-def test_manifest_naming_missing_envelope_fails_loudly(tmp_path, capsys):
-    root, _ = make_repo(tmp_path, {}, {})
-    manifest = write_manifest(
-        root,
-        {
-            "block": "fake",
-            "evidence": {
-                "2.digital": {
-                    "file": "envelopes/gone.attest.json",
-                    "content_hash": sha(b"x"),
-                }
-            },
-        },
-    )
-    assert run_manifest(root, manifest) == 2
+def test_manifest_naming_missing_envelope_fails_loudly(empty_repo, capsys):
+    pin = {"file": "envelopes/gone.attest.json", "content_hash": sha(b"x")}
+    assert run_evidence(empty_repo, {"2.digital": pin}) == 2
     err = capsys.readouterr().err
     assert 'evidence["2.digital"]' in err
     assert "envelopes/gone.attest.json" in err
     assert "does not exist" in err
 
 
-def test_manifest_object_entry_without_content_hash_fails_loudly(tmp_path, capsys):
-    files = {"f.txt": b"f"}
-    envelopes = {"item.attest.json": single_shape_envelope("f.txt", b"f")}
-    root, _ = make_repo(tmp_path, files, envelopes)
-    manifest = write_manifest(
-        root,
-        {"block": "fake",
-         "evidence": {"9.digital": {"file": "envelopes/item.attest.json"}}},
-    )
-    assert run_manifest(root, manifest) == 2
+def test_manifest_object_entry_without_content_hash_fails_loudly(
+    single_envelope_repo, capsys
+):
+    evidence = {"9.digital": {"file": "envelopes/item.attest.json"}}
+    assert run_evidence(single_envelope_repo, evidence) == 2
     assert 'evidence["9.digital"]' in capsys.readouterr().err
 
 
-def test_manifest_malformed_pin_fails_loudly(tmp_path):
-    files = {"f.txt": b"f"}
-    envelopes = {"item.attest.json": single_shape_envelope("f.txt", b"f")}
-    root, _ = make_repo(tmp_path, files, envelopes)
-    manifest = write_manifest(
-        root,
-        {"block": "fake",
-         "evidence": {"9.digital": {"file": "envelopes/item.attest.json",
-                                    "content_hash": "deadbeef"}}},
-    )
-    assert run_manifest(root, manifest) == 2
+def test_manifest_malformed_pin_fails_loudly(single_envelope_repo):
+    pin = {"file": "envelopes/item.attest.json", "content_hash": "deadbeef"}
+    assert run_evidence(single_envelope_repo, {"9.digital": pin}) == 2
 
 
-def test_manifest_naming_unparseable_envelope_fails_loudly(tmp_path, capsys):
-    root, _ = make_repo(tmp_path, {}, {})
-    env_path = root / "envelopes" / "broken.attest.json"
-    env_path.write_text("{not json")
-    manifest = write_manifest(
-        root,
-        {"block": "fake",
-         "evidence": {"1.analog": {"file": "envelopes/broken.attest.json",
-                                   "content_hash": sha(b"x")}}},
-    )
-    assert run_manifest(root, manifest) == 2
+def test_manifest_naming_unparseable_envelope_fails_loudly(empty_repo, capsys):
+    (empty_repo / "envelopes" / "broken.attest.json").write_text("{not json")
+    pin = {"file": "envelopes/broken.attest.json", "content_hash": sha(b"x")}
+    assert run_evidence(empty_repo, {"1.analog": pin}) == 2
     assert "broken.attest.json" in capsys.readouterr().err
 
 
-def test_manifest_without_evidence_object_fails_loudly(tmp_path, capsys):
-    root, _ = make_repo(tmp_path, {}, {})
-    manifest = write_manifest(root, {"block": "fake"})
-    assert run_manifest(root, manifest) == 2
+def test_manifest_without_evidence_object_fails_loudly(empty_repo, capsys):
+    manifest = write_manifest(empty_repo, {"block": "fake"})
+    assert run_manifest(empty_repo, manifest) == 2
     assert "no evidence object" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("raw", ["[]\n", "null\n", '"s"\n', "42\n"])
-def test_manifest_non_object_top_level_fails_loudly(tmp_path, capsys, raw):
+def test_manifest_non_object_top_level_fails_loudly(empty_repo, capsys, raw):
     # #137 site 1: a readable manifest holding valid JSON whose top level
     # is not an object must report rc 2 with a clean message naming the
     # file, never an AttributeError traceback.
-    root, _ = make_repo(tmp_path, {}, {})
-    path = root / "nonobject.json"
+    path = empty_repo / "nonobject.json"
     path.write_text(raw)  # write_manifest() can't produce a non-object top level
-    assert ca.main(["--manifest", str(path), "--repo-root", str(root)]) == 2
+    assert run_manifest(empty_repo, path) == 2
     err = capsys.readouterr().err
     assert "nonobject.json: top level is not a JSON object" in err
     assert "Traceback" not in err
 
 
-def test_manifest_naming_non_object_envelope_fails_loudly(tmp_path, capsys):
+def test_manifest_naming_non_object_envelope_fails_loudly(empty_repo, capsys):
     # #137 site 2: a pin naming an envelope whose top level is not an
     # object must report rc 2 with a clean message naming that envelope,
     # never a traceback.
-    root, _ = make_repo(tmp_path, {}, {})
-    (root / "envelopes" / "list.attest.json").write_text("[]\n")
-    manifest = write_manifest(
-        root,
-        {"block": "fake",
-         "evidence": {"1.analog": {"file": "envelopes/list.attest.json",
-                                   "content_hash": sha(b"x")}}},
-    )
-    assert run_manifest(root, manifest) == 2
+    (empty_repo / "envelopes" / "list.attest.json").write_text("[]\n")
+    pin = {"file": "envelopes/list.attest.json", "content_hash": sha(b"x")}
+    assert run_evidence(empty_repo, {"1.analog": pin}) == 2
     err = capsys.readouterr().err
     assert "list.attest.json: top level is not a JSON object" in err
     assert "Traceback" not in err
@@ -576,14 +651,9 @@ def test_manifest_mode_does_not_walk_the_envelope_dir(tmp_path):
     files = {"f.txt": b"f"}
     stale = single_shape_envelope("f.txt", b"CHANGED")  # stale member hash
     root, env_dir = make_repo(tmp_path, files, {"stale.attest.json": stale})
-    manifest = write_manifest(
-        root,
-        {"block": "fake",
-         "evidence": {"9.digital": {"file": "envelopes/stale.attest.json",
-                                    "content_hash": sha(b"CHANGED")}}},
-    )
+    pin = {"file": "envelopes/stale.attest.json", "content_hash": sha(b"CHANGED")}
     assert run(root, env_dir) == 1  # envelope walk sees the staleness
-    assert run_manifest(root, manifest) == 0  # the pin matches the aggregate
+    assert run_evidence(root, {"9.digital": pin}) == 0  # the pin matches the aggregate
 
 
 def test_diverging_hashes_for_one_path_fail(tmp_path):
@@ -609,3 +679,76 @@ def test_real_repo_envelopes_all_match():
     # The committed tree must satisfy its own gate; this also proves the walker
     # finds a non-zero number of recorded hashes in the real envelopes.
     assert ca.main([]) == 0
+
+
+# -- Focused item-9 PDK pin vs the measurement sidecar (issue #178) -----------
+#
+# The analog item-9 inventory pins the PDK its measurement consumed; the
+# envelope records that pin resolved, and the measurement's own sidecar
+# (views/*.lib.provenance) records the revision the runner captured. The
+# focused check compares them, so an inventory edited (or re-attested) against
+# a different PDK than the committed view was measured with fails CI even
+# though every content_hash still matches.
+
+PIN = {"name": "IHP-Open-PDK", "revision": "5" * 40}
+
+
+def item9_envelope(pdk_value=None, include_pin_check=True, inventory=b'{"pins": {}}'):
+    checks = []
+    if include_pin_check:
+        value = pdk_value if pdk_value is not None else dict(PIN)
+        checks.append({"check": "pin", "role": "pdk", "passed": True, "value": value})
+    envelope = single_shape_envelope("inv/item9.json", inventory, checks=checks)
+    envelope["t1_item"] = 9
+    return envelope
+
+
+def run_item9(tmp_path, envelope, sidecar="default") -> int:
+    files = {"inv/item9.json": b'{"pins": {}}'}
+    if sidecar is not None:
+        doc = {"pdk": dict(PIN)} if sidecar == "default" else sidecar
+        files["views/sg13g2_stdcells_tt.lib.provenance"] = (json.dumps(doc) + "\n").encode()
+    root, env_dir = make_repo(tmp_path, files, {"item9.attest.json": envelope})
+    return run(root, env_dir)
+
+
+def test_item9_pdk_pin_matching_sidecar_passes(tmp_path):
+    assert run_item9(tmp_path, item9_envelope()) == 0
+
+
+def test_item9_pdk_pin_disagreeing_with_sidecar_fails(tmp_path, capsys):
+    # The inventory revision moved (re-attested against another PDK) while
+    # the committed measurement still cites the old one: every content_hash
+    # matches, only the focused check sees it.
+    envelope = item9_envelope(pdk_value={"name": "IHP-Open-PDK", "revision": "b" * 40})
+    assert run_item9(tmp_path, envelope) == 1
+    err = capsys.readouterr().err
+    assert "item9.attest.json" in err and "was not taken against" in err, err
+
+
+def test_item9_pdk_pin_name_disagreement_fails(tmp_path):
+    envelope = item9_envelope(pdk_value={"name": "other-pdk", "revision": PIN["revision"]})
+    assert run_item9(tmp_path, envelope) == 1
+
+
+def test_item9_pin_against_sidecar_without_pdk_pin_fails(tmp_path):
+    # The measurement predates the PDK pin: the sidecar records none, so the
+    # inventory pins a PDK the committed view was not measured against.
+    assert run_item9(tmp_path, item9_envelope(), sidecar={}) == 1
+
+
+def test_item9_none_pdk_form_skips_sidecar_comparison(tmp_path):
+    # The digital partition's no-PDK form consumes no PDK; there is nothing
+    # to compare and no sidecar is required.
+    envelope = item9_envelope(pdk_value={"none": True, "reason": "behavioral RTL"})
+    assert run_item9(tmp_path, envelope, sidecar=None) == 0
+
+
+def test_item9_envelope_without_pdk_pin_check_is_an_error(tmp_path):
+    # Silence never means "no PDK": an item-9 envelope recording no pdk pin
+    # check is malformed, not vacuously passing.
+    assert run_item9(tmp_path, item9_envelope(include_pin_check=False)) == 2
+
+
+def test_item9_pdk_pin_with_no_sidecar_to_compare_is_an_error(tmp_path):
+    assert run_item9(tmp_path, item9_envelope(), sidecar=None) == 2

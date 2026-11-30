@@ -11,22 +11,29 @@ enters ``characterize_library`` and pins the capture-before-write ordering itsel
 (one snapshot, taken before the record and sidecar writes), and the remaining
 tests pin that both stamps agree on an injected snapshot -- all PDK-free.
 
+Issue #178 adds the PDK pin and gives it the same discipline: one
+``pdk_provenance()`` snapshot, captured before klt runs or anything is written,
+threaded into both the record header and the sidecar. The ``pdk_provenance``
+tests below build real throwaway git checkouts, because what they pin is git
+behaviour (subdirectory resolution, dirtiness, the foreign-repository refusal)
+a mock would merely restate.
+
 Run from the repo root:  python -m pytest sim/tests
 """
 
+import subprocess
 from pathlib import Path
 import json
-import subprocess
 import tempfile
 
 import pytest
 
 from sim.characterize import runner
-from sim.characterize.request import DEFAULT_CORNER, SG13G2_INV_1
 from sim.harness.report import commit_stamp
 
 GIT = {"commit": "a" * 40, "short": "aaaaaaa", "branch": "main", "dirty": False}
 GIT_DIRTY = {**GIT, "dirty": True}
+PDK = {"name": "IHP-Open-PDK", "revision": "5" * 40}
 
 
 def record_data():
@@ -38,6 +45,7 @@ def record_data():
         "backend": "local",
         "klt": {"version": "klt 0.9.2.dev1029", "provenance_version": "0.9.2",
                 "provenance": {}},
+        "pdk": PDK,
         "axes": {"input_transition_ns": [0.01], "output_load_pf": [0.01]},
         "units": {},
         "arcs": [{"related_pin": "A", "output_pin": "Y", "timing_sense": "positive_unate",
@@ -54,9 +62,9 @@ def write_record(tmp_path, git):
                          repo_root=tmp_path, git=git)
 
 
-def repo_commit_line(path):
+def header_line(path, field):
     return next(line for line in path.read_text().splitlines()
-                if line.startswith("**Repo commit**"))
+                if line.startswith(f"**{field}**"))
 
 
 def sidecar(tmp_path, path, git):
@@ -70,22 +78,33 @@ def sidecar(tmp_path, path, git):
 def test_record_and_sidecar_stamp_one_tree_state(tmp_path):
     path = write_record(tmp_path, GIT)
     prov = sidecar(tmp_path, path, GIT)
-    assert repo_commit_line(path) == f"**Repo commit**: {GIT['commit']}"
+    assert header_line(path, "Repo commit") == f"**Repo commit**: {GIT['commit']}"
     assert prov["repo_commit"] == GIT["commit"]  # no spurious "(dirty)" suffix
-    assert repo_commit_line(path) == f"**Repo commit**: {prov['repo_commit']}"
+    assert header_line(path, "Repo commit") == f"**Repo commit**: {prov['repo_commit']}"
+
+
+def test_record_and_sidecar_stamp_one_pdk(tmp_path):
+    # Issue #178: one pdk_provenance() snapshot threads through both writers,
+    # exactly as the git snapshot does -- the record header carries the same
+    # name and full SHA the sidecar's pdk object pins.
+    path = write_record(tmp_path, GIT)
+    prov = sidecar(tmp_path, path, GIT)
+    assert header_line(path, "PDK") == f"**PDK**: {PDK['name']} @ {PDK['revision']}"
+    assert prov["pdk"] == PDK
+    assert header_line(path, "PDK") == (
+        f"**PDK**: {prov['pdk']['name']} @ {prov['pdk']['revision']}")
 
 
 def test_dirty_snapshot_marks_both_stamps(tmp_path):
     path = write_record(tmp_path, GIT_DIRTY)
     prov = sidecar(tmp_path, path, GIT_DIRTY)
-    assert repo_commit_line(path) == f"**Repo commit**: {commit_stamp(GIT_DIRTY)}"
+    assert header_line(path, "Repo commit") == f"**Repo commit**: {commit_stamp(GIT_DIRTY)}"
     assert prov["repo_commit"] == commit_stamp(GIT_DIRTY)
 
 
 def test_notes_line_names_klt_once(tmp_path):
     path = write_record(tmp_path, GIT)
-    notes = next(line for line in path.read_text().splitlines()
-                 if line.startswith("**Notes**"))
+    notes = header_line(path, "Notes")
     assert "klt 0.9.2.dev1029," in notes
     assert "klt klt" not in notes
 
@@ -116,6 +135,15 @@ def library_response():
     }
 
 
+def write_config(tmp_path):
+    config = tmp_path / "layout" / "example_config.json"
+    config.parent.mkdir(exist_ok=True)
+    config.write_text(json.dumps(
+        {"process": {}, "cells": [{"name": "sg13g2_inv_1", "inputs": ["A"],
+                                   "outputs": {"Y": "!A"}}]}) + "\n")
+    return config
+
+
 def test_characterize_library_snapshots_once_before_writing(tmp_path, monkeypatch):
     """``characterize_library`` captures git provenance once, before any write.
 
@@ -123,8 +151,12 @@ def test_characterize_library_snapshots_once_before_writing(tmp_path, monkeypatc
     dirty ``b``-commit tree. A regression to the pre-#82 shape -- snapshotting
     after the writes via ``record()``/``provenance_for()``'s fallbacks -- flips
     both stamps to the dirty ``b`` commit and the consultation count past one.
+
+    The PDK snapshot (#178) is pinned the same way: captured before anything
+    else, once, and threaded into both the record header and the sidecar.
     """
     calls = []
+    pdk_calls = []
 
     def snapshot(root):
         calls.append(root)
@@ -132,57 +164,153 @@ def test_characterize_library_snapshots_once_before_writing(tmp_path, monkeypatc
             return GIT
         return {**GIT, "commit": "b" * 40, "short": "bbbbbbb", "dirty": True}
 
-    config = tmp_path / "layout" / "example_config.json"
-    config.parent.mkdir()
-    config.write_text(json.dumps(
-        {"process": {}, "cells": [{"name": "sg13g2_inv_1", "inputs": ["A"],
-                                   "outputs": {"Y": "!A"}}]}) + "\n")
+    def pdk_snapshot(pdk_dir):
+        pdk_calls.append(pdk_dir)
+        return PDK
+
+    config = write_config(tmp_path)
 
     monkeypatch.setattr(runner, "git_provenance", snapshot)
+    monkeypatch.setattr(runner, "pdk_provenance", pdk_snapshot)
     monkeypatch.setattr(runner, "generate_netlists", lambda config, out: None)
-    monkeypatch.setattr(runner, "run_klt", lambda request, backend="local",
-                        workdir=None, lib_path=None: library_response())
+    monkeypatch.setattr(runner, "run_klt", lambda request, *, workdir,
+                        backend="local", lib_path=None: library_response())
     status_before = repo_status()
 
     path = runner.characterize_library(config, "tt", tmp_path / "pdk",
                                        lib_path=tmp_path / "out.lib",
                                        records_dir=tmp_path / "records")
 
-    assert repo_commit_line(path) == f"**Repo commit**: {GIT['commit']}"
+    assert header_line(path, "Repo commit") == f"**Repo commit**: {GIT['commit']}"
     prov = json.loads((tmp_path / "out.lib.provenance").read_text())
     assert prov["repo_commit"] == GIT["commit"]  # no spurious "(dirty)" suffix
-    assert repo_commit_line(path) == f"**Repo commit**: {prov['repo_commit']}"
+    assert header_line(path, "Repo commit") == f"**Repo commit**: {prov['repo_commit']}"
     assert calls == [runner.REPO_ROOT]  # consulted exactly once, before the writes
+    assert header_line(path, "PDK") == f"**PDK**: {PDK['name']} @ {PDK['revision']}"
+    assert prov["pdk"] == PDK  # one snapshot, both writers
+    assert pdk_calls == [tmp_path / "pdk"]  # captured before anything ran
     assert repo_status() == status_before  # nothing written inside the repository
 
 
-# --- Scratch-dir hygiene of characterize_and_record (issue #149) ------------
-
-def klt_response():
-    """``klt characterize`` stdout shape (raw arc tables are ``{"values": ...}``)."""
-    d = record_data()
-    arcs = [{**a, **{t: {"values": a[t]} for t in runner.TABLES if t in a}}
-            for a in d["arcs"]]
-    return {
-        "corner": d["corner"],
-        "grid": d["axes"],
-        "units": d["units"],
-        "cells": [{"cell": {"name": d["cell"]}, "arcs": arcs,
-                   "leakage": d["leakage"],
-                   "simulation": {"engine": "ngspice", "engine_version": "47"}}],
-    }
+# --- PDK revision capture (issue #178) ---------------------------------------
 
 
-def fake_klt_ok(cmd, capture_output=True, text=True, check=False):
-    if "--version" in cmd:
-        return subprocess.CompletedProcess(cmd, 0, stdout="klt 9.9.9-test", stderr="")
-    return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(klt_response()), stderr="")
+PDK_ORIGIN = "https://github.com/IHP-GmbH/IHP-Open-PDK.git"
+
+
+def make_pdk_checkout(root: Path, origin: str = PDK_ORIGIN,
+                      commit: bool = True) -> tuple[Path, str]:
+    """A throwaway IHP-Open-PDK-shaped git checkout; returns ``(variant, HEAD SHA)``.
+
+    The variant lives in an ``ihp-sg13g2`` subdirectory, the layout a real
+    clone has, so the subdirectory-resolution path is the one exercised.
+    """
+    repo = root / "IHP-Open-PDK"
+    variant = repo / "ihp-sg13g2"
+    models = variant / "libs.tech" / "ngspice" / "models"
+    models.mkdir(parents=True)
+    (models / "cornerMOSlv.lib").write_text("* corner models\n")
+
+    def git(*args: str) -> str:
+        proc = subprocess.run(
+            ["git", "-c", "user.email=t@example.com", "-c", "user.name=t", *args],
+            cwd=repo, capture_output=True, text=True, check=True)
+        return proc.stdout.strip()
+
+    git("init", "-q", "-b", "main")
+    git("remote", "add", "origin", origin)
+    if commit:
+        git("add", "-A")
+        git("commit", "-q", "-m", "pdk fixture")
+        return variant, git("rev-parse", "HEAD")
+    return variant, ""
+
+
+def test_pdk_provenance_reads_variant_subdirectory_commit(tmp_path):
+    variant, sha = make_pdk_checkout(tmp_path)
+    assert runner.pdk_provenance(variant) == {"name": "IHP-Open-PDK", "revision": sha}
+    assert runner.pdk_provenance(variant / "libs.tech")["revision"] == sha  # any depth
+
+
+def test_pdk_provenance_rejects_dirty_checkout(tmp_path):
+    variant, _ = make_pdk_checkout(tmp_path)
+    (variant / "libs.tech" / "ngspice" / "models" / "cornerMOSlv.lib").write_text(
+        "* tampered\n")
+    with pytest.raises(runner.CharacterizeFailed, match="dirty"):
+        runner.pdk_provenance(variant)
+    (variant / "libs.tech" / "ngspice" / "models" / "stray.lib").write_text("extra\n")
+    with pytest.raises(runner.CharacterizeFailed, match="dirty"):
+        runner.pdk_provenance(variant)
+
+
+def test_pdk_provenance_rejects_missing_revision(tmp_path):
+    variant, _ = make_pdk_checkout(tmp_path, commit=False)
+    with pytest.raises(runner.CharacterizeFailed, match="cannot determine"):
+        runner.pdk_provenance(variant)
+
+
+def test_pdk_provenance_rejects_directory_outside_any_git_tree(tmp_path):
+    plain = tmp_path / "just-a-directory" / "ihp-sg13g2"
+    plain.mkdir(parents=True)
+    with pytest.raises(runner.CharacterizeFailed, match="cannot determine"):
+        runner.pdk_provenance(plain)
+
+
+def test_pdk_provenance_rejects_foreign_git_tree(tmp_path):
+    # A PDK copied inside an unrelated repository (this repo's shape) must
+    # never acquire the enclosing project's SHA: clean and committed does not
+    # help when the repository is not IHP-Open-PDK's own.
+    variant, sha = make_pdk_checkout(tmp_path, "https://github.com/2AMLogic/sg13g2-stdcells.git")
+    with pytest.raises(runner.CharacterizeFailed, match="not an IHP-Open-PDK"):
+        runner.pdk_provenance(variant)
+    assert sha  # the refusal is about identity, not a missing commit
+
+
+def test_characterize_library_refuses_unpinnable_pdk_before_any_write(tmp_path, monkeypatch):
+    """A PDK the runner cannot pin refuses the run before klt or any write.
+
+    ``run_klt`` and ``generate_netlists`` set flags when called; both must
+    stay clear, and no view, sidecar or record may exist afterwards.
+    """
+    ran = []
+
+    def refuse(pdk_dir):
+        ran.append("pdk_provenance")
+        raise runner.CharacterizeFailed("cannot determine the PDK revision")
+
+    monkeypatch.setattr(runner, "pdk_provenance", refuse)
+    monkeypatch.setattr(runner, "generate_netlists",
+                        lambda config, out: ran.append("gen_netlists"))
+    monkeypatch.setattr(runner, "run_klt",
+                        lambda request, *, workdir, backend="local",
+                        lib_path=None: ran.append("klt") or {})
+
+    config = write_config(tmp_path)
+    lib = tmp_path / "out.lib"
+
+    with pytest.raises(runner.CharacterizeFailed, match="cannot determine"):
+        runner.characterize_library(config, "tt", tmp_path / "pdk", lib_path=lib,
+                                    records_dir=tmp_path / "records")
+    assert ran == ["pdk_provenance"]
+    assert not lib.exists()
+    assert not Path(str(lib) + ".provenance").exists()
+    assert not (tmp_path / "records").exists()
+
+
+# --- Scratch-dir hygiene of characterize_library (issue #149) ---------------
+
+def fake_klt(returncode=0, stdout="", stderr=""):
+    def run(cmd, **_kwargs):
+        if "--version" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, stdout="klt 9.9.9-test", stderr="")
+        return subprocess.CompletedProcess(cmd, returncode, stdout=stdout, stderr=stderr)
+    return run
 
 
 def scratch_names():
     """Every scratch dir of either prefix under the (hermetic) temp root."""
     root = Path(tempfile.gettempdir())
-    return sorted(p.name for pat in ("klt-characterize-*", "sg13g2-char-*")
+    return sorted(p.name for pat in ("klt-characterize-*", "sg13g2-char-*", "sg13g2-lib-*")
                   for p in root.glob(pat))
 
 
@@ -192,41 +320,44 @@ def hermetic_tempdir(tmp_path, monkeypatch):
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
 
 
-def test_characterize_and_record_leaves_no_scratch_dir(tmp_path, monkeypatch):
+def scratch_run_setup(tmp_path, monkeypatch, run):
+    config = write_config(tmp_path)
+    hermetic_tempdir(tmp_path, monkeypatch)
+    monkeypatch.setattr(runner, "pdk_provenance", lambda pdk_dir: PDK)
+    monkeypatch.setattr(runner, "generate_netlists", lambda config, out: None)
+    monkeypatch.setattr(runner.subprocess, "run", run)
+    monkeypatch.setattr(runner, "git_provenance", lambda repo_root: GIT)
+    return config
+
+
+def test_characterize_library_leaves_no_scratch_dir(tmp_path, monkeypatch):
     """Regression (issue #149): ``run_klt``'s ``workdir=None`` fallback leaked
     one ``/tmp/klt-characterize-*`` dir per call; the caller now owns a
     TemporaryDirectory and passes ``workdir=``."""
-    hermetic_tempdir(tmp_path, monkeypatch)
-    monkeypatch.setattr(runner.subprocess, "run", fake_klt_ok)
-    monkeypatch.setattr(runner, "git_provenance", lambda repo_root: GIT)
+    config = scratch_run_setup(tmp_path, monkeypatch,
+                               fake_klt(stdout=json.dumps(library_response())))
     records_dir = tmp_path / "records"
 
     before = scratch_names()
-    path = runner.characterize_and_record(SG13G2_INV_1, DEFAULT_CORNER,
-                                          "/nonexistent-pdk", records_dir=records_dir)
+    path = runner.characterize_library(config, "tt", "/nonexistent-pdk",
+                                       lib_path=tmp_path / "out.lib",
+                                       records_dir=records_dir)
 
     assert scratch_names() == before
     assert list(records_dir.glob("*.md")) == [path]  # not vacuously green
 
 
-def test_characterize_and_record_failure_cleans_scratch_and_reports(tmp_path, monkeypatch):
+def test_characterize_library_failure_cleans_scratch_and_reports(tmp_path, monkeypatch):
     """The CharacterizeFailed path must also reap the scratch dir and keep
     carrying klt's output in the exception message."""
-    hermetic_tempdir(tmp_path, monkeypatch)
-
-    def failing(cmd, capture_output=True, text=True, check=False):
-        if "--version" in cmd:
-            return subprocess.CompletedProcess(cmd, 0, stdout="klt 9.9.9-test", stderr="")
-        return subprocess.CompletedProcess(cmd, 1, stdout="",
-                                           stderr="boom: missing cell arc")
-
-    monkeypatch.setattr(runner.subprocess, "run", failing)
-    monkeypatch.setattr(runner, "git_provenance", lambda repo_root: GIT)
+    config = scratch_run_setup(tmp_path, monkeypatch,
+                               fake_klt(1, stderr="boom: missing cell arc"))
 
     before = scratch_names()
     with pytest.raises(runner.CharacterizeFailed) as excinfo:
-        runner.characterize_and_record(SG13G2_INV_1, DEFAULT_CORNER,
-                                       "/nonexistent-pdk", records_dir=tmp_path / "records")
+        runner.characterize_library(config, "tt", "/nonexistent-pdk",
+                                    lib_path=tmp_path / "out.lib",
+                                    records_dir=tmp_path / "records")
 
     assert "boom: missing cell arc" in str(excinfo.value)
     assert scratch_names() == before

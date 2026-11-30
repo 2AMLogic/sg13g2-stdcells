@@ -17,31 +17,33 @@ klt relative to the current directory, so run from the repo root.
 
 `--check` runs `klt lvs --check` (cheap mode: re-hash the layout and reference
 netlist recorded in each report) and fails on stale/missing/stray reports or
-netlists that differ from a fresh regeneration.
+netlists that are not fresh: the reference netlists are checked with the
+generator's own `--check` (design/gen_netlists.py) — the same freshness gate
+CI runs — so a missing, edited, stray or line-ending-rewritten netlist fails
+here exactly as it fails there, and both drifts are reported in one run.
 
 Exit codes: 0 every cell `match`; 1 tooling error (klt missing a command in
 layout/toolchain.json, klt failed) or `--check` drift; 2 invalid config;
 4 reports written but at least one cell is not `match` (the reports are the
 evidence; nothing is hidden or retried).
 """
-import argparse
+import contextlib
+import io
 import json
-import os
 import pathlib
 import subprocess
 import sys
-import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import toolchain_pin  # noqa: E402
 
-GEN_NETLISTS = HERE.parent / "design" / "gen_netlists.py"
-DECK = "sg13g2"
+sys.path.insert(0, str(HERE.parent / "design"))
+import gen_netlists as gn  # noqa: E402
 
-
-def relpath(p):
-    return os.path.relpath(p)
+DECK = toolchain_pin.DECK
+relpath = toolchain_pin.relpath
+cell_names = toolchain_pin.cell_names
 
 
 def build_request(cell, gds_dir, netlist_dir):
@@ -80,13 +82,17 @@ def summarize(cell, report):
         report.get("power_connectivity", {}).get("status"), report.get("error_count"))
 
 
-def cell_names(config_path):
-    return [c["name"] for c in json.loads(pathlib.Path(config_path).read_text())["cells"]]
+def gen_netlists(config, outdir, *, check=False):
+    """design/gen_netlists.py in-process on `config` into `outdir` (`--check`
+    with `check`): its stdout is swallowed, its diagnostics go straight to
+    stderr, and its exit code (0 ok, 1 drift, 2 invalid config) is returned."""
+    argv = ["--config", str(config), "--out", str(outdir)] + (["--check"] if check else [])
+    with contextlib.redirect_stdout(io.StringIO()):
+        return gn.main(argv)
 
 
-def gen_netlists(config, outdir):
-    return subprocess.run([sys.executable, str(GEN_NETLISTS), "--config", str(config),
-                           "--out", str(outdir)], capture_output=True, text=True)
+def check_report(report_path):
+    return subprocess.run(["klt", "lvs", "--check", str(report_path)], capture_output=True, text=True)
 
 
 def run_klt_lvs(request, report_path):
@@ -96,61 +102,31 @@ def run_klt_lvs(request, report_path):
 
 def do_check(cells, out, netlists, config):
     bad = []
-    with tempfile.TemporaryDirectory() as tmp:
-        r = gen_netlists(config, tmp)
-        if r.returncode != 0:
-            print(r.stderr, file=sys.stderr)
-            return 1
-        for cell in cells:
-            fresh = pathlib.Path(tmp) / f"{cell}.spice"
-            have = pathlib.Path(netlists) / f"{cell}.spice"
-            if not have.exists() or have.read_bytes() != fresh.read_bytes():
-                bad.append(f"{cell}: reference netlist missing or differs from generator output")
-            rep = pathlib.Path(out) / f"{cell}.json"
-            if not rep.exists():
-                bad.append(f"{cell}: report {rep} missing")
-                continue
-            c = subprocess.run(["klt", "lvs", "--check", str(rep)], capture_output=True, text=True)
-            if c.returncode != 0:
-                bad.append(f"{cell}: klt lvs --check exit {c.returncode}: {c.stdout.strip()[:200]}")
-    stray = sorted(p.name for p in pathlib.Path(out).glob("*.json") if p.stem not in cells)
-    bad += [f"stray report {s}" for s in stray]
-    for b in bad:
-        print(b, file=sys.stderr)
-    return 1 if bad else 0
+    if gen_netlists(config, netlists, check=True) != 0:
+        bad.append("netlists: reference netlists not fresh (generator diagnostics above)")
+    for cell in cells:
+        rep = pathlib.Path(out) / f"{cell}.json"
+        bad += toolchain_pin.check_report_fresh(cell, rep, "lvs", check_report)
+    bad += toolchain_pin.stray_reports(out, cells)
+    return toolchain_pin.emit_check_errors(bad)
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--config", required=True)
-    ap.add_argument("--gds")
-    ap.add_argument("--out")
-    ap.add_argument("--check", action="store_true")
-    a = ap.parse_args(argv)
-    cfgdir = pathlib.Path(a.config).resolve().parent
-    gds = pathlib.Path(a.gds) if a.gds else cfgdir / "gds"
-    out = pathlib.Path(a.out) if a.out else cfgdir / "lvs"
+    a, _, gds, out = toolchain_pin.parse_runner_args(__doc__, "lvs", argv)
     netlists = out / "netlists"
     try:
         cells = cell_names(a.config)
     except (OSError, ValueError, KeyError) as e:
         print(f"run_lvs: invalid config: {e}", file=sys.stderr)
         return 2
-    try:
-        missing = toolchain_pin.check_commands()
-    except (OSError, subprocess.CalledProcessError) as e:
-        print(f"run_lvs: cannot run klt: {e}", file=sys.stderr)
-        return 1
-    if missing:
-        print(f"run_lvs: klt lacks {missing}; install: {toolchain_pin.install_hint()}",
-              file=sys.stderr)
-        return 1
+    preflight = toolchain_pin.ensure_commands("run_lvs")
+    if preflight:
+        return preflight
     if a.check:
         return do_check(cells, out, netlists, a.config)
-    r = gen_netlists(a.config, netlists)
-    if r.returncode != 0:
-        print(r.stderr, file=sys.stderr)
-        return 2 if r.returncode == 2 else 1
+    rc = gen_netlists(a.config, netlists)
+    if rc != 0:
+        return 2 if rc == 2 else 1
     out.mkdir(parents=True, exist_ok=True)
     worst = 0
     for cell in cells:
