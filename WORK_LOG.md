@@ -2,6 +2,17 @@
 
 Chronological record of merged PRs and closed issues. Maintained by the Guide role.
 
+## Entries
+
+### 2026-12-02
+
+- **PR #342**: refactor: simplify gate column and diffusion node records
+- **PR #340**: fix: snap common-fold diffusion contacts to the manufacturing grid
+- **PR #184**: fix: keep per-device netlist finger counts when the common fold misses the grid
+- **Issue #285** (closed): Drop unread finger ordinals and diffusion chain numbers from layout placement
+- **Issue #209** (closed): layout: common-fold diffusion contact stacks can land off the manufacturing grid
+- **Issue #170** (closed): layout: gen_layouts.py refuses a cell when the complementary device's width does not divide by the larger finger count on the width grid
+
 ### 2026-11-30
 
 - **PR #330**: refactor: remove unused build_timing/function_request wrappers
