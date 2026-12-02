@@ -420,10 +420,14 @@ pitches wide: with the nodes at half pitch, no Metal1 that reaches a grid column
 can stay `m1_space_nm` clear of the output riser. Rail labels sit on the first
 node column; an output label is the grid point deepest inside its net's Metal1;
 an input gate's pad is joined by a bridge to a vertical bar on the node column
-beside it, long enough to hold a grid y of the channel. Input pads that find no
-Metal1-clean bar, and internal-net (driven) gate pads, keep the compact pad with
-its label at the centre, off the grid; `PinOnGrid` fails if a shipped cell
-does. A `(columns + 1)`-wide cell from before this change cannot be reproduced.
+beside it, long enough to hold a grid y of the channel. The bridge covers the
+whole contact and is at least `m1_width_nm` high. The bar is `m1_width_nm`
+wide and overlaps the full bridge height. If the bar cannot clear neighbouring
+metal, standard placement can use a compact pad with the label at its centre.
+The multi-stage fallback tries both adjacent grid columns and reports a
+placement error if neither admits the full-width input route. Internal driven
+gates keep their label at the pad centre. `PinOnGrid` checks the shipped pins.
+A `(columns + 1)`-wide cell from before this change cannot be reproduced.
 
 **Re-recorded 2026-11-23 (issue #225)**, superseding the earlier records of the
 same files because the layouts are different GDS: the four `layout/gds/*.gds`,

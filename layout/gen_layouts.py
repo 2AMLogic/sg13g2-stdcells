@@ -797,6 +797,23 @@ def layout_cell(cell, proc, lay):
     pad_half = R["poly_enc_cont_nm"] + half_c
     existing_conts = [b[1:] for b in S.boxes if b[0] == "cont"]
 
+    def input_routes(cx, py, node_columns, *, allow_compact=False):
+        # Cover the contact and keep the horizontal run at least one wire wide.
+        size = max(mw, cont)
+        left = cx - size // 2
+        right, top = left + size, py + size
+        for gx in node_columns:
+            bar_left = gx - mw // 2
+            bar_right = bar_left + mw
+            bridge = (min(left, bar_left), py, max(right, bar_right), top)
+            for gy in grid_ys:
+                # Extend past the grid point as far as clearance allows.
+                for e in range(mw // 2, -1, -grid):
+                    bar = (bar_left, min(py, gy - e), bar_right, max(top, gy + e))
+                    yield gx, gy, [bridge, bar]
+        if allow_compact:
+            yield None, None, [(left, py, right, top)]
+
     def place_gates_standard():
         m1_cur = build_base_m1(tracks, {})
         poly_pads = []
@@ -821,7 +838,6 @@ def layout_cell(cell, proc, lay):
                                    for k in range(N) if k != j] + poly_pads
                     if any(_overlap_or_close(ppad, r, R["poly_space_nm"]) for r in others_poly):
                         continue
-                    pad_rect = (cx - mw // 2, gate_pad_y, cx + mw // 2, gate_pad_y + R["cont_nm"])
                     # An input pin's label sits on a grid point (node column x, a grid
                     # y in the channel) that the pad's Metal1 reaches by a vertical
                     # bar on the node column, just long enough. A driven gate's
@@ -836,24 +852,15 @@ def layout_cell(cell, proc, lay):
                         # contains pad_rect exactly and the box is a harmless duplicate.
                         ty0, ty1 = tracks[g]
                         xs = [(r[0] + r[2]) // 2 for r, _ in net_m1[g]]
-                        cands = [(None, [pad_rect,
-                                         (cx - mw // 2, ty0, cx + mw // 2, gate_pad_y + R["cont_nm"]),
-                                         (min(xs + [cx]) - mw // 2, ty0, max(xs + [cx]) + mw // 2, ty1)])]
+                        pad_rect = (cx - mw // 2, gate_pad_y, cx + mw // 2, gate_pad_y + cont)
+                        cands = [(None, None, [pad_rect,
+                                               (cx - mw // 2, ty0, cx + mw // 2, gate_pad_y + cont),
+                                               (min(xs + [cx]) - mw // 2, ty0, max(xs + [cx]) + mw // 2, ty1)])]
                     else:
-                        # The bar overshoots the grid y by `e`, as much as the
-                        # neighbouring Metal1 allows (down to the grid y itself).
-                        bridge = (min(cx, gx_node) - mw // 2, gate_pad_y, max(cx, gx_node) + mw // 2, gate_pad_y + R["cont_nm"])
-                        cands = [(gy, [bridge,
-                                       (gx_node - mw // 2, min(gate_pad_y, gy - e),
-                                        gx_node + mw // 2, max(gate_pad_y + R["cont_nm"], gy + e))])
-                                 for gy in grid_ys for e in range(mw // 2, -1, -grid)]
-                        # Crowded channel (a cell outside the shipped set): the
-                        # compact pad, labelled at its centre and so off the grid.
-                        # The row-4 test names any shipped cell that lands here.
-                        cands.append((None, [pad_rect]))
-                    for gy, pieces in cands:
+                        cands = input_routes(cx, gate_pad_y, (gx_node,), allow_compact=True)
+                    for lx, ly, pieces in cands:
                         if all(not _overlap_or_close(piece, r, R["m1_space_nm"]) for piece in pieces for r in others):
-                            placed = (j, cx, gate_pad_y, pieces, ppad, gx_node, gy)
+                            placed = (j, cx, gate_pad_y, pieces, ppad, lx, ly)
                             break
                     if placed:
                         break
@@ -943,7 +950,6 @@ def layout_cell(cell, proc, lay):
                     crect = (cx - half_c, py, cx + half_c, py + cont)
                     if any(_overlap_or_close(crect, r, R["cont_space_nm"]) for r in placed_conts):
                         continue
-                    pad_rect = (cx - mw // 2, py, cx + mw // 2, py + cont)
                     if g in driven:
                         ty0, ty1 = track_map[g]
                         xs = [(r[0] + r[2]) // 2 for r, _ in net_m1[g]]
@@ -951,18 +957,11 @@ def layout_cell(cell, proc, lay):
                         if ty0 <= py and py + cont <= ty1:
                             cands = [(None, None, [track_ext])]
                         else:
+                            pad_rect = (cx - mw // 2, py, cx + mw // 2, py + cont)
                             riser = (cx - mw // 2, min(ty0, py), cx + mw // 2, max(ty1, py + cont))
                             cands = [(None, None, [pad_rect, riser, track_ext])]
                     else:
-                        cands = []
-                        for gx_node in (gate_x[j] - P // 2, gate_x[j] + P // 2):
-                            bridge = (min(cx, gx_node) - mw // 2, py, max(cx, gx_node) + mw // 2, py + cont)
-                            for gy in grid_ys:
-                                for e in range(mw // 2, -1, -grid):
-                                    bar = (gx_node - mw // 2, min(py, gy - e),
-                                           gx_node + mw // 2, max(py + cont, gy + e))
-                                    cands.append((gx_node, gy, [bridge, bar]))
-                        cands.append((None, None, [pad_rect]))
+                        cands = input_routes(cx, py, (gate_x[j] - P // 2, gate_x[j] + P // 2))
                     for gx_node, gy, pieces in cands:
                         trial_shift = dict(outer_shift)
                         base_m1 = build_base_m1(track_map, trial_shift)

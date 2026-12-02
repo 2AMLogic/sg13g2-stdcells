@@ -311,6 +311,32 @@ class PinOnGrid(unittest.TestCase):
         cites this test)."""
         self.assert_on_grid({c["name"]: layout_of(c)[0] for c in CFG["cells"]})
 
+    def test_input_bridge_covers_contact_and_reaches_grid_at_configured_width(self):
+        # Exercise both ordinary side-hung pads and the tight buffer fallback.
+        fake = fake_process_cfg()
+        for base, name, width in ((fake, "sg13g2_inv_1", 140), (fake, "sg13g2_inv_1", 200),
+                                  (T1_FIXTURE, "fx_buf_1", 200)):
+            with self.subTest(cell=name, m1_width_nm=width):
+                cell = cell_named(name, base["cells"])
+                cfg = one_cell_cfg(cell, base)
+                lay = cfg["layout"]
+                lay["rules"]["m1_width_nm"] = width  # contacts remain 160 nm
+                data = gl.generate(cfg)[name + ".gds"]
+                shapes, _, _ = gl.layout_cell(cell, cfg["process"], lay)
+                # Use the pin label to trace the metal and contact boxes read from GDS.
+                layers = {tuple(pair): layer for layer, pair in lay["layers"].items()}
+                shapes.boxes = [(layers[l, d], min(xs), min(ys), max(xs), max(ys))
+                                for l, d, xs, ys in read_gds_boxes(data)]
+                self.assertNotIn("A", [item[0] for item in off_grid_labels(shapes, lay["gate_pitch_nm"])])
+                metal, contacts = m1_route(shapes, "A")
+                (contact,) = contacts
+                self.assertTrue(cont_on_poly(shapes, contact))
+                _, left, bottom, right, top = contact
+                self.assertTrue(any(x0 <= left and y0 <= bottom and x1 >= right and y1 >= top
+                                    for x0, y0, x1, y1 in metal))
+                for x0, y0, x1, y1 in metal:
+                    self.assertGreaterEqual(min(x1 - x0, y1 - y0), width)
+
     def test_row4_off_grid_record(self):
         """The measurement ROADMAP quotes, pinned so it is CI-checked: no
         shipped cell has an off-grid label. A failure here means the
@@ -1441,6 +1467,11 @@ class T1Fixture(unittest.TestCase):
                 # External pins sit on the 420 nm routing grid (only internal X_i may sit off-grid).
                 off_pins = [item for item in off_grid_labels(S, lay["gate_pitch_nm"]) if item[0] != "X_i"]
                 self.assertEqual(off_pins, [])
+
+    def test_fx_buf_1_refuses_when_full_width_input_cannot_reach_grid(self):
+        cfg = self.one(cell_named("fx_buf_1", T1_FIXTURE["cells"]), 1)
+        cfg["layout"]["rules"]["m1_width_nm"] = 210
+        assert_place_error(self, cfg, "fx_buf_1", "no Metal1-clean spot for the gate contact of A", cli=True)
 
     def test_each_remaining_shape_exits_3_with_its_measured_limit(self):
         for tracks, want in self.EXPECT.items():
