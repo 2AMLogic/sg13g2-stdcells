@@ -6,9 +6,9 @@ tier: none
 T1: 17/22 items met, 1 not_applicable
 
 [MET  ] T1 #1 [analog] Design sources
-        cite: manifests/envelopes/item1.analog.attest.json (kind=generic, status=pass, content_hash=sha256:cf262b1581042b14490eb00c1df54681767f9a62e0faa02bc0740340d2be3973, exit_status=0)
+        cite: manifests/envelopes/item1.analog.attest.json (kind=generic, status=pass, content_hash=sha256:e17346813bb434e1e561b4f81992c73330eedf624e45125c3a93f9afab3e5971, exit_status=0)
         input: re-hashed the artifact this envelope names -- matches
-        bound: T1 item #1 -> 7 members (content_hash=sha256:cf262b1581042b14490eb00c1df54681767f9a62e0faa02bc0740340d2be3973)
+        bound: T1 item #1 -> 7 members (content_hash=sha256:e17346813bb434e1e561b4f81992c73330eedf624e45125c3a93f9afab3e5971)
         member design/gen_netlists.py: verified
         member layout/example_config.json: verified
         member layout/lvs/netlists/sg13g2_inv_1.spice: verified

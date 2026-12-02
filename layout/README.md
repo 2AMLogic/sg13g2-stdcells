@@ -87,18 +87,25 @@ One NMOS and one PMOS diffusion strip, Metal1 only. A device of F fingers (the
 `ng` from `design/gen_netlists.py`) is F adjacent poly columns on the strip,
 alternating source and drain; the columns of one device are joined by a poly bridge
 below the NMOS diffusion (`poly_width_nm` tall, `poly_to_activ_nm` clear of it) and
-share one gate contact. A poly column crosses both strips, so the NMOS and PMOS
-device on one gate net get the same finger count, the larger of the two --
-already reconciled by `design/gen_netlists.py` (`build` folds every device on a
-gate net to that gate's count, same total width, refusing a width with no equal
-split on `process.grid_nm`, default 10, else exit `3`), so the layout consumes
-the netlist's fingering as-is. Cell width is `(columns + 2) *
-gate_pitch_nm` plus one rule-derived gap per diffusion break, counting fingers.
-Each gap is rounded up to a whole number of gate pitches, so node columns after
-a break stay on the routing grid and a break cell's pins stay on the row-4 grid.
-A strip is one or more **chains** of devices sharing source/drain nets
-(issue #169); both strips share one gate-net sequence, so every poly column
-still crosses both.
+share one gate contact. The layout draws the counts chosen by
+`design/gen_netlists.py`. Devices on a gate share its largest count when every
+width divides into that many fingers on the process grid. Otherwise each keeps
+its own legal count (issue #170). A pair occupies a block of `max(n, p)`
+columns. The shorter device occupies the first columns. Its tail diffusion
+continues under the rest, where poly stops `poly_to_activ_nm` clear of every
+nearby run on that strip. The stopped stripe must also extend at least
+`poly_endcap_nm` beyond the diffusion it crosses. If the channel cannot fit
+both distances, placement exits 3 and reports the available endcap.
+The tail has one contact stack at the end of the block. A diffusion break
+there gives the next chain its own contact stack on the far side of the gap.
+Extra PMOS fingers join the gate on a second poly bridge above the PMOS strip.
+The well tap band clears that bridge.
+
+Cell width is `(columns + 2) * gate_pitch_nm` plus one rule-derived gap per
+diffusion break. Each gap is rounded up to a whole number of gate pitches,
+keeping the node columns on the routing grid. A strip is one or more chains
+of devices sharing source/drain nets (issue #169). Both strips share the
+gate-net sequence and block boundaries.
 
 A gate whose net is also driven from diffusion (a multi-stage cell's internal
 net, e.g. `buf`'s `Y_i`) is routed as a terminal of that net (issue #201):
@@ -180,7 +187,7 @@ even-fingered, because F alternating columns end on the net they started on for
 even F, so a continuation needs the next device to start on that same left net.
 The pairing search (`order_strips`) deepens on the **union** of the two strips'
 break position sets: a break in either strip shifts the columns after it in
-both (a poly column must cross both strips at one x), so the union is what
+both (the gate blocks must stay aligned), so the union is what
 costs width, and a cell that places as single chains keeps the exact ordering
 -- and the exact bytes -- the single-chain model picked. Strips too large to
 search exhaustively (a step cap fires; the 15-device-per-strip mux4 census row
@@ -399,6 +406,48 @@ and its manifest pin and `manifests/signoff-report.*`. The reports were
 recorded on klt `0.9.3.dev4174+g85b21713e8c0` (KLayout 0.30.12), newer than the
 previous set's `0.9.2.dev1022+g2a9c52b27ce7`, so their provenance and the
 deck's `content_hash` differ for that reason as well as for the new GDS.
+
+### Unequal finger counts (issue #170)
+
+With the #170 fallback applied to `bea79f8`, all ten cells that previously
+failed on the common finger count reach the channel router. Each config allows
+one track. The demo row uses the historical `design/example_config.json` at
+`39fa6d1` with the layout and process from `layout/example_config.json`.
+The consumer rows use `2AMLogic/sg13cmos5l-stdcells` at `d91a3a3`, one cell
+from `design/cells.json` per run, with `psd_space_nm=310` and
+`nwell_space_nm=620` added to its layout rules.
+
+| Cell | Unequal NMOS / PMOS counts × finger width (nm) | Tracks required |
+|---|---|---|
+| `demo_nor4_1` | 1 × 500 / 4 × 800 | 4 |
+| `s5l_nor3_1` | 1 × 740 / 3 × 1120 | 3 |
+| `s5l_nor3_2` | 2 × 740 / 6 × 1120 | 3 |
+| `s5l_or3_1`, `s5l_or3_2` | 1 × 740 / 3 × 1120 | 4 (`X`, `n1`, `n2`, `X_i`) |
+| `s5l_nand3_1` | 3 × 740 / 1 × 1120 | 3 |
+| `s5l_and3_1`, `s5l_and3_2`, `s5l_nand3b_1` | 3 × 740 / 1 × 1120 | 4 |
+| `s5l_a221oi_1` | 2 × 740 (1 × 740 on C1) / 3 × 1120 | 5 |
+
+The four committed GDS files are byte-identical to `main` under `--check`.
+The fixtures in `layout/tests/test_gen_layouts.py::UnequalFingerCounts` use
+a 5 nm grid. The 740/2430 nm and 2100/1120 nm inverters exercise 1:3 and
+3:1 counts. The 745/1760 nm and 1700/1125 nm inverters exercise contact
+centering when one diffusion height is an odd number of grid steps. Contact
+edges stay inside their enclosure on whole grid steps, with ties rounded
+toward the lower edge. The drive-2 buffer (500/2430 nm units, 550 nm pitch,
+4200 nm row, two tracks) exercises a stopped stripe beside a diffusion step
+and a gate driven from diffusion. Two drive-1 fixtures use a 4200 nm row
+and one track. The series node occupies one NMOS island in the NAND2
+(365/2430 nm units, 420 nm pitch) and one PMOS island in the NOR2
+(2430/370 nm units, 550 nm pitch). Only the output needs a channel track.
+
+All seven fixtures passed SG13G2 DRC with zero violations and matched their
+generated netlists in LVS using KLayout 0.30.13 with each of the following
+klayout-tools revisions.
+
+| klayout-tools revision | DRC | LVS |
+|---|---|---|
+| `068b0c1da0e8` (layout install pin) | `klt drc --deck sg13g2` | Runner request passed to `klt lvs - --format json` (stdout on this revision) |
+| `368d3dedaf37` | `klt drc --deck sg13g2` | `python3 layout/run_lvs.py` |
 
 ### Well and substrate taps
 

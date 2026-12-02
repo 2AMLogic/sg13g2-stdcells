@@ -17,7 +17,7 @@
         "role": "source",
         "path": "design/gen_netlists.py",
         "passed": true,
-        "content_hash": "sha256:ca3a7ca13f49f74e8dfb546deb5df37a450f8a51d18f1ea7dd121fa987664079"
+        "content_hash": "sha256:3368146511ff0b26d1cdd5131fbb2b26705e0237c2ce17804653275da31b5df3"
       },
       {
         "check": "present",
@@ -130,7 +130,7 @@
     "description": "Analog partition design sources: the netlist generator and its config, plus the generated reference netlists used by layout/run_lvs.py."
   },
   "provenance": {
-    "klt_version": "0.9.3.dev4954+g093d4f7a60a9",
+    "klt_version": "0.9.3.dev6167+g368d3dedaf37",
     "klayout_version": "0.30.13",
     "pdk": null,
     "deck": null,
@@ -141,7 +141,7 @@
             "path": "design/gen_netlists.py",
             "scope": "repo"
           },
-          "content_hash": "sha256:ca3a7ca13f49f74e8dfb546deb5df37a450f8a51d18f1ea7dd121fa987664079"
+          "content_hash": "sha256:3368146511ff0b26d1cdd5131fbb2b26705e0237c2ce17804653275da31b5df3"
         },
         {
           "path": {
@@ -186,7 +186,7 @@
           "content_hash": "sha256:00673dbd9027d70ad6567172545ac99a8c3d9b7cb1c302567bc0c57986922dc2"
         }
       ],
-      "content_hash": "sha256:cf262b1581042b14490eb00c1df54681767f9a62e0faa02bc0740340d2be3973"
+      "content_hash": "sha256:e17346813bb434e1e561b4f81992c73330eedf624e45125c3a93f9afab3e5971"
     }
   }
 }
