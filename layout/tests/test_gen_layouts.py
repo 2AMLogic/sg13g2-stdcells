@@ -65,6 +65,13 @@ def read_gds_boxes(data):
     return out
 
 
+def gds_rectangles(data, layout):
+    """Read emitted boundaries as (layer name, x0, y0, x1, y1)."""
+    layers = {tuple(pair): layer for layer, pair in layout["layers"].items()}
+    return [(layers[l, d], min(xs), min(ys), max(xs), max(ys))
+            for l, d, xs, ys in read_gds_boxes(data)]
+
+
 def one_cell_cfg(cell, base=CFG):
     """`base` generating `cell` alone."""
     return {**copy.deepcopy(base), "cells": [cell]}
@@ -324,9 +331,7 @@ class PinOnGrid(unittest.TestCase):
                 data = gl.generate(cfg)[name + ".gds"]
                 shapes, _, _ = gl.layout_cell(cell, cfg["process"], lay)
                 # Use the pin label to trace the metal and contact boxes read from GDS.
-                layers = {tuple(pair): layer for layer, pair in lay["layers"].items()}
-                shapes.boxes = [(layers[l, d], min(xs), min(ys), max(xs), max(ys))
-                                for l, d, xs, ys in read_gds_boxes(data)]
+                shapes.boxes = gds_rectangles(data, lay)
                 self.assertNotIn("A", [item[0] for item in off_grid_labels(shapes, lay["gate_pitch_nm"])])
                 metal, contacts = m1_route(shapes, "A")
                 (contact,) = contacts
@@ -1123,6 +1128,13 @@ def m1_label_root(S, text):
     return boxes, roots, root
 
 
+def assert_m1_spacing(tc, boxes, roots, space):
+    for i, rect in enumerate(boxes):
+        for j in range(i):
+            if roots[i] != roots[j]:
+                tc.assertFalse(gl._overlap_or_close(rect, boxes[j], space), (rect, boxes[j]))
+
+
 def m1_route(S, text):
     """(Metal1 boxes, contacts under them) of the component carrying a
     net label: reading the drawn geometry, not the generator's bookkeeping."""
@@ -1174,6 +1186,28 @@ class DrivenGateRoute(unittest.TestCase):
         cfg = self.buf_cfg()
         S, _, _ = self.buf_layout(cfg)
         assert_driven_route(self, S, "Y_i", cfg["layout"]["row_height_nm"])
+
+    def test_metal1_covers_contacts_wider_than_the_wire(self):
+        # The tight buffer lands its driven gate on the track. The taller
+        # buffer reaches its gate through a riser.
+        tight = one_cell_cfg(cell_named("fx_buf_1", T1_FIXTURE["cells"]), T1_FIXTURE)
+        for cfg, driven_net in ((tight, "X_i"), (self.buf_cfg(), "Y_i")):
+            name = cfg["cells"][0]["name"]
+            with self.subTest(cell=name):
+                lay = cfg["layout"]
+                lay["rules"]["m1_width_nm"] = 140
+                self.assertEqual(lay["rules"]["cont_nm"], 160)
+                data = gl.generate(cfg)[name + ".gds"]
+                shapes, _, height = self.buf_layout(cfg)
+                shapes.boxes = gds_rectangles(data, lay)
+                assert_driven_route(self, shapes, driven_net, height)
+                metal, roots = m1_components(shapes)
+                assert_m1_spacing(self, metal, roots, lay["rules"]["m1_space_nm"])
+                cuts = [box[1:] for box in shapes.boxes if box[0] == "cont"]
+                uncovered = [(x0, y0, x1, y1) for x0, y0, x1, y1 in cuts
+                             if not any(left <= x0 and bottom <= y0 and right >= x1 and top >= y1
+                                        for left, bottom, right, top in metal)]
+                self.assertEqual(uncovered, [])
 
     def test_input_gate_keeps_its_standalone_pad(self):
         S, _, _ = self.buf_layout(self.buf_cfg())
@@ -1457,9 +1491,7 @@ class T1Fixture(unittest.TestCase):
                     if roots[i] not in rail_roots:
                         self.assertGreaterEqual(ra[0], R["m1_space_nm"] // 2)
                         self.assertLessEqual(ra[2], W - R["m1_space_nm"] // 2)
-                    for j in range(i):
-                        if roots[i] != roots[j]:
-                            self.assertFalse(gl._overlap_or_close(ra, boxes[j], R["m1_space_nm"]))
+                assert_m1_spacing(self, boxes, roots, R["m1_space_nm"])
                 # Every contact sits on the process grid.
                 for layer, x0, y0, x1, y1 in S.boxes:
                     if layer == "cont":

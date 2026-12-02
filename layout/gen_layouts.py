@@ -645,6 +645,7 @@ def layout_cell(cell, proc, lay):
     # Contacts per node (stacked inside the diffusion) and the M1 stub on them.
     mw = R["m1_width_nm"]
     cont = R["cont_nm"]
+    landing_w = max(mw, cont)
     enc = R["activ_enc_cont_nm"]
     pitch_c = cont + R["cont_space_nm"]
 
@@ -687,7 +688,8 @@ def layout_cell(cell, proc, lay):
                 hi = H + rail // 2
             elif net in (vss, vdd):
                 raise PlaceError(f"{strip.upper()}MOS diffusion node on rail {net} of the wrong polarity")
-            rect = (x - mw // 2, lo, x + mw // 2, hi)
+            left = x - landing_w // 2
+            rect = (left, lo, left + landing_w, hi)
             net_m1.setdefault(net, []).append((rect, side))
 
     # Gate contacts: a poly pad in the channel, on the column's poly.
@@ -799,9 +801,8 @@ def layout_cell(cell, proc, lay):
 
     def input_routes(cx, py, node_columns, *, allow_compact=False):
         # Cover the contact and keep the horizontal run at least one wire wide.
-        size = max(mw, cont)
-        left = cx - size // 2
-        right, top = left + size, py + size
+        left = cx - landing_w // 2
+        right, top = left + landing_w, py + landing_w
         for gx in node_columns:
             bar_left = gx - mw // 2
             bar_right = bar_left + mw
@@ -813,6 +814,20 @@ def layout_cell(cell, proc, lay):
                     yield gx, gy, [bridge, bar]
         if allow_compact:
             yield None, None, [(left, py, right, top)]
+
+    def driven_route(net, cx, py, track):
+        ty0, ty1 = track
+        xs = [(r[0] + r[2]) // 2 for r, _ in net_m1[net]] + [cx]
+        left, right = min(xs) - mw // 2, max(xs) - mw // 2 + mw
+        pad_left = cx - landing_w // 2
+        pad = (pad_left, py, pad_left + landing_w, py + cont)
+        if ty0 <= pad[1] and pad[3] <= ty1:
+            # The track covers the cut vertically. Grow either endpoint to
+            # cover the full landing horizontally before checking spacing.
+            return [(min(left, pad[0]), ty0, max(right, pad[2]), ty1)]
+        wire_left = cx - mw // 2
+        riser = (wire_left, min(ty0, py), wire_left + mw, max(ty1, pad[3]))
+        return [pad, riser, (left, ty0, right, ty1)]
 
     def place_gates_standard():
         m1_cur = build_base_m1(tracks, {})
@@ -844,18 +859,7 @@ def layout_cell(cell, proc, lay):
                     # riser runs from its net's track up to the pad, so the pad
                     # stays a terminal of the net's route (issue #201).
                     if g in driven:
-                        # An internal net's gate label is not a pin: its riser stays
-                        # on the pad's own column and the label on the pad centre.
-                        # pad_rect is kept alongside the riser on purpose: when the
-                        # track lands above the pad (ty0 > gate_pad_y) the riser box
-                        # is y-inverted and does not cover it; otherwise the riser
-                        # contains pad_rect exactly and the box is a harmless duplicate.
-                        ty0, ty1 = tracks[g]
-                        xs = [(r[0] + r[2]) // 2 for r, _ in net_m1[g]]
-                        pad_rect = (cx - mw // 2, gate_pad_y, cx + mw // 2, gate_pad_y + cont)
-                        cands = [(None, None, [pad_rect,
-                                               (cx - mw // 2, ty0, cx + mw // 2, gate_pad_y + cont),
-                                               (min(xs + [cx]) - mw // 2, ty0, max(xs + [cx]) + mw // 2, ty1)])]
+                        cands = [(None, None, driven_route(g, cx, gate_pad_y, tracks[g]))]
                     else:
                         cands = input_routes(cx, gate_pad_y, (gx_node,), allow_compact=True)
                     for lx, ly, pieces in cands:
@@ -951,15 +955,7 @@ def layout_cell(cell, proc, lay):
                     if any(_overlap_or_close(crect, r, R["cont_space_nm"]) for r in placed_conts):
                         continue
                     if g in driven:
-                        ty0, ty1 = track_map[g]
-                        xs = [(r[0] + r[2]) // 2 for r, _ in net_m1[g]]
-                        track_ext = (min(xs + [cx]) - mw // 2, ty0, max(xs + [cx]) + mw // 2, ty1)
-                        if ty0 <= py and py + cont <= ty1:
-                            cands = [(None, None, [track_ext])]
-                        else:
-                            pad_rect = (cx - mw // 2, py, cx + mw // 2, py + cont)
-                            riser = (cx - mw // 2, min(ty0, py), cx + mw // 2, max(ty1, py + cont))
-                            cands = [(None, None, [pad_rect, riser, track_ext])]
+                        cands = [(None, None, driven_route(g, cx, py, track_map[g]))]
                     else:
                         cands = input_routes(cx, py, (gate_x[j] - P // 2, gate_x[j] + P // 2))
                     for gx_node, gy, pieces in cands:
