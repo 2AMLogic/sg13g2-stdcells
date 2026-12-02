@@ -93,10 +93,13 @@ width divides into that many fingers on the process grid. Otherwise each keeps
 its own legal count (issue #170). A pair occupies a block of `max(n, p)`
 columns. The shorter device occupies the first columns. Its tail diffusion
 continues under the rest, where poly stops `poly_to_activ_nm` clear of every
-nearby diffusion run. This continuous island has one contact stack at the end
-of the block. A diffusion break there gives the next chain its own contact
-stack on the far side of the gap. Extra PMOS fingers join the gate on a second
-poly bridge above the PMOS strip. The well tap band clears that bridge.
+nearby run on that strip. The stopped stripe must also extend at least
+`poly_endcap_nm` beyond the diffusion it crosses. If the channel cannot fit
+both distances, placement exits 3 and reports the available endcap.
+The tail has one contact stack at the end of the block. A diffusion break
+there gives the next chain its own contact stack on the far side of the gap.
+Extra PMOS fingers join the gate on a second poly bridge above the PMOS strip.
+The well tap band clears that bridge.
 
 Cell width is `(columns + 2) * gate_pitch_nm` plus one rule-derived gap per
 diffusion break. Each gap is rounded up to a whole number of gate pitches,

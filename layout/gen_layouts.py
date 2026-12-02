@@ -591,17 +591,27 @@ def layout_cell(cell, proc, lay):
     # poly_to_activ past the tallest run within that distance of either edge.
     poly_gap = R["poly_to_activ_nm"]
 
-    def clearance_height(c, runs):
-        x0, x1 = gate_x[c] - pw // 2 - poly_gap, gate_x[c] + pw // 2 + poly_gap
-        return max(h for left, right, h in runs if left < x1 and x0 < right)
+    def run_height(c, strip, margin):
+        x0, x1 = gate_x[c] - pw // 2 - margin, gate_x[c] + pw // 2 + margin
+        return max(h for left, right, h in active_runs[strip] if left < x1 and x0 < right)
 
-    for c in range(N):
-        pos, k = cols[c]
-        if k < nfing[pos]:  # an NMOS finger: crosses the NMOS strip
-            y0 = min(n_y0 - ext, bridge_y0) if nfing[pos] > 1 else n_y0 - ext
-        else:  # PMOS-only column: stop above the NMOS diffusion
-            y0 = n_y0 + clearance_height(c, active_runs["n"]) + poly_gap
-        y1 = poly_y1 if k < pfing[pos] else p_y1 - clearance_height(c, active_runs["p"]) - poly_gap
+    for c, (pos, k) in enumerate(cols):
+        y0 = min(n_y0 - ext, bridge_y0) if nfing[pos] > 1 else n_y0 - ext
+        y1 = poly_y1
+        if k >= min(nfing[pos], pfing[pos]):
+            pmos_only = k >= nfing[pos]
+            # Measure the crossed diffusion under the stripe and the opposite
+            # diffusion over the stripe plus its required lateral clearance.
+            n_edge = n_y0 + run_height(c, "n", poly_gap if pmos_only else 0)
+            p_edge = p_y1 - run_height(c, "p", 0 if pmos_only else poly_gap)
+            available = p_edge - n_edge - poly_gap
+            if available < ext:
+                raise PlaceError(f"stopped poly stripe in column {c} has {available} nm for its endcap "
+                                 f"with poly_to_activ_nm={poly_gap} nm, below poly_endcap_nm={ext} nm")
+            if pmos_only:
+                y0 = n_edge + poly_gap
+            else:
+                y1 = p_edge - poly_gap
         S.box("gatpoly", gate_x[c] - pw // 2, y0, gate_x[c] + pw // 2, y1)
     for block, n in zip(blocks, nfing):
         if n > 1:

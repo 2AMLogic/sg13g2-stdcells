@@ -879,6 +879,27 @@ class UnequalFingerCounts(unittest.TestCase):
                     else:
                         self.assertEqual(stripe[4], lay["row_height_nm"] - lay["p_diff_top_margin_nm"] - height - gap)
 
+    def test_stopped_stripe_must_fit_endcap_and_clearance(self):
+        for cfg, row, pmos_only in ((self.p3_cfg(), 4540, True), (self.n3_cfg(), 4810, False)):
+            cell, lay = cfg["cells"][0], cfg["layout"]
+            with self.subTest(cell=cell["name"]):
+                lay.update(row_height_nm=row, n_diff_y0_nm=1120, p_diff_top_margin_nm=1120)
+                lay["rules"]["poly_endcap_nm"] = 700
+                assert_place_error(self, cfg, cell["name"], "stopped poly stripe", "680 nm",
+                                   "poly_to_activ_nm=70 nm", "poly_endcap_nm=700 nm", cli=True)
+
+                # The channel is 750 nm wide here. Both stopped stripes fit
+                # exactly when the two rules divide it into 680 nm and 70 nm.
+                lay["rules"]["poly_endcap_nm"] = 680
+                shapes, _, _ = layout_of(cell, cfg)
+                n_run, = strip_runs(shapes, lay, "n")
+                p_run, = strip_runs(shapes, lay, "p")
+                _, second, third = self.stripes(shapes, lay)
+                for stripe in (second, third):
+                    tip = stripe[2] if pmos_only else stripe[4]
+                    self.assertEqual((tip - n_run[4], p_run[2] - tip),
+                                     (70, 680) if pmos_only else (680, 70))
+
     def test_diffusion_break_follows_the_entire_unequal_block(self):
         buf = {"name": "x_buf", "family": "buf", "drive": 2,
                "inputs": ["A"], "outputs": {"Y": "A"}}
