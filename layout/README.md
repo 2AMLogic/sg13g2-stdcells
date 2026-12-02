@@ -93,8 +93,10 @@ width divides into that many fingers on the process grid. Otherwise each keeps
 its own legal count (issue #170). A pair occupies a block of `max(n, p)`
 columns. The shorter device occupies the first columns. Its tail diffusion
 continues under the rest, where poly stops `poly_to_activ_nm` clear of every
-nearby diffusion run. Extra PMOS fingers join the gate on a second poly bridge
-above the PMOS strip. The well tap band clears that bridge.
+nearby diffusion run. This continuous island has one contact stack at the end
+of the block. A diffusion break there gives the next chain its own contact
+stack on the far side of the gap. Extra PMOS fingers join the gate on a second
+poly bridge above the PMOS strip. The well tap band clears that bridge.
 
 Cell width is `(columns + 2) * gate_pitch_nm` plus one rule-derived gap per
 diffusion break. Each gap is rounded up to a whole number of gate pitches,
@@ -430,9 +432,12 @@ centering when one diffusion height is an odd number of grid steps. Contact
 edges stay inside their enclosure on whole grid steps, with ties rounded
 toward the lower edge. The drive-2 buffer (500/2430 nm units, 550 nm pitch,
 4200 nm row, two tracks) exercises a stopped stripe beside a diffusion step
-and a gate driven from diffusion.
+and a gate driven from diffusion. Two drive-1 fixtures use a 4200 nm row
+and one track. The series node occupies one NMOS island in the NAND2
+(365/2430 nm units, 420 nm pitch) and one PMOS island in the NOR2
+(2430/370 nm units, 550 nm pitch). Only the output needs a channel track.
 
-All five fixtures passed SG13G2 DRC with zero violations and matched their
+All seven fixtures passed SG13G2 DRC with zero violations and matched their
 generated netlists in LVS using KLayout 0.30.13 with each of the following
 klayout-tools revisions.
 

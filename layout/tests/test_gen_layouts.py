@@ -958,6 +958,28 @@ class UnequalFingerCounts(unittest.TestCase):
             runs = [b for b in S.boxes if b[0] == "activ" and b[i] == edge]
             self.assertEqual(len(runs), 1, f"{strip} strip is not one run")
 
+    def test_series_tail_uses_one_contact_site_per_island(self):
+        for cell, n, p, pitch, short_strip in (
+                (cell_named("sg13g2_nand2_1"), 365, 2430, 420, "n"),
+                (NOR2, 2430, 370, 550, "p")):
+            with self.subTest(cell=cell["name"]):
+                cfg = self.cfg5(n, p, cell)
+                lay = cfg["layout"]
+                lay.update(row_height_nm=4200, gate_pitch_nm=pitch, channel_tracks=1)
+                shapes, _, _ = layout_of(cell, cfg)
+                # The series strip has two single fingers and three islands.
+                # Its complement has six real crossings and seven islands.
+                for strip in ("n", "p"):
+                    run, = strip_runs(shapes, lay, strip)
+                    sites = sorted({(x0 + x1) // 2 for layer, x0, y0, x1, y1 in shapes.boxes
+                                    if layer == "cont" and run[2] <= y0 and y1 <= run[4]})
+                    columns = (1, 4, 7) if strip == short_strip else range(1, 8)
+                    self.assertEqual(sites, [c * pitch for c in columns])
+
+                # A real break splits the series node n1 into two islands.
+                with gc.forced_break(short_strip, 1):
+                    assert_place_error(self, cfg, "nets ['Y', 'n1'] need 2 channel tracks")
+
     def test_three_finger_complement_refuses_on_the_next_named_limit(self):
         """740 nm NMOS opposite three PMOS fingers: the fold succeeds, the
         named refusal moves past it (the cell needs three channel tracks)."""

@@ -493,7 +493,8 @@ def layout_cell(cell, proc, lay):
     # column across the gap belongs to the other chain); None elsewhere. A
     # device's F fingers append F boundaries after the head one, alternating
     # l, r, l, ...; a chain shares its boundary nodes, so only a break appends
-    # the next chain's head node. Tail columns carry the last finger's net.
+    # the next chain's head node. After the last crossing the diffusion stays
+    # continuous through the tail, so place its one contact site at block end.
     def strip_nodes(order, devs_, brkc):
         out = []
         chain = 0
@@ -505,9 +506,9 @@ def layout_cell(cell, proc, lay):
             if jc in brkc:
                 chain += 1
                 out.append((l, bx[jc] + brk_w, chain, jc, "R"))
-            for c in block:
-                b = c + 1
-                net = end_net(l, r, min(b - jc, F))
+            for finger in range(1, F + 1):
+                b = block.stop if finger == F else jc + finger
+                net = end_net(l, r, finger)
                 out.append((net, bx[b], chain, b, "L" if b in brkc else None))
         return out
 
