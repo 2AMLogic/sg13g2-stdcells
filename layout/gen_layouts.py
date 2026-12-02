@@ -306,7 +306,7 @@ def _overlap_or_close(a, b, gap):
 
 def _dev_at(order, devs_, cols_, c):
     """The (folded) device drawn in column `c` of a strip."""
-    return devs_[order[cols_[c][0]][0]]
+    return devs_[order[cols_[c]][0]]
 
 
 def _dev_desc(d):
@@ -394,11 +394,11 @@ def layout_cell(cell, proc, lay):
     pfing = [pdevs[i][6] for i, _, _ in pord]
     # A paired block spans the larger device. Breaks land between blocks.
     blocks = []
-    cols = []  # column -> (position in the shared gate order, offset in block)
+    cols = []  # column -> position in the shared gate order
     for pos, (n, p) in enumerate(zip(nfing, pfing)):
         size = max(n, p)
         blocks.append(range(len(cols), len(cols) + size))
-        cols.extend((pos, k) for k in range(size))
+        cols.extend([pos] * size)
     N = len(cols)
     # Height profile: devices of different drawn finger widths share a strip, so
     # the strip's channel-facing edge steps from column to column. A valley in
@@ -487,7 +487,7 @@ def layout_cell(cell, proc, lay):
         raise PlaceError("gate pitch too small for a contact between two gates")
     S = Shapes()
 
-    # Each strip's diffusion nodes as (net, x, chain, boundary, side): the
+    # Each strip's diffusion nodes as (net, x, boundary, side): the
     # boundary is the node's column boundary, and side is 'L' or 'R' on the two
     # nodes a this-strip break leaves where one shared node used to be (the
     # column across the gap belongs to the other chain); None elsewhere. A
@@ -496,24 +496,21 @@ def layout_cell(cell, proc, lay):
     # the next chain's head node. After the last crossing the diffusion stays
     # continuous through the tail, so place its one contact site at block end.
     def strip_nodes(order, devs_, brkc):
-        out = []
-        chain = 0
-        out.append((order[0][1], bx[0], chain, 0, None))
+        out = [(order[0][1], bx[0], 0, None)]
         for k, (i, l, r) in enumerate(order):
             F = devs_[i][6]
             block = blocks[k]
             jc = block.start
             if jc in brkc:
-                chain += 1
-                out.append((l, bx[jc] + brk_w, chain, jc, "R"))
+                out.append((l, bx[jc] + brk_w, jc, "R"))
             for finger in range(1, F + 1):
                 b = block.stop if finger == F else jc + finger
                 net = end_net(l, r, finger)
-                out.append((net, bx[b], chain, b, "L" if b in brkc else None))
+                out.append((net, bx[b], b, "L" if b in brkc else None))
         return out
 
     nnodes, pnodes = strip_nodes(nord, ndevs, nbrk_c), strip_nodes(pord, pdevs, pbrk_c)
-    node_xs = sorted({x for nodes_ in (nnodes, pnodes) for (_, x, _, _, _) in nodes_})
+    node_xs = sorted({x for nodes_ in (nnodes, pnodes) for (_, x, _, _) in nodes_})
 
     # Poly extents, needed before the well box because the well tap sits poly-clear
     # above the PMOS strip and the n-well has to enclose it.
@@ -595,11 +592,12 @@ def layout_cell(cell, proc, lay):
         x0, x1 = gate_x[c] - pw // 2 - margin, gate_x[c] + pw // 2 + margin
         return max(h for left, right, h in active_runs[strip] if left < x1 and x0 < right)
 
-    for c, (pos, k) in enumerate(cols):
+    for c, pos in enumerate(cols):
+        offset = c - blocks[pos].start
         y0 = min(n_y0 - ext, bridge_y0) if nfing[pos] > 1 else n_y0 - ext
         y1 = poly_y1
-        if k >= min(nfing[pos], pfing[pos]):
-            pmos_only = k >= nfing[pos]
+        if offset >= min(nfing[pos], pfing[pos]):
+            pmos_only = offset >= nfing[pos]
             # Measure the crossed diffusion under the stripe and the opposite
             # diffusion over the stripe plus its required lateral clearance.
             n_edge = n_y0 + run_height(c, "n", poly_gap if pmos_only else 0)
@@ -666,7 +664,7 @@ def layout_cell(cell, proc, lay):
     for strip, nodes_, order, devs_, prof, side in (
             ("n", nnodes, nord, ndevs, nprof, "below"),
             ("p", pnodes, pord, pdevs, pprof, "above")):
-        for net, x, chain, b, bside in nodes_:
+        for net, x, b, bside in nodes_:
             # The node's contact stack has to fit inside every neighbouring
             # column of its own chain, so the contact floor is a per-device
             # limit: a device folded short cannot hold a contact even where its
