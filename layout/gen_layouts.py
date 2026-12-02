@@ -644,21 +644,14 @@ def layout_cell(cell, proc, lay):
 
     # Contacts per node (stacked inside the diffusion) and the M1 stub on them.
     mw = R["m1_width_nm"]
-    # Preserve common-fold geometry. In a fallback the single-finger strip
-    # can be an odd number of grid steps tall, so snap the stack inside it.
     cont = R["cont_nm"]
     enc = R["activ_enc_cont_nm"]
     pitch_c = cont + R["cont_space_nm"]
-    common_fold = nfing == pfing
 
     def contact_ys(y0, y1, what):
         room = y1 - y0 - 2 * enc - cont
         if room < 0:
             raise PlaceError(f"diffusion {y1 - y0} nm tall is too short for a contact: {what}")
-        if common_fold:
-            k = room // pitch_c + 1
-            base = (y0 + y1) // 2 - ((k - 1) * pitch_c) // 2 - half_c
-            return [base + t * pitch_c for t in range(k)]
         # Use grid steps for both the enclosed bottom edges and the pitch.
         lo = (y0 + enc + grid - 1) // grid
         hi = (y1 - enc - cont) // grid

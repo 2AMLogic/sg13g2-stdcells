@@ -172,6 +172,42 @@ class Determinism(unittest.TestCase):
 
 
 class Geometry(unittest.TestCase):
+    def test_common_fold_contacts_in_an_odd_height_strip(self):
+        cell = cell_named("sg13g2_inv_1")
+        cfg = one_cell_cfg(cell)
+        cfg["process"].update(grid_nm=5, unit_n_nm=745, unit_p_nm=1120)
+        lay = cfg["layout"]
+        lay.update(n_diff_y0_nm=350, p_diff_top_margin_nm=330)
+
+        data = gl.generate(cfg)[cell["name"] + ".gds"]
+        # Both NMOS nodes should keep two cuts, with each edge on the 5 nm grid.
+        cuts = sorted(
+            (min(xs), min(ys), max(xs), max(ys))
+            for layer, dt, xs, ys in read_gds_boxes(data)
+            if [layer, dt] == lay["layers"]["cont"] and 350 <= min(ys) < 1095
+        )
+        self.assertEqual(
+            cuts,
+            [
+                (340, 470, 500, 630),
+                (340, 810, 500, 970),
+                (760, 470, 920, 630),
+                (760, 810, 920, 970),
+            ],
+        )
+
+    def test_common_fold_refuses_when_no_grid_point_meets_contact_enclosure(self):
+        cfg = one_cell_cfg(cell_named("sg13g2_inv_1"))
+        cfg["process"].update(grid_nm=5, unit_n_nm=305)
+        cfg["layout"]["rules"]["activ_enc_cont_nm"] = 72
+        # The enclosure allows a bottom edge at 472 or 473 nm.
+        assert_place_error(
+            self,
+            cfg,
+            "cannot enclose a 160 nm contact on the 5 nm grid",
+            "NMOS on gate A (1 finger of 305 nm)",
+        )
+
     def test_gds_is_parseable_and_on_layout_grid(self):
         files = CFG_FILES
         L = {tuple(v): k for k, v in CFG["layout"]["layers"].items()}
