@@ -712,16 +712,23 @@ def layout_cell(cell, proc, lay):
     # strip is separate diffusion anyway -- so a net attached more than once
     # needs its Metal1 join on a channel track. That includes a net the break
     # splits across chains; the channel-track budget is the named limit it is.
-    # A net that needs a gate-pad riser takes the topmost track: the riser runs
-    # from the track up to the channel-top pad and must not cross another
-    # net's track, so every riser net sits above every non-riser net.
+    # Tracks sit at the channel bottom; gate contact pads sit at the channel top.
+    # When all multi-attachment nets do not fit in the channel track budget or
+    # channel height, a non-driven net whose diffusion contacts share one node
+    # column joins directly in Metal1 without taking a horizontal track (issue
+    # #256); cells whose tracks already fit keep their layout byte-identical.
     tracks = {}
     need = [n for n, att in net_m1.items() if n not in (vss, vdd) and len(att) > 1]
     need.sort(key=lambda net: (net in driven, net))
+    track_base = n_y1 - R["activ_enc_cont_nm"] + R["m1_space_nm"]  # clear the NMOS contact stubs
+    direct = set()
+    tracks_tight = (len(need) > lay["channel_tracks"]
+                    or (len(need) > 1 and track_base + (len(need) - 1) * (mw + R["m1_space_nm"]) + mw + R["m1_space_nm"] > gate_pad_y))
+    if tracks_tight:
+        direct = {n for n in need if n not in driven and len({(r[0] + r[2]) // 2 for r, _ in net_m1[n]}) == 1}
+        need = [n for n in need if n not in direct]
     if len(need) > lay["channel_tracks"]:
         raise PlaceError(f"nets {need} need {len(need)} channel tracks, config allows {lay['channel_tracks']}")
-    # Tracks sit at the channel bottom; gate contact pads sit at the channel top.
-    track_base = n_y1 - R["activ_enc_cont_nm"] + R["m1_space_nm"]  # clear the NMOS contact stubs
     for t, net in enumerate(need):
         y0 = track_base + t * (mw + R["m1_space_nm"])
         if y0 + mw + R["m1_space_nm"] > gate_pad_y:
@@ -731,27 +738,53 @@ def layout_cell(cell, proc, lay):
     if trackless:
         raise PlaceError(f"gate net(s) {trackless} driven from a single diffusion node: "
                          "no channel track to land the gate pad on")
-    m1 = []  # (net, rect)
-    for net, att in sorted(net_m1.items()):
-        if net in tracks:
-            ty0, ty1 = tracks[net]
-            xs = []
-            for rect, side in att:
-                x0, y0, x1, y1 = rect
-                if side == "below":
-                    y1 = max(y1, ty1)
-                else:
-                    y0 = min(y0, ty0)
-                m1.append((net, (x0, y0, x1, y1)))
-                xs.append((x0 + x1) // 2)
-            m1.append((net, (min(xs) - mw // 2, ty0, max(xs) + mw // 2, ty1)))
-        else:
-            for rect, _ in att:
-                m1.append((net, rect))
-    for _, rect in m1:
-        S.box("metal1", *rect)
 
-    poly_pads = []
+    def build_base_m1(track_map, outer_shift):
+        out = []
+        for net, att in sorted(net_m1.items()):
+            if net in track_map:
+                ty0, ty1 = track_map[net]
+                xs = []
+                for rect, side in att:
+                    x0, y0, x1, y1 = rect
+                    xc = (x0 + x1) // 2
+                    if side == "below":
+                        out.append((net, (x0, y0, x1, max(y1, ty1))))
+                        xs.append(xc)
+                    elif xc in outer_shift:
+                        bx0 = outer_shift[xc]
+                        bx1 = bx0 + mw
+                        out.append((net, rect))
+                        out.append((net, (min(x0, bx0), y0, max(x1, bx1), y0 + mw)))
+                        out.append((net, (bx0, ty0, bx1, y0 + mw)))
+                        xs.append(bx0 + mw // 2)
+                    else:
+                        out.append((net, (x0, min(y0, ty0), x1, y1)))
+                        xs.append(xc)
+                out.append((net, (min(xs) - mw // 2, ty0, max(xs) + mw // 2, ty1)))
+            elif net in direct:
+                below = [r for r, side in att if side == "below"]
+                above = [r for r, side in att if side == "above"]
+                xc = (att[0][0][0] + att[0][0][2]) // 2
+                if xc in outer_shift and below and above:
+                    bx0 = outer_shift[xc]
+                    bx1 = bx0 + mw
+                    hi_n = max(r[3] for r in below)
+                    lo_p = min(r[1] for r in above)
+                    x0, x1 = att[0][0][0], att[0][0][2]
+                    for rect, _ in att:
+                        out.append((net, rect))
+                    out.append((net, (min(x0, bx0), hi_n - mw, max(x1, bx1), hi_n)))
+                    out.append((net, (min(x0, bx0), lo_p, max(x1, bx1), lo_p + mw)))
+                    out.append((net, (bx0, hi_n - mw, bx1, lo_p + mw)))
+                else:
+                    x0, x1 = att[0][0][0], att[0][0][2]
+                    out.append((net, (x0, min(r[1] for r, _ in att), x1, max(r[3] for r, _ in att))))
+            else:
+                for rect, _ in att:
+                    out.append((net, rect))
+        return out
+
     # Gate pads: one per device (its fingers are bridged), poly + contact + M1, on
     # the first finger/side whose M1 and poly neighbours leave room. A driven
     # gate's Metal1 is a riser from its net's track up to the pad plus the track
@@ -760,80 +793,260 @@ def layout_cell(cell, proc, lay):
     ch_lo, ch_hi = n_y1, p_y0
     grid_ys = sorted((y for y in range((ch_lo // P + 1) * P, ch_hi, P)),
                      key=lambda y: abs(y - (gate_pad_y + half_c)))
-    # Driven gates first: their riser has the least freedom, and an input pad's
-    # bar must not take the column it needs.
-    for pos, g in sorted(enumerate(gates), key=lambda t: (t[1] not in driven, t[0])):
-        mine = blocks[pos]
-        placed = None
-        for j in mine:
-            for sgn in (-1, 1):
-                cx = gate_x[j] + sgn * (R["poly_enc_cont_nm"] + half_c)
-                gx_node = gate_x[j] + sgn * (P // 2)  # the node column beside the pad: on the grid
-                others = [r for n2, r in m1 if n2 != g]
-                if cx - half_c - R["poly_enc_cont_nm"] < 0 or cx + half_c + R["poly_enc_cont_nm"] > W:
-                    continue
-                ppad = (min(cx - half_c - R["poly_enc_cont_nm"], gate_x[j] - pw // 2), gate_pad_y - R["poly_enc_cont_nm"],
-                        max(cx + half_c + R["poly_enc_cont_nm"], gate_x[j] + pw // 2), gate_pad_y - R["poly_enc_cont_nm"] + pad_h)
-                # The pad merges with its own column's stripe, but the space
-                # rule is blind to nets, so every *other* stripe -- including
-                # the other fingers of the same gate, which the pad only sits
-                # 55 nm from at the shipped pitch -- must be poly_space clear.
-                others_poly = [(gate_x[k] - pw // 2, ppad[1], gate_x[k] + pw // 2, ppad[3])
-                               for k in range(N) if k != j] + poly_pads
-                if any(_overlap_or_close(ppad, r, R["poly_space_nm"]) for r in others_poly):
-                    continue
-                pad_rect = (cx - mw // 2, gate_pad_y, cx + mw // 2, gate_pad_y + R["cont_nm"])
-                # An input pin's label sits on a grid point (node column x, a grid
-                # y in the channel) that the pad's Metal1 reaches by a vertical
-                # bar on the node column, just long enough. A driven gate's
-                # riser runs from its net's track up to the pad, so the pad
-                # stays a terminal of the net's route (issue #201).
-                if g in driven:
-                    # An internal net's gate label is not a pin: its riser stays
-                    # on the pad's own column and the label on the pad centre.
-                    # pad_rect is kept alongside the riser on purpose: when the
-                    # track lands above the pad (ty0 > gate_pad_y) the riser box
-                    # is y-inverted and does not cover it; otherwise the riser
-                    # contains pad_rect exactly and the box is a harmless duplicate.
-                    ty0, ty1 = tracks[g]
-                    xs = [(r[0] + r[2]) // 2 for r, _ in net_m1[g]]
-                    cands = [(None, [pad_rect,
-                                     (cx - mw // 2, ty0, cx + mw // 2, gate_pad_y + R["cont_nm"]),
-                                     (min(xs + [cx]) - mw // 2, ty0, max(xs + [cx]) + mw // 2, ty1)])]
-                else:
-                    # The bar overshoots the grid y by `e`, as much as the
-                    # neighbouring Metal1 allows (down to the grid y itself).
-                    bridge = (min(cx, gx_node) - mw // 2, gate_pad_y, max(cx, gx_node) + mw // 2, gate_pad_y + R["cont_nm"])
-                    cands = [(gy, [bridge,
-                                   (gx_node - mw // 2, min(gate_pad_y, gy - e),
-                                    gx_node + mw // 2, max(gate_pad_y + R["cont_nm"], gy + e))])
-                             for gy in grid_ys for e in range(mw // 2, -1, -grid)]
-                    # Crowded channel (a cell outside the shipped set): the
-                    # compact pad, labelled at its centre and so off the grid.
-                    # The row-4 test names any shipped cell that lands here.
-                    cands.append((None, [pad_rect]))
-                for gy, pieces in cands:
-                    if all(not _overlap_or_close(piece, r, R["m1_space_nm"]) for piece in pieces for r in others):
-                        placed = (j, cx, pieces, ppad, gx_node, gy)
+    gate_order = sorted(enumerate(gates), key=lambda t: (t[1] not in driven, t[0]))
+    pad_half = R["poly_enc_cont_nm"] + half_c
+    existing_conts = [b[1:] for b in S.boxes if b[0] == "cont"]
+
+    def place_gates_standard():
+        m1_cur = build_base_m1(tracks, {})
+        poly_pads = []
+        placements = []
+        for pos, g in gate_order:
+            mine = blocks[pos]
+            placed = None
+            for j in mine:
+                for sgn in (-1, 1):
+                    cx = gate_x[j] + sgn * pad_half
+                    gx_node = gate_x[j] + sgn * (P // 2)  # the node column beside the pad: on the grid
+                    others = [r for n2, r in m1_cur if n2 != g]
+                    if cx - pad_half < 0 or cx + pad_half > W:
+                        continue
+                    ppad = (min(cx - pad_half, gate_x[j] - pw // 2), gate_pad_y - R["poly_enc_cont_nm"],
+                            max(cx + pad_half, gate_x[j] + pw // 2), gate_pad_y - R["poly_enc_cont_nm"] + pad_h)
+                    # The pad merges with its own column's stripe, but the space
+                    # rule is blind to nets, so every *other* stripe -- including
+                    # the other fingers of the same gate, which the pad only sits
+                    # 55 nm from at the shipped pitch -- must be poly_space clear.
+                    others_poly = [(gate_x[k] - pw // 2, ppad[1], gate_x[k] + pw // 2, ppad[3])
+                                   for k in range(N) if k != j] + poly_pads
+                    if any(_overlap_or_close(ppad, r, R["poly_space_nm"]) for r in others_poly):
+                        continue
+                    pad_rect = (cx - mw // 2, gate_pad_y, cx + mw // 2, gate_pad_y + R["cont_nm"])
+                    # An input pin's label sits on a grid point (node column x, a grid
+                    # y in the channel) that the pad's Metal1 reaches by a vertical
+                    # bar on the node column, just long enough. A driven gate's
+                    # riser runs from its net's track up to the pad, so the pad
+                    # stays a terminal of the net's route (issue #201).
+                    if g in driven:
+                        # An internal net's gate label is not a pin: its riser stays
+                        # on the pad's own column and the label on the pad centre.
+                        # pad_rect is kept alongside the riser on purpose: when the
+                        # track lands above the pad (ty0 > gate_pad_y) the riser box
+                        # is y-inverted and does not cover it; otherwise the riser
+                        # contains pad_rect exactly and the box is a harmless duplicate.
+                        ty0, ty1 = tracks[g]
+                        xs = [(r[0] + r[2]) // 2 for r, _ in net_m1[g]]
+                        cands = [(None, [pad_rect,
+                                         (cx - mw // 2, ty0, cx + mw // 2, gate_pad_y + R["cont_nm"]),
+                                         (min(xs + [cx]) - mw // 2, ty0, max(xs + [cx]) + mw // 2, ty1)])]
+                    else:
+                        # The bar overshoots the grid y by `e`, as much as the
+                        # neighbouring Metal1 allows (down to the grid y itself).
+                        bridge = (min(cx, gx_node) - mw // 2, gate_pad_y, max(cx, gx_node) + mw // 2, gate_pad_y + R["cont_nm"])
+                        cands = [(gy, [bridge,
+                                       (gx_node - mw // 2, min(gate_pad_y, gy - e),
+                                        gx_node + mw // 2, max(gate_pad_y + R["cont_nm"], gy + e))])
+                                 for gy in grid_ys for e in range(mw // 2, -1, -grid)]
+                        # Crowded channel (a cell outside the shipped set): the
+                        # compact pad, labelled at its centre and so off the grid.
+                        # The row-4 test names any shipped cell that lands here.
+                        cands.append((None, [pad_rect]))
+                    for gy, pieces in cands:
+                        if all(not _overlap_or_close(piece, r, R["m1_space_nm"]) for piece in pieces for r in others):
+                            placed = (j, cx, gate_pad_y, pieces, ppad, gx_node, gy)
+                            break
+                    if placed:
                         break
                 if placed:
                     break
-            if placed:
+            if placed is None:
+                return None, g
+            j, cx, py, pieces, ppad, lx, ly = placed
+            if ly is None:
+                lx, ly = cx, py + half_c
+            poly_pads.append(ppad)
+            for piece in pieces:
+                m1_cur.append((g, piece))
+            placements.append((g, cx, py, pieces, ppad, lx, ly))
+        return (m1_cur, placements), None
+
+    def shiftable_outer(track_map):
+        """Outer node columns (bx[0], bx[N]) whose channel-spanning bar can jog
+        outward into the cell margin without disturbing its diffusion contacts."""
+        out = {}
+        for xc, side_dir in ((bx[0], -1), (bx[N], 1)):
+            for net, att in net_m1.items():
+                if net in direct:
+                    below = [r for r, s in att if s == "below" and (r[0] + r[2]) // 2 == xc]
+                    above = [r for r, s in att if s == "above" and (r[0] + r[2]) // 2 == xc]
+                    if below and above and max(r[3] for r in below) - min(r[1] for r in below) >= mw and max(r[3] for r in above) - min(r[1] for r in above) >= mw:
+                        out[xc] = (net, side_dir)
+                elif net in track_map:
+                    above = [r for r, s in att if s == "above" and (r[0] + r[2]) // 2 == xc]
+                    if above and max(r[3] for r in above) - min(r[1] for r in above) >= mw:
+                        out[xc] = (net, side_dir)
+        return out
+
+    def m1_clean(m1_list):
+        all_m1 = m1_list + [(vss, (0, -rail // 2, W, rail // 2)),
+                            (vdd, (0, H - rail // 2, W, H + rail // 2))]
+        for i, (na, ra) in enumerate(all_m1):
+            for nb, rb in all_m1[i + 1:]:
+                if na != nb and _overlap_or_close(ra, rb, R["m1_space_nm"]):
+                    return False
+        return True
+
+    def place_gates_extended(track_map, driven_pad_y):
+        """Multi-stage fallback (issue #256): allow straddling poly pads,
+        on-track driven pads when channel height permits, and outward-shifted
+        channel bars on the cell's outer node columns (bx[0], bx[N])."""
+        outer_cols = shiftable_outer(track_map)
+        outer_shift = {}
+        poly_pads = []
+        placed_conts = list(existing_conts)
+        placed_gate_m1 = []
+        placements = []
+        edge_margin = R["m1_space_nm"] // 2
+        max_straddle = max(0, pad_half - pw // 2)
+        half_def = max(0, -(-((2 * pad_half + R["poly_space_nm"] - P + 1) // 2) // grid) * grid)
+
+        def cx_candidates(j):
+            if j == 0 and N > 1:
+                pref = -min(half_def, max_straddle)
+            elif j == N - 1 and N > 1:
+                pref = min(half_def, max_straddle)
+            else:
+                pref = 0
+            lo_cx = -(-(gate_x[j] - max_straddle) // grid) * grid
+            hi_cx = ((gate_x[j] + max_straddle) // grid) * grid
+            xs = list(range(lo_cx, hi_cx + 1, grid))
+            for side_cx in (gate_x[j] - pad_half, gate_x[j] + pad_half):
+                if side_cx % grid == 0 and side_cx not in xs:
+                    xs.append(side_cx)
+            xs.sort(key=lambda x: (abs(x - (gate_x[j] + pref)), abs(x - gate_x[j]), x))
+            return xs
+
+        for pos, g in gate_order:
+            mine = blocks[pos]
+            py = driven_pad_y if g in driven else gate_pad_y
+            placed = None
+            for j in mine:
+                for cx in cx_candidates(j):
+                    if cx - pad_half < 0 or cx + pad_half > W:
+                        continue
+                    ppad = (min(cx - pad_half, gate_x[j] - pw // 2), py - R["poly_enc_cont_nm"],
+                            max(cx + pad_half, gate_x[j] + pw // 2), py - R["poly_enc_cont_nm"] + pad_h)
+                    others_poly = [(gate_x[k] - pw // 2, ppad[1], gate_x[k] + pw // 2, ppad[3])
+                                   for k in range(N) if k != j] + poly_pads
+                    if any(_overlap_or_close(ppad, r, R["poly_space_nm"]) for r in others_poly):
+                        continue
+                    crect = (cx - half_c, py, cx + half_c, py + cont)
+                    if any(_overlap_or_close(crect, r, R["cont_space_nm"]) for r in placed_conts):
+                        continue
+                    pad_rect = (cx - mw // 2, py, cx + mw // 2, py + cont)
+                    if g in driven:
+                        ty0, ty1 = track_map[g]
+                        xs = [(r[0] + r[2]) // 2 for r, _ in net_m1[g]]
+                        track_ext = (min(xs + [cx]) - mw // 2, ty0, max(xs + [cx]) + mw // 2, ty1)
+                        if ty0 <= py and py + cont <= ty1:
+                            cands = [(None, None, [track_ext])]
+                        else:
+                            riser = (cx - mw // 2, min(ty0, py), cx + mw // 2, max(ty1, py + cont))
+                            cands = [(None, None, [pad_rect, riser, track_ext])]
+                    else:
+                        cands = []
+                        for gx_node in (gate_x[j] - P // 2, gate_x[j] + P // 2):
+                            bridge = (min(cx, gx_node) - mw // 2, py, max(cx, gx_node) + mw // 2, py + cont)
+                            for gy in grid_ys:
+                                for e in range(mw // 2, -1, -grid):
+                                    bar = (gx_node - mw // 2, min(py, gy - e),
+                                           gx_node + mw // 2, max(py + cont, gy + e))
+                                    cands.append((gx_node, gy, [bridge, bar]))
+                        cands.append((None, None, [pad_rect]))
+                    for gx_node, gy, pieces in cands:
+                        trial_shift = dict(outer_shift)
+                        base_m1 = build_base_m1(track_map, trial_shift)
+                        trial_m1 = base_m1 + placed_gate_m1 + [(g, p) for p in pieces]
+                        if not m1_clean(trial_m1):
+                            # Try shifting an adjacent outer-column bar outward into the cell margin.
+                            adj_outer = []
+                            if j == 0 and bx[0] in outer_cols and outer_cols[bx[0]][0] != g:
+                                adj_outer.append((bx[0], -1))
+                            if j == N - 1 and bx[N] in outer_cols and outer_cols[bx[N]][0] != g:
+                                adj_outer.append((bx[N], 1))
+                            if not adj_outer:
+                                continue
+                            feasible = True
+                            for xc, sdir in adj_outer:
+                                if sdir < 0:
+                                    bx0 = ((min(p[0] for p in pieces) - R["m1_space_nm"] - mw) // grid) * grid
+                                    cur = trial_shift.get(xc, xc - mw // 2)
+                                    bx0 = min(bx0, cur)
+                                    if bx0 < edge_margin:
+                                        feasible = False
+                                        break
+                                else:
+                                    bx0 = -(-(max(p[2] for p in pieces) + R["m1_space_nm"]) // grid) * grid
+                                    cur = trial_shift.get(xc, xc - mw // 2)
+                                    bx0 = max(bx0, cur)
+                                    if bx0 + mw > W - edge_margin:
+                                        feasible = False
+                                        break
+                                trial_shift[xc] = bx0
+                            if not feasible:
+                                continue
+                            base_m1 = build_base_m1(track_map, trial_shift)
+                            trial_m1 = base_m1 + placed_gate_m1 + [(g, p) for p in pieces]
+                            if not m1_clean(trial_m1):
+                                continue
+                        placed = (j, cx, py, pieces, ppad, crect, gx_node, gy, trial_shift)
+                        break
+                    if placed:
+                        break
+                if placed:
+                    break
+            if placed is None:
+                return None, g
+            j, cx, py, pieces, ppad, crect, lx, ly, outer_shift = placed
+            if ly is None:
+                lx, ly = cx, py + half_c
+            poly_pads.append(ppad)
+            placed_conts.append(crect)
+            for piece in pieces:
+                placed_gate_m1.append((g, piece))
+            placements.append((g, cx, py, pieces, ppad, lx, ly))
+        final_m1 = build_base_m1(track_map, outer_shift) + placed_gate_m1
+        return (final_m1, placements), None
+
+    result, failed_gate = place_gates_standard()
+    if result is None and driven:
+        low_pad_y = -(-(n_y1 + R["poly_to_activ_nm"] + R["poly_enc_cont_nm"]) // grid) * grid
+        attempts = []
+        if need and need[-1] in driven:
+            top_g = need[-1]
+            track_h = max(mw, cont)
+            if (low_pad_y >= tracks[top_g][0]
+                    and low_pad_y + track_h + R["m1_space_nm"] <= gate_pad_y
+                    and low_pad_y + cont + R["poly_enc_cont_nm"] + R["poly_to_activ_nm"] <= p_y0):
+                low_tracks = dict(tracks)
+                low_tracks[top_g] = (low_pad_y, low_pad_y + track_h)
+                attempts.append((low_tracks, low_pad_y))
+        attempts.append((tracks, gate_pad_y))
+        for track_map, dpy in attempts:
+            result, failed_gate = place_gates_extended(track_map, dpy)
+            if result is not None:
                 break
-        if placed is None:
-            if g in driven:
-                raise PlaceError(f"no Metal1-clean riser from the track of internal net {g} up to its gate pad "
-                                 "(neighbouring stubs/tracks in the way)")
-            raise PlaceError(f"no Metal1-clean spot for the gate contact of {g} on a grid point (neighbouring stubs/tracks in the way)")
-        j, cx, pieces, ppad, lx, ly = placed
-        if ly is None:
-            lx, ly = cx, gate_pad_y + half_c
-        poly_pads.append(ppad)
+    if result is None:
+        if failed_gate in driven:
+            raise PlaceError(f"no Metal1-clean riser from the track of internal net {failed_gate} up to its gate pad "
+                             "(neighbouring stubs/tracks in the way)")
+        raise PlaceError(f"no Metal1-clean spot for the gate contact of {failed_gate} on a grid point (neighbouring stubs/tracks in the way)")
+    m1, placements = result
+    for _, rect in m1:
+        S.box("metal1", *rect)
+    for g, cx, py, _, ppad, lx, ly in placements:
         S.box("gatpoly", *ppad)
-        S.box("cont", cx - half_c, gate_pad_y, cx + half_c, gate_pad_y + R["cont_nm"])
-        for piece in pieces:
-            S.box("metal1", *piece)
-            m1.append((g, piece))
+        S.box("cont", cx - half_c, py, cx + half_c, py + cont)
         S.labels.append(("metal1_label", lx, ly, g))
 
     # Rails and output/rail labels.

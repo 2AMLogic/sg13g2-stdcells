@@ -1088,6 +1088,41 @@ def m1_components(S):
     return boxes, [find(i) for i in range(len(boxes))]
 
 
+def m1_label_root(S, text):
+    """`m1_components(S)`, and the root of the component carrying the
+    `metal1_label` `text`."""
+    boxes, roots = m1_components(S)
+    lx, ly = next((x, y) for lay, x, y, t in S.labels if lay == "metal1_label" and t == text)
+    root = next(roots[i] for i, b in enumerate(boxes) if b[0] <= lx <= b[2] and b[1] <= ly <= b[3])
+    return boxes, roots, root
+
+
+def m1_route(S, text):
+    """(Metal1 boxes, contacts under them) of the component carrying a
+    net label: reading the drawn geometry, not the generator's bookkeeping."""
+    boxes, roots, root = m1_label_root(S, text)
+    comp = [b for i, b in enumerate(boxes) if roots[i] == root]
+    conts = [c for c in S.boxes if c[0] == "cont"
+             and any(c[1] < b[2] and b[0] < c[3] and c[2] < b[3] and b[1] < c[4] for b in comp)]
+    return comp, conts
+
+
+def cont_on_poly(S, cont):
+    return any(cont[1] < p[3] and p[1] < cont[3] and cont[2] < p[4] and p[2] < cont[4]
+               for p in S.boxes if p[0] == "gatpoly")
+
+
+def assert_driven_route(tc, S, net, row_height):
+    """Assert that a driven internal gate net is one Metal1 conductor reaching
+    both its gate poly contact and its driving NMOS and PMOS drain contacts."""
+    _, conts = m1_route(S, net)
+    tc.assertTrue(any(cont_on_poly(S, c) for c in conts), f"no gate contact on the {net} route")
+    mid = row_height // 2
+    diffs = [c for c in conts if not cont_on_poly(S, c)]
+    tc.assertTrue(any((c[2] + c[4]) // 2 < mid for c in diffs), f"{net} does not reach the NMOS strip")
+    tc.assertTrue(any((c[2] + c[4]) // 2 > mid for c in diffs), f"{net} does not reach the PMOS strip")
+
+
 class DrivenGateRoute(unittest.TestCase):
     """A gate whose net is also driven from diffusion -- buf's internal Y_i,
     the first stage's output feeding the second stage's gate -- is a terminal
@@ -1109,55 +1144,22 @@ class DrivenGateRoute(unittest.TestCase):
         """The buffer of `cfg`, a `buf_cfg()`: (shapes, width, height)."""
         return gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
 
-    def label_root(self, S, text):
-        """`m1_components(S)`, and the root of the component carrying the
-        `metal1_label` `text`."""
-        boxes, roots = m1_components(S)
-        lx, ly = next((x, y) for lay, x, y, t in S.labels if lay == "metal1_label" and t == text)
-        root = next(roots[i] for i, b in enumerate(boxes) if b[0] <= lx <= b[2] and b[1] <= ly <= b[3])
-        return boxes, roots, root
-
-    def route(self, S, text):
-        """(Metal1 boxes, contacts under them) of the component carrying a
-        net label: reading the drawn geometry, not the generator's bookkeeping
-        -- the bug was that the bookkeeping said fine while the metal was
-        two pieces."""
-        boxes, roots, root = self.label_root(S, text)
-        comp = [b for i, b in enumerate(boxes) if roots[i] == root]
-        conts = [c for c in S.boxes if c[0] == "cont"
-                 and any(c[1] < b[2] and b[0] < c[3] and c[2] < b[3] and b[1] < c[4] for b in comp)]
-        return comp, conts
-
-    def on_poly(self, S, cont):
-        return any(cont[1] < p[3] and p[1] < cont[3] and cont[2] < p[4] and p[2] < cont[4]
-                   for p in S.boxes if p[0] == "gatpoly")
-
-    def assert_driven_route(self, S, net, row_height):
-        _, conts = self.route(S, net)
-        # the second-stage gate contact: a contact of this component on poly
-        self.assertTrue(any(self.on_poly(S, c) for c in conts), f"no gate contact on the {net} route")
-        # the first-stage drains: contacts of the SAME component in each strip
-        mid = row_height // 2
-        diffs = [c for c in conts if not self.on_poly(S, c)]
-        self.assertTrue(any((c[2] + c[4]) // 2 < mid for c in diffs), f"{net} does not reach the NMOS strip")
-        self.assertTrue(any((c[2] + c[4]) // 2 > mid for c in diffs), f"{net} does not reach the PMOS strip")
-
     def test_driven_gate_is_a_terminal_of_its_nets_route(self):
         cfg = self.buf_cfg()
         S, _, _ = self.buf_layout(cfg)
-        self.assert_driven_route(S, "Y_i", cfg["layout"]["row_height_nm"])
+        assert_driven_route(self, S, "Y_i", cfg["layout"]["row_height_nm"])
 
     def test_input_gate_keeps_its_standalone_pad(self):
         S, _, _ = self.buf_layout(self.buf_cfg())
-        comp, conts = self.route(S, "A")
+        comp, conts = m1_route(S, "A")
         self.assertEqual(len(conts), 1, "an input pad should carry exactly its gate contact")
-        self.assertTrue(self.on_poly(S, conts[0]))
+        self.assertTrue(cont_on_poly(S, conts[0]))
 
     def test_nets_stay_separate_conductors(self):
         S = self.buf_layout(self.buf_cfg())[0]
         seen = set()
         for text in ("A", "Y_i", "Y", "VSS", "VDD"):
-            root = self.label_root(S, text)[2]
+            root = m1_label_root(S, text)[2]
             self.assertNotIn(root, seen, f"{text} shares Metal1 with another labelled net")
             seen.add(root)
 
@@ -1191,7 +1193,7 @@ class DrivenGateRoute(unittest.TestCase):
             self.assertIn("Y_i", str(e))
             self.assertIn("riser", str(e))
             return
-        self.assert_driven_route(S, "Y_i", cfg["layout"]["row_height_nm"])
+        assert_driven_route(self, S, "Y_i", cfg["layout"]["row_height_nm"])
 
 
 def notch_layers(cfg=CFG):
@@ -1347,23 +1349,44 @@ class Failures(unittest.TestCase):
 
 
 class T1Fixture(unittest.TestCase):
-    """Issue #171: the consumer shapes (buffer, folded nand2, folded nor2) on a
-    3360 nm row at 420 nm pitch, margins 350/330, from a committed synthetic
-    config so the consumer case is exercised here without reading another repo.
+    """Issue #171 and #256: the consumer shapes (buffer, folded nand2, folded
+    nor2) on a 3360 nm row at 420 nm pitch, margins 350/330, from a committed
+    synthetic config so the consumer case is exercised here without reading
+    another repo.
 
-    None of the seven places in the Metal1-only single-row model; the point of
-    these tests is that each one still exits 3 with the *measured* named limit,
-    at every track count the config could allow, and writes no partial GDS. If
-    a generator change places one of them, the matching row fails here and the
-    README table (\"What still blocks buf / folded nand2 / folded nor2\") must
-    be re-measured in the same change."""
+    Issue #256 (rescoped by operator ruling to `fx_buf_1`): `fx_buf_1` places
+    on one channel track via direct vertical join on aligned single-column
+    nets, straddling gate pads and outer-column vertical-bar offsets. The
+    remaining six shapes still exit 3 with their *measured* named limits, at
+    every track count the config could allow, and write no partial GDS. If a
+    generator change places one of them, the matching row fails here and the
+    README table ("What blocks buf, folded nand2 and folded nor2") must be
+    re-measured in the same change."""
     EXPECT = {
-        1: {"buf": "need 2 channel tracks, config allows 1", "nand2": "need 2 channel tracks, config allows 1",
-            "nor2": "need 2 channel tracks, config allows 1"},
-        2: {"buf": "channel too short for track 2 of net X_i", "nand2": "Metal1 of Y overlaps n1",
-            "nor2": "no Metal1-clean spot for the gate contact of A"},
-        3: {"buf": "channel too short for track 2 of net X_i", "nand2": "Metal1 of Y overlaps n1",
-            "nor2": "no Metal1-clean spot for the gate contact of A"},
+        1: {
+            "fx_buf_2": "no Metal1-clean riser from the track of internal net X_i up to its gate pad",
+            "fx_buf_4": "need 2 channel tracks, config allows 1",
+            "fx_nand2_1": "need 2 channel tracks, config allows 1",
+            "fx_nand2_2": "need 2 channel tracks, config allows 1",
+            "fx_nor2_1": "need 2 channel tracks, config allows 1",
+            "fx_nor2_2": "need 2 channel tracks, config allows 1",
+        },
+        2: {
+            "fx_buf_2": "no Metal1-clean riser from the track of internal net X_i up to its gate pad",
+            "fx_buf_4": "channel too short for track 2 of net X_i",
+            "fx_nand2_1": "Metal1 of Y overlaps n1",
+            "fx_nand2_2": "Metal1 of Y overlaps n1",
+            "fx_nor2_1": "no Metal1-clean spot for the gate contact of A",
+            "fx_nor2_2": "no Metal1-clean spot for the gate contact of A",
+        },
+        3: {
+            "fx_buf_2": "no Metal1-clean riser from the track of internal net X_i up to its gate pad",
+            "fx_buf_4": "channel too short for track 2 of net X_i",
+            "fx_nand2_1": "Metal1 of Y overlaps n1",
+            "fx_nand2_2": "Metal1 of Y overlaps n1",
+            "fx_nor2_1": "no Metal1-clean spot for the gate contact of A",
+            "fx_nor2_2": "no Metal1-clean spot for the gate contact of A",
+        },
     }
 
     def one(self, cell, tracks):
@@ -1378,22 +1401,67 @@ class T1Fixture(unittest.TestCase):
         self.assertEqual([c["name"] for c in T1_FIXTURE["cells"]],
                          ["fx_buf_1", "fx_buf_2", "fx_buf_4", "fx_nand2_1", "fx_nand2_2", "fx_nor2_1", "fx_nor2_2"])
 
-    def test_each_shape_exits_3_with_its_measured_limit(self):
+    def test_fx_buf_1_places_deterministically_with_driven_route_and_separate_output(self):
+        cell = cell_named("fx_buf_1", T1_FIXTURE["cells"])
+        lay = T1_FIXTURE["layout"]
+        R, grid = lay["rules"], T1_FIXTURE["process"]["grid_nm"]
+        first = gl.generate(self.one(cell, 1))["fx_buf_1.gds"]
+        self.assertTrue(read_gds_boxes(first))
+        for tracks in (1, 2, 3):
+            with self.subTest(channel_tracks=tracks):
+                cfg = self.one(cell, tracks)
+                self.assertEqual(gl.generate(cfg)["fx_buf_1.gds"], first)
+                S, W, H = gl.layout_cell(cell, cfg["process"], cfg["layout"])
+                self.assertEqual((W, H), (4 * lay["gate_pitch_nm"], lay["row_height_nm"]))
+                assert_driven_route(self, S, "X_i", H)
+                # Input A keeps its standalone gate contact.
+                _, a_conts = m1_route(S, "A")
+                self.assertEqual(len(a_conts), 1)
+                self.assertTrue(cont_on_poly(S, a_conts[0]))
+                # All five labelled nets stay electrically separate conductors.
+                seen = {}
+                for net in ("A", "X_i", "X", "VSS", "VDD"):
+                    root = m1_label_root(S, net)[2]
+                    self.assertNotIn(root, seen.values(), f"{net} shares Metal1 with another labelled net")
+                    seen[net] = root
+                # Different Metal1 conductors clear m1_space_nm; signal shapes clear cell boundaries by half-space.
+                boxes, roots = m1_components(S)
+                rail_roots = {seen["VSS"], seen["VDD"]}
+                for i, ra in enumerate(boxes):
+                    if roots[i] not in rail_roots:
+                        self.assertGreaterEqual(ra[0], R["m1_space_nm"] // 2)
+                        self.assertLessEqual(ra[2], W - R["m1_space_nm"] // 2)
+                    for j in range(i):
+                        if roots[i] != roots[j]:
+                            self.assertFalse(gl._overlap_or_close(ra, boxes[j], R["m1_space_nm"]))
+                # Every contact sits on the process grid.
+                for layer, x0, y0, x1, y1 in S.boxes:
+                    if layer == "cont":
+                        self.assertEqual([v % grid for v in (x0, y0, x1, y1)], [0, 0, 0, 0])
+                # External pins sit on the 420 nm routing grid (only internal X_i may sit off-grid).
+                off_pins = [item for item in off_grid_labels(S, lay["gate_pitch_nm"]) if item[0] != "X_i"]
+                self.assertEqual(off_pins, [])
+
+    def test_each_remaining_shape_exits_3_with_its_measured_limit(self):
         for tracks, want in self.EXPECT.items():
             for cell in T1_FIXTURE["cells"]:
+                if cell["name"] not in want:
+                    continue
                 with self.subTest(cell=cell["name"], channel_tracks=tracks):
-                    assert_place_error(self, self.one(cell, tracks), cell["name"], want[cell["family"]])
+                    assert_place_error(self, self.one(cell, tracks), cell["name"], want[cell["name"]])
 
     def test_failure_is_deterministic_and_writes_no_gds(self):
-        cell = T1_FIXTURE["cells"][1]
+        cell = cell_named("fx_buf_2", T1_FIXTURE["cells"])
         first = assert_place_error(self, self.one(cell, 2))
         self.assertEqual(assert_place_error(self, self.one(cell, 2), cli=True), first)
 
     def test_demo_buf_and_and2_still_name_their_limit(self):
-        for name in ("demo_buf_2", "demo_and2_1"):
+        for name, fragment in (
+                ("demo_buf_2", "no Metal1-clean riser from the track of internal net X_i up to its gate pad"),
+                ("demo_and2_1", "no Metal1-clean spot for the gate contact of B"),
+        ):
             with self.subTest(cell=name):
-                assert_place_error(self, one_cell_cfg(cell_named(name, DESIGN_CELLS)),
-                                   "nets ['X', 'X_i'] need 2 channel tracks, config allows 1")
+                assert_place_error(self, one_cell_cfg(cell_named(name, DESIGN_CELLS)), fragment)
 
 
 class FoldedSeriesInterleave(unittest.TestCase):
