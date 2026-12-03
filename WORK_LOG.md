@@ -6,6 +6,8 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-03
 
+- **PR #358**: feat(flow): compute the digital ERC tie check and cite it for T1 item 11
+- **Issue #173** (closed): T1 item 11 digital: declare well/substrate ties in flow/erc-spec.json, re-run the flow and re-cite
 - **PR #205**: spec: add proposed statistical delay row 0003-R1 with pilot klt yield mismatch campaign
 - **Issue #182** (closed): T1 item 6 analog: propose a statistical spec row for the cells (decision record 0003) backed by a pilot klt yield campaign
 - **PR #354**: feat(layout): share channel track heights over bounded pairing retries
