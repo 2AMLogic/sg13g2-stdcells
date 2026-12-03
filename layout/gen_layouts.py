@@ -59,6 +59,7 @@ Placement model (deliberately small; anything outside it is a named failure):
     The n-well is extended above the row to enclose the well tie.
 """
 import argparse
+import heapq
 import json
 import pathlib
 import struct
@@ -263,71 +264,48 @@ def _greedy_pairing(ndevs, pdevs):
     return nord, nbrk, pord, pbrk
 
 
+MAX_LAYOUT_ATTEMPTS = 16
+
+
+def _break_count(pairing):
+    return len(set(pairing[1]).union(pairing[3]))
+
+
 def _pairing_key(pairing):
     a, abrk, b, bbrk = pairing
-    return (len(set(abrk) | set(bbrk)),
-            len(abrk) + len(bbrk),
+    return (len(abrk) + len(bbrk),
             tuple(i for i, _, _ in a), tuple(i for i, _, _ in b),
             tuple(l for _, l, _ in a), tuple(l for _, l, _ in b),
             abrk, bbrk)
 
 
-def _candidate_pairings(ndevs, pdevs, primary, max_extra_breaks=1, max_candidates=256):
-    """Bounded alternative pairings in deterministic order, starting at
-    `primary`'s union break count and deepening up to `max_extra_breaks`
-    additional breaks."""
-    min_breaks = len(set(primary[1]) | set(primary[3]))
-    max_budget = min(len(ndevs) - 1, min_breaks + max_extra_breaks, 8)
-    seen = {_pairing_key(primary)}
-    tried = 0
-    for budget in range(min_breaks, max_budget + 1):
-        cand = _pairings(ndevs, pdevs, budget, cap=300_000)
-        if cand is None:
-            break
-        for pairing in sorted(cand, key=_pairing_key):
-            key = _pairing_key(pairing)
-            if key in seen:
-                continue
-            seen.add(key)
-            yield pairing
-            tried += 1
-            if tried >= max_candidates:
-                return
-
-
 def order_strips(ndevs, pdevs):
-    """Pick (n_order, n_breaks, p_order, p_breaks) with equal gate-net
-    sequences and the fewest diffusion breaks, deterministically.
+    """Yield aligned strip pairings in preference order, up to MAX_LAYOUT_ATTEMPTS.
 
-    A break shifts both strips to keep their gate blocks aligned. The search
-    minimizes the union of their break positions, deepening with one shared
-    budget over both strips. With no breaks this is exactly the single-chain
-    model, so a cell that places without breaks keeps the ordering (and the
-    bytes) it already had: the zero-break candidates compare on the same
-    (device indices, left nets) the single-chain picker used. Strips too
-    large to search exhaustively (the step cap fires) fall back to a greedy
-    first-fit pairing: a wider but still rule-legal ordering, never a silent
-    refusal."""
+    Both strips widen at every distinct break position. Finish one break
+    budget before searching the next, retaining the original tie-breaks
+    within each budget. The first draw therefore keeps the original bytes
+    whenever the preferred pairing places.
+    """
     if len(ndevs) != len(pdevs):
         raise PlaceError(f"{len(ndevs)} NMOS vs {len(pdevs)} PMOS devices: gate columns cannot pair up")
     if sorted(d[2] for d in ndevs) != sorted(d[2] for d in pdevs):
         raise PlaceError("no NMOS/PMOS strip orderings share one gate-net sequence (gate nets cannot align in columns)")
-    best = None
-    for budget in range(min(len(ndevs), 9)):
-        cand = _pairings(ndevs, pdevs, budget, cap=300_000)
+    remaining = MAX_LAYOUT_ATTEMPTS
+    for budget in range(max(1, len(ndevs))):
+        cand = _pairings(ndevs, pdevs, budget, cap=300_000) if budget < 9 else None
         if cand is None:
-            break
-        # At the first successful budget, every candidate breaks the same number of columns.
-        for pairing in cand:
-            key = _pairing_key(pairing)
-            if best is None or key < best[0]:
-                best = (key, pairing)
-        if best is not None:
-            return best[1]
-    return _greedy_pairing(ndevs, pdevs)
-
-
-_DEFAULT_ORDER_STRIPS = order_strips
+            greedy = _greedy_pairing(ndevs, pdevs)
+            if _break_count(greedy) >= budget:  # otherwise tried at a completed budget
+                yield greedy
+            return
+        # _pairings admits smaller break counts too. Those draws already failed.
+        level = (pairing for pairing in cand if _break_count(pairing) == budget)
+        best = heapq.nsmallest(remaining, level, key=_pairing_key)
+        yield from best
+        remaining -= len(best)
+        if not remaining:
+            return
 
 
 def _shared_tracks(need, driven, net_m1, track_base, gate_pad_y, lay, R):
@@ -466,29 +444,24 @@ def layout_cell(cell, proc, lay):
     c = gn.build(cell, proc)
     ndevs = [d for d in c.devices if d[0] == "n"]
     pdevs = [d for d in c.devices if d[0] == "p"]
-    primary = order_strips(ndevs, pdevs)
-    try:
-        return _layout_pairing(cell, proc, lay, ndevs, pdevs, primary, allow_shared=False)
-    except _TrackFitError as first_err:
-        # Keep dedicated-track placements first; on a track-count or
-        # track-height refusal, allow disjoint horizontal spans to share one
-        # track height on the primary pairing and then across bounded
-        # alternative pairings (unless order_strips was forced by a caller).
-        try:
-            return _layout_pairing(cell, proc, lay, ndevs, pdevs, primary, allow_shared=True)
-        except PlaceError as shared_err:
-            if order_strips is not _DEFAULT_ORDER_STRIPS:
-                raise shared_err if not isinstance(shared_err, _TrackFitError) else first_err
-        for pairing in _candidate_pairings(ndevs, pdevs, primary):
+    first_error = None
+    for allow_shared in (False, True):
+        # Dedicated tracks first over every bounded pairing; only on a
+        # track-count or track-height refusal retry the same pairings with
+        # disjoint horizontal spans sharing one track height (#347).
+        for pairing in order_strips(ndevs, pdevs):
             try:
-                return _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, allow_shared=True)
-            except PlaceError:
-                continue
-        raise
+                return _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, allow_shared=allow_shared)
+            except PlaceError as e:
+                if first_error is None:
+                    first_error = e
+        if not isinstance(first_error, _TrackFitError):
+            break
+    raise first_error
 
 
 def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=False):
-    """Place one (n_order, n_breaks, p_order, p_breaks) pairing, or raise PlaceError."""
+    """Draw one candidate with fresh geometry and routing state."""
     R, P = lay["rules"], lay["gate_pitch_nm"]
     H = lay["row_height_nm"]
     grid = gn.grid_nm(proc)
