@@ -3,7 +3,7 @@ partition boundary:
   analog: transistor-level cells (sg13g2_inv_1, sg13g2_inv_2, sg13g2_inv_4, sg13g2_nand2_1): SPICE characterization, klt sim corner evidence and layout DRC/LVS
   digital: add8 synthesis/place-and-route benchmark flow on the stock sg13g2_stdcell baseline
 tier: none
-T1: 17/22 items met, 1 not_applicable
+T1: 18/22 items met, 1 not_applicable
 
 [MET  ] T1 #1 [analog] Design sources
         cite: manifests/envelopes/item1.analog.attest.json (kind=generic, status=pass, content_hash=sha256:e17346813bb434e1e561b4f81992c73330eedf624e45125c3a93f9afab3e5971, exit_status=0)
@@ -50,6 +50,10 @@ T1: 17/22 items met, 1 not_applicable
         cite: flow/records/20261104-df96543/lvs.json (kind=lvs, status=match, content_hash=sha256:a8eedac6ece34023fc103f36f32ef62be5d671c862c6952982809bac24022bf5, exit_status=0)
         input: not re-hashed (content_hash compared against this envelope's own claim only -- the artifact itself was not read)
 [MET  ] T1 #5 [analog] Full corner verification vs a ratified spec
+        input CHANGED (member 3 of 8): sim/item5/records/20261121-135717-f5cb68a/sg13g2_inv_2.function.report.json -- recorded hash no longer matches
+        input CHANGED (member 4 of 8): sim/item5/records/20261121-135717-f5cb68a/sg13g2_inv_2.timing.report.json -- recorded hash no longer matches
+        input CHANGED (member 5 of 8): sim/item5/records/20261121-135717-f5cb68a/sg13g2_inv_4.function.report.json -- recorded hash no longer matches
+        input CHANGED (member 6 of 8): sim/item5/records/20261121-135717-f5cb68a/sg13g2_inv_4.timing.report.json -- recorded hash no longer matches
         cite: sim/item5/records/20261121-135717-f5cb68a/sg13g2_inv_1.function.report.json (kind=sim, status=pass, content_hash=sha256:e5dabd89579fec5d7051270dff59fca60b91f016c1be3241a69aba4e16f5c25f, exit_status=0)
         input: re-hashed the artifact this envelope names -- matches
 [MET  ] T1 #5 [digital] Full corner verification vs a ratified spec
@@ -105,8 +109,13 @@ T1: 17/22 items met, 1 not_applicable
         also: layout/lvs/sg13g2_inv_1.json (kind=lvs, status=match)
         power delivery: supplies=VDD, VSS, pdn=no (no P&R cited), power_connectivity=unchecked
         well side rested on the caller's word (asserted region, or a box-selected class): 1 (erc.missing_tie:["substrate_tap"])
-[UNMET] T1 #11 [digital] Power delivery (structural)
-        reason: supply_spec_incomplete
+[MET  ] T1 #11 [digital] Power delivery (structural)
+        cite: flow/records/20261203-9b914d4/erc.json (kind=erc, status=not_checked, content_hash=sha256:3a3336d6ce0bf0383fad65c3ad885f68a3cbbd83fde0971721a5daea61f2f1fd, exit_status=0)
+        input: not re-hashed (content_hash compared against this envelope's own claim only -- the artifact itself was not read)
+        also: flow/records/20261203-9b914d4/lvs.json (kind=lvs, status=match)
+        also: flow/records/20261203-9b914d4/place-and-route.json (kind=place-and-route, status=ok)
+        power delivery: supplies=VDD, VSS, pdn=yes, power_connectivity=match
+        well side rested on the caller's word (asserted region, or a box-selected class): 1 (erc.missing_tie:["substrate_tap"])
 [UNMET] T2 #- T2 — signoff-validated
         reason: tier_not_supported
 [UNMET] T3 #- T3 — silicon-validated
@@ -877,5 +886,5 @@ spec rows (1):
         from: sim/item5/records/20261121-135717-f5cb68a/sg13g2_nand2_1.timing.report.json (B_s0p4_l0p1_in_slew_rise)
         from: sim/item5/records/20261121-135717-f5cb68a/sg13g2_nand2_1.timing.report.json (B_s0p4_l0p1_in_slew_fall)
 
-source: docs/design-evidence-tiers.md (content_hash=sha256:589f39656b16d78d72504caff9088eddeed49136e2513d074cae1bc95e53837c)
-build: klt 0.9.3.dev6167+g368d3dedaf37
+source: docs/design-evidence-tiers.md (content_hash=sha256:6df22f04827861ce3f33e4a8753e1bcee7c78c79fdd806e2d04802efab2f05ca)
+build: klt 0.10.1.dev15+gc883ff3fa255
