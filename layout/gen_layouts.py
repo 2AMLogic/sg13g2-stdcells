@@ -130,12 +130,12 @@ def _step_options(devs, i, tail):
     net (None before the first device): (left, right, starts_new_chain)."""
     d = devs[i]
     if tail is None:
-        return [(d[2], d[4], False), (d[4], d[2], False)]
+        return [(d[1], d[3], False), (d[3], d[1], False)]
     out = []
-    if tail in (d[2], d[4]):
-        l, r = (d[2], d[4]) if tail == d[2] else (d[4], d[2])
+    if tail in (d[1], d[3]):
+        l, r = (d[1], d[3]) if tail == d[1] else (d[3], d[1])
         out.append((l, r, False))
-    for l, r in ((d[2], d[4]), (d[4], d[2])):
+    for l, r in ((d[1], d[3]), (d[3], d[1])):
         if l != tail:
             out.append((l, r, True))
     return out
@@ -144,7 +144,18 @@ def _step_options(devs, i, tail):
 def _tail(order, devs):
     """The net the last placed device ends on (where a continuation shares)."""
     i, l, r = order[-1]
-    return end_net(l, r, devs[i][6])
+    return end_net(l, r, devs[i][5])
+
+
+def _group_by_gate(ndevs, pdevs):
+    """Each gate net as (n_indices, p_indices): the positions, in each strip,
+    of the devices it drives."""
+    gates = {}
+    for i, d in enumerate(ndevs):
+        gates.setdefault(d[2], ([], []))[0].append(i)
+    for i, d in enumerate(pdevs):
+        gates.setdefault(d[2], ([], []))[1].append(i)
+    return gates
 
 
 def _pairings(ndevs, pdevs, budget, cap):
@@ -158,11 +169,7 @@ def _pairings(ndevs, pdevs, budget, cap):
     the greedy pairing. At budget 0 the result set is exactly the single-chain
     model's, and the caller's key keeps that model's pick."""
     n = len(ndevs)
-    gates = {}
-    for i, d in enumerate(ndevs):
-        gates.setdefault(d[3], ([], []))[0].append(i)
-    for i, d in enumerate(pdevs):
-        gates.setdefault(d[3], ([], []))[1].append(i)
+    gates = _group_by_gate(ndevs, pdevs)
     out = []
     steps = [0]
 
@@ -218,11 +225,7 @@ def _greedy_pairing(ndevs, pdevs):
     The caller has checked the two strips share one gate-net multiset, so
     each round both strips find the same lowest gate with an unused device
     and can pick from it independently: one first-fit choice per strip."""
-    gates = {}
-    for i, d in enumerate(ndevs):
-        gates.setdefault(d[3], ([], []))[0].append(i)
-    for i, d in enumerate(pdevs):
-        gates.setdefault(d[3], ([], []))[1].append(i)
+    gates = _group_by_gate(ndevs, pdevs)
 
     def first_fit(devs, side, tail, used):
         """The lowest unused device of the lowest gate that has one, in the
@@ -270,7 +273,7 @@ def order_strips(ndevs, pdevs):
     refusal."""
     if len(ndevs) != len(pdevs):
         raise PlaceError(f"{len(ndevs)} NMOS vs {len(pdevs)} PMOS devices: gate columns cannot pair up")
-    if sorted(d[3] for d in ndevs) != sorted(d[3] for d in pdevs):
+    if sorted(d[2] for d in ndevs) != sorted(d[2] for d in pdevs):
         raise PlaceError("no NMOS/PMOS strip orderings share one gate-net sequence (gate nets cannot align in columns)")
     best = None
     for budget in range(min(len(ndevs), 9)):
@@ -313,13 +316,13 @@ def _dev_desc(d):
     """A device's fingered geometry, for failure messages.
 
     The layout uses the finger counts from the netlist generator."""
-    return (f"{d[1].upper()}MOS on gate {d[3]} ({d[6]} finger{'' if d[6] == 1 else 's'} "
-            f"of {d[5] // d[6]} nm)")
+    return (f"{d[0].upper()}MOS on gate {d[2]} ({d[5]} finger{'' if d[5] == 1 else 's'} "
+            f"of {d[4] // d[5]} nm)")
 
 
 def _strip_profile(order, devs_, cols_):
     """Drawn finger width per column: the strip's height profile."""
-    return [d[5] // d[6] for d in (_dev_at(order, devs_, cols_, c) for c in range(len(cols_)))]
+    return [d[4] // d[5] for d in (_dev_at(order, devs_, cols_, c) for c in range(len(cols_)))]
 
 
 def _runs(prof, brk=()):
@@ -386,12 +389,11 @@ def layout_cell(cell, proc, lay):
     H = lay["row_height_nm"]
     c = gn.build(cell, proc)
     grid = gn.grid_nm(proc)
-    devs = [(i,) + d for i, d in enumerate(c.devices)]  # (i, kind, drain, gate, source, w, ng)
-    ndevs = [(i, k, d, g, s, w, ng) for (i, k, d, g, s, w, ng) in devs if k == "n"]
-    pdevs = [(i, k, d, g, s, w, ng) for (i, k, d, g, s, w, ng) in devs if k == "p"]
+    ndevs = [d for d in c.devices if d[0] == "n"]
+    pdevs = [d for d in c.devices if d[0] == "p"]
     nord, nbrk, pord, pbrk = order_strips(ndevs, pdevs)
-    nfing = [ndevs[i][6] for i, _, _ in nord]
-    pfing = [pdevs[i][6] for i, _, _ in pord]
+    nfing = [ndevs[i][5] for i, _, _ in nord]
+    pfing = [pdevs[i][5] for i, _, _ in pord]
     # A paired block spans the larger device. Breaks land between blocks.
     blocks = []
     cols = []  # column -> position in the shared gate order
@@ -498,7 +500,7 @@ def layout_cell(cell, proc, lay):
     def strip_nodes(order, devs_, brkc):
         out = [(order[0][1], bx[0], 0, None)]
         for k, (i, l, r) in enumerate(order):
-            F = devs_[i][6]
+            F = devs_[i][5]
             block = blocks[k]
             jc = block.start
             if jc in brkc:
@@ -689,7 +691,7 @@ def layout_cell(cell, proc, lay):
             net_m1.setdefault(net, []).append((rect, side))
 
     # Gate contacts: a poly pad in the channel, on the column's poly.
-    gates = [ndevs[i][3] for i, _, _ in nord]
+    gates = [ndevs[i][2] for i, _, _ in nord]
     pad_h = R["cont_nm"] + 2 * R["poly_enc_cont_nm"]
     gate_pad_y = p_y0 - R["poly_to_activ_nm"] - R["poly_enc_cont_nm"] - R["cont_nm"]
     if gate_pad_y - R["poly_enc_cont_nm"] < n_y1 + R["poly_to_activ_nm"]:
@@ -924,7 +926,7 @@ def gds_bytes(cell_name, shapes, layers):
 
 
 # ---------------------------------------------------------------- driver
-def generate(config, config_name="config"):
+def generate(config):
     """Return {filename: bytes}. Raises ValueError (bad config) or PlaceError."""
     validate(config)
     proc, lay = config["process"], config["layout"]
@@ -947,7 +949,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     cfg_path = pathlib.Path(a.config)
     try:
-        files = generate(json.loads(cfg_path.read_text()), cfg_path.name)
+        files = generate(json.loads(cfg_path.read_text()))
     except (ValueError, OSError) as e:
         print(f"gen_layouts: invalid config {cfg_path}: {e}", file=sys.stderr)
         return 2

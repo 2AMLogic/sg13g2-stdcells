@@ -112,7 +112,7 @@ def forced_strip_profile(strip, profile, notch_off=False):
 
     def patched_prof(order, devs_, cols_):
         p = real_prof(order, devs_, cols_)
-        return list(profile) if devs_[0][1] == strip else p
+        return list(profile) if devs_[0][0] == strip else p
 
     gl._strip_profile = patched_prof
     gl._notch_violation = (lambda *a, **k: None) if notch_off else real_hit
