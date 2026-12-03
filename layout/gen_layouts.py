@@ -81,6 +81,11 @@ class PlaceError(Exception):
     """A cell cannot be placed by this generator; the message names why."""
 
 
+class _TrackFitError(PlaceError):
+    """A track-count or track-height refusal that shared-height tracks or an
+    alternative strip pairing may resolve."""
+
+
 # ---------------------------------------------------------------- config
 def _posint(v):
     return isinstance(v, int) and not isinstance(v, bool) and v > 0
@@ -258,6 +263,38 @@ def _greedy_pairing(ndevs, pdevs):
     return nord, nbrk, pord, pbrk
 
 
+def _pairing_key(pairing):
+    a, abrk, b, bbrk = pairing
+    return (len(set(abrk) | set(bbrk)),
+            len(abrk) + len(bbrk),
+            tuple(i for i, _, _ in a), tuple(i for i, _, _ in b),
+            tuple(l for _, l, _ in a), tuple(l for _, l, _ in b),
+            abrk, bbrk)
+
+
+def _candidate_pairings(ndevs, pdevs, primary, max_extra_breaks=1, max_candidates=256):
+    """Bounded alternative pairings in deterministic order, starting at
+    `primary`'s union break count and deepening up to `max_extra_breaks`
+    additional breaks."""
+    min_breaks = len(set(primary[1]) | set(primary[3]))
+    max_budget = min(len(ndevs) - 1, min_breaks + max_extra_breaks, 8)
+    seen = {_pairing_key(primary)}
+    tried = 0
+    for budget in range(min_breaks, max_budget + 1):
+        cand = _pairings(ndevs, pdevs, budget, cap=300_000)
+        if cand is None:
+            break
+        for pairing in sorted(cand, key=_pairing_key):
+            key = _pairing_key(pairing)
+            if key in seen:
+                continue
+            seen.add(key)
+            yield pairing
+            tried += 1
+            if tried >= max_candidates:
+                return
+
+
 def order_strips(ndevs, pdevs):
     """Pick (n_order, n_breaks, p_order, p_breaks) with equal gate-net
     sequences and the fewest diffusion breaks, deterministically.
@@ -281,16 +318,57 @@ def order_strips(ndevs, pdevs):
         if cand is None:
             break
         # At the first successful budget, every candidate breaks the same number of columns.
-        for a, abrk, b, bbrk in cand:
-            key = (len(abrk) + len(bbrk),
-                   tuple(i for i, _, _ in a), tuple(i for i, _, _ in b),
-                   tuple(l for _, l, _ in a), tuple(l for _, l, _ in b),
-                   abrk, bbrk)
+        for pairing in cand:
+            key = _pairing_key(pairing)
             if best is None or key < best[0]:
-                best = (key, a, abrk, b, bbrk)
+                best = (key, pairing)
         if best is not None:
-            return best[1], best[2], best[3], best[4]
+            return best[1]
     return _greedy_pairing(ndevs, pdevs)
+
+
+_DEFAULT_ORDER_STRIPS = order_strips
+
+
+def _shared_tracks(need, driven, net_m1, track_base, gate_pad_y, lay, R):
+    """Assign horizontal tracks allowing nets with disjoint diffusion spans to
+    share one track height (separated by at least m1_space_nm). Returns a
+    {net: (y0, y1)} map if all `need` nets fit within the channel track budget
+    and height, else None."""
+    mw, ms = R["m1_width_nm"], R["m1_space_nm"]
+    step = mw + ms
+    max_fit = 0
+    for t in range(lay["channel_tracks"]):
+        if track_base + t * step + mw + ms > gate_pad_y:
+            break
+        max_fit += 1
+    if max_fit == 0:
+        return None
+    spans = {}
+    for net in need:
+        xs = [(r[0] + r[2]) // 2 for r, _ in net_m1[net]]
+        spans[net] = (min(xs) - mw // 2, max(xs) - mw // 2 + mw)
+    groups = []  # [right_edge, [net, ...]]
+    for net in sorted(need, key=lambda n: (spans[n][0], spans[n][1], n)):
+        x0, x1 = spans[net]
+        for g in groups:
+            if g[0] + ms <= x0:
+                g[0] = x1
+                g[1].append(net)
+                break
+        else:
+            groups.append([x1, [net]])
+    if len(groups) > max_fit:
+        return None
+    # Place groups containing driven nets on the topmost track heights so a
+    # driven-gate riser crosses no other net's track.
+    groups.sort(key=lambda g: (any(n in driven for n in g[1]), sorted(g[1])))
+    tracks = {}
+    for t, (_, nets) in enumerate(groups):
+        y0 = track_base + t * step
+        for net in nets:
+            tracks[net] = (y0, y0 + mw)
+    return tracks
 
 
 # ---------------------------------------------------------------- geometry
@@ -385,13 +463,36 @@ def _notch_violation(prof, pitch, layers, brk=(), edge=None, bridging=frozenset(
 
 def layout_cell(cell, proc, lay):
     """Return (Shapes, width_nm, height_nm) for one config cell, or raise PlaceError."""
-    R, P = lay["rules"], lay["gate_pitch_nm"]
-    H = lay["row_height_nm"]
     c = gn.build(cell, proc)
-    grid = gn.grid_nm(proc)
     ndevs = [d for d in c.devices if d[0] == "n"]
     pdevs = [d for d in c.devices if d[0] == "p"]
-    nord, nbrk, pord, pbrk = order_strips(ndevs, pdevs)
+    primary = order_strips(ndevs, pdevs)
+    try:
+        return _layout_pairing(cell, proc, lay, ndevs, pdevs, primary, allow_shared=False)
+    except _TrackFitError as first_err:
+        # Keep dedicated-track placements first; on a track-count or
+        # track-height refusal, allow disjoint horizontal spans to share one
+        # track height on the primary pairing and then across bounded
+        # alternative pairings (unless order_strips was forced by a caller).
+        try:
+            return _layout_pairing(cell, proc, lay, ndevs, pdevs, primary, allow_shared=True)
+        except PlaceError as shared_err:
+            if order_strips is not _DEFAULT_ORDER_STRIPS:
+                raise shared_err if not isinstance(shared_err, _TrackFitError) else first_err
+        for pairing in _candidate_pairings(ndevs, pdevs, primary):
+            try:
+                return _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, allow_shared=True)
+            except PlaceError:
+                continue
+        raise
+
+
+def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=False):
+    """Place one (n_order, n_breaks, p_order, p_breaks) pairing, or raise PlaceError."""
+    R, P = lay["rules"], lay["gate_pitch_nm"]
+    H = lay["row_height_nm"]
+    grid = gn.grid_nm(proc)
+    nord, nbrk, pord, pbrk = pairing
     nfing = [ndevs[i][5] for i, _, _ in nord]
     pfing = [pdevs[i][5] for i, _, _ in pord]
     # A paired block spans the larger device. Breaks land between blocks.
@@ -720,6 +821,7 @@ def layout_cell(cell, proc, lay):
     # column joins directly in Metal1 without taking a horizontal track (issue
     # #256); cells whose tracks already fit keep their layout byte-identical.
     tracks = {}
+    shared_tracks = False
     need = [n for n, att in net_m1.items() if n not in (vss, vdd) and len(att) > 1]
     need.sort(key=lambda net: (net in driven, net))
     track_base = n_y1 - R["activ_enc_cont_nm"] + R["m1_space_nm"]  # clear the NMOS contact stubs
@@ -729,13 +831,25 @@ def layout_cell(cell, proc, lay):
     if tracks_tight:
         direct = {n for n in need if n not in driven and len({(r[0] + r[2]) // 2 for r, _ in net_m1[n]}) == 1}
         need = [n for n in need if n not in direct]
+    fit_err = None
     if len(need) > lay["channel_tracks"]:
-        raise PlaceError(f"nets {need} need {len(need)} channel tracks, config allows {lay['channel_tracks']}")
-    for t, net in enumerate(need):
-        y0 = track_base + t * (mw + R["m1_space_nm"])
-        if y0 + mw + R["m1_space_nm"] > gate_pad_y:
-            raise PlaceError(f"channel too short for track {t + 1} of net {net}")
-        tracks[net] = (y0, y0 + mw)
+        fit_err = f"nets {need} need {len(need)} channel tracks, config allows {lay['channel_tracks']}"
+    else:
+        for t, net in enumerate(need):
+            y0 = track_base + t * (mw + R["m1_space_nm"])
+            if y0 + mw + R["m1_space_nm"] > gate_pad_y:
+                fit_err = f"channel too short for track {t + 1} of net {net}"
+                break
+            tracks[net] = (y0, y0 + mw)
+    if fit_err is not None:
+        if allow_shared:
+            packed = _shared_tracks(need, driven, net_m1, track_base, gate_pad_y, lay, R)
+            if packed is not None:
+                tracks = packed
+                shared_tracks = True
+                fit_err = None
+        if fit_err is not None:
+            raise _TrackFitError(fit_err)
     trackless = sorted(n for n in driven if n not in tracks)
     if trackless:
         raise PlaceError(f"gate net(s) {trackless} driven from a single diffusion node: "
@@ -831,6 +945,9 @@ def layout_cell(cell, proc, lay):
 
     def place_gates_standard():
         m1_cur = build_base_m1(tracks, {})
+        if shared_tracks and not m1_clean(m1_cur):
+            return None, None
+        rails = [(0, -rail // 2, W, rail // 2), (0, H - rail // 2, W, H + rail // 2)]
         poly_pads = []
         placements = []
         for pos, g in gate_order:
@@ -841,6 +958,8 @@ def layout_cell(cell, proc, lay):
                     cx = gate_x[j] + sgn * pad_half
                     gx_node = gate_x[j] + sgn * (P // 2)  # the node column beside the pad: on the grid
                     others = [r for n2, r in m1_cur if n2 != g]
+                    if shared_tracks:
+                        others = others + rails
                     if cx - pad_half < 0 or cx + pad_half > W:
                         continue
                     ppad = (min(cx - pad_half, gate_x[j] - pw // 2), gate_pad_y - R["poly_enc_cont_nm"],
@@ -861,7 +980,8 @@ def layout_cell(cell, proc, lay):
                     if g in driven:
                         cands = [(None, None, driven_route(g, cx, gate_pad_y, tracks[g]))]
                     else:
-                        cands = input_routes(cx, gate_pad_y, (gx_node,), allow_compact=True)
+                        cands = input_routes(cx, gate_pad_y, (gx_node,),
+                                             allow_compact=not (shared_tracks and bool(grid_ys)))
                     for lx, ly, pieces in cands:
                         if all(not _overlap_or_close(piece, r, R["m1_space_nm"]) for piece in pieces for r in others):
                             placed = (j, cx, gate_pad_y, pieces, ppad, lx, ly)
@@ -1024,7 +1144,10 @@ def layout_cell(cell, proc, lay):
                     and low_pad_y + track_h + R["m1_space_nm"] <= gate_pad_y
                     and low_pad_y + cont + R["poly_enc_cont_nm"] + R["poly_to_activ_nm"] <= p_y0):
                 low_tracks = dict(tracks)
-                low_tracks[top_g] = (low_pad_y, low_pad_y + track_h)
+                top_band = tracks[top_g]
+                for net, band in tracks.items():
+                    if band == top_band:
+                        low_tracks[net] = (low_pad_y, low_pad_y + track_h)
                 attempts.append((low_tracks, low_pad_y))
         attempts.append((tracks, gate_pad_y))
         for track_map, dpy in attempts:
@@ -1032,6 +1155,8 @@ def layout_cell(cell, proc, lay):
             if result is not None:
                 break
     if result is None:
+        if failed_gate is None:
+            raise PlaceError("shared channel track violates Metal1 spacing")
         if failed_gate in driven:
             raise PlaceError(f"no Metal1-clean riser from the track of internal net {failed_gate} up to its gate pad "
                              "(neighbouring stubs/tracks in the way)")
