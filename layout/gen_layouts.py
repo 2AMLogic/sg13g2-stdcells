@@ -59,6 +59,7 @@ Placement model (deliberately small; anything outside it is a named failure):
     The n-well is extended above the row to enclose the well tie.
 """
 import argparse
+import heapq
 import json
 import pathlib
 import struct
@@ -258,39 +259,48 @@ def _greedy_pairing(ndevs, pdevs):
     return nord, nbrk, pord, pbrk
 
 
-def order_strips(ndevs, pdevs):
-    """Pick (n_order, n_breaks, p_order, p_breaks) with equal gate-net
-    sequences and the fewest diffusion breaks, deterministically.
+MAX_LAYOUT_ATTEMPTS = 16
 
-    A break shifts both strips to keep their gate blocks aligned. The search
-    minimizes the union of their break positions, deepening with one shared
-    budget over both strips. With no breaks this is exactly the single-chain
-    model, so a cell that places without breaks keeps the ordering (and the
-    bytes) it already had: the zero-break candidates compare on the same
-    (device indices, left nets) the single-chain picker used. Strips too
-    large to search exhaustively (the step cap fires) fall back to a greedy
-    first-fit pairing: a wider but still rule-legal ordering, never a silent
-    refusal."""
+
+def _break_count(pairing):
+    return len(set(pairing[1]).union(pairing[3]))
+
+
+def _pairing_key(pairing):
+    a, abrk, b, bbrk = pairing
+    return (len(abrk) + len(bbrk),
+            tuple(i for i, _, _ in a), tuple(i for i, _, _ in b),
+            tuple(l for _, l, _ in a), tuple(l for _, l, _ in b),
+            abrk, bbrk)
+
+
+def order_strips(ndevs, pdevs):
+    """Yield aligned strip pairings in preference order, up to MAX_LAYOUT_ATTEMPTS.
+
+    Both strips widen at every distinct break position. Finish one break
+    budget before searching the next, retaining the original tie-breaks
+    within each budget. The first draw therefore keeps the original bytes
+    whenever the preferred pairing places.
+    """
     if len(ndevs) != len(pdevs):
         raise PlaceError(f"{len(ndevs)} NMOS vs {len(pdevs)} PMOS devices: gate columns cannot pair up")
     if sorted(d[2] for d in ndevs) != sorted(d[2] for d in pdevs):
         raise PlaceError("no NMOS/PMOS strip orderings share one gate-net sequence (gate nets cannot align in columns)")
-    best = None
-    for budget in range(min(len(ndevs), 9)):
-        cand = _pairings(ndevs, pdevs, budget, cap=300_000)
+    remaining = MAX_LAYOUT_ATTEMPTS
+    for budget in range(max(1, len(ndevs))):
+        cand = _pairings(ndevs, pdevs, budget, cap=300_000) if budget < 9 else None
         if cand is None:
-            break
-        # At the first successful budget, every candidate breaks the same number of columns.
-        for a, abrk, b, bbrk in cand:
-            key = (len(abrk) + len(bbrk),
-                   tuple(i for i, _, _ in a), tuple(i for i, _, _ in b),
-                   tuple(l for _, l, _ in a), tuple(l for _, l, _ in b),
-                   abrk, bbrk)
-            if best is None or key < best[0]:
-                best = (key, a, abrk, b, bbrk)
-        if best is not None:
-            return best[1], best[2], best[3], best[4]
-    return _greedy_pairing(ndevs, pdevs)
+            greedy = _greedy_pairing(ndevs, pdevs)
+            if _break_count(greedy) >= budget:  # otherwise tried at a completed budget
+                yield greedy
+            return
+        # _pairings admits smaller break counts too. Those draws already failed.
+        level = (pairing for pairing in cand if _break_count(pairing) == budget)
+        best = heapq.nsmallest(remaining, level, key=_pairing_key)
+        yield from best
+        remaining -= len(best)
+        if not remaining:
+            return
 
 
 # ---------------------------------------------------------------- geometry
@@ -385,13 +395,25 @@ def _notch_violation(prof, pitch, layers, brk=(), edge=None, bridging=frozenset(
 
 def layout_cell(cell, proc, lay):
     """Return (Shapes, width_nm, height_nm) for one config cell, or raise PlaceError."""
-    R, P = lay["rules"], lay["gate_pitch_nm"]
-    H = lay["row_height_nm"]
     c = gn.build(cell, proc)
-    grid = gn.grid_nm(proc)
     ndevs = [d for d in c.devices if d[0] == "n"]
     pdevs = [d for d in c.devices if d[0] == "p"]
-    nord, nbrk, pord, pbrk = order_strips(ndevs, pdevs)
+    first_error = None
+    for pairing in order_strips(ndevs, pdevs):
+        try:
+            return _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing)
+        except PlaceError as e:
+            if first_error is None:
+                first_error = e
+    raise first_error
+
+
+def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing):
+    """Draw one candidate with fresh geometry and routing state."""
+    R, P = lay["rules"], lay["gate_pitch_nm"]
+    H = lay["row_height_nm"]
+    grid = gn.grid_nm(proc)
+    nord, nbrk, pord, pbrk = pairing
     nfing = [ndevs[i][5] for i, _, _ in nord]
     pfing = [pdevs[i][5] for i, _, _ in pord]
     # A paired block spans the larger device. Breaks land between blocks.
