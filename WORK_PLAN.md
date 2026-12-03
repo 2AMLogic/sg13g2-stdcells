@@ -3,7 +3,7 @@
 This backlog snapshot comes from GitHub labels. The [project roadmap](ROADMAP.md) describes the milestones and their rationale.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-03T16:54:01Z (snapshot; compare against live labels)_
+_Generated: 2026-12-03T19:54:41Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -20,14 +20,13 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
-- **#173**: T1 item 11 digital: declare well/substrate ties in flow/erc-spec.json, re-run the flow and re-cite
+_None._
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#173**: T1 item 11 digital: declare well/substrate ties in flow/erc-spec.json, re-run the flow and re-cite
-- **#176**: T1 item 7 digital: SDF-annotated klt functional-verification on the routed add8 netlist
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -41,6 +40,7 @@ Issues currently being built (`loom:building`).
 
 - **#59**: Collapse sim/harness/evidence.py to the one record kind in use and drop stale DRAFT corner markers
 - **#69**: Write characterization records in one shape: drop the first-cell copy and per-cell run-level repeats in sim/characterize/runner.py
+- **#176**: T1 item 7 digital: SDF-annotated klt functional-verification on the routed add8 netlist
 - **#215**: Parse the Liberty evidence record once per freshness check
 - **#223**: Share klt_version and BATCH_CAPACITY_WAIT_S between the item5 and characterize runners
 
@@ -48,7 +48,7 @@ Issues currently being built (`loom:building`).
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#359**: feat(flow): export the post-route SDF and run the SDF-annotated add8 regression for T1 item 7
 
 ## Approved (Awaiting Merge)
 
@@ -64,6 +64,7 @@ Issues carrying `loom:curated`.
 - **#59**: Collapse sim/harness/evidence.py to the one record kind in use and drop stale DRAFT corner markers *(curated)*
 - **#69**: Write characterization records in one shape: drop the first-cell copy and per-cell run-level repeats in sim/characterize/runner.py *(curated)*
 - **#110**: T1 item 10's hygiene envelope pins high-churn files, so every merge of main silently overstates the signoff count *(curated)*
+- **#176**: T1 item 7 digital: SDF-annotated klt functional-verification on the routed add8 netlist *(curated)*
 - **#178**: T1 item 9 analog: attest the cell characterization testbench with a cold-start command and a recorded, pinned PDK revision *(curated)* *(held)*
 - **#275**: T1 item 7 analog: decide how to clear the check_failed pex delta (re-characterize Liberty vs re-finger) *(curated)* *(held)*
 - **#332**: Item 5 analog grades MET on four sim records whose netlist closure is stale (surfaced by the klt pin roll in PR #330) *(curated)* *(held)*
@@ -82,13 +83,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 1 |
 | Very important | 0 |
-| Important | 1 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
-| In Progress (`loom:building`) | 4 |
+| Important | 0 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| In Progress (`loom:building`) | 5 |
 | Held, no other bucket | 4 |
-| PRs awaiting review | 0 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 7 |
+| Curated | 8 |
 | Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
