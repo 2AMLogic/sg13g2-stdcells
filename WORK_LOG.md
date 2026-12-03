@@ -6,6 +6,14 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-03
 
+- **PR #354**: feat(layout): share channel track heights over bounded pairing retries
+- **PR #355**: refactor(layout): unify gate-pad placers and drop dead bookkeeping
+- **PR #353**: feat(layout): retry bounded strip pairings when placement fails
+- **PR #351**: docs(layout): reconcile 3360 nm routing table and pin CLI checks
+- **Issue #347** (closed): layout: no strip pairing routes a four-finger output stage on the 3360 nm row (fx_buf_4)
+- **Issue #352** (closed): Consolidate duplicate gate-pad placement and drop unread bookkeeping in layout/gen_layouts.py
+- **Issue #349** (closed): layout: retry strip pairing with a deeper break budget when the fewest-break pairing cannot route (places buf_2 and and2_1)
+- **Issue #171** (closed): layout: gen_layouts.py cannot join two nets in the Metal1 channel of a 3.36 um / 0.42 um-pitch row (buf, folded nand2/nor2, and2)
 - **PR #341**: feat(layout): route single-finger buffer gate pad via direct join and outer bar offset
 - **PR #346**: refactor: use netlist device tuples directly in the layout generator
 - **Issue #256** (closed): layout: place a buffer's output-stage input pad on a 3360 nm row at 420 nm pitch
