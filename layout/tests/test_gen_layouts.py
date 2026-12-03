@@ -1424,26 +1424,33 @@ class T1Fixture(unittest.TestCase):
     committed synthetic config so the consumer case is exercised here without
     reading another repo.
 
-    The two-finger buffers and demo AND2 need a different strip pairing
-    (#349). The five remaining fixture cells retain their preferred
-    pairing's diagnostic (#347, #348)."""
+    Reconciled #171 result after #256 (PR #341), #257 (PR #265), #347 and
+    #349: `fx_buf_1` places on one channel track via direct vertical join on
+    aligned single-column nets, straddling gate pads and outer-column
+    vertical-bar offsets; `fx_buf_2`, `demo_buf_2` and `demo_and2_1` place
+    through a bounded strip-pairing retry (#349); `fx_buf_4` places on one
+    channel track via disjoint horizontal spans sharing one track height over
+    the same bounded retry (#347). The remaining four fixture shapes still
+    exit 3 with their *measured* named limits and write no partial GDS, each
+    owned by open follow-up issue #348 (`fx_nand2_1`, `fx_nand2_2`,
+    `fx_nor2_1`, `fx_nor2_2`).
+    If a generator change places one of them, the matching row fails here and
+    the README table ("What blocks buf, folded nand2 and folded nor2") must be
+    re-measured in the same change."""
     EXPECT = {
         1: {
-            "fx_buf_4": "need 2 channel tracks, config allows 1",
             "fx_nand2_1": "need 2 channel tracks, config allows 1",
             "fx_nand2_2": "need 2 channel tracks, config allows 1",
             "fx_nor2_1": "need 2 channel tracks, config allows 1",
             "fx_nor2_2": "need 2 channel tracks, config allows 1",
         },
         2: {
-            "fx_buf_4": "channel too short for track 2 of net X_i",
             "fx_nand2_1": "Metal1 of Y overlaps n1",
             "fx_nand2_2": "Metal1 of Y overlaps n1",
             "fx_nor2_1": "no Metal1-clean spot for the gate contact of A",
             "fx_nor2_2": "no Metal1-clean spot for the gate contact of A",
         },
         3: {
-            "fx_buf_4": "channel too short for track 2 of net X_i",
             "fx_nand2_1": "Metal1 of Y overlaps n1",
             "fx_nand2_2": "Metal1 of Y overlaps n1",
             "fx_nor2_1": "no Metal1-clean spot for the gate contact of A",
@@ -1463,10 +1470,39 @@ class T1Fixture(unittest.TestCase):
         self.assertEqual([c["name"] for c in T1_FIXTURE["cells"]],
                          ["fx_buf_1", "fx_buf_2", "fx_buf_4", "fx_nand2_1", "fx_nand2_2", "fx_nor2_1", "fx_nor2_2"])
 
+    def assert_placed_buffer_geometry(self, S, W, H, lay, grid):
+        R = lay["rules"]
+        assert_driven_route(self, S, "X_i", H)
+        # Input A keeps its standalone gate contact.
+        _, a_conts = m1_route(S, "A")
+        self.assertEqual(len(a_conts), 1)
+        self.assertTrue(cont_on_poly(S, a_conts[0]))
+        # All five labelled nets stay electrically separate conductors.
+        seen = {}
+        for net in ("A", "X_i", "X", "VSS", "VDD"):
+            root = m1_label_root(S, net)[2]
+            self.assertNotIn(root, seen.values(), f"{net} shares Metal1 with another labelled net")
+            seen[net] = root
+        # Different Metal1 conductors clear m1_space_nm; signal shapes clear cell boundaries by half-space.
+        boxes, roots = m1_components(S)
+        rail_roots = {seen["VSS"], seen["VDD"]}
+        for i, ra in enumerate(boxes):
+            if roots[i] not in rail_roots:
+                self.assertGreaterEqual(ra[0], R["m1_space_nm"] // 2)
+                self.assertLessEqual(ra[2], W - R["m1_space_nm"] // 2)
+        assert_m1_spacing(self, boxes, roots, R["m1_space_nm"])
+        # Every contact sits on the process grid.
+        for layer, x0, y0, x1, y1 in S.boxes:
+            if layer == "cont":
+                self.assertEqual([v % grid for v in (x0, y0, x1, y1)], [0, 0, 0, 0])
+        # External pins sit on the 420 nm routing grid (only internal X_i may sit off-grid).
+        off_pins = [item for item in off_grid_labels(S, lay["gate_pitch_nm"]) if item[0] != "X_i"]
+        self.assertEqual(off_pins, [])
+
     def test_fx_buf_1_places_deterministically_with_driven_route_and_separate_output(self):
         cell = cell_named("fx_buf_1", T1_FIXTURE["cells"])
         lay = T1_FIXTURE["layout"]
-        R, grid = lay["rules"], T1_FIXTURE["process"]["grid_nm"]
+        grid = T1_FIXTURE["process"]["grid_nm"]
         first = gl.generate(self.one(cell, 1))["fx_buf_1.gds"]
         self.assertTrue(read_gds_boxes(first))
         for _ in range(2):
@@ -1479,38 +1515,116 @@ class T1Fixture(unittest.TestCase):
                 self.assertEqual(gl.generate(cfg)["fx_buf_1.gds"], first)
                 S, W, H = gl.layout_cell(cell, cfg["process"], cfg["layout"])
                 self.assertEqual((W, H), (4 * lay["gate_pitch_nm"], lay["row_height_nm"]))
-                assert_driven_route(self, S, "X_i", H)
-                # Input A keeps its standalone gate contact.
-                _, a_conts = m1_route(S, "A")
-                self.assertEqual(len(a_conts), 1)
-                self.assertTrue(cont_on_poly(S, a_conts[0]))
-                # All five labelled nets stay electrically separate conductors.
-                seen = {}
-                for net in ("A", "X_i", "X", "VSS", "VDD"):
-                    root = m1_label_root(S, net)[2]
-                    self.assertNotIn(root, seen.values(), f"{net} shares Metal1 with another labelled net")
-                    seen[net] = root
-                # Different Metal1 conductors clear m1_space_nm; signal shapes clear cell boundaries by half-space.
-                boxes, roots = m1_components(S)
-                rail_roots = {seen["VSS"], seen["VDD"]}
-                for i, ra in enumerate(boxes):
-                    if roots[i] not in rail_roots:
-                        self.assertGreaterEqual(ra[0], R["m1_space_nm"] // 2)
-                        self.assertLessEqual(ra[2], W - R["m1_space_nm"] // 2)
-                assert_m1_spacing(self, boxes, roots, R["m1_space_nm"])
-                # Every contact sits on the process grid.
-                for layer, x0, y0, x1, y1 in S.boxes:
-                    if layer == "cont":
-                        self.assertEqual([v % grid for v in (x0, y0, x1, y1)], [0, 0, 0, 0])
-                # External pins sit on the 420 nm routing grid (only internal X_i may sit off-grid).
-                off_pins = [item for item in off_grid_labels(S, lay["gate_pitch_nm"]) if item[0] != "X_i"]
-                self.assertEqual(off_pins, [])
+                self.assert_placed_buffer_geometry(S, W, H, lay, grid)
 
     def test_preferred_fx_buf_1_pairing_refuses_when_full_width_input_cannot_reach_grid(self):
         cfg = self.one(cell_named("fx_buf_1", T1_FIXTURE["cells"]), 1)
         cfg["layout"]["rules"]["m1_width_nm"] = 210
         with patch.object(gl, "MAX_LAYOUT_ATTEMPTS", 1):
             assert_place_error(self, cfg, "fx_buf_1", "no Metal1-clean spot for the gate contact of A", cli=True)
+
+    def test_fx_buf_4_places_deterministically_with_shared_track_and_both_output_columns(self):
+        cell = cell_named("fx_buf_4", T1_FIXTURE["cells"])
+        lay = T1_FIXTURE["layout"]
+        R, grid = lay["rules"], T1_FIXTURE["process"]["grid_nm"]
+        first = gl.generate(self.one(cell, 1))["fx_buf_4.gds"]
+        self.assertTrue(read_gds_boxes(first))
+        for _ in range(2):
+            with run_config(self.one(cell, 1)) as (r, gds):
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual((gds / "fx_buf_4.gds").read_bytes(), first)
+        for tracks in (1, 2, 3):
+            with self.subTest(channel_tracks=tracks):
+                cfg = self.one(cell, tracks)
+                self.assertEqual(gl.generate(cfg)["fx_buf_4.gds"], first)
+                S, W, H = gl.layout_cell(cell, cfg["process"], cfg["layout"])
+                self.assertEqual((W, H), (11 * lay["gate_pitch_nm"], lay["row_height_nm"]))
+                self.assert_placed_buffer_geometry(S, W, H, lay, grid)
+                # Output X connects both interior output diffusion columns on NMOS and PMOS.
+                _, x_conts = m1_route(S, "X")
+                mid = H // 2
+                n_cols = {(c[1] + c[3]) // 2 for c in x_conts if (c[2] + c[4]) // 2 < mid}
+                p_cols = {(c[1] + c[3]) // 2 for c in x_conts if (c[2] + c[4]) // 2 > mid}
+                self.assertEqual(len(n_cols), 2)
+                self.assertEqual(n_cols, p_cols)
+                # X and X_i share one horizontal track height in the channel with >= m1_space_nm horizontal gap.
+                mw = R["m1_width_nm"]
+                xi_boxes, _ = m1_route(S, "X_i")
+                x_boxes, _ = m1_route(S, "X")
+                xi_bars = [b for b in xi_boxes if b[3] - b[1] == mw and b[2] - b[0] > mw]
+                x_bars = [b for b in x_boxes if b[3] - b[1] == mw and b[2] - b[0] > mw]
+                shared = [(a, b) for a in xi_bars for b in x_bars if (a[1], a[3]) == (b[1], b[3])]
+                self.assertTrue(shared, "expected X_i and X horizontal spans to share one track height")
+                xi_x0 = min(a[0] for a, _ in shared)
+                xi_x1 = max(a[2] for a, _ in shared)
+                x_x0 = min(b[0] for _, b in shared)
+                x_x1 = max(b[2] for _, b in shared)
+                gap = max(x_x0 - xi_x1, xi_x0 - x_x1)
+                self.assertGreaterEqual(gap, R["m1_space_nm"])
+
+    def test_later_track_fit_refusals_retry_after_an_initial_notch(self):
+        cell = {"name": "mixed", "family": "buf", "drive": 4,
+                "inputs": ["A", "B"], "outputs": {"X": "A", "Y": "!B"}}
+        cfg = self.one(cell, 1)
+        cfg["process"].update(unit_n_nm=540, unit_p_nm=720)
+        cfg["layout"].update(gate_pitch_nm=600, row_height_nm=3600)
+
+        # The first two pairings notch the well. The next two exhaust their
+        # dedicated tracks and still fail with sharing. Keep the first error.
+        with patch.object(gl, "MAX_LAYOUT_ATTEMPTS", 4):
+            assert_place_error(self, cfg, "opening of 280 nm in nwell")
+
+        # The fifth pairing fits with sharing. Retry only the track-fit
+        # refusals, in their original order, after exhausting dedicated tracks.
+        with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw, run_config(cfg) as (r, gds):
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertTrue(read_gds_boxes((gds / "mixed.gds").read_bytes()))
+        calls = draw.call_args_list
+        dedicated = [call.args[-1] for call in calls if not call.kwargs.get("allow_shared")]
+        shared = [call.args[-1] for call in calls if call.kwargs.get("allow_shared")]
+        self.assertEqual(len(dedicated), gl.MAX_LAYOUT_ATTEMPTS)
+        self.assertEqual(shared, dedicated[2:5])
+        self.assertTrue(all(call.kwargs.get("allow_shared") for call in calls[len(dedicated):]))
+
+    def test_fx_buf_4_rejects_shared_span_whose_gate_extension_violates_spacing(self):
+        cell = cell_named("fx_buf_4", T1_FIXTURE["cells"])
+        # Base diffusion spans still clear by > 1000 nm, but the 200 nm gap between
+        # X_i's driven-gate extension and X violates a 210 nm m1_space_nm rule.
+        cfg = self.one(cell, 1)
+        cfg["layout"]["rules"]["m1_space_nm"] = 210
+        assert_place_error(self, cfg, "fx_buf_4", "need 2 channel tracks, config allows 1", cli=True)
+
+        # A forced pairing whose base diffusion spans are disjoint ((340..1340) vs
+        # (2440..4280)) but whose stage-2 gate block sits inside X's span must refuse.
+        c = gl.gn.build(cell, T1_FIXTURE["process"])
+        nd = [d for d in c.devices if d[0] == "n"]
+        pd = [d for d in c.devices if d[0] == "p"]
+        bad_pairing = ([(0, "X_i", "VSS"), (1, "X", "VSS")], (1,),
+                       [(0, "X_i", "VDD"), (1, "X", "VDD")], (1,))
+        self.assertIn(bad_pairing, gl._pairings(nd, pd, len(nd) - 1, cap=300_000))
+        with patch.object(gl, "order_strips", return_value=[bad_pairing]), self.assertRaises(gl.PlaceError):
+            gl.layout_cell(cell, T1_FIXTURE["process"], self.one(cell, 1)["layout"])
+
+    def test_fx_buf_4_exhaustive_pairings_place_six_of_thirty_two(self):
+        cell = cell_named("fx_buf_4", T1_FIXTURE["cells"])
+        proc = T1_FIXTURE["process"]
+        lay = self.one(cell, 1)["layout"]
+        c = gl.gn.build(cell, proc)
+        nd = [d for d in c.devices if d[0] == "n"]
+        pd = [d for d in c.devices if d[0] == "p"]
+        pairings = gl._pairings(nd, pd, len(nd) - 1, cap=300_000)
+        self.assertEqual(len(pairings), 32)
+        placed = 0
+        for pairing in pairings:
+            with patch.object(gl, "order_strips", return_value=[pairing]):
+                try:
+                    S, W, H = gl.layout_cell(cell, proc, lay)
+                except gl.PlaceError:
+                    continue
+                placed += 1
+                self.assertEqual((W, H), (11 * lay["gate_pitch_nm"], lay["row_height_nm"]))
+                self.assert_placed_buffer_geometry(S, W, H, lay, proc["grid_nm"])
+        self.assertEqual(placed, 6)
 
     def test_each_remaining_shape_exits_3_with_its_measured_limit(self):
         for tracks, want in self.EXPECT.items():
@@ -1521,11 +1635,11 @@ class T1Fixture(unittest.TestCase):
                     assert_place_error(self, self.one(cell, tracks), cell["name"], want[cell["name"]])
 
     def test_failure_is_deterministic_and_writes_no_gds(self):
-        cfg = self.one(cell_named("fx_buf_4", T1_FIXTURE["cells"]), 2)
+        cfg = self.one(cell_named("fx_nand2_1", T1_FIXTURE["cells"]), 2)
         with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw, run_config(cfg) as (r, gds):
             self.assertEqual(r.returncode, 3)
-            self.assertEqual(r.stderr, "gen_layouts: cannot place: cell 'fx_buf_4': "
-                                       "channel too short for track 2 of net X_i\n")
+            self.assertEqual(r.stderr, "gen_layouts: cannot place: cell 'fx_nand2_1': "
+                                       "Metal1 of Y overlaps n1 (routing model cannot separate them)\n")
             self.assertFalse(gds.exists())
         self.assertEqual(draw.call_count, gl.MAX_LAYOUT_ATTEMPTS)
         tried = [call.args[-1] for call in draw.call_args_list]

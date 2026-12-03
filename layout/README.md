@@ -120,17 +120,24 @@ Metal1 at `m1_space_nm` like any other piece of the route.
 When all multi-attachment nets do not fit in `channel_tracks` or the channel
 height, a non-driven net whose diffusion contacts share one node column joins
 directly in Metal1 without taking a horizontal track (issue #256); cells whose
-tracks already fit keep their layout byte-identical. For a multi-stage cell
+tracks already fit keep their layout byte-identical. If the remaining nets
+still exceed `channel_tracks` or channel height, disjoint horizontal spans may
+share a single track height (separated by at least `m1_space_nm`, checked
+across the complete route including driven pads, risers, stubs and rails).
+If every bounded strip pairing (#349's retry, up to `MAX_LAYOUT_ATTEMPTS`)
+fails with dedicated tracks, the generator retries the pairings that exceeded
+track count or height, in their original order, with sharing enabled (issue #347).
+For a multi-stage cell
 whose side-hung channel-top pads cannot clear neighbouring poly stripes or
 Metal1 stubs, placement falls back to rule-derived straddling poly pads on the
 process grid (centred near the gate stripe so adjacent pads split any
 `poly_space_nm` shortfall across the pitch), places the topmost driven gate
-pad directly on its channel track when vertical rules permit (leaving the upper
-channel clear for neighbouring input pins to reach the routing grid), and jogs
-channel-spanning Metal1 bars on the cell's outer node columns outward into the
-cell margin while keeping every conductor `m1_space_nm` apart, at least
-`m1_space_nm / 2` inside the cell edges, and every contact `cont_space_nm`
-apart.
+pad directly on its channel track (moving any net sharing that track height
+with it) when vertical rules permit (leaving the upper channel clear for
+neighbouring input pins to reach the routing grid), and jogs channel-spanning
+Metal1 bars on the cell's outer node columns outward into the cell margin while
+keeping every conductor `m1_space_nm` apart, at least `m1_space_nm / 2` inside
+the cell edges, and every contact `cont_space_nm` apart.
 
 A strip may hold devices of **different drawn finger widths** (issue #74). Each
 strip keeps a fixed outer edge -- the NMOS strip grows up from `n_diff_y0_nm`,
@@ -305,37 +312,49 @@ recorded `break-pmos-p420` control above.
 wider synthetic AND2 row. The following table includes the normal-generator
 AND2 result at the committed pitch.
 
-#### What blocks buf, folded nand2 and folded nor2 on a 3360 nm row (issues #171, #256, #257)
+#### What blocks buf, folded nand2 and folded nor2 on a 3360 nm row (issues #171, #256, #257, #347)
 
 Originally measured on `bed801e` with one-cell configs; reconciled on
 `37806bd` after #256 (PR #341, rescoped by operator ruling to `fx_buf_1`) and
-#257 (PR #265) closed. The seven consumer shapes are the committed fixture
-`layout/tests/fixtures/t1_row3360.json` (3360 nm row, 420 nm pitch, margins
-350/330, 740/1120 nm unit widths, 1000/1200 nm finger maxima, 5 nm grid,
-440 nm rails); `test_gen_layouts.py::T1Fixture` pins each outcome.
+#257 (PR #265) closed, and updated for #347 (`fx_buf_4`). The seven consumer
+shapes are the committed fixture `layout/tests/fixtures/t1_row3360.json`
+(3360 nm row, 420 nm pitch, margins 350/330, 740/1120 nm unit widths,
+1000/1200 nm finger maxima, 5 nm grid, 440 nm rails);
+`test_gen_layouts.py::T1Fixture` pins each outcome.
 
-With the #349 pairing retry, **4 of the 9 cells place** at one channel track.
-The other five exit 3 with their original diagnostic and zero partial GDS.
-`fx_buf_1` places
-at `channel_tracks` 1, 2 and 3 (byte-identical across all three and across two
-independent CLI runs: 3834 bytes,
+With the #349 pairing retry and #347 shared track heights, **5 of the 9
+cells place** at one channel track (`fx_buf_1`, `fx_buf_2`, `fx_buf_4`,
+`demo_buf_2`, `demo_and2_1`). The other four exit 3 with their original
+diagnostic and zero partial GDS, each owned by #348.
+`fx_buf_1` places at `channel_tracks` 1, 2 and 3 (byte-identical across all
+three and across two independent CLI runs: 3834 bytes,
 `sha256:51363191ac173da205a2d5b74b0009548b78c6e6ca48e8636f897e96192bb9d1`),
 passes `klt drc --deck sg13g2` (`clean`, 0 violations across 30 checked rules)
 and `layout/run_lvs.py` (`match`, `power_connectivity=unchecked`, 0 errors) on
 `klt 0.9.3.dev7280+ga18a99b6fc17` / KLayout `0.30.13` (reproducing PR #341's
 `0.9.3.dev7058+g23c034c74a71` record on identical bytes), and puts all four
-external pins (`A`, `X`, `VSS`, `VDD`) on the 420 nm routing grid. The four
-committed GDS (`layout/gds/*.gds`) and recorded controls
+external pins (`A`, `X`, `VSS`, `VDD`) on the 420 nm routing grid.
+`fx_buf_4` places at `channel_tracks` 1, 2 and 3 (byte-identical across all
+three and across two independent CLI runs: 6970 bytes,
+`sha256:4b5d754c8c2f60f5ddded2b3dcaf93f88ba34827beb308fcac4a2750580da388`),
+measures 4620 × 3360 nm (11 × 420 nm pitches, one PMOS diffusion break between
+stages, NMOS continuous), passes `klt drc --deck sg13g2` (`clean`, 0 violations
+across 30 checked rules) and `layout/run_lvs.py` (`match`,
+`power_connectivity=unchecked`, `body_verification=verified`, 0 errors, 5/5
+nets and 4/4 devices matched) on `klt 0.9.3.dev7280+ga18a99b6fc17` / KLayout
+`0.30.13`, and puts all four external pins (`A` at `(840, 1680)`, `X` at
+`(2940, 840)`, `VSS` at `(420, 0)`, `VDD` at `(420, 3360)`) on the 420 nm
+routing grid. The four committed GDS (`layout/gds/*.gds`) and recorded controls
 (`layout/drc/controls/*.gds`, `layout/erc/controls/*.gds`) stay byte-identical
 under `--check`.
 
 | cell | `channel_tracks` 1 | 2 and 3 | routing result |
 |---|---|---|---|
 | `fx_buf_1` | **places** (DRC clean, LVS match) | **places** (identical GDS) | placed (#256): direct vertical join on `X`, on-track driven pad on `X_i`, straddling poly pads, outer-column bar offsets |
-| `fx_buf_2` | **places**, 8 pitches | identical GDS | attempt 3, one gap |
-| `demo_buf_2` | **places**, 8 pitches | places, 8 pitches | attempt 3, one gap |
-| `demo_and2_1` | **places**, 8 pitches | identical GDS | attempt 9, one gap |
-| `fx_buf_4` | `nets ['X', 'X_i'] need 2 channel tracks, config allows 1` | `channel too short for track 2 of net X_i` | `X` spans two interior columns and `X_i` also needs a track and riser; tracked in #347 |
+| `fx_buf_2` | **places**, 8 pitches | identical GDS | attempt 3, one gap (#349) |
+| `demo_buf_2` | **places**, 8 pitches | places, 8 pitches | attempt 3, one gap (#349) |
+| `demo_and2_1` | **places**, 8 pitches | identical GDS | attempt 9, one gap (#349) |
+| `fx_buf_4` | **places** (DRC clean, LVS match) | **places** (identical GDS) | placed (#347): shared horizontal track height (`y = 1230..1390`, `X_i` on `x = 180..2660`, `X` on `x = 2860..3860`, 200 nm gap vs 180 nm minimum) over a 1-break strip pairing (4620 × 3360 nm) |
 | `fx_nand2_1`, `fx_nand2_2` | `nets ['Y', 'n1'] need 2 channel tracks, config allows 1` | `Metal1 of Y overlaps n1` | planarity of a folded series stack (below); tracked in #348 |
 | `fx_nor2_1`, `fx_nor2_2` | `nets ['Y', 'n1'] need 2 channel tracks, config allows 1` | `no Metal1-clean spot for the gate contact of A on a grid point` | planarity of a folded series stack (below); tracked in #348 |
 
@@ -374,8 +393,10 @@ Findings, in the order the issue asked for:
 * **Tracks per net over the full width is not the binding limit.** A direct
   vertical join for aligned single-column non-driven nets (`X` in `fx_buf_1`,
   `fx_buf_2`, `demo_buf_2`, `demo_and2_1`) frees the single channel track for
-  `X_i` without breaking one-track routing.
-* **The one- and two-finger buffers place.** In
+  `X_i` without breaking one-track routing, and sharing one horizontal track
+  height between disjoint spans (`X_i` and `X` in `fx_buf_4`) places the
+  four-finger output stage on one track as well.
+* **The one-, two- and four-finger buffers place.** In
   `fx_buf_1`, both stages are single-finger (`X_i -[A]- VSS -[X_i]- X`), so
   both `X_i` (left) and `X` (right) sit on outer node columns. Joining `X`
   vertically, straddling both poly pads symmetrically off-centre (`600` and
@@ -384,14 +405,22 @@ Findings, in the order the issue asked for:
   and jogging the two outer vertical Metal1 bars outward into the cell margins
   (`180..340` and `1340..1500` nm, 180 nm clear of the cell edges) leaves room
   for `A` to bridge to the `x = 840` routing grid column (`(840, 1680)`). For
-  folded output stages (`fx_buf_2`, `fx_buf_4`, `demo_buf_2`), stage-2 has
+  folded two-finger output stages (`fx_buf_2`, `demo_buf_2`), stage-2 has
   even fingers whose output node `X` sits *between* its gate columns on an
   interior node (`VSS X VSS`), so `X` cannot jog into an outer margin: a pad
   beside `X` leaves 75 nm to `X`'s bar (rule `m1_space_nm` 180), and routing
   `X_i` around `X` exceeds the 720 nm usable Metal1 channel height on the
   preferred pairing. A one-gap pairing clears that obstruction for the two
-  drive-2 buffers. The four-finger buffer still needs a route for its two
-  interior `X` columns (#347).
+  drive-2 buffers (#349). In `fx_buf_4` (#347), the same bounded retry, run
+  with shared track heights after the dedicated-track pass refuses, finds a
+  1-break pairing (one PMOS break between stages, NMOS continuous,
+  4620 × 3360 nm) that separates `X_i` (`x = 180..2660`) and `X`
+  (`x = 2860..3860`, joining both interior output columns at `x = 2940` and
+  `3780`) on one shared horizontal track height (`y = 1230..1390`) with a
+  200 nm edge gap (rule `m1_space_nm` 180); `X_i`'s driven gate contact lands
+  directly on the track at `x = 2500..2660`, its outer left PMOS bar jogs to
+  `180..340`, and `A` bridges to `(840, 1680)` (6 of 32 pairings place when
+  forced individually; the other 26 refuse at the driven-gate riser).
 * **Folded nand2/nor2: `n1` encloses `Y`.** Two fingers per series device put
   `n1` on three nodes of one strip with the output `Y` (or a rail) between
   them: `n1 Y n1 VSS n1`. Joining the `n1` nodes in Metal1 takes a track over
@@ -433,9 +462,11 @@ Findings, in the order the issue asked for:
   places nand2/nor2), or a second routing layer (outside the ratified
   Metal1-only rows; a spec decision record). The diffusion break (#169,
   merged) is measured off this list for nand2/nor2: it cannot land inside a
-  device. Closed #171 prerequisites: #256 (placed `fx_buf_1` via PR #341) and
-  #257 (folded series-stack re-measurement via PR #265). Open follow-up issues
-  owning the remaining unplaced cells: #347 (`fx_buf_4`) and #348 (`fx_nand2_1`, `fx_nand2_2`,
+  device. Closed #171 prerequisites: #256 (placed `fx_buf_1` via PR #341),
+  #257 (folded series-stack re-measurement via PR #265), #349 (bounded
+  pairing retry) and #347 (placed `fx_buf_4` via shared horizontal track
+  height over that retry). Open follow-up issue owning the remaining
+  unplaced cells: #348 (`fx_nand2_1`, `fx_nand2_2`,
   `fx_nor2_1`, `fx_nor2_2`).
 
 ### Pin placement on the routing grid (issue #225)

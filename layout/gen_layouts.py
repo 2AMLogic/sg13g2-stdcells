@@ -82,6 +82,11 @@ class PlaceError(Exception):
     """A cell cannot be placed by this generator; the message names why."""
 
 
+class _TrackFitError(PlaceError):
+    """A track-count or track-height refusal that shared-height tracks or an
+    alternative strip pairing may resolve."""
+
+
 # ---------------------------------------------------------------- config
 def _posint(v):
     return isinstance(v, int) and not isinstance(v, bool) and v > 0
@@ -303,6 +308,47 @@ def order_strips(ndevs, pdevs):
             return
 
 
+def _shared_tracks(need, driven, net_m1, track_base, gate_pad_y, lay, R):
+    """Assign horizontal tracks allowing nets with disjoint diffusion spans to
+    share one track height (separated by at least m1_space_nm). Returns a
+    {net: (y0, y1)} map if all `need` nets fit within the channel track budget
+    and height, else None."""
+    mw, ms = R["m1_width_nm"], R["m1_space_nm"]
+    step = mw + ms
+    max_fit = 0
+    for t in range(lay["channel_tracks"]):
+        if track_base + t * step + mw + ms > gate_pad_y:
+            break
+        max_fit += 1
+    if max_fit == 0:
+        return None
+    spans = {}
+    for net in need:
+        xs = [(r[0] + r[2]) // 2 for r, _ in net_m1[net]]
+        spans[net] = (min(xs) - mw // 2, max(xs) - mw // 2 + mw)
+    groups = []  # [right_edge, [net, ...]]
+    for net in sorted(need, key=lambda n: (spans[n][0], spans[n][1], n)):
+        x0, x1 = spans[net]
+        for g in groups:
+            if g[0] + ms <= x0:
+                g[0] = x1
+                g[1].append(net)
+                break
+        else:
+            groups.append([x1, [net]])
+    if len(groups) > max_fit:
+        return None
+    # Place groups containing driven nets on the topmost track heights so a
+    # driven-gate riser crosses no other net's track.
+    groups.sort(key=lambda g: (any(n in driven for n in g[1]), sorted(g[1])))
+    tracks = {}
+    for t, (_, nets) in enumerate(groups):
+        y0 = track_base + t * step
+        for net in nets:
+            tracks[net] = (y0, y0 + mw)
+    return tracks
+
+
 # ---------------------------------------------------------------- geometry
 class Shapes:
     def __init__(self):
@@ -399,16 +445,25 @@ def layout_cell(cell, proc, lay):
     ndevs = [d for d in c.devices if d[0] == "n"]
     pdevs = [d for d in c.devices if d[0] == "p"]
     first_error = None
+    track_fit_failures = []
     for pairing in order_strips(ndevs, pdevs):
         try:
             return _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing)
         except PlaceError as e:
             if first_error is None:
                 first_error = e
+            if isinstance(e, _TrackFitError):
+                track_fit_failures.append(pairing)
+
+    for pairing in track_fit_failures:
+        try:
+            return _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, allow_shared=True)
+        except PlaceError:
+            continue
     raise first_error
 
 
-def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing):
+def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=False):
     """Draw one candidate with fresh geometry and routing state."""
     R, P = lay["rules"], lay["gate_pitch_nm"]
     H = lay["row_height_nm"]
@@ -741,6 +796,7 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing):
     # column joins directly in Metal1 without taking a horizontal track (issue
     # #256); cells whose tracks already fit keep their layout byte-identical.
     tracks = {}
+    shared_tracks = False
     need = [n for n, att in net_m1.items() if n not in (vss, vdd) and len(att) > 1]
     need.sort(key=lambda net: (net in driven, net))
     track_base = n_y1 - R["activ_enc_cont_nm"] + R["m1_space_nm"]  # clear the NMOS contact stubs
@@ -750,13 +806,25 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing):
     if tracks_tight:
         direct = {n for n in need if n not in driven and len({(r[0] + r[2]) // 2 for r, _ in net_m1[n]}) == 1}
         need = [n for n in need if n not in direct]
+    fit_err = None
     if len(need) > lay["channel_tracks"]:
-        raise PlaceError(f"nets {need} need {len(need)} channel tracks, config allows {lay['channel_tracks']}")
-    for t, net in enumerate(need):
-        y0 = track_base + t * (mw + R["m1_space_nm"])
-        if y0 + mw + R["m1_space_nm"] > gate_pad_y:
-            raise PlaceError(f"channel too short for track {t + 1} of net {net}")
-        tracks[net] = (y0, y0 + mw)
+        fit_err = f"nets {need} need {len(need)} channel tracks, config allows {lay['channel_tracks']}"
+    else:
+        for t, net in enumerate(need):
+            y0 = track_base + t * (mw + R["m1_space_nm"])
+            if y0 + mw + R["m1_space_nm"] > gate_pad_y:
+                fit_err = f"channel too short for track {t + 1} of net {net}"
+                break
+            tracks[net] = (y0, y0 + mw)
+    if fit_err is not None:
+        if allow_shared:
+            packed = _shared_tracks(need, driven, net_m1, track_base, gate_pad_y, lay, R)
+            if packed is not None:
+                tracks = packed
+                shared_tracks = True
+                fit_err = None
+        if fit_err is not None:
+            raise _TrackFitError(fit_err)
     trackless = sorted(n for n in driven if n not in tracks)
     if trackless:
         raise PlaceError(f"gate net(s) {trackless} driven from a single diffusion node: "
@@ -867,9 +935,11 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing):
                         out[xc] = net
         return out
 
+    rails = [(vss, (0, -rail // 2, W, rail // 2)),
+             (vdd, (0, H - rail // 2, W, H + rail // 2))]
+
     def m1_clean(m1_list):
-        all_m1 = m1_list + [(vss, (0, -rail // 2, W, rail // 2)),
-                            (vdd, (0, H - rail // 2, W, H + rail // 2))]
+        all_m1 = m1_list + rails
         for i, (na, ra) in enumerate(all_m1):
             for nb, rb in all_m1[i + 1:]:
                 if na != nb and _overlap_or_close(ra, rb, R["m1_space_nm"]):
@@ -888,6 +958,9 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing):
         outer_cols = shiftable_outer(track_map) if extended else {}
         outer_shift = {}
         base_m1 = build_base_m1(track_map, {})
+        if not extended and shared_tracks and not m1_clean(base_m1):
+            return None, None
+        allow_compact = not extended and (not shared_tracks or not grid_ys)
         poly_pads = []
         placed_conts = list(existing_conts) if extended else None
         placed_gate_m1 = []
@@ -919,6 +992,8 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing):
                 unshifted_m1 = base_m1 + placed_gate_m1
             else:
                 others = [r for n2, r in (*base_m1, *placed_gate_m1) if n2 != g]
+                if shared_tracks:
+                    others.extend(r for _, r in rails)
             placed = None
             for j in mine:
                 if extended:
@@ -953,7 +1028,7 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing):
                     if g in driven:
                         cands = [(None, None, driven_route(g, cx, py, track_map[g]))]
                     else:
-                        cands = input_routes(cx, py, node_cols, allow_compact=not extended)
+                        cands = input_routes(cx, py, node_cols, allow_compact=allow_compact)
                     for lx, ly, pieces in cands:
                         if not extended:
                             if any(_overlap_or_close(piece, r, R["m1_space_nm"])
@@ -1026,7 +1101,10 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing):
                     and low_pad_y + track_h + R["m1_space_nm"] <= gate_pad_y
                     and low_pad_y + cont + R["poly_enc_cont_nm"] + R["poly_to_activ_nm"] <= p_y0):
                 low_tracks = dict(tracks)
-                low_tracks[top_g] = (low_pad_y, low_pad_y + track_h)
+                top_band = tracks[top_g]
+                for net, band in tracks.items():
+                    if band == top_band:
+                        low_tracks[net] = (low_pad_y, low_pad_y + track_h)
                 attempts.append((low_tracks, low_pad_y))
         attempts.append((tracks, gate_pad_y))
         for track_map, dpy in attempts:
@@ -1034,6 +1112,8 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing):
             if result is not None:
                 break
     if result is None:
+        if failed_gate is None:
+            raise PlaceError("shared channel track violates Metal1 spacing")
         if failed_gate in driven:
             raise PlaceError(f"no Metal1-clean riser from the track of internal net {failed_gate} up to its gate pad "
                              "(neighbouring stubs/tracks in the way)")
