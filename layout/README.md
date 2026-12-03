@@ -123,9 +123,11 @@ directly in Metal1 without taking a horizontal track (issue #256); cells whose
 tracks already fit keep their layout byte-identical. If the remaining nets
 still exceed `channel_tracks` or channel height, disjoint horizontal spans may
 share a single track height (separated by at least `m1_space_nm`, checked
-across the complete route including driven pads, risers, stubs and rails),
-tried only after every bounded strip pairing (#349's retry, up to
-`MAX_LAYOUT_ATTEMPTS`) has refused with dedicated tracks (issue #347). For a multi-stage cell
+across the complete route including driven pads, risers, stubs and rails).
+If every bounded strip pairing (#349's retry, up to `MAX_LAYOUT_ATTEMPTS`)
+fails with dedicated tracks, the generator retries the pairings that exceeded
+track count or height, in their original order, with sharing enabled (issue #347).
+For a multi-stage cell
 whose side-hung channel-top pads cannot clear neighbouring poly stripes or
 Metal1 stubs, placement falls back to rule-derived straddling poly pads on the
 process grid (centred near the gate stripe so adjacent pads split any

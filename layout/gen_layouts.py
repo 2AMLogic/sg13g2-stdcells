@@ -445,18 +445,21 @@ def layout_cell(cell, proc, lay):
     ndevs = [d for d in c.devices if d[0] == "n"]
     pdevs = [d for d in c.devices if d[0] == "p"]
     first_error = None
-    for allow_shared in (False, True):
-        # Dedicated tracks first over every bounded pairing; only on a
-        # track-count or track-height refusal retry the same pairings with
-        # disjoint horizontal spans sharing one track height (#347).
-        for pairing in order_strips(ndevs, pdevs):
-            try:
-                return _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, allow_shared=allow_shared)
-            except PlaceError as e:
-                if first_error is None:
-                    first_error = e
-        if not isinstance(first_error, _TrackFitError):
-            break
+    track_fit_failures = []
+    for pairing in order_strips(ndevs, pdevs):
+        try:
+            return _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing)
+        except PlaceError as e:
+            if first_error is None:
+                first_error = e
+            if isinstance(e, _TrackFitError):
+                track_fit_failures.append(pairing)
+
+    for pairing in track_fit_failures:
+        try:
+            return _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, allow_shared=True)
+        except PlaceError:
+            continue
     raise first_error
 
 

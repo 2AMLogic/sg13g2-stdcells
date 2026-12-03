@@ -1562,6 +1562,30 @@ class T1Fixture(unittest.TestCase):
                 gap = max(x_x0 - xi_x1, xi_x0 - x_x1)
                 self.assertGreaterEqual(gap, R["m1_space_nm"])
 
+    def test_later_track_fit_refusals_retry_after_an_initial_notch(self):
+        cell = {"name": "mixed", "family": "buf", "drive": 4,
+                "inputs": ["A", "B"], "outputs": {"X": "A", "Y": "!B"}}
+        cfg = self.one(cell, 1)
+        cfg["process"].update(unit_n_nm=540, unit_p_nm=720)
+        cfg["layout"].update(gate_pitch_nm=600, row_height_nm=3600)
+
+        # The first two pairings notch the well. The next two exhaust their
+        # dedicated tracks and still fail with sharing. Keep the first error.
+        with patch.object(gl, "MAX_LAYOUT_ATTEMPTS", 4):
+            assert_place_error(self, cfg, "opening of 280 nm in nwell")
+
+        # The fifth pairing fits with sharing. Retry only the track-fit
+        # refusals, in their original order, after exhausting dedicated tracks.
+        with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw, run_config(cfg) as (r, gds):
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertTrue(read_gds_boxes((gds / "mixed.gds").read_bytes()))
+        calls = draw.call_args_list
+        dedicated = [call.args[-1] for call in calls if not call.kwargs.get("allow_shared")]
+        shared = [call.args[-1] for call in calls if call.kwargs.get("allow_shared")]
+        self.assertEqual(len(dedicated), gl.MAX_LAYOUT_ATTEMPTS)
+        self.assertEqual(shared, dedicated[2:5])
+        self.assertTrue(all(call.kwargs.get("allow_shared") for call in calls[len(dedicated):]))
+
     def test_fx_buf_4_rejects_shared_span_whose_gate_extension_violates_spacing(self):
         cell = cell_named("fx_buf_4", T1_FIXTURE["cells"])
         # Base diffusion spans still clear by > 1000 nm, but the 200 nm gap between
