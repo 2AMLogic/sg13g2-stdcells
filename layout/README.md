@@ -117,6 +117,21 @@ riser crosses no other net's track; an ordinary input keeps the standalone
 pad. The riser and the widened track are cleared against every other net's
 Metal1 at `m1_space_nm` like any other piece of the route.
 
+When all multi-attachment nets do not fit in `channel_tracks` or the channel
+height, a non-driven net whose diffusion contacts share one node column joins
+directly in Metal1 without taking a horizontal track (issue #256); cells whose
+tracks already fit keep their layout byte-identical. For a multi-stage cell
+whose side-hung channel-top pads cannot clear neighbouring poly stripes or
+Metal1 stubs, placement falls back to rule-derived straddling poly pads on the
+process grid (centred near the gate stripe so adjacent pads split any
+`poly_space_nm` shortfall across the pitch), places the topmost driven gate
+pad directly on its channel track when vertical rules permit (leaving the upper
+channel clear for neighbouring input pins to reach the routing grid), and jogs
+channel-spanning Metal1 bars on the cell's outer node columns outward into the
+cell margin while keeping every conductor `m1_space_nm` apart, at least
+`m1_space_nm / 2` inside the cell edges, and every contact `cont_space_nm`
+apart.
+
 A strip may hold devices of **different drawn finger widths** (issue #74). Each
 strip keeps a fixed outer edge -- the NMOS strip grows up from `n_diff_y0_nm`,
 the PMOS strip grows down from `row_height_nm - p_diff_top_margin_nm` -- and its
@@ -298,46 +313,60 @@ So the capability is exercised in `test_gen_layouts.py::MixedFingerWidths` and
 strip once the synthetic row gives it two channel tracks and a wider pitch. The
 committed config's `channel_tracks` and `rules` are unchanged.
 
-#### What blocks buf, folded nand2 and folded nor2 on a 3360 nm row (issue #171)
+#### What blocks buf, folded nand2 and folded nor2 on a 3360 nm row (issues #171, #256)
 
-Measured on `bed801e` with one-cell configs. The seven consumer shapes are the
-committed fixture `layout/tests/fixtures/t1_row3360.json` (3360 nm row, 420 nm
-pitch, margins 350/330, 740/1120 nm unit widths, 1000/1200 nm finger maxima, 5
-nm grid, 440 nm rails); `test_gen_layouts.py::T1Fixture` pins each outcome.
-`demo_buf_2` and `demo_and2_1` from `design/example_config.json` fail the same
-way at `channel_tracks` 1. **None of the nine places, and nothing here changes
-what the generator draws**; `--check` is unchanged for the four committed GDS.
+Originally measured on `bed801e` with one-cell configs; updated for issue #256
+(rescoped by operator ruling to `fx_buf_1` only). The seven consumer shapes are
+the committed fixture `layout/tests/fixtures/t1_row3360.json` (3360 nm row,
+420 nm pitch, margins 350/330, 740/1120 nm unit widths, 1000/1200 nm finger
+maxima, 5 nm grid, 440 nm rails); `test_gen_layouts.py::T1Fixture` pins each
+outcome. `fx_buf_1` now places at `channel_tracks` 1, 2 and 3 (byte-identical
+across all three), passes `klt drc --deck sg13g2` (`clean`, 0 violations across
+30 rules) and `klt lvs` (`match`, 0 errors) on `klt 0.9.3.dev7058+g23c034c74a71`
+/ KLayout `0.30.13`, and puts all four external pins (`A`, `X`, `VSS`, `VDD`)
+on the 420 nm routing grid. The four committed GDS (`layout/gds/*.gds`) and
+recorded controls (`layout/drc/controls/*.gds`) are byte-identical under
+`--check`.
 
 | cell (fixture) | `channel_tracks` 1 | 2 and 3 | limiting constraint |
 |---|---|---|---|
-| `buf_1`, `buf_2`, `buf_4` | `X`, `X_i` need 2 tracks | `channel too short for track 2 of net X_i` | gate-pad clearance, below |
-| `nand2_1`, `nand2_2` | `Y`, `n1` need 2 tracks | `Metal1 of Y overlaps n1` | planarity of a folded series stack, below |
-| `nor2_1`, `nor2_2` | `Y`, `n1` need 2 tracks | `no Metal1-clean spot for the gate contact of A` | planarity of a folded series stack, below |
+| `fx_buf_1` | **places** (DRC clean, LVS match) | **places** (identical GDS) | placed (#256): direct vertical join on `X`, on-track driven pad on `X_i`, straddling poly pads, outer-column bar offsets |
+| `fx_buf_2` | `no Metal1-clean riser from the track of internal net X_i up to its gate pad` | same | `X` sits on an interior column between stage-2's two fingers (follow-up work) |
+| `fx_buf_4` | `X`, `X_i` need 2 tracks | `channel too short for track 2 of net X_i` | `X` spans two interior columns (follow-up work) |
+| `fx_nand2_1`, `fx_nand2_2` | `Y`, `n1` need 2 tracks | `Metal1 of Y overlaps n1` | planarity of a folded series stack, below |
+| `fx_nor2_1`, `fx_nor2_2` | `Y`, `n1` need 2 tracks | `no Metal1-clean spot for the gate contact of A` | planarity of a folded series stack, below |
+
+Re-measured demos from `design/example_config.json` under `layout/example_config.json`'s
+process and layout (`channel_tracks` 1): `demo_buf_2` now moves past the
+track-count check (`X` joins directly) and reports `no Metal1-clean riser from
+the track of internal net X_i up to its gate pad` (`X` is an interior column
+between stage-2's two fingers); `demo_and2_1` reports `no Metal1-clean spot for
+the gate contact of B on a grid point` (`X` joins directly on the right outer
+column, leaving `X_i`'s interior PMOS stub beside gate `B`).
 
 Findings, in the order the issue asked for:
 
-* **Tracks per net over the full width is not the binding limit.** A prototype
-  that allocated each net's track over the span it occupies, packed nets with
-  disjoint spans into one row, replaced a net with one stub per strip on the
-  same node column by a single vertical bar (no track), and retried every
-  strip ordering placed none of the nine cells; it was not kept. The two
-  nets of a buffer (`X`, `X_i`) are both vertical bars, so the track count was
-  never what stopped it.
-* **Buffer: the input pad of the output stage cannot be drawn.** The output
-  stage has two fingers (drive 2 and 4, and drive 1 because the NMOS folds to
-  match), so its output node `X` sits *between* the two gate columns and is a
-  vertical bar across the channel; the chain forces this, since the two
-  fingers must end on the rail (`VSS X VSS`). The gate `X_i` has to land a pad
-  on one of those two columns. A pad on the column's outer side needs a
-  300 nm wide poly pad (`cont_nm + 2 * poly_enc_cont_nm`) inside the 290 nm
-  (`pitch - poly_width_nm`) gap to the neighbouring stripe, 55 nm from it
-  where the rule is `poly_space_nm` 180; a pad on the inner side or beside the
-  bar is 50 nm (`pitch / 2 - 2 * m1_width / 2`) from `X`'s bar where the rule
-  is `m1_space_nm` 180; and the pad on the far side would have to join the
-  stage-1 output across `X`'s bar, which blocks the channel from the NMOS to
-  the PMOS stub (the bands above and below the stubs are 130 nm, under
-  `m1_width_nm`). The same holds for `demo_and2_1`, whose `X` node is adjacent
-  to the `X_i` gate column.
+* **Tracks per net over the full width is not the binding limit.** A direct
+  vertical join for aligned single-column non-driven nets (`X` in `fx_buf_1`,
+  `fx_buf_2`, `demo_buf_2`, `demo_and2_1`) frees the single channel track for
+  `X_i` without breaking one-track routing.
+* **Buffer: single-finger output stage (`fx_buf_1`) places; folded output
+  stages (`fx_buf_2`, `fx_buf_4`, `demo_buf_2`) remain blocked.** In
+  `fx_buf_1`, both stages are single-finger (`X_i -[A]- VSS -[X_i]- X`), so
+  both `X_i` (left) and `X` (right) sit on outer node columns. Joining `X`
+  vertically, straddling both poly pads symmetrically off-centre (`600` and
+  `1080` nm, splitting the 60 nm `poly_space_nm` shortfall across the 420 nm
+  pitch), placing `X_i`'s driven pad directly on its track (`y = 1230..1390`),
+  and jogging the two outer vertical Metal1 bars outward into the cell margins
+  (`180..340` and `1340..1500` nm, 180 nm clear of the cell edges) leaves room
+  for `A` to bridge to the `x = 840` routing grid column (`(840, 1680)`). For
+  folded output stages (`fx_buf_2`, `fx_buf_4`, `demo_buf_2`), stage-2 has
+  even fingers whose output node `X` sits *between* its gate columns on an
+  interior node (`VSS X VSS`), so `X` cannot jog into an outer margin: a pad
+  beside `X` leaves 75 nm to `X`'s bar (rule `m1_space_nm` 180), and routing
+  `X_i` around `X` exceeds the 720 nm usable Metal1 channel height. Placing
+  `fx_buf_2`/`fx_buf_4` needs a diffusion break or layout change moving `X` off
+  the middle (follow-up work).
 * **Folded nand2/nor2: `n1` encloses `Y`.** Two fingers per series device put
   `n1` on three nodes of one strip with the output `Y` (or a rail) between
   them: `n1 Y n1 VSS n1`. Joining the `n1` nodes in Metal1 takes a track over
@@ -391,10 +420,14 @@ pitches wide: with the nodes at half pitch, no Metal1 that reaches a grid column
 can stay `m1_space_nm` clear of the output riser. Rail labels sit on the first
 node column; an output label is the grid point deepest inside its net's Metal1;
 an input gate's pad is joined by a bridge to a vertical bar on the node column
-beside it, long enough to hold a grid y of the channel. Input pads that find no
-Metal1-clean bar, and internal-net (driven) gate pads, keep the compact pad with
-its label at the centre, off the grid; `PinOnGrid` fails if a shipped cell
-does. A `(columns + 1)`-wide cell from before this change cannot be reproduced.
+beside it, long enough to hold a grid y of the channel. The bridge covers the
+whole contact and is at least `m1_width_nm` high. The bar is `m1_width_nm`
+wide and overlaps the full bridge height. If the bar cannot clear neighbouring
+metal, standard placement can use a compact pad with the label at its centre.
+The multi-stage fallback tries both adjacent grid columns and reports a
+placement error if neither admits the full-width input route. Internal driven
+gates keep their label at the pad centre. `PinOnGrid` checks the shipped pins.
+A `(columns + 1)`-wide cell from before this change cannot be reproduced.
 
 **Re-recorded 2026-11-23 (issue #225)**, superseding the earlier records of the
 same files because the layouts are different GDS: the four `layout/gds/*.gds`,
