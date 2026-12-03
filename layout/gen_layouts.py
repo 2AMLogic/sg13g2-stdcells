@@ -21,9 +21,11 @@ Placement model (deliberately small; anything outside it is a named failure):
     column per finger, diffusion shared between neighbouring devices; a device
     of F fingers is F adjacent columns alternating source/drain, joined by a
     poly bridge below the NMOS diffusion and given one gate contact. The NMOS
-    and PMOS device on one gate net carry the same finger count, already
-    reconciled by the netlist generator (the larger, same total width), so
-    the layout consumes the netlist's fingering as-is;
+    and PMOS device share the netlist's common finger count when their widths
+    admit the same split on the grid. Otherwise the shorter device occupies
+    the first columns of the block, with its tail diffusion net continuing
+    under the remaining columns. Poly there clears its diffusion. Extra PMOS
+    fingers connect to the common gate via a bridge above the PMOS strip;
   * a strip may hold devices of different drawn finger widths: it is one merged
     polygon whose outer edge is fixed (the NMOS strip grows up, the PMOS strip
     grows down) and whose channel-facing edge steps at the device boundary. A
@@ -34,14 +36,13 @@ Placement model (deliberately small; anything outside it is a named failure):
     a valley that falls into some layer's forbidden band is a named failure
     rather than a drawn shape;
   * the strips are ordered so each is one or more chains of devices sharing a
-    source/drain net, and both orderings have the same gate-net sequence, so
-    each poly column crosses both strips. Neighbouring chains are separated by
+    source/drain net, and both orderings have the same gate-net sequence, with
+    aligned column blocks. Neighbouring chains are separated by
     a diffusion break: a gap whose width comes from the config's activ and
     PMOS-implant space rules plus the enclosures that overhang it. Both strips
-    widen at the union of their break positions (a poly column must cross both
-    strips at one x), so a strip whose chain continues through the other
-    strip's break bridges the gap with its own diffusion while the strip that
-    breaks parts there; the n-well always bridges (one well, one tap per
+    widen at the union of their break positions to keep gate blocks aligned.
+    A strip whose chain continues through the other's break bridges the gap
+    with its diffusion, while the strip that breaks parts there; the n-well always bridges (one well, one tap per
     cell). A net the break splits is re-joined in Metal1 on a channel track.
     Fewest breaks first, so a cell that places as single chains keeps its
     ordering and its committed GDS;
@@ -58,6 +59,7 @@ Placement model (deliberately small; anything outside it is a named failure):
     The n-well is extended above the row to enclose the well tie.
 """
 import argparse
+import heapq
 import json
 import pathlib
 import struct
@@ -78,6 +80,11 @@ LAYOUT_INT_KEYS = ("row_height_nm", "gate_pitch_nm", "channel_tracks", "n_diff_y
 
 class PlaceError(Exception):
     """A cell cannot be placed by this generator; the message names why."""
+
+
+class _TrackFitError(PlaceError):
+    """A track-count or track-height refusal that shared-height tracks or an
+    alternative strip pairing may resolve."""
 
 
 # ---------------------------------------------------------------- config
@@ -129,12 +136,12 @@ def _step_options(devs, i, tail):
     net (None before the first device): (left, right, starts_new_chain)."""
     d = devs[i]
     if tail is None:
-        return [(d[2], d[4], False), (d[4], d[2], False)]
+        return [(d[1], d[3], False), (d[3], d[1], False)]
     out = []
-    if tail in (d[2], d[4]):
-        l, r = (d[2], d[4]) if tail == d[2] else (d[4], d[2])
+    if tail in (d[1], d[3]):
+        l, r = (d[1], d[3]) if tail == d[1] else (d[3], d[1])
         out.append((l, r, False))
-    for l, r in ((d[2], d[4]), (d[4], d[2])):
+    for l, r in ((d[1], d[3]), (d[3], d[1])):
         if l != tail:
             out.append((l, r, True))
     return out
@@ -143,7 +150,18 @@ def _step_options(devs, i, tail):
 def _tail(order, devs):
     """The net the last placed device ends on (where a continuation shares)."""
     i, l, r = order[-1]
-    return end_net(l, r, devs[i][6])
+    return end_net(l, r, devs[i][5])
+
+
+def _group_by_gate(ndevs, pdevs):
+    """Each gate net as (n_indices, p_indices): the positions, in each strip,
+    of the devices it drives."""
+    gates = {}
+    for i, d in enumerate(ndevs):
+        gates.setdefault(d[2], ([], []))[0].append(i)
+    for i, d in enumerate(pdevs):
+        gates.setdefault(d[2], ([], []))[1].append(i)
+    return gates
 
 
 def _pairings(ndevs, pdevs, budget, cap):
@@ -157,11 +175,7 @@ def _pairings(ndevs, pdevs, budget, cap):
     the greedy pairing. At budget 0 the result set is exactly the single-chain
     model's, and the caller's key keeps that model's pick."""
     n = len(ndevs)
-    gates = {}
-    for i, d in enumerate(ndevs):
-        gates.setdefault(d[3], ([], []))[0].append(i)
-    for i, d in enumerate(pdevs):
-        gates.setdefault(d[3], ([], []))[1].append(i)
+    gates = _group_by_gate(ndevs, pdevs)
     out = []
     steps = [0]
 
@@ -217,11 +231,7 @@ def _greedy_pairing(ndevs, pdevs):
     The caller has checked the two strips share one gate-net multiset, so
     each round both strips find the same lowest gate with an unused device
     and can pick from it independently: one first-fit choice per strip."""
-    gates = {}
-    for i, d in enumerate(ndevs):
-        gates.setdefault(d[3], ([], []))[0].append(i)
-    for i, d in enumerate(pdevs):
-        gates.setdefault(d[3], ([], []))[1].append(i)
+    gates = _group_by_gate(ndevs, pdevs)
 
     def first_fit(devs, side, tail, used):
         """The lowest unused device of the lowest gate that has one, in the
@@ -254,40 +264,89 @@ def _greedy_pairing(ndevs, pdevs):
     return nord, nbrk, pord, pbrk
 
 
-def order_strips(ndevs, pdevs):
-    """Pick (n_order, n_breaks, p_order, p_breaks) with equal gate-net
-    sequences and the fewest diffusion breaks, deterministically.
+MAX_LAYOUT_ATTEMPTS = 16
 
-    A break in either strip shifts the columns after it in both -- every poly
-    column crosses the two strips -- so what is minimized is the union of the
-    two break sets, and the search deepens on exactly that union, one shared
-    budget over both strips. With no breaks this is exactly the single-chain
-    model, so a cell that places without breaks keeps the ordering (and the
-    bytes) it already had: the zero-break candidates compare on the same
-    (device indices, left nets) the single-chain picker used. Strips too
-    large to search exhaustively (the step cap fires) fall back to a greedy
-    first-fit pairing: a wider but still rule-legal ordering, never a silent
-    refusal."""
+
+def _break_count(pairing):
+    return len(set(pairing[1]).union(pairing[3]))
+
+
+def _pairing_key(pairing):
+    a, abrk, b, bbrk = pairing
+    return (len(abrk) + len(bbrk),
+            tuple(i for i, _, _ in a), tuple(i for i, _, _ in b),
+            tuple(l for _, l, _ in a), tuple(l for _, l, _ in b),
+            abrk, bbrk)
+
+
+def order_strips(ndevs, pdevs):
+    """Yield aligned strip pairings in preference order, up to MAX_LAYOUT_ATTEMPTS.
+
+    Both strips widen at every distinct break position. Finish one break
+    budget before searching the next, retaining the original tie-breaks
+    within each budget. The first draw therefore keeps the original bytes
+    whenever the preferred pairing places.
+    """
     if len(ndevs) != len(pdevs):
         raise PlaceError(f"{len(ndevs)} NMOS vs {len(pdevs)} PMOS devices: gate columns cannot pair up")
-    if sorted(d[3] for d in ndevs) != sorted(d[3] for d in pdevs):
+    if sorted(d[2] for d in ndevs) != sorted(d[2] for d in pdevs):
         raise PlaceError("no NMOS/PMOS strip orderings share one gate-net sequence (gate nets cannot align in columns)")
-    best = None
-    for budget in range(min(len(ndevs), 9)):
-        cand = _pairings(ndevs, pdevs, budget, cap=300_000)
+    remaining = MAX_LAYOUT_ATTEMPTS
+    for budget in range(max(1, len(ndevs))):
+        cand = _pairings(ndevs, pdevs, budget, cap=300_000) if budget < 9 else None
         if cand is None:
+            greedy = _greedy_pairing(ndevs, pdevs)
+            if _break_count(greedy) >= budget:  # otherwise tried at a completed budget
+                yield greedy
+            return
+        # _pairings admits smaller break counts too. Those draws already failed.
+        level = (pairing for pairing in cand if _break_count(pairing) == budget)
+        best = heapq.nsmallest(remaining, level, key=_pairing_key)
+        yield from best
+        remaining -= len(best)
+        if not remaining:
+            return
+
+
+def _shared_tracks(need, driven, net_m1, track_base, gate_pad_y, lay, R):
+    """Assign horizontal tracks allowing nets with disjoint diffusion spans to
+    share one track height (separated by at least m1_space_nm). Returns a
+    {net: (y0, y1)} map if all `need` nets fit within the channel track budget
+    and height, else None."""
+    mw, ms = R["m1_width_nm"], R["m1_space_nm"]
+    step = mw + ms
+    max_fit = 0
+    for t in range(lay["channel_tracks"]):
+        if track_base + t * step + mw + ms > gate_pad_y:
             break
-        # At the first successful budget, every candidate breaks the same number of columns.
-        for a, abrk, b, bbrk in cand:
-            key = (len(abrk) + len(bbrk),
-                   tuple(i for i, _, _ in a), tuple(i for i, _, _ in b),
-                   tuple(l for _, l, _ in a), tuple(l for _, l, _ in b),
-                   abrk, bbrk)
-            if best is None or key < best[0]:
-                best = (key, a, abrk, b, bbrk)
-        if best is not None:
-            return best[1], best[2], best[3], best[4]
-    return _greedy_pairing(ndevs, pdevs)
+        max_fit += 1
+    if max_fit == 0:
+        return None
+    spans = {}
+    for net in need:
+        xs = [(r[0] + r[2]) // 2 for r, _ in net_m1[net]]
+        spans[net] = (min(xs) - mw // 2, max(xs) - mw // 2 + mw)
+    groups = []  # [right_edge, [net, ...]]
+    for net in sorted(need, key=lambda n: (spans[n][0], spans[n][1], n)):
+        x0, x1 = spans[net]
+        for g in groups:
+            if g[0] + ms <= x0:
+                g[0] = x1
+                g[1].append(net)
+                break
+        else:
+            groups.append([x1, [net]])
+    if len(groups) > max_fit:
+        return None
+    # Place groups containing driven nets on the topmost track heights so a
+    # driven-gate riser crosses no other net's track.
+    groups.sort(key=lambda g: (any(n in driven for n in g[1]), sorted(g[1])))
+    tracks = {}
+    for t, (_, nets) in enumerate(groups):
+        y0 = track_base + t * step
+        for net in nets:
+            tracks[net] = (y0, y0 + mw)
+    return tracks
 
 
 # ---------------------------------------------------------------- geometry
@@ -306,22 +365,20 @@ def _overlap_or_close(a, b, gap):
 
 def _dev_at(order, devs_, cols_, c):
     """The (folded) device drawn in column `c` of a strip."""
-    return devs_[order[cols_[c][0]][0]]
+    return devs_[order[cols_[c]][0]]
 
 
 def _dev_desc(d):
     """A device's fingered geometry, for failure messages.
 
-    The netlist generator has already folded devices on a gate net to the
-    gate's shared finger count (design/gen_netlists.py), so the drawn
-    fingering is the netlist's own: one geometry, named once."""
-    return (f"{d[1].upper()}MOS on gate {d[3]} ({d[6]} finger{'' if d[6] == 1 else 's'} "
-            f"of {d[5] // d[6]} nm)")
+    The layout uses the finger counts from the netlist generator."""
+    return (f"{d[0].upper()}MOS on gate {d[2]} ({d[5]} finger{'' if d[5] == 1 else 's'} "
+            f"of {d[4] // d[5]} nm)")
 
 
 def _strip_profile(order, devs_, cols_):
     """Drawn finger width per column: the strip's height profile."""
-    return [d[5] // d[6] for d in (_dev_at(order, devs_, cols_, c) for c in range(len(cols_)))]
+    return [d[4] // d[5] for d in (_dev_at(order, devs_, cols_, c) for c in range(len(cols_)))]
 
 
 def _runs(prof, brk=()):
@@ -384,24 +441,44 @@ def _notch_violation(prof, pitch, layers, brk=(), edge=None, bridging=frozenset(
 
 def layout_cell(cell, proc, lay):
     """Return (Shapes, width_nm, height_nm) for one config cell, or raise PlaceError."""
+    c = gn.build(cell, proc)
+    ndevs = [d for d in c.devices if d[0] == "n"]
+    pdevs = [d for d in c.devices if d[0] == "p"]
+    first_error = None
+    track_fit_failures = []
+    for pairing in order_strips(ndevs, pdevs):
+        try:
+            return _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing)
+        except PlaceError as e:
+            if first_error is None:
+                first_error = e
+            if isinstance(e, _TrackFitError):
+                track_fit_failures.append(pairing)
+
+    for pairing in track_fit_failures:
+        try:
+            return _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, allow_shared=True)
+        except PlaceError:
+            continue
+    raise first_error
+
+
+def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=False):
+    """Draw one candidate with fresh geometry and routing state."""
     R, P = lay["rules"], lay["gate_pitch_nm"]
     H = lay["row_height_nm"]
-    c = gn.build(cell, proc)
-    # Finger counts come folded from the netlist generator: a poly column
-    # crosses both strips, so gn.build has already reconciled the NMOS and
-    # PMOS device on one gate net to the gate's shared count (same total
-    # width; a width with no equal split on the grid is refused there, naming
-    # the gate -- the one divisibility error).
     grid = gn.grid_nm(proc)
-    devs = [(i,) + d for i, d in enumerate(c.devices)]  # (i, kind, drain, gate, source, w, ng)
-    ndevs = [(i, k, d, g, s, w, ng) for (i, k, d, g, s, w, ng) in devs if k == "n"]
-    pdevs = [(i, k, d, g, s, w, ng) for (i, k, d, g, s, w, ng) in devs if k == "p"]
-    nord, nbrk, pord, pbrk = order_strips(ndevs, pdevs)
-    cols = [(j, k) for j, (i, _, _) in enumerate(nord) for k in range(ndevs[i][6])]  # column -> (position in order, finger)
-    pcols = [(j, k) for j, (i, _, _) in enumerate(pord) for k in range(pdevs[i][6])]
+    nord, nbrk, pord, pbrk = pairing
+    nfing = [ndevs[i][5] for i, _, _ in nord]
+    pfing = [pdevs[i][5] for i, _, _ in pord]
+    # A paired block spans the larger device. Breaks land between blocks.
+    blocks = []
+    cols = []  # column -> position in the shared gate order
+    for pos, (n, p) in enumerate(zip(nfing, pfing)):
+        size = max(n, p)
+        blocks.append(range(len(cols), len(cols) + size))
+        cols.extend([pos] * size)
     N = len(cols)
-    if N != len(pcols):
-        raise PlaceError("NMOS and PMOS strips have different column counts")
     # Height profile: devices of different drawn finger widths share a strip, so
     # the strip's channel-facing edge steps from column to column. A valley in
     # it is a re-entrant notch in the merged activ/implant/well polygon, and the
@@ -410,31 +487,22 @@ def layout_cell(cell, proc, lay):
     # valley that falls into some layer's forbidden band, and name the rule it
     # would break; a monotone step or a fully admitted valley is drawn.
     nprof = _strip_profile(nord, ndevs, cols)
-    pprof = _strip_profile(pord, pdevs, pcols)
+    pprof = _strip_profile(pord, pdevs, cols)
     half_c = R["cont_nm"] // 2
     act_hang = half_c + R["activ_enc_cont_nm"]  # diffusion extent beyond a node-centre
     sd = R["sd_enc_activ_nm"]
     # Diffusion breaks: the column boundaries where a strip's chain ends. Both
-    # strips shift by one gap at the union of the two sets (a poly column
-    # crosses both strips, so its x must be the same in each). The gap width is
-    # rule-derived: activ and the PMOS implant must clear their space minimums
+    # strips shift by one gap at each break to keep the gate blocks aligned.
+    # The activ and PMOS implant must clear their space minimums
     # across it, with the hang each layer reaches past its node columns. The
     # n-well needs no width from its own rule: the drawing bridges the gap with
     # it (one well, one tap), instead of parting it into wells that would each
     # need a tie. Rounded up to a whole number of gate pitches: node columns are
     # the routing grid (issue #225), so every column after a break must stay on
     # it -- a break cell's post-break pins would otherwise leave the row-4 grid.
-    def brk_cols(brk, order, devs_):
-        out, j = set(), 0
-        for k, (i, _, _) in enumerate(order):
-            if k in brk:
-                out.add(j)
-            j += devs_[i][6]
-        return out
-
-    nbrk_c, pbrk_c = brk_cols(nbrk, nord, ndevs), brk_cols(pbrk, pord, pdevs)
-    ubrk = sorted(nbrk_c | pbrk_c)
-    uset = set(ubrk)
+    nbrk_c = {block.start for k, block in enumerate(blocks) if k in nbrk}
+    pbrk_c = {block.start for k, block in enumerate(blocks) if k in pbrk}
+    uset = nbrk_c | pbrk_c
     brk_w = max(R["activ_space_nm"] + 2 * act_hang,
                 R["psd_space_nm"] + 2 * (act_hang + sd))
     brk_w = -(-brk_w // P) * P
@@ -474,8 +542,8 @@ def layout_cell(cell, proc, lay):
               "psd": (act_hang + sd, R["psd_space_nm"]),
               "nwell": (act_hang + R["nwell_enc_pactiv_nm"], R["nwell_space_nm"])},
     }
-    for kind, order, devs_, cols_, prof, brkc in (
-            ("N", nord, ndevs, cols, nprof, nbrk_c), ("P", pord, pdevs, pcols, pprof, pbrk_c)):
+    for kind, order, devs_, prof, brkc in (
+            ("N", nord, ndevs, nprof, nbrk_c), ("P", pord, pdevs, pprof, pbrk_c)):
         hit = _notch_violation(prof, P, notch_layers[kind.lower()], brk=brkc,
                                edge=strip_edges(brkc), bridging=frozenset(("nwell",)))
         if hit:
@@ -483,7 +551,7 @@ def layout_cell(cell, proc, lay):
             raise PlaceError(
                 f"{kind}MOS strip height profile {prof} nm notches over columns {c0}..{c1}, leaving an "
                 f"opening of {opening} nm in {layer} between the taller runs, under the {thr} nm {layer}.space "
-                f"minimum (space-or-notch rule); the short device is {_dev_desc(_dev_at(order, devs_, cols_, c0))}")
+                f"minimum (space-or-notch rule); the short device is {_dev_desc(_dev_at(order, devs_, cols, c0))}")
     n_y0 = lay["n_diff_y0_nm"]
     p_y1 = H - lay["p_diff_top_margin_nm"]
     # Each strip's outer edge is fixed; the channel-facing one steps. Every
@@ -497,32 +565,30 @@ def layout_cell(cell, proc, lay):
         raise PlaceError("gate pitch too small for a contact between two gates")
     S = Shapes()
 
-    # Each strip's diffusion nodes as (net, x, chain, boundary, side): the
+    # Each strip's diffusion nodes as (net, x, boundary, side): the
     # boundary is the node's column boundary, and side is 'L' or 'R' on the two
     # nodes a this-strip break leaves where one shared node used to be (the
     # column across the gap belongs to the other chain); None elsewhere. A
     # device's F fingers append F boundaries after the head one, alternating
     # l, r, l, ...; a chain shares its boundary nodes, so only a break appends
-    # the next chain's head node.
-    def strip_nodes(order, devs_, brk):
-        brkc = brk_cols(brk, order, devs_)
-        out = []
-        chain = 0
-        jc = 0  # boundary index at the current device's left
-        out.append((order[0][1], bx[0], chain, 0, None))
+    # the next chain's head node. After the last crossing the diffusion stays
+    # continuous through the tail, so place its one contact site at block end.
+    def strip_nodes(order, devs_, brkc):
+        out = [(order[0][1], bx[0], 0, None)]
         for k, (i, l, r) in enumerate(order):
-            F = devs_[i][6]
-            if k in brk:
-                chain += 1
-                out.append((l, bx[jc] + brk_w, chain, jc, "R"))
-            for f in range(1, F + 1):
-                b = jc + f
-                out.append((l if f % 2 == 0 else r, bx[b], chain, b, "L" if b in brkc else None))
-            jc += F
+            F = devs_[i][5]
+            block = blocks[k]
+            jc = block.start
+            if jc in brkc:
+                out.append((l, bx[jc] + brk_w, jc, "R"))
+            for finger in range(1, F + 1):
+                b = block.stop if finger == F else jc + finger
+                net = end_net(l, r, finger)
+                out.append((net, bx[b], b, "L" if b in brkc else None))
         return out
 
-    nnodes, pnodes = strip_nodes(nord, ndevs, nbrk), strip_nodes(pord, pdevs, pbrk)
-    node_xs = sorted({x for nodes_ in (nnodes, pnodes) for (_, x, _, _, _) in nodes_})
+    nnodes, pnodes = strip_nodes(nord, ndevs, nbrk_c), strip_nodes(pord, pdevs, pbrk_c)
+    node_xs = sorted({x for nodes_ in (nnodes, pnodes) for (_, x, _, _) in nodes_})
 
     # Poly extents, needed before the well box because the well tap sits poly-clear
     # above the PMOS strip and the n-well has to enclose it.
@@ -530,14 +596,18 @@ def layout_cell(cell, proc, lay):
     ext = R["poly_endcap_nm"]
     # Fingers of one device are joined by a poly bridge below the NMOS diffusion,
     # poly_to_activ clear of it; only those columns grow down to the bridge.
+    # A PMOS device whose fingers include columns its NMOS counterpart does not
+    # occupy cannot use that bridge -- those stripes must clear the NMOS
+    # diffusion instead of crossing it -- so it gets a second bridge above the
+    # PMOS strip, poly_to_activ clear of it in the other direction.
     bridge_y1 = n_y0 - R["poly_to_activ_nm"]
     bridge_y0 = bridge_y1 - pw
-    dev_cols = {}  # position in order -> [column indices]
-    for c, (pos, _) in enumerate(cols):
-        dev_cols.setdefault(pos, []).append(c)
-    multi = any(len(cs) > 1 for cs in dev_cols.values())
+    tbridge_y0 = p_y1 + R["poly_to_activ_nm"]
+    tbridge_y1 = tbridge_y0 + pw
+    top_bridge = [pos for pos, (n, p) in enumerate(zip(nfing, pfing)) if p > n]
+    multi = any(n > 1 for n in nfing)
     poly_y0 = min(n_y0 - ext, bridge_y0) if multi else n_y0 - ext
-    poly_y1 = p_y1 + ext
+    poly_y1 = p_y1 + (max(ext, R["poly_to_activ_nm"] + pw) if top_bridge else ext)
 
     # Well/substrate tap bands, one per rail. Without them extraction puts the
     # NMOS body on the deck-synthesized substrate net and the PMOS body on an
@@ -574,25 +644,57 @@ def layout_cell(cell, proc, lay):
     # n-well at any break, they reach to the gap's midpoint and merge.
     ax0, ax1 = bx[0] - act_hang, bx[N] + act_hang
     nwe = R["nwell_enc_pactiv_nm"]
+    active_runs = {"n": [], "p": []}  # drawn left edge, right edge and height
     for strip, prof, brkc in (("n", nprof, nbrk_c), ("p", pprof, pbrk_c)):
         edge = strip_edges(brkc)
         for c0, c1, h in _runs(prof, brkc):
+            left, right = edge(c0, act_hang, False), edge(c1 + 1, act_hang, True)
+            active_runs[strip].append((left, right, h))
             if strip == "n":
-                S.box("activ", edge(c0, act_hang, False), n_y0, edge(c1 + 1, act_hang, True), n_y0 + h)
+                S.box("activ", left, n_y0, right, n_y0 + h)
                 S.box("nsd", edge(c0, act_hang + sd, False), n_y0 - sd, edge(c1 + 1, act_hang + sd, True), n_y0 + h + sd)
             else:
-                S.box("activ", edge(c0, act_hang, False), p_y1 - h, edge(c1 + 1, act_hang, True), p_y1)
+                S.box("activ", left, p_y1 - h, right, p_y1)
                 S.box("psd", edge(c0, act_hang + sd, False), p_y1 - h - sd, edge(c1 + 1, act_hang + sd, True), p_y1 + sd)
                 S.box("nwell", edge(c0, act_hang + nwe, False, "nwell"), p_y1 - h - nwe,
                       edge(c1 + 1, act_hang + nwe, True, "nwell"), well_y1 + R["nwell_enc_nactiv_nm"])
 
-    # Poly columns: one stripe per gate, crossing both strips.
-    for c in range(N):
-        bridged = len(dev_cols[cols[c][0]]) > 1
-        S.box("gatpoly", gate_x[c] - pw // 2, min(n_y0 - ext, bridge_y0) if bridged else n_y0 - ext, gate_x[c] + pw // 2, poly_y1)
-    for cs in dev_cols.values():
-        if len(cs) > 1:
-            S.box("gatpoly", gate_x[cs[0]] - pw // 2, bridge_y0, gate_x[cs[-1]] + pw // 2, bridge_y1)
+    # Poly columns: one stripe per gate column, crossing whichever strip holds
+    # a finger there. A stripe whose column the other strip's device does not
+    # occupy must clear that strip's diffusion instead of crossing it (a poly
+    # edge over node diffusion would be a parasitic channel): it stops
+    # poly_to_activ past the tallest run within that distance of either edge.
+    poly_gap = R["poly_to_activ_nm"]
+
+    def run_height(c, strip, margin):
+        x0, x1 = gate_x[c] - pw // 2 - margin, gate_x[c] + pw // 2 + margin
+        return max(h for left, right, h in active_runs[strip] if left < x1 and x0 < right)
+
+    for c, pos in enumerate(cols):
+        offset = c - blocks[pos].start
+        y0 = min(n_y0 - ext, bridge_y0) if nfing[pos] > 1 else n_y0 - ext
+        y1 = poly_y1
+        if offset >= min(nfing[pos], pfing[pos]):
+            pmos_only = offset >= nfing[pos]
+            # Measure the crossed diffusion under the stripe and the opposite
+            # diffusion over the stripe plus its required lateral clearance.
+            n_edge = n_y0 + run_height(c, "n", poly_gap if pmos_only else 0)
+            p_edge = p_y1 - run_height(c, "p", 0 if pmos_only else poly_gap)
+            available = p_edge - n_edge - poly_gap
+            if available < ext:
+                raise PlaceError(f"stopped poly stripe in column {c} has {available} nm for its endcap "
+                                 f"with poly_to_activ_nm={poly_gap} nm, below poly_endcap_nm={ext} nm")
+            if pmos_only:
+                y0 = n_edge + poly_gap
+            else:
+                y1 = p_edge - poly_gap
+        S.box("gatpoly", gate_x[c] - pw // 2, y0, gate_x[c] + pw // 2, y1)
+    for block, n in zip(blocks, nfing):
+        if n > 1:
+            S.box("gatpoly", gate_x[block.start] - pw // 2, bridge_y0, gate_x[block[n - 1]] + pw // 2, bridge_y1)
+    for pos in top_bridge:
+        block = blocks[pos]
+        S.box("gatpoly", gate_x[block.start] - pw // 2, tbridge_y0, gate_x[block[-1]] + pw // 2, tbridge_y1)
 
     # Tap bands: activ + the tie implant + one contact per node column. The
     # contact is centred in the band, which puts it on the rail for a cell whose
@@ -618,22 +720,30 @@ def layout_cell(cell, proc, lay):
 
     # Contacts per node (stacked inside the diffusion) and the M1 stub on them.
     mw = R["m1_width_nm"]
-    pitch_c = R["cont_nm"] + R["cont_space_nm"]
+    cont = R["cont_nm"]
+    landing_w = max(mw, cont)
+    enc = R["activ_enc_cont_nm"]
+    pitch_c = cont + R["cont_space_nm"]
 
     def contact_ys(y0, y1, what):
-        room = y1 - y0 - 2 * R["activ_enc_cont_nm"] - R["cont_nm"]
+        room = y1 - y0 - 2 * enc - cont
         if room < 0:
             raise PlaceError(f"diffusion {y1 - y0} nm tall is too short for a contact: {what}")
-        k = room // pitch_c + 1
-        span = (k - 1) * pitch_c
-        base = (y0 + y1) // 2 - span // 2 - half_c
-        return [base + t * pitch_c for t in range(k)]
+        # Use grid steps for both the enclosed bottom edges and the pitch.
+        lo = (y0 + enc + grid - 1) // grid
+        hi = (y1 - enc - cont) // grid
+        if hi < lo or cont % grid:
+            raise PlaceError(f"diffusion {y0}..{y1} nm cannot enclose a {cont} nm contact on the {grid} nm grid: {what}")
+        pitch_steps = (pitch_c + grid - 1) // grid
+        intervals, slack = divmod(hi - lo, pitch_steps)
+        base = lo + slack // 2
+        return [(base + t * pitch_steps) * grid for t in range(intervals + 1)]
 
     net_m1 = {}  # net -> list of (rect, side): one per diffusion node
-    for strip, nodes_, order, devs_, cols_, prof, side in (
-            ("n", nnodes, nord, ndevs, cols, nprof, "below"),
-            ("p", pnodes, pord, pdevs, pcols, pprof, "above")):
-        for net, x, chain, b, bside in nodes_:
+    for strip, nodes_, order, devs_, prof, side in (
+            ("n", nnodes, nord, ndevs, nprof, "below"),
+            ("p", pnodes, pord, pdevs, pprof, "above")):
+        for net, x, b, bside in nodes_:
             # The node's contact stack has to fit inside every neighbouring
             # column of its own chain, so the contact floor is a per-device
             # limit: a device folded short cannot hold a contact even where its
@@ -644,7 +754,7 @@ def layout_cell(cell, proc, lay):
             c = min(cs, key=lambda cc: prof[cc])
             h = prof[c]
             y0, y1 = (n_y0, n_y0 + h) if strip == "n" else (p_y1 - h, p_y1)
-            cys = contact_ys(y0, y1, _dev_desc(_dev_at(order, devs_, cols_, c)))
+            cys = contact_ys(y0, y1, _dev_desc(_dev_at(order, devs_, cols, c)))
             for cy in cys:
                 S.box("cont", x - half_c, cy, x + half_c, cy + R["cont_nm"])
             lo, hi = cys[0], cys[-1] + R["cont_nm"]
@@ -654,11 +764,12 @@ def layout_cell(cell, proc, lay):
                 hi = H + rail // 2
             elif net in (vss, vdd):
                 raise PlaceError(f"{strip.upper()}MOS diffusion node on rail {net} of the wrong polarity")
-            rect = (x - mw // 2, lo, x + mw // 2, hi)
+            left = x - landing_w // 2
+            rect = (left, lo, left + landing_w, hi)
             net_m1.setdefault(net, []).append((rect, side))
 
     # Gate contacts: a poly pad in the channel, on the column's poly.
-    gates = [ndevs[i][3] for i, _, _ in nord]
+    gates = [ndevs[i][2] for i, _, _ in nord]
     pad_h = R["cont_nm"] + 2 * R["poly_enc_cont_nm"]
     gate_pad_y = p_y0 - R["poly_to_activ_nm"] - R["poly_enc_cont_nm"] - R["cont_nm"]
     if gate_pad_y - R["poly_enc_cont_nm"] < n_y1 + R["poly_to_activ_nm"]:
@@ -679,46 +790,92 @@ def layout_cell(cell, proc, lay):
     # strip is separate diffusion anyway -- so a net attached more than once
     # needs its Metal1 join on a channel track. That includes a net the break
     # splits across chains; the channel-track budget is the named limit it is.
-    # A net that needs a gate-pad riser takes the topmost track: the riser runs
-    # from the track up to the channel-top pad and must not cross another
-    # net's track, so every riser net sits above every non-riser net.
+    # Tracks sit at the channel bottom; gate contact pads sit at the channel top.
+    # When all multi-attachment nets do not fit in the channel track budget or
+    # channel height, a non-driven net whose diffusion contacts share one node
+    # column joins directly in Metal1 without taking a horizontal track (issue
+    # #256); cells whose tracks already fit keep their layout byte-identical.
     tracks = {}
+    shared_tracks = False
     need = [n for n, att in net_m1.items() if n not in (vss, vdd) and len(att) > 1]
     need.sort(key=lambda net: (net in driven, net))
-    if len(need) > lay["channel_tracks"]:
-        raise PlaceError(f"nets {need} need {len(need)} channel tracks, config allows {lay['channel_tracks']}")
-    # Tracks sit at the channel bottom; gate contact pads sit at the channel top.
     track_base = n_y1 - R["activ_enc_cont_nm"] + R["m1_space_nm"]  # clear the NMOS contact stubs
-    for t, net in enumerate(need):
-        y0 = track_base + t * (mw + R["m1_space_nm"])
-        if y0 + mw + R["m1_space_nm"] > gate_pad_y:
-            raise PlaceError(f"channel too short for track {t + 1} of net {net}")
-        tracks[net] = (y0, y0 + mw)
+    direct = set()
+    tracks_tight = (len(need) > lay["channel_tracks"]
+                    or (len(need) > 1 and track_base + (len(need) - 1) * (mw + R["m1_space_nm"]) + mw + R["m1_space_nm"] > gate_pad_y))
+    if tracks_tight:
+        direct = {n for n in need if n not in driven and len({(r[0] + r[2]) // 2 for r, _ in net_m1[n]}) == 1}
+        need = [n for n in need if n not in direct]
+    fit_err = None
+    if len(need) > lay["channel_tracks"]:
+        fit_err = f"nets {need} need {len(need)} channel tracks, config allows {lay['channel_tracks']}"
+    else:
+        for t, net in enumerate(need):
+            y0 = track_base + t * (mw + R["m1_space_nm"])
+            if y0 + mw + R["m1_space_nm"] > gate_pad_y:
+                fit_err = f"channel too short for track {t + 1} of net {net}"
+                break
+            tracks[net] = (y0, y0 + mw)
+    if fit_err is not None:
+        if allow_shared:
+            packed = _shared_tracks(need, driven, net_m1, track_base, gate_pad_y, lay, R)
+            if packed is not None:
+                tracks = packed
+                shared_tracks = True
+                fit_err = None
+        if fit_err is not None:
+            raise _TrackFitError(fit_err)
     trackless = sorted(n for n in driven if n not in tracks)
     if trackless:
         raise PlaceError(f"gate net(s) {trackless} driven from a single diffusion node: "
                          "no channel track to land the gate pad on")
-    m1 = []  # (net, rect)
-    for net, att in sorted(net_m1.items()):
-        if net in tracks:
-            ty0, ty1 = tracks[net]
-            xs = []
-            for rect, side in att:
-                x0, y0, x1, y1 = rect
-                if side == "below":
-                    y1 = max(y1, ty1)
-                else:
-                    y0 = min(y0, ty0)
-                m1.append((net, (x0, y0, x1, y1)))
-                xs.append((x0 + x1) // 2)
-            m1.append((net, (min(xs) - mw // 2, ty0, max(xs) + mw // 2, ty1)))
-        else:
-            for rect, _ in att:
-                m1.append((net, rect))
-    for _, rect in m1:
-        S.box("metal1", *rect)
 
-    poly_pads = []
+    def build_base_m1(track_map, outer_shift):
+        out = []
+        for net, att in sorted(net_m1.items()):
+            if net in track_map:
+                ty0, ty1 = track_map[net]
+                xs = []
+                for rect, side in att:
+                    x0, y0, x1, y1 = rect
+                    xc = (x0 + x1) // 2
+                    if side == "below":
+                        out.append((net, (x0, y0, x1, max(y1, ty1))))
+                        xs.append(xc)
+                    elif xc in outer_shift:
+                        bx0 = outer_shift[xc]
+                        bx1 = bx0 + mw
+                        out.append((net, rect))
+                        out.append((net, (min(x0, bx0), y0, max(x1, bx1), y0 + mw)))
+                        out.append((net, (bx0, ty0, bx1, y0 + mw)))
+                        xs.append(bx0 + mw // 2)
+                    else:
+                        out.append((net, (x0, min(y0, ty0), x1, y1)))
+                        xs.append(xc)
+                out.append((net, (min(xs) - mw // 2, ty0, max(xs) + mw // 2, ty1)))
+            elif net in direct:
+                below = [r for r, side in att if side == "below"]
+                above = [r for r, side in att if side == "above"]
+                xc = (att[0][0][0] + att[0][0][2]) // 2
+                if xc in outer_shift and below and above:
+                    bx0 = outer_shift[xc]
+                    bx1 = bx0 + mw
+                    hi_n = max(r[3] for r in below)
+                    lo_p = min(r[1] for r in above)
+                    x0, x1 = att[0][0][0], att[0][0][2]
+                    for rect, _ in att:
+                        out.append((net, rect))
+                    out.append((net, (min(x0, bx0), hi_n - mw, max(x1, bx1), hi_n)))
+                    out.append((net, (min(x0, bx0), lo_p, max(x1, bx1), lo_p + mw)))
+                    out.append((net, (bx0, hi_n - mw, bx1, lo_p + mw)))
+                else:
+                    x0, x1 = att[0][0][0], att[0][0][2]
+                    out.append((net, (x0, min(r[1] for r, _ in att), x1, max(r[3] for r, _ in att))))
+            else:
+                for rect, _ in att:
+                    out.append((net, rect))
+        return out
+
     # Gate pads: one per device (its fingers are bridged), poly + contact + M1, on
     # the first finger/side whose M1 and poly neighbours leave room. A driven
     # gate's Metal1 is a riser from its net's track up to the pad plus the track
@@ -727,80 +884,246 @@ def layout_cell(cell, proc, lay):
     ch_lo, ch_hi = n_y1, p_y0
     grid_ys = sorted((y for y in range((ch_lo // P + 1) * P, ch_hi, P)),
                      key=lambda y: abs(y - (gate_pad_y + half_c)))
-    # Driven gates first: their riser has the least freedom, and an input pad's
-    # bar must not take the column it needs.
-    for pos, g in sorted(enumerate(gates), key=lambda t: (t[1] not in driven, t[0])):
-        mine = dev_cols[pos]
-        placed = None
-        for j in mine:
-            for sgn in (-1, 1):
-                cx = gate_x[j] + sgn * (R["poly_enc_cont_nm"] + half_c)
-                gx_node = gate_x[j] + sgn * (P // 2)  # the node column beside the pad: on the grid
-                others = [r for n2, r in m1 if n2 != g]
-                if cx - half_c - R["poly_enc_cont_nm"] < 0 or cx + half_c + R["poly_enc_cont_nm"] > W:
-                    continue
-                ppad = (min(cx - half_c - R["poly_enc_cont_nm"], gate_x[j] - pw // 2), gate_pad_y - R["poly_enc_cont_nm"],
-                        max(cx + half_c + R["poly_enc_cont_nm"], gate_x[j] + pw // 2), gate_pad_y - R["poly_enc_cont_nm"] + pad_h)
-                # The pad merges with its own column's stripe, but the space
-                # rule is blind to nets, so every *other* stripe -- including
-                # the other fingers of the same gate, which the pad only sits
-                # 55 nm from at the shipped pitch -- must be poly_space clear.
-                others_poly = [(gate_x[k] - pw // 2, ppad[1], gate_x[k] + pw // 2, ppad[3])
-                               for k in range(N) if k != j] + poly_pads
-                if any(_overlap_or_close(ppad, r, R["poly_space_nm"]) for r in others_poly):
-                    continue
-                pad_rect = (cx - mw // 2, gate_pad_y, cx + mw // 2, gate_pad_y + R["cont_nm"])
-                # An input pin's label sits on a grid point (node column x, a grid
-                # y in the channel) that the pad's Metal1 reaches by a vertical
-                # bar on the node column, just long enough. A driven gate's
-                # riser runs from its net's track up to the pad, so the pad
-                # stays a terminal of the net's route (issue #201).
-                if g in driven:
-                    # An internal net's gate label is not a pin: its riser stays
-                    # on the pad's own column and the label on the pad centre.
-                    # pad_rect is kept alongside the riser on purpose: when the
-                    # track lands above the pad (ty0 > gate_pad_y) the riser box
-                    # is y-inverted and does not cover it; otherwise the riser
-                    # contains pad_rect exactly and the box is a harmless duplicate.
-                    ty0, ty1 = tracks[g]
-                    xs = [(r[0] + r[2]) // 2 for r, _ in net_m1[g]]
-                    cands = [(None, [pad_rect,
-                                     (cx - mw // 2, ty0, cx + mw // 2, gate_pad_y + R["cont_nm"]),
-                                     (min(xs + [cx]) - mw // 2, ty0, max(xs + [cx]) + mw // 2, ty1)])]
+    gate_order = sorted(enumerate(gates), key=lambda t: (t[1] not in driven, t[0]))
+    pad_half = R["poly_enc_cont_nm"] + half_c
+    existing_conts = [b[1:] for b in S.boxes if b[0] == "cont"]
+
+    def input_routes(cx, py, node_columns, *, allow_compact=False):
+        # Cover the contact and keep the horizontal run at least one wire wide.
+        left = cx - landing_w // 2
+        right, top = left + landing_w, py + landing_w
+        for gx in node_columns:
+            bar_left = gx - mw // 2
+            bar_right = bar_left + mw
+            bridge = (min(left, bar_left), py, max(right, bar_right), top)
+            for gy in grid_ys:
+                # Extend past the grid point as far as clearance allows.
+                for e in range(mw // 2, -1, -grid):
+                    bar = (bar_left, min(py, gy - e), bar_right, max(top, gy + e))
+                    yield gx, gy, [bridge, bar]
+        if allow_compact:
+            yield None, None, [(left, py, right, top)]
+
+    def driven_route(net, cx, py, track):
+        ty0, ty1 = track
+        xs = [(r[0] + r[2]) // 2 for r, _ in net_m1[net]] + [cx]
+        left, right = min(xs) - mw // 2, max(xs) - mw // 2 + mw
+        pad_left = cx - landing_w // 2
+        pad = (pad_left, py, pad_left + landing_w, py + cont)
+        if ty0 <= pad[1] and pad[3] <= ty1:
+            # The track covers the cut vertically. Grow either endpoint to
+            # cover the full landing horizontally before checking spacing.
+            return [(min(left, pad[0]), ty0, max(right, pad[2]), ty1)]
+        wire_left = cx - mw // 2
+        riser = (wire_left, min(ty0, py), wire_left + mw, max(ty1, pad[3]))
+        return [pad, riser, (left, ty0, right, ty1)]
+
+    def shiftable_outer(track_map):
+        """Outer node columns (bx[0], bx[N]) whose channel-spanning bar can jog
+        outward into the cell margin without disturbing its diffusion contacts."""
+        out = {}
+        for xc in (bx[0], bx[N]):
+            for net, att in net_m1.items():
+                if net in direct:
+                    below = [r for r, s in att if s == "below" and (r[0] + r[2]) // 2 == xc]
+                    above = [r for r, s in att if s == "above" and (r[0] + r[2]) // 2 == xc]
+                    if below and above and max(r[3] for r in below) - min(r[1] for r in below) >= mw and max(r[3] for r in above) - min(r[1] for r in above) >= mw:
+                        out[xc] = net
+                elif net in track_map:
+                    above = [r for r, s in att if s == "above" and (r[0] + r[2]) // 2 == xc]
+                    if above and max(r[3] for r in above) - min(r[1] for r in above) >= mw:
+                        out[xc] = net
+        return out
+
+    rails = [(vss, (0, -rail // 2, W, rail // 2)),
+             (vdd, (0, H - rail // 2, W, H + rail // 2))]
+
+    def m1_clean(m1_list):
+        all_m1 = m1_list + rails
+        for i, (na, ra) in enumerate(all_m1):
+            for nb, rb in all_m1[i + 1:]:
+                if na != nb and _overlap_or_close(ra, rb, R["m1_space_nm"]):
+                    return False
+        return True
+
+    def place_gates(track_map, driven_pad_y, *, extended=False):
+        """Place gate pads for every device in `gate_order`.
+
+        Standard mode (`extended=False`) tries the two flanking side pads per
+        finger with incremental Metal1 checks. Extended mode (`extended=True`,
+        issue #256) is the multi-stage fallback: straddling poly pads, on-track
+        driven pads when channel height permits, contact-spacing checks, and
+        outward-shifted channel bars on the outer node columns (bx[0], bx[N]).
+        """
+        outer_cols = shiftable_outer(track_map) if extended else {}
+        outer_shift = {}
+        base_m1 = build_base_m1(track_map, {})
+        if not extended and shared_tracks and not m1_clean(base_m1):
+            return None, None
+        allow_compact = not extended and (not shared_tracks or not grid_ys)
+        poly_pads = []
+        placed_conts = list(existing_conts) if extended else None
+        placed_gate_m1 = []
+        placements = []
+        edge_margin = R["m1_space_nm"] // 2
+        max_straddle = max(0, pad_half - pw // 2)
+        half_def = max(0, -(-((2 * pad_half + R["poly_space_nm"] - P + 1) // 2) // grid) * grid)
+
+        def cx_candidates(j):
+            if j == 0 and N > 1:
+                pref = -min(half_def, max_straddle)
+            elif j == N - 1 and N > 1:
+                pref = min(half_def, max_straddle)
+            else:
+                pref = 0
+            lo_cx = -(-(gate_x[j] - max_straddle) // grid) * grid
+            hi_cx = ((gate_x[j] + max_straddle) // grid) * grid
+            xs = list(range(lo_cx, hi_cx + 1, grid))
+            for side_cx in (gate_x[j] - pad_half, gate_x[j] + pad_half):
+                if side_cx % grid == 0 and side_cx not in xs:
+                    xs.append(side_cx)
+            xs.sort(key=lambda x: (abs(x - (gate_x[j] + pref)), abs(x - gate_x[j]), x))
+            return xs
+
+        for pos, g in gate_order:
+            mine = blocks[pos]
+            py = driven_pad_y if g in driven else gate_pad_y
+            if extended:
+                unshifted_m1 = base_m1 + placed_gate_m1
+            else:
+                others = [r for n2, r in (*base_m1, *placed_gate_m1) if n2 != g]
+                if shared_tracks:
+                    others.extend(r for _, r in rails)
+            placed = None
+            for j in mine:
+                if extended:
+                    node_pair = (gate_x[j] - P // 2, gate_x[j] + P // 2)
+                    cx_items = [(cx, node_pair) for cx in cx_candidates(j)]
                 else:
-                    # The bar overshoots the grid y by `e`, as much as the
-                    # neighbouring Metal1 allows (down to the grid y itself).
-                    bridge = (min(cx, gx_node) - mw // 2, gate_pad_y, max(cx, gx_node) + mw // 2, gate_pad_y + R["cont_nm"])
-                    cands = [(gy, [bridge,
-                                   (gx_node - mw // 2, min(gate_pad_y, gy - e),
-                                    gx_node + mw // 2, max(gate_pad_y + R["cont_nm"], gy + e))])
-                             for gy in grid_ys for e in range(mw // 2, -1, -grid)]
-                    # Crowded channel (a cell outside the shipped set): the
-                    # compact pad, labelled at its centre and so off the grid.
-                    # The row-4 test names any shipped cell that lands here.
-                    cands.append((None, [pad_rect]))
-                for gy, pieces in cands:
-                    if all(not _overlap_or_close(piece, r, R["m1_space_nm"]) for piece in pieces for r in others):
-                        placed = (j, cx, pieces, ppad, gx_node, gy)
+                    cx_items = [(gate_x[j] + sgn * pad_half, (gate_x[j] + sgn * (P // 2),))
+                                for sgn in (-1, 1)]
+                for cx, node_cols in cx_items:
+                    if cx - pad_half < 0 or cx + pad_half > W:
+                        continue
+                    ppad = (min(cx - pad_half, gate_x[j] - pw // 2), py - R["poly_enc_cont_nm"],
+                            max(cx + pad_half, gate_x[j] + pw // 2), py - R["poly_enc_cont_nm"] + pad_h)
+                    # The pad merges with its own column's stripe, but the space
+                    # rule is blind to nets, so every *other* stripe -- including
+                    # the other fingers of the same gate, which the pad only sits
+                    # 55 nm from at the shipped pitch -- must be poly_space clear.
+                    others_poly = [(gate_x[k] - pw // 2, ppad[1], gate_x[k] + pw // 2, ppad[3])
+                                   for k in range(N) if k != j] + poly_pads
+                    if any(_overlap_or_close(ppad, r, R["poly_space_nm"]) for r in others_poly):
+                        continue
+                    crect = None
+                    if extended:
+                        crect = (cx - half_c, py, cx + half_c, py + cont)
+                        if any(_overlap_or_close(crect, r, R["cont_space_nm"]) for r in placed_conts):
+                            continue
+                    # An input pin's label sits on a grid point (node column x, a grid
+                    # y in the channel) that the pad's Metal1 reaches by a vertical
+                    # bar on the node column, just long enough. A driven gate's
+                    # riser runs from its net's track up to the pad, so the pad
+                    # stays a terminal of the net's route (issue #201).
+                    if g in driven:
+                        cands = [(None, None, driven_route(g, cx, py, track_map[g]))]
+                    else:
+                        cands = input_routes(cx, py, node_cols, allow_compact=allow_compact)
+                    for lx, ly, pieces in cands:
+                        if not extended:
+                            if any(_overlap_or_close(piece, r, R["m1_space_nm"])
+                                   for piece in pieces for r in others):
+                                continue
+                            placed = (cx, py, pieces, ppad, None, lx, ly, outer_shift, base_m1)
+                            break
+                        trial_shift = outer_shift
+                        next_base = base_m1
+                        gate_pieces = [(g, p) for p in pieces]
+                        if not m1_clean(unshifted_m1 + gate_pieces):
+                            # Try shifting an adjacent outer-column bar outward into the cell margin.
+                            adj_outer = []
+                            if j == 0 and bx[0] in outer_cols and outer_cols[bx[0]] != g:
+                                adj_outer.append((bx[0], -1))
+                            if j == N - 1 and bx[N] in outer_cols and outer_cols[bx[N]] != g:
+                                adj_outer.append((bx[N], 1))
+                            if not adj_outer:
+                                continue
+                            trial_shift = dict(outer_shift)
+                            feasible = True
+                            for xc, sdir in adj_outer:
+                                if sdir < 0:
+                                    bx0 = ((min(p[0] for p in pieces) - R["m1_space_nm"] - mw) // grid) * grid
+                                    cur = trial_shift.get(xc, xc - mw // 2)
+                                    bx0 = min(bx0, cur)
+                                    if bx0 < edge_margin:
+                                        feasible = False
+                                        break
+                                else:
+                                    bx0 = -(-(max(p[2] for p in pieces) + R["m1_space_nm"]) // grid) * grid
+                                    cur = trial_shift.get(xc, xc - mw // 2)
+                                    bx0 = max(bx0, cur)
+                                    if bx0 + mw > W - edge_margin:
+                                        feasible = False
+                                        break
+                                trial_shift[xc] = bx0
+                            if not feasible:
+                                continue
+                            next_base = build_base_m1(track_map, trial_shift)
+                            if not m1_clean(next_base + placed_gate_m1 + gate_pieces):
+                                continue
+                        placed = (cx, py, pieces, ppad, crect, lx, ly, trial_shift, next_base)
+                        break
+                    if placed:
                         break
                 if placed:
                     break
-            if placed:
+            if placed is None:
+                return None, g
+            cx, py, pieces, ppad, crect, lx, ly, outer_shift, base_m1 = placed
+            if ly is None:
+                lx, ly = cx, py + half_c
+            poly_pads.append(ppad)
+            if crect is not None:
+                placed_conts.append(crect)
+            for piece in pieces:
+                placed_gate_m1.append((g, piece))
+            placements.append((g, cx, py, ppad, lx, ly))
+        return (base_m1 + placed_gate_m1, placements), None
+
+    result, failed_gate = place_gates(tracks, gate_pad_y)
+    if result is None and driven:
+        low_pad_y = -(-(n_y1 + R["poly_to_activ_nm"] + R["poly_enc_cont_nm"]) // grid) * grid
+        attempts = []
+        if need and need[-1] in driven:
+            top_g = need[-1]
+            track_h = max(mw, cont)
+            if (low_pad_y >= tracks[top_g][0]
+                    and low_pad_y + track_h + R["m1_space_nm"] <= gate_pad_y
+                    and low_pad_y + cont + R["poly_enc_cont_nm"] + R["poly_to_activ_nm"] <= p_y0):
+                low_tracks = dict(tracks)
+                top_band = tracks[top_g]
+                for net, band in tracks.items():
+                    if band == top_band:
+                        low_tracks[net] = (low_pad_y, low_pad_y + track_h)
+                attempts.append((low_tracks, low_pad_y))
+        attempts.append((tracks, gate_pad_y))
+        for track_map, dpy in attempts:
+            result, failed_gate = place_gates(track_map, dpy, extended=True)
+            if result is not None:
                 break
-        if placed is None:
-            if g in driven:
-                raise PlaceError(f"no Metal1-clean riser from the track of internal net {g} up to its gate pad "
-                                 "(neighbouring stubs/tracks in the way)")
-            raise PlaceError(f"no Metal1-clean spot for the gate contact of {g} on a grid point (neighbouring stubs/tracks in the way)")
-        j, cx, pieces, ppad, lx, ly = placed
-        if ly is None:
-            lx, ly = cx, gate_pad_y + half_c
-        poly_pads.append(ppad)
+    if result is None:
+        if failed_gate is None:
+            raise PlaceError("shared channel track violates Metal1 spacing")
+        if failed_gate in driven:
+            raise PlaceError(f"no Metal1-clean riser from the track of internal net {failed_gate} up to its gate pad "
+                             "(neighbouring stubs/tracks in the way)")
+        raise PlaceError(f"no Metal1-clean spot for the gate contact of {failed_gate} on a grid point (neighbouring stubs/tracks in the way)")
+    m1, placements = result
+    for _, rect in m1:
+        S.box("metal1", *rect)
+    for g, cx, py, ppad, lx, ly in placements:
         S.box("gatpoly", *ppad)
-        S.box("cont", cx - half_c, gate_pad_y, cx + half_c, gate_pad_y + R["cont_nm"])
-        for piece in pieces:
-            S.box("metal1", *piece)
-            m1.append((g, piece))
+        S.box("cont", cx - half_c, py, cx + half_c, py + cont)
         S.labels.append(("metal1_label", lx, ly, g))
 
     # Rails and output/rail labels.
@@ -893,7 +1216,7 @@ def gds_bytes(cell_name, shapes, layers):
 
 
 # ---------------------------------------------------------------- driver
-def generate(config, config_name="config"):
+def generate(config):
     """Return {filename: bytes}. Raises ValueError (bad config) or PlaceError."""
     validate(config)
     proc, lay = config["process"], config["layout"]
@@ -916,7 +1239,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     cfg_path = pathlib.Path(a.config)
     try:
-        files = generate(json.loads(cfg_path.read_text()), cfg_path.name)
+        files = generate(json.loads(cfg_path.read_text()))
     except (ValueError, OSError) as e:
         print(f"gen_layouts: invalid config {cfg_path}: {e}", file=sys.stderr)
         return 2

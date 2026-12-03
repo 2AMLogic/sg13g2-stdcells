@@ -8,7 +8,7 @@
   "evidence": {
     "1.analog": {
       "file": "manifests/envelopes/item1.analog.attest.json",
-      "content_hash": "sha256:cf262b1581042b14490eb00c1df54681767f9a62e0faa02bc0740340d2be3973"
+      "content_hash": "sha256:e17346813bb434e1e561b4f81992c73330eedf624e45125c3a93f9afab3e5971"
     },
     "1.digital": "flow/records/20261104-df96543/synthesize.json",
     "2.analog": {
@@ -59,7 +59,7 @@
     },
     "9.analog": {
       "file": "manifests/envelopes/item9.analog.attest.json",
-      "content_hash": "sha256:6a5c363dfabf8da6e1f2d1fc44f1407be783ff7008e43a4a8ff9d4ffacca77a5"
+      "content_hash": "sha256:e787abf3d4610f5bb995d01deb88292885e31b9265b01c5ef264a06452a7709f"
     },
     "9.digital": {
       "file": "manifests/envelopes/item9.digital.attest.json",

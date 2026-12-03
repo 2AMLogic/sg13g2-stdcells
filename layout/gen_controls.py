@@ -104,23 +104,25 @@ def _base_cell(cfg, base):
 def forced_strip_profile(strip, profile, notch_off=False):
     """Force `gl._strip_profile` to hand back `profile` for `strip`'s devices.
 
-    The notch check stays live unless `notch_off` (drawing a refused control,
-    whose notch must still be drawn). Both patched attributes are restored on
-    exit, so a cell that fails to place cannot leave the generator patched
-    for the next one."""
+    The control measures the preferred pairing. A retry could introduce a
+    diffusion break across the forced valley. The notch check stays live
+    unless `notch_off` (drawing a refused control)."""
     real_prof, real_hit = gl._strip_profile, gl._notch_violation
+    real_order = gl.order_strips
 
     def patched_prof(order, devs_, cols_):
         p = real_prof(order, devs_, cols_)
-        return list(profile) if devs_[0][1] == strip else p
+        return list(profile) if devs_[0][0] == strip else p
 
     gl._strip_profile = patched_prof
     gl._notch_violation = (lambda *a, **k: None) if notch_off else real_hit
+    gl.order_strips = lambda nd, pd: (next(real_order(nd, pd)),)
     try:
         yield
     finally:
         gl._strip_profile = real_prof
         gl._notch_violation = real_hit
+        gl.order_strips = real_order
 
 
 @contextlib.contextmanager
@@ -132,12 +134,12 @@ def forced_break(strip, at):
     real_order = gl.order_strips
 
     def patched_order(ndevs, pdevs):
-        nord, nbrk, pord, pbrk = real_order(ndevs, pdevs)
+        nord, nbrk, pord, pbrk = next(real_order(ndevs, pdevs))
         if strip == "p":
             pbrk = tuple(sorted(set(pbrk) | {at}))
         else:
             nbrk = tuple(sorted(set(nbrk) | {at}))
-        return nord, nbrk, pord, pbrk
+        yield nord, nbrk, pord, pbrk
 
     gl.order_strips = patched_order
     try:

@@ -2,8 +2,52 @@
 
 Chronological record of merged PRs and closed issues. Maintained by the Guide role.
 
+## Entries
+
+### 2026-12-03
+
+- **PR #354**: feat(layout): share channel track heights over bounded pairing retries
+- **PR #355**: refactor(layout): unify gate-pad placers and drop dead bookkeeping
+- **PR #353**: feat(layout): retry bounded strip pairings when placement fails
+- **PR #351**: docs(layout): reconcile 3360 nm routing table and pin CLI checks
+- **Issue #347** (closed): layout: no strip pairing routes a four-finger output stage on the 3360 nm row (fx_buf_4)
+- **Issue #352** (closed): Consolidate duplicate gate-pad placement and drop unread bookkeeping in layout/gen_layouts.py
+- **Issue #349** (closed): layout: retry strip pairing with a deeper break budget when the fewest-break pairing cannot route (places buf_2 and and2_1)
+- **Issue #171** (closed): layout: gen_layouts.py cannot join two nets in the Metal1 channel of a 3.36 um / 0.42 um-pitch row (buf, folded nand2/nor2, and2)
+- **PR #341**: feat(layout): route single-finger buffer gate pad via direct join and outer bar offset
+- **PR #346**: refactor: use netlist device tuples directly in the layout generator
+- **Issue #256** (closed): layout: place a buffer's output-stage input pad on a 3360 nm row at 420 nm pitch
+- **Issue #344** (closed): Drop unread device index, duplicate gate grouping, and unused config_name in layout/gen_layouts.py
+
+### 2026-12-02
+
+- **Issue #210** (closed): layout: a poly stripe that stops in the channel is not checked against poly_endcap_nm
+- **PR #342**: refactor: simplify gate column and diffusion node records
+- **PR #340**: fix: snap common-fold diffusion contacts to the manufacturing grid
+- **PR #184**: fix: keep per-device netlist finger counts when the common fold misses the grid
+- **Issue #285** (closed): Drop unread finger ordinals and diffusion chain numbers from layout placement
+- **Issue #209** (closed): layout: common-fold diffusion contact stacks can land off the manufacturing grid
+- **Issue #170** (closed): layout: gen_layouts.py refuses a cell when the complementary device's width does not divide by the larger finger count on the width grid
+
+### 2026-11-30
+
+- **PR #330**: refactor: remove unused build_timing/function_request wrappers
+- **Issue #333** (closed): Liberty view stale for inv_2/inv_4 after the 67f6c15 finger fold: timing drifts up to 8.6 %, re-characterize then re-mint the item 5 record
+- **Issue #329** (closed): Remove unused build_timing_request/build_function_request wrappers from sim/item5/request.py
+- **PR #327**: refactor: dedupe helpers in test_runner_provenance.py
+- **PR #311**: refactor(flow): share jq-mutant helpers in test-check-evidence.sh
+- **Issue #325** (closed): Share config, header-line, PDK-checkout, and fake-klt helpers in sim/tests/test_runner_provenance.py
+- **Issue #310** (closed): Share jq-mutant helpers and drop duplicate empty-STA test in flow/test-check-evidence.sh
+
+### 2026-11-29
+
+- **PR #322**: refactor: call gen_layouts in-process and share layout test helpers
+- **Issue #321** (closed): Call gen_layouts in-process and consolidate refusal, census, and fake-process helpers in layout/tests/test_gen_layouts.py
+
 ### 2026-11-28
 
+- **PR #328**: refactor: share envelope builders and item-9 setup in attestation tests
+- **Issue #326** (closed): Share envelope builders, empty-repo fixture, run_manifest, and run_item9 in manifests/tests/test_check_attestations.py
 - **PR #320**: refactor: call gen_netlists in-process in run_lvs and netlist tests
 - **Issue #319** (closed): Call gen_netlists in-process and share demo-config helpers across design/tests/test_gen_netlists.py and layout/run_lvs.py
 - **PR #307**: refactor: share layout test fixtures and failure checks

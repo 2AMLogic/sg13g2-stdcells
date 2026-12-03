@@ -9113,13 +9113,13 @@
   "source_doc": "docs/design-evidence-tiers.md",
   "source_doc_content_hash": "sha256:589f39656b16d78d72504caff9088eddeed49136e2513d074cae1bc95e53837c",
   "build": {
-    "version": "0.9.3.dev5425+gfcb95f422140",
-    "package_version": "0.9.3.dev5425+gfcb95f422140",
-    "git_commit": "fcb95f4221408ffc5bb6ca3347b040c2b48cc0d5",
+    "version": "0.9.3.dev6167+g368d3dedaf37",
+    "package_version": "0.9.3.dev6167+g368d3dedaf37",
+    "git_commit": "368d3dedaf37ffcd85a5c9083b0e45d4065b022c",
     "git_tag": null,
     "dirty": false,
     "is_release": false,
-    "grading_ruleset_id": "sha256:1db4e0b33b33172ff1e425342d09f23f36ddba1a861f97f73ff253f08536a369"
+    "grading_ruleset_id": "sha256:38ce34d0ad6d0397b5ab0a2b31377cc893a941cd2cb60902accfffacbe127eb9"
   },
   "items": [
     {
@@ -9138,13 +9138,13 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:cf262b1581042b14490eb00c1df54681767f9a62e0faa02bc0740340d2be3973",
+        "content_hash": "sha256:e17346813bb434e1e561b4f81992c73330eedf624e45125c3a93f9afab3e5971",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
           "t1_item": 1,
           "path": null,
-          "content_hash": "sha256:cf262b1581042b14490eb00c1df54681767f9a62e0faa02bc0740340d2be3973",
+          "content_hash": "sha256:e17346813bb434e1e561b4f81992c73330eedf624e45125c3a93f9afab3e5971",
           "input_verified": true,
           "members": [
             {
@@ -9152,7 +9152,7 @@
                 "path": "design/gen_netlists.py",
                 "scope": "repo"
               },
-              "content_hash": "sha256:ca3a7ca13f49f74e8dfb546deb5df37a450f8a51d18f1ea7dd121fa987664079",
+              "content_hash": "sha256:3368146511ff0b26d1cdd5131fbb2b26705e0237c2ce17804653275da31b5df3",
               "status": "verified"
             },
             {
@@ -9639,7 +9639,13 @@
         "check_status": "pass",
         "content_hash": "sha256:e5dabd89579fec5d7051270dff59fca60b91f016c1be3241a69aba4e16f5c25f",
         "input_verified": true,
-        "exit_status": 0
+        "exit_status": 0,
+        "sim_closure": {
+          "status": "verified",
+          "includes": 1,
+          "stale": [],
+          "unverifiable": []
+        }
       },
       "citations_graded": [
         {
@@ -9670,7 +9676,7 @@
           "status": "met",
           "reason": null,
           "content_hash": "sha256:e350fb15802f784aa7bd1dd12a3dadcbc65a4f01bc6474f86dfa1b440bceebf4",
-          "input_verified": true
+          "input_verified": false
         },
         {
           "citation": "sim/item5/records/20261121-135717-f5cb68a/sg13g2_inv_2.timing.report.json",
@@ -9680,7 +9686,7 @@
           "status": "met",
           "reason": null,
           "content_hash": "sha256:8837656fd8f6b0db6efa438e938939fb98688740d246a045b69697a927bb7938",
-          "input_verified": true
+          "input_verified": false
         },
         {
           "citation": "sim/item5/records/20261121-135717-f5cb68a/sg13g2_inv_4.function.report.json",
@@ -9690,7 +9696,7 @@
           "status": "met",
           "reason": null,
           "content_hash": "sha256:0c6f01f4be932b4a1ac351c1301a54bae1e4a485588295d7f598a203b349eae5",
-          "input_verified": true
+          "input_verified": false
         },
         {
           "citation": "sim/item5/records/20261121-135717-f5cb68a/sg13g2_inv_4.timing.report.json",
@@ -9700,7 +9706,7 @@
           "status": "met",
           "reason": null,
           "content_hash": "sha256:309609365545204c322a605237bff8babeff07aeb1986b413deff1ec2e7ec096",
-          "input_verified": true
+          "input_verified": false
         },
         {
           "citation": "sim/item5/records/20261121-135717-f5cb68a/sg13g2_nand2_1.function.report.json",
@@ -9740,7 +9746,13 @@
           "check_status": "pass",
           "content_hash": "sha256:e5dabd89579fec5d7051270dff59fca60b91f016c1be3241a69aba4e16f5c25f",
           "input_verified": true,
-          "exit_status": 0
+          "exit_status": 0,
+          "sim_closure": {
+            "status": "verified",
+            "includes": 1,
+            "stale": [],
+            "unverifiable": []
+          }
         },
         {
           "file": "sim/item5/records/20261121-135717-f5cb68a/sg13g2_inv_1.timing.report.json",
@@ -9749,7 +9761,13 @@
           "check_status": "pass",
           "content_hash": "sha256:7cd5ee86c808aa59d80998cb2d5c33282520985e28033a78e3bb612adda84dcd",
           "input_verified": true,
-          "exit_status": 0
+          "exit_status": 0,
+          "sim_closure": {
+            "status": "verified",
+            "includes": 1,
+            "stale": [],
+            "unverifiable": []
+          }
         },
         {
           "file": "sim/item5/records/20261121-135717-f5cb68a/sg13g2_inv_2.function.report.json",
@@ -9757,8 +9775,20 @@
           "kind": "sim",
           "check_status": "pass",
           "content_hash": "sha256:e350fb15802f784aa7bd1dd12a3dadcbc65a4f01bc6474f86dfa1b440bceebf4",
-          "input_verified": true,
-          "exit_status": 0
+          "input_verified": false,
+          "exit_status": 0,
+          "sim_closure": {
+            "status": "stale",
+            "includes": 1,
+            "stale": [
+              {
+                "path": "layout/lvs/netlists/sg13g2_inv_2.spice",
+                "recorded": "da42c9d5d4790a03f7959d0416799651ad1425a770ce08e879fde32741851d9f",
+                "actual": "1eadd5b3f14c1a4742f9f13d508da3ee027bb557a8fe902e7ea4e95022fadc60"
+              }
+            ],
+            "unverifiable": []
+          }
         },
         {
           "file": "sim/item5/records/20261121-135717-f5cb68a/sg13g2_inv_2.timing.report.json",
@@ -9766,8 +9796,20 @@
           "kind": "sim",
           "check_status": "pass",
           "content_hash": "sha256:8837656fd8f6b0db6efa438e938939fb98688740d246a045b69697a927bb7938",
-          "input_verified": true,
-          "exit_status": 0
+          "input_verified": false,
+          "exit_status": 0,
+          "sim_closure": {
+            "status": "stale",
+            "includes": 1,
+            "stale": [
+              {
+                "path": "layout/lvs/netlists/sg13g2_inv_2.spice",
+                "recorded": "da42c9d5d4790a03f7959d0416799651ad1425a770ce08e879fde32741851d9f",
+                "actual": "1eadd5b3f14c1a4742f9f13d508da3ee027bb557a8fe902e7ea4e95022fadc60"
+              }
+            ],
+            "unverifiable": []
+          }
         },
         {
           "file": "sim/item5/records/20261121-135717-f5cb68a/sg13g2_inv_4.function.report.json",
@@ -9775,8 +9817,20 @@
           "kind": "sim",
           "check_status": "pass",
           "content_hash": "sha256:0c6f01f4be932b4a1ac351c1301a54bae1e4a485588295d7f598a203b349eae5",
-          "input_verified": true,
-          "exit_status": 0
+          "input_verified": false,
+          "exit_status": 0,
+          "sim_closure": {
+            "status": "stale",
+            "includes": 1,
+            "stale": [
+              {
+                "path": "layout/lvs/netlists/sg13g2_inv_4.spice",
+                "recorded": "f350f0e6257207c943ef822d4744a39bd50446f719c3ea96e871a7e40cfa894e",
+                "actual": "18fcc23dcf1c4200559c8babbfb1586443148467744ebdb92a5bc33362069ad8"
+              }
+            ],
+            "unverifiable": []
+          }
         },
         {
           "file": "sim/item5/records/20261121-135717-f5cb68a/sg13g2_inv_4.timing.report.json",
@@ -9784,8 +9838,20 @@
           "kind": "sim",
           "check_status": "pass",
           "content_hash": "sha256:309609365545204c322a605237bff8babeff07aeb1986b413deff1ec2e7ec096",
-          "input_verified": true,
-          "exit_status": 0
+          "input_verified": false,
+          "exit_status": 0,
+          "sim_closure": {
+            "status": "stale",
+            "includes": 1,
+            "stale": [
+              {
+                "path": "layout/lvs/netlists/sg13g2_inv_4.spice",
+                "recorded": "f350f0e6257207c943ef822d4744a39bd50446f719c3ea96e871a7e40cfa894e",
+                "actual": "18fcc23dcf1c4200559c8babbfb1586443148467744ebdb92a5bc33362069ad8"
+              }
+            ],
+            "unverifiable": []
+          }
         },
         {
           "file": "sim/item5/records/20261121-135717-f5cb68a/sg13g2_nand2_1.function.report.json",
@@ -9794,7 +9860,13 @@
           "check_status": "pass",
           "content_hash": "sha256:2bb2223cbb10321d6bca5bf4db89edd6dd5114dae864af6121d0d69a30a22402",
           "input_verified": true,
-          "exit_status": 0
+          "exit_status": 0,
+          "sim_closure": {
+            "status": "verified",
+            "includes": 1,
+            "stale": [],
+            "unverifiable": []
+          }
         },
         {
           "file": "sim/item5/records/20261121-135717-f5cb68a/sg13g2_nand2_1.timing.report.json",
@@ -9803,7 +9875,13 @@
           "check_status": "pass",
           "content_hash": "sha256:811376c82a38897070195930fac885e7bd8961765595897d61072b535ce38fce",
           "input_verified": true,
-          "exit_status": 0
+          "exit_status": 0,
+          "sim_closure": {
+            "status": "verified",
+            "includes": 1,
+            "stale": [],
+            "unverifiable": []
+          }
         }
       ]
     },
@@ -10179,7 +10257,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:6a5c363dfabf8da6e1f2d1fc44f1407be783ff7008e43a4a8ff9d4ffacca77a5",
+        "content_hash": "sha256:e787abf3d4610f5bb995d01deb88292885e31b9265b01c5ef264a06452a7709f",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -10188,7 +10266,7 @@
             "path": "manifests/inventories/item9.analog.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:6a5c363dfabf8da6e1f2d1fc44f1407be783ff7008e43a4a8ff9d4ffacca77a5",
+          "content_hash": "sha256:e787abf3d4610f5bb995d01deb88292885e31b9265b01c5ef264a06452a7709f",
           "input_verified": true,
           "summary": "T1 item 9 (Testbenches shipped): 34/34 attestation checks passed (klt signoff --attest)",
           "source": "manifests/inventories/item9.analog.json",

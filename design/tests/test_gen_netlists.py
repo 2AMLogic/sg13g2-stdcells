@@ -132,14 +132,11 @@ class TopologyTest(unittest.TestCase):
         self.assertEqual(widths, {(PROC["nmos_model"], 2 * PROC["unit_n_nm"]),
                                   (PROC["pmos_model"], 2 * PROC["unit_p_nm"])})
 
-    def test_gate_shared_unfoldable_width_rejected(self):
-        # 510 nm has no equal 2-finger split on the 10 nm grid, so a gate
-        # whose other device folds to 2 fingers is impossible to draw, not
-        # silently misstated
+    def test_unequal_gate_fingers_keep_each_devices_legal_split(self):
         cfg = one_cell_cfg(["A"], {"Y": "!A"}, unit_n_nm=510, unit_p_nm=1300)
-        with self.assertRaises(ValueError) as cm:
-            gn.generate(cfg)
-        self.assertIn("2-finger", str(cm.exception))
+        _, devs = parse_netlist(gn.generate(cfg)["t.spice"])
+        self.assertEqual({(p["w"], p["ng"]) for *_, p in devs},
+                         {("510n", "1"), ("1300n", "2")})
 
     def test_config_injection_changes_output(self):
         cfg = copy.deepcopy(CFG)
