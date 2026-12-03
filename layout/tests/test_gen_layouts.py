@@ -1409,18 +1409,20 @@ class Failures(unittest.TestCase):
 
 
 class T1Fixture(unittest.TestCase):
-    """Issue #171 and #256: the consumer shapes (buffer, folded nand2, folded
-    nor2) on a 3360 nm row at 420 nm pitch, margins 350/330, from a committed
-    synthetic config so the consumer case is exercised here without reading
-    another repo.
+    """Issues #171, #256 and #257: the consumer shapes (buffer, folded nand2,
+    folded nor2) on a 3360 nm row at 420 nm pitch, margins 350/330, from a
+    committed synthetic config so the consumer case is exercised here without
+    reading another repo.
 
-    Issue #256 (rescoped by operator ruling to `fx_buf_1`): `fx_buf_1` places
-    on one channel track via direct vertical join on aligned single-column
-    nets, straddling gate pads and outer-column vertical-bar offsets. The
-    remaining six shapes still exit 3 with their *measured* named limits, at
-    every track count the config could allow, and write no partial GDS. If a
-    generator change places one of them, the matching row fails here and the
-    README table ("What blocks buf, folded nand2 and folded nor2") must be
+    Reconciled #171 result after #256 (PR #341) and #257 (PR #265): `fx_buf_1`
+    places on one channel track via direct vertical join on aligned
+    single-column nets, straddling gate pads and outer-column vertical-bar
+    offsets. The remaining six fixture shapes and two demos still exit 3 with
+    their *measured* named limits and write no partial GDS, each owned by an
+    open follow-up issue (#349: `fx_buf_2`, `demo_buf_2`, `demo_and2_1`; #347:
+    `fx_buf_4`; #348: `fx_nand2_1`, `fx_nand2_2`, `fx_nor2_1`, `fx_nor2_2`).
+    If a generator change places one of them, the matching row fails here and
+    the README table ("What blocks buf, folded nand2 and folded nor2") must be
     re-measured in the same change."""
     EXPECT = {
         1: {
@@ -1467,6 +1469,10 @@ class T1Fixture(unittest.TestCase):
         R, grid = lay["rules"], T1_FIXTURE["process"]["grid_nm"]
         first = gl.generate(self.one(cell, 1))["fx_buf_1.gds"]
         self.assertTrue(read_gds_boxes(first))
+        for _ in range(2):
+            with run_config(self.one(cell, 1)) as (r, gds):
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual((gds / "fx_buf_1.gds").read_bytes(), first)
         for tracks in (1, 2, 3):
             with self.subTest(channel_tracks=tracks):
                 cfg = self.one(cell, tracks)
@@ -1521,10 +1527,10 @@ class T1Fixture(unittest.TestCase):
     def test_demo_buf_and_and2_still_name_their_limit(self):
         for name, fragment in (
                 ("demo_buf_2", "no Metal1-clean riser from the track of internal net X_i up to its gate pad"),
-                ("demo_and2_1", "no Metal1-clean spot for the gate contact of B"),
+                ("demo_and2_1", "no Metal1-clean spot for the gate contact of B on a grid point"),
         ):
             with self.subTest(cell=name):
-                assert_place_error(self, one_cell_cfg(cell_named(name, DESIGN_CELLS)), fragment)
+                assert_place_error(self, one_cell_cfg(cell_named(name, DESIGN_CELLS)), fragment, cli=True)
 
 
 class FoldedSeriesInterleave(unittest.TestCase):
@@ -1548,21 +1554,13 @@ class FoldedSeriesInterleave(unittest.TestCase):
 
     def pairings(self, cell):
         """Every (n_order, n_breaks, p_order, p_breaks) the search space
-        holds: `_pairings` at every break budget, deduplicated."""
+        holds: `_pairings` at the maximum break budget (`len(nd) - 1`)."""
         c = gl.gn.build(cell, T1_FIXTURE["process"])
         nd = [d for d in c.devices if d[0] == "n"]
         pd = [d for d in c.devices if d[0] == "p"]
-        out, seen = [], set()
-        for budget in range(len(nd) + 1):
-            cand = gl._pairings(nd, pd, budget, cap=300_000)
-            if cand is None:
-                break
-            for p in cand:
-                key = (tuple(p[0]), p[1], tuple(p[2]), p[3])
-                if key not in seen:
-                    seen.add(key)
-                    out.append(p)
-        return out
+        cand = gl._pairings(nd, pd, len(nd) - 1, cap=300_000)
+        self.assertIsNotNone(cand)
+        return cand
 
     def renamed_build(self):
         """A `gn.build` with `n1` renamed ahead of `Y`, swapping the two
