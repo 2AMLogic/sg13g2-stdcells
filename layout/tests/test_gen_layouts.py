@@ -769,18 +769,18 @@ class GreedyFallback(unittest.TestCase):
     where the other strip continues -- the tie-breaking the fallback owns,
     frozen from the nested-scan implementation it replaces (issue #269)."""
 
-    def dev(self, i, kind, l, g, r, fingers=1):
-        return (i, kind, l, g, r, 500 * fingers, fingers)
+    def dev(self, kind, l, g, r, fingers=1):
+        return (kind, l, g, r, 500 * fingers, fingers)
 
     def test_repeated_gates_and_asymmetric_breaks(self):
-        ndevs = [self.dev(0, "n", "Y", "A", "Z", fingers=2),  # even fingers: the chain ends on its left net
-                 self.dev(1, "n", "Y", "A", "X"),
-                 self.dev(2, "n", "M", "B", "K"),  # no free B device continues X: the NMOS strip parts here
-                 self.dev(3, "n", "K", "B", "W")]
-        pdevs = [self.dev(0, "p", "Q", "A", "Z"),
-                 self.dev(1, "p", "Z", "A", "V"),
-                 self.dev(2, "p", "V", "B", "T"),  # continues its chain where the NMOS strip parts ...
-                 self.dev(3, "p", "R", "B", "S")]  # ... and parts where the NMOS strip continues
+        ndevs = [self.dev("n", "Y", "A", "Z", fingers=2),  # even fingers: the chain ends on its left net
+                 self.dev("n", "Y", "A", "X"),
+                 self.dev("n", "M", "B", "K"),  # no free B device continues X: the NMOS strip parts here
+                 self.dev("n", "K", "B", "W")]
+        pdevs = [self.dev("p", "Q", "A", "Z"),
+                 self.dev("p", "Z", "A", "V"),
+                 self.dev("p", "V", "B", "T"),  # continues its chain where the NMOS strip parts ...
+                 self.dev("p", "R", "B", "S")]  # ... and parts where the NMOS strip continues
         self.assertEqual(gl._greedy_pairing(ndevs, pdevs), (
             [(0, "Y", "Z"), (1, "Y", "X"), (2, "M", "K"), (3, "K", "W")], (2,),
             [(0, "Q", "Z"), (1, "Z", "V"), (2, "V", "T"), (3, "R", "S")], (3,),
@@ -1419,9 +1419,8 @@ class FoldedSeriesInterleave(unittest.TestCase):
         """Every (n_order, n_breaks, p_order, p_breaks) the search space
         holds: `_pairings` at every break budget, deduplicated."""
         c = gl.gn.build(cell, T1_FIXTURE["process"])
-        devs = [(i,) + d for i, d in enumerate(c.devices)]
-        nd = [d for d in devs if d[1] == "n"]
-        pd = [d for d in devs if d[1] == "p"]
+        nd = [d for d in c.devices if d[0] == "n"]
+        pd = [d for d in c.devices if d[0] == "p"]
         out, seen = [], set()
         for budget in range(len(nd) + 1):
             cand = gl._pairings(nd, pd, budget, cap=300_000)
