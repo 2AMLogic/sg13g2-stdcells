@@ -1,7 +1,8 @@
 # cocotb + Icarus. Usage: make -C verification
 # RTL_DIR overrides the DUT dir (default ../rtl); it selects an alternative
-# behavioral add8.v — not yet a synthesized netlist, which needs a tracked
-# SG13G2 cell-level Verilog model to elaborate (signoff digital item 7).
+# behavioral add8.v. A synthesized netlist is not run through this Makefile: it
+# needs the PDK's cell models, which klt functional-verification resolves from
+# a request pdk block (flow/README.md, post-route verification; T1 item 7).
 SIM ?= icarus
 TOPLEVEL_LANG = verilog
 RTL_DIR ?= ../rtl

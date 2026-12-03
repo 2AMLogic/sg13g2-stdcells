@@ -12,18 +12,27 @@
 # replays the four-argument power check against the 20261104 record, which
 # predates both reports.
 #
+# Issue #176 adds an optional seventh argument, the SDF-annotated
+# functional-verification report on the routed netlist (T1 item 7): a passing
+# run that additionally carries the literal JSON boolean `true` in
+# `environment.sdf.annotated`, the same strict predicate `klt signoff` applies
+# to a digital item 7 citation. An unannotated pass is a valid item 5 run but
+# `not_post_layout` there, so it is not evidence here either.
+#
 # Usage: flow/check-evidence.sh <par-request.json> <par.json> <lvs.json> <erc.json>
-#                               [sta.json functional-verification.json]
+#                               [sta.json functional-verification.json
+#                                [functional-verification-sdf.json]]
 set -euo pipefail
 # Mode is chosen by argument count, never by emptiness: exactly 4 (legacy
-# power-only) or exactly 6 (power + STA + FV). An empty optional path is an
-# unreadable report, not an absent one.
-if [ "$#" -ne 4 ] && [ "$#" -ne 6 ]; then
-  echo "usage: $0 <par-request.json> <par.json> <lvs.json> <erc.json> [sta.json functional-verification.json]" >&2
+# power-only), exactly 6 (power + STA + FV) or exactly 7 (power + STA + FV +
+# SDF-annotated FV). An empty optional path is an unreadable report, not an
+# absent one.
+if [ "$#" -ne 4 ] && [ "$#" -ne 6 ] && [ "$#" -ne 7 ]; then
+  echo "usage: $0 <par-request.json> <par.json> <lvs.json> <erc.json> [sta.json functional-verification.json [functional-verification-sdf.json]]" >&2
   exit 2
 fi
 nargs=$#
-req="$1"; par="$2"; lvs="$3"; erc="$4"; sta="${5:-}"; fv="${6:-}"
+req="$1"; par="$2"; lvs="$3"; erc="$4"; sta="${5:-}"; fv="${6:-}"; fvsdf="${7:-}"
 fail=0
 bad() { echo "INVALID EVIDENCE: $*" >&2; fail=1; }
 # Every input must hold exactly one JSON object. A verifier that exits early
@@ -45,7 +54,7 @@ jq -e '.status=="match" and .power_connectivity.status=="match"' "$lvs" >/dev/nu
 jq -e '.erc_finding_count==0 and (.nets|length>0) and all(.nets[]; .matched_islands==1 and .expected_islands==1)' "$erc" >/dev/null \
   || bad "gate 3: ERC reports findings or a supply net is not exactly one island"
 
-if [ "$nargs" -eq 6 ]; then
+if [ "$nargs" -ge 6 ]; then
   if single "$sta"; then
     # Both envelope shapes reduce to one corner list: `corners[]`, or the flat
     # single-corner response read as its own only entry. Every corner must be
@@ -92,6 +101,25 @@ if [ "$nargs" -eq 6 ]; then
       || bad "gate 5: functional-verification is not a passing run with at least one test ($fv)"
   else
     bad "functional-verification report missing or unreadable: ${fv:-<empty>}"
+  fi
+fi
+if [ "$nargs" -eq 7 ]; then
+  if single "$fvsdf"; then
+    # The strict predicate, not truthiness: `==true` in jq is false for null,
+    # false, 1 and the strings "true"/"false", exactly the values klt signoff
+    # grades not_post_layout.
+    jq -e '(.tests|type=="array")
+      and ([.test_count,.passed_count,.failed_count,.skipped_count]|all(type=="number" and .==floor))
+      and .status=="pass" and .test_count>=1 and .passed_count>=1
+      and .failed_count==0 and .skipped_count==0
+      and (.tests|length)==.test_count
+      and all(.tests[]; .status=="passed")
+      and (.environment|type=="object")
+      and (.environment.sdf|type=="object")
+      and (.environment.sdf.annotated==true)' "$fvsdf" >/dev/null \
+      || bad "gate 6: SDF-annotated functional-verification is not a passing run with environment.sdf.annotated == true ($fvsdf)"
+  else
+    bad "SDF-annotated functional-verification report missing or unreadable: ${fvsdf:-<empty>}"
   fi
 fi
 exit "$fail"

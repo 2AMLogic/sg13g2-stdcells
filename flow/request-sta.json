@@ -9,6 +9,7 @@
     "clock_port": "clk",
     "clock_period_ns": 10.0,
     "input_delay_ns": 2.0,
-    "output_delay_ns": 2.0
+    "output_delay_ns": 2.0,
+    "report_path_stages": true
   }
 }
