@@ -9103,11 +9103,11 @@
   "tier": null,
   "t1_item_count": 22,
   "build_t1_item_count": 22,
-  "t1_met_count": 18,
+  "t1_met_count": 19,
   "t1_not_applicable_count": 1,
   "unmet_reason_counts": {
     "check_failed": 1,
-    "no_evidence": 2
+    "no_evidence": 1
   },
   "source_doc": "docs/design-evidence-tiers.md",
   "source_doc_content_hash": "sha256:6df22f04827861ce3f33e4a8753e1bcee7c78c79fdd806e2d04802efab2f05ca",
@@ -10179,10 +10179,18 @@
       "notes": [
         "A `klt pex` citation is only as good as the **device-body bias** of the netlist it ran on (#1983). A device body left on an anonymous, deck-synthesized net has no DC bias path at all, which makes a resimulation of that extracted netlist *physically wrong, not merely imprecise* (`docs/cli/extract.md` \u2192 \"Coverage\") \u2014 the run converges and reports numbers, and those numbers are not comparable to the schematic leg they are being diffed against. A `klt pex` report states the condition in its own `body_bias` block (`docs/cli/pex.md`), and `klt signoff` surfaces it verbatim on this item's citation (`citation.body_bias`). **It does not grade on it**: an item-7 citation whose `body_bias.status` is `\"unbiased\"` still renders `met`, because the condition is a deck-coverage property some PDKs produce on every layout they extract, not a defect this command can adjudicate. So a claim citing item 7 must read that field and state whether its post-layout numbers were measured on a properly-biased netlist \u2014 claimant-enforced, exactly like item 3's DRC-coverage disclosure. The same discipline applies upstream at item 4: `klt lvs`'s `body_verification` block says whether the compare verified the body ties at all, and `\"unchecked\"` (a pre-extracted netlist) is not `\"verified\"`."
       ],
-      "status": "unmet",
-      "reason": "no_evidence",
+      "status": "met",
+      "reason": null,
       "graded_by_build": true,
-      "citation": null
+      "citation": {
+        "file": "flow/records/20261203-d0b7a0a/functional-verification-sdf.json",
+        "command": null,
+        "kind": "functional-verification",
+        "check_status": "pass",
+        "content_hash": "sha256:e1060a621c811a88de472a9a28ea92a683213c3c9686092a688325e982d479a5",
+        "input_verified": null,
+        "exit_status": 0
+      }
     },
     {
       "tier": "T1",
@@ -10306,13 +10314,14 @@
           },
           "content_hash": "sha256:4bd2c9878210e148c0e5d5ee31f893de1a0c92ab230afc5908ead1cb34004f85",
           "input_verified": true,
-          "summary": "T1 item 9 (Testbenches shipped): 6/6 attestation checks passed (klt signoff --attest)",
+          "summary": "T1 item 9 (Testbenches shipped): 9/9 attestation checks passed (klt signoff --attest)",
           "source": "manifests/inventories/item9.digital.json",
           "attestation": {
             "producer": "klt signoff --attest",
             "inventory_schema_version": 1,
-            "check_count": 6,
-            "passed_count": 6
+            "check_count": 9,
+            "passed_count": 9,
+            "description": "Digital partition testbenches: the exhaustive cocotb check of rtl/add8.v (all 2^17 a/b/cin cases) together with the Makefile that drives it and the cold-start script that provisions cocotb and runs it from a clean checkout. The cold start is run, not merely declared: cocotb's Makefile fails on a failing test, so a passing attestation means the exhaustive check really passed on this tree."
           }
         }
       }

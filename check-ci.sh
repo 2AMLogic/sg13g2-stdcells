@@ -23,6 +23,11 @@
 #   evidence-sta-fv-reject  the shared STA/FV edge-case suite in
 #                    flow/test-check-evidence.sh rejects jq-minted mutants of
 #                    the committed record
+#   evidence-sdf-fv-accept  the seven-argument evidence check (gate 6, the
+#                    SDF-annotated functional-verification of T1 item 7)
+#                    accepts the committed SDF_FV_RECORD record
+#   evidence-sdf-fv-reject  the same suite rejects jq-minted mutants of that
+#                    record's SDF-annotated report (issue #176)
 #
 # With no argument every stage runs, in the order above. The workflow passes a
 # stage name per step so GitHub still reports pass/fail per check.
@@ -34,7 +39,7 @@ cd "$(dirname "$0")"
 # The flow record CI gates on. Repointing CI at a newer record is this one line.
 FLOW_RECORD=flow/records/20261104-df96543
 
-ALL_STAGES="tests attestations manifest-pins netlists layouts evidence-accept evidence-reject evidence-sta-fv-accept evidence-sta-fv-reject"
+ALL_STAGES="tests attestations manifest-pins netlists layouts evidence-accept evidence-reject evidence-sta-fv-accept evidence-sta-fv-reject evidence-sdf-fv-accept evidence-sdf-fv-reject"
 
 stage_tests() {
   python3 -m pytest design/tests layout/tests sim manifests/tests
@@ -128,6 +133,27 @@ stage_evidence_sta_fv_reject() {
   flow/test-check-evidence.sh --record "$STA_FV_RECORD"
 }
 
+# Gate 6 (issue #176) on the record that carries the SDF-annotated report of
+# T1 item 7. The same shared suite as above: --record exercises gate 6 only
+# where functional-verification-sdf.json exists, which is this record.
+SDF_FV_RECORD=flow/records/20261203-d0b7a0a
+
+stage_evidence_sdf_fv_accept() {
+  flow/check-evidence.sh flow/request-par.json \
+    "$SDF_FV_RECORD/place-and-route.json" \
+    "$SDF_FV_RECORD/lvs.json" \
+    "$SDF_FV_RECORD/erc.json" \
+    "$SDF_FV_RECORD/sta.json" \
+    "$SDF_FV_RECORD/functional-verification.json" \
+    "$SDF_FV_RECORD/functional-verification-sdf.json"
+}
+
+stage_evidence_sdf_fv_reject() {
+  # The accept stage above is what refuses a record without the annotated
+  # report, so this run cannot pass vacuously by skipping gate 6.
+  flow/test-check-evidence.sh --record "$SDF_FV_RECORD"
+}
+
 run_stage() {
   case "$1" in
     tests) stage_tests ;;
@@ -139,6 +165,8 @@ run_stage() {
     evidence-reject) stage_evidence_reject ;;
     evidence-sta-fv-accept) stage_evidence_sta_fv_accept ;;
     evidence-sta-fv-reject) stage_evidence_sta_fv_reject ;;
+    evidence-sdf-fv-accept) stage_evidence_sdf_fv_accept ;;
+    evidence-sdf-fv-reject) stage_evidence_sdf_fv_reject ;;
     *)
       echo "check-ci.sh: unknown stage '$1' (stages: $ALL_STAGES)" >&2
       return 2

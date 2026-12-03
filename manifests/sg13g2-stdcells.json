@@ -183,7 +183,11 @@
         "file": "sim/item7/records/20261124-051500-67f6c15/sg13g2_nand2_1.pex.report.json",
         "content_hash": "sha256:12f02067276b8d3c9d583ceaf18c7b76e1e459371aa28256cd85dd01796d5868"
       }
-    ]
+    ],
+    "7.digital": {
+      "file": "flow/records/20261203-d0b7a0a/functional-verification-sdf.json",
+      "content_hash": "sha256:e1060a621c811a88de472a9a28ea92a683213c3c9686092a688325e982d479a5"
+    }
   },
   "spec_rows": {
     "5.analog": [

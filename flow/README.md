@@ -67,4 +67,35 @@ is superseded: `flow/run.sh` now copies the routed GDS into the record and
 runs `klt drc`; see `records/20261107-a1a4ec6/RECORD.md`, which quotes the
 deck's coverage limits. `GDS_HASH_ONLY=1` keeps only a sha256 and size.)
 
+## Post-route verification (T1 item 7, issue #176)
+
+`request-par.json` sets `post_route_spef` and `post_route_sdf`, so
+`klt place-and-route` writes the post-route SDF in the same OpenSTA session
+that reads the extracted SPEF — one layout, one netlist, one delay file.
+`flow/run.sh` copies that SDF into the record as `add8.routed.sdf`, next to
+the `add8.routed.v` it was written for (the envelope's own
+`spef_sta.sdf_path` names gitignored scratch), writes `request-fv-sdf.json`
+into the record pointing at those two copies, and runs the exhaustive
+`verification/test_add8.py` bench through `klt functional-verification` with
+`options.sdf` into `functional-verification-sdf.json`. The request's `pdk`
+block resolves the `sg13g2_stdcell` behavioural models from the installed
+PDK. In klt `c883ff3`, the individual input hashes are portable, but
+`functional-verification --check` combines the source hashes in absolute-path
+order. Moving the PDK can therefore change the aggregate hash. The
+[record's input check](records/20261203-d0b7a0a/RECORD.md#checking-the-recorded-inputs)
+shows how to verify the request, cell model, netlist and SDF in either layout.
+
+`check-evidence.sh` takes that report as an optional seventh argument (gate
+6): a passing run whose `environment.sdf.annotated` is the JSON boolean
+`true`, the predicate `klt signoff` applies to a digital item 7 citation. An
+unannotated pass is still valid item 5 evidence but `not_post_layout` for
+item 7, so the gate rejects it.
+
+The bench samples `ADD8_SETTLE_NS` after each stimulus (default 1 ns, which
+the zero-delay RTL and gate-level runs keep). The annotated run sets it from
+the record's own `sta.json`: the 1 ns default is shorter than the worst
+carry path once real delays are back-annotated. `SETTLE_NS` overrides the
+value in `flow/run.sh`; the figure and its source are quoted in the record's
+`RECORD.md`.
+
 Cold start: `PDK_ROOT=<dir containing ihp-sg13g2> flow/run.sh`.
