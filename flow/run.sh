@@ -40,6 +40,13 @@ jq --arg l add8.gate.spice --arg v "$vlog" '.layout.netlist=$l | .reference.netl
     request-lvs.json > build/lvs.json
 # klt exits non-zero on a mismatch/violation; keep the envelope and gate on it below.
 klt lvs build/lvs.json --format json > "$rec/lvs.json" || true
+# klt signoff resolves the envelope's spec path ('erc-spec.json', relative to
+# this directory) against the ERC report's own directory first and then the
+# grading process's cwd, which is the repository root -- so a record without
+# the spec beside erc.json grades T1 item 11 supply_spec_incomplete even when
+# the ties were declared and checked (issue #173). The copy is the exact
+# document klt erc read: the envelope's provenance.spec.content_hash pins it.
+cp erc-spec.json "$rec/erc-spec.json"
 klt erc "$gds" erc-spec.json --top add8 --deck sg13g2 --format json > "$rec/erc.json" || true
 # Preserve the routed GDS (rm -rf .klt above discards it next run) and DRC it.
 # Small GDS is committed; set GDS_HASH_ONLY=1 to keep only sha256+size in git.

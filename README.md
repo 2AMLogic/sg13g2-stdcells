@@ -87,11 +87,10 @@ and are re-derived from those files rather than restated here where they move.
   functional-verification` run on the routed `add8` netlist
   (`flow/records/20261203-d0b7a0a/RECORD.md`).
 
-`Design stage: layout-DRC-LVS-clean` is that evidence read against the ladder in
-the comment above: DRC clean and LVS matched on all four cells is recorded, and
-the rung above it is not — T1 #7 is `[UNMET] reason: no_evidence` and
-`environment.extracted_netlist` is `null` in every LVS report, so no extracted
-view has been verified.
+All four cells pass DRC and match their schematics in LVS, placing the library
+at `Design stage: layout-DRC-LVS-clean`. The `extracted-verified` stage
+requires passing post-layout checks on the cells. Their PEX reports have
+failing rows, so the analog half of T1 #7 is `[UNMET] reason: check_failed`.
 
 Caveats the reports record themselves, rather than suppress: the DRC and LVS
 runs both carry `provenance.klayout_version_mismatch: true` and

@@ -3,7 +3,7 @@ partition boundary:
   analog: transistor-level cells (sg13g2_inv_1, sg13g2_inv_2, sg13g2_inv_4, sg13g2_nand2_1): SPICE characterization, klt sim corner evidence and layout DRC/LVS
   digital: add8 synthesis/place-and-route benchmark flow on the stock sg13g2_stdcell baseline
 tier: none
-T1: 18/22 items met, 1 not_applicable
+T1: 19/22 items met, 1 not_applicable
 
 [MET  ] T1 #1 [analog] Design sources
         cite: manifests/envelopes/item1.analog.attest.json (kind=generic, status=pass, content_hash=sha256:e17346813bb434e1e561b4f81992c73330eedf624e45125c3a93f9afab3e5971, exit_status=0)
@@ -110,8 +110,13 @@ T1: 18/22 items met, 1 not_applicable
         also: layout/lvs/sg13g2_inv_1.json (kind=lvs, status=match)
         power delivery: supplies=VDD, VSS, pdn=no (no P&R cited), power_connectivity=unchecked
         well side rested on the caller's word (asserted region, or a box-selected class): 1 (erc.missing_tie:["substrate_tap"])
-[UNMET] T1 #11 [digital] Power delivery (structural)
-        reason: supply_spec_incomplete
+[MET  ] T1 #11 [digital] Power delivery (structural)
+        cite: flow/records/20261203-9b914d4/erc.json (kind=erc, status=not_checked, content_hash=sha256:3a3336d6ce0bf0383fad65c3ad885f68a3cbbd83fde0971721a5daea61f2f1fd, exit_status=0)
+        input: not re-hashed (content_hash compared against this envelope's own claim only -- the artifact itself was not read)
+        also: flow/records/20261203-9b914d4/lvs.json (kind=lvs, status=match)
+        also: flow/records/20261203-9b914d4/place-and-route.json (kind=place-and-route, status=ok)
+        power delivery: supplies=VDD, VSS, pdn=yes, power_connectivity=match
+        well side rested on the caller's word (asserted region, or a box-selected class): 1 (erc.missing_tie:["substrate_tap"])
 [UNMET] T2 #- T2 — signoff-validated
         reason: tier_not_supported
 [UNMET] T3 #- T3 — silicon-validated
