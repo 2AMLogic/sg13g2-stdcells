@@ -80,10 +80,12 @@ and are re-derived from those files rather than restated here where they move.
 - **A graded signoff verdict**: `manifests/signoff-report.txt`, produced by
   `klt signoff` against klayout-tools' own `docs/design-evidence-tiers.md`. It
   reads `tier: none`; the current per-item T1 count is in that file rather than
-  restated here, because open work moves it. Both halves of T1 #7 (post-layout
-  verification) and the digital half of T1 #8 (characterization report) are
-  `[UNMET] reason: no_evidence`; the analog half of #8 is `[MET]`, cited via a
-  freshness-checked envelope.
+  restated here, because open work moves it. The analog half of T1 #7
+  (post-layout verification) is `[UNMET]`; its digital half and both halves of
+  #8 (characterization report) are `[MET]`, each cited via a freshness-checked
+  envelope — the digital #7 through an SDF-annotated `klt
+  functional-verification` run on the routed `add8` netlist
+  (`flow/records/20261203-d0b7a0a/RECORD.md`).
 
 `Design stage: layout-DRC-LVS-clean` is that evidence read against the ladder in
 the comment above: DRC clean and LVS matched on all four cells is recorded, and
@@ -193,8 +195,10 @@ call it too, so there is no second copy to drift. To reproduce CI locally, run
 - `evidence-reject` — the evidence check rejects the negative control
 - `evidence-sta-fv-accept` — the six-argument check (STA and functional-verification gates) accepts the committed `STA_FV_RECORD` record
 - `evidence-sta-fv-reject` — the six-argument check rejects jq-minted mutants of the `STA_FV_RECORD` record
+- `evidence-sdf-fv-accept` — the seven-argument check (gate 6, the SDF-annotated functional-verification behind T1 item 7) accepts the committed `SDF_FV_RECORD` record
+- `evidence-sdf-fv-reject` — the same suite rejects jq-minted mutants of that record's SDF-annotated report
 
-Which flow records CI gates on are the `FLOW_RECORD` and `STA_FV_RECORD` lines of that script.
+Which flow records CI gates on are the `FLOW_RECORD`, `STA_FV_RECORD` and `SDF_FV_RECORD` lines of that script.
 
 T1 item 10 inventory: README present (this file), license present
 ([LICENSE](LICENSE)), CI present (`.github/workflows/ci.yml`), and the CI entry script that

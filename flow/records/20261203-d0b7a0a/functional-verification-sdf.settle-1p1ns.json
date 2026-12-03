@@ -1,0 +1,156 @@
+{
+  "schema_version": 4,
+  "engine": "icarus",
+  "hdl_toplevel": "add8",
+  "testbench": "test_add8",
+  "status": "pass",
+  "test_count": 1,
+  "passed_count": 1,
+  "failed_count": 0,
+  "skipped_count": 0,
+  "tests": [
+    {
+      "name": "exhaustive",
+      "status": "passed",
+      "sim_time_ns": 144179.2,
+      "real_time_s": 8.325191497802734
+    }
+  ],
+  "coverage": null,
+  "trace": null,
+  "environment": {
+    "engine": "icarus",
+    "engine_version": "13.0",
+    "tools": [],
+    "cocotb_version": "2.0.1",
+    "results_xml": {
+      "path": "build/fv-sdf-1p1/results_icarus.xml",
+      "scope": "repo",
+      "sha256": "sha256:c26bd3ff7530fc3ffc5b5a5cbbe2ed31663215273e98684d34c568b89c473062"
+    },
+    "test_log": {
+      "path": "build/fv-sdf-1p1/test_icarus.log",
+      "scope": "repo",
+      "sha256": "sha256:c14bf9e28241e6ba149fa7bf110ccbedcdc5bee58987238290070d6b79594ec8"
+    },
+    "build_log": {
+      "path": "build/fv-sdf-1p1/build_icarus.log",
+      "scope": "repo",
+      "sha256": "sha256:704b25c0a14d58db9a0a25057b3bd0e73c4a698397b829a131e923c95f63f4e3"
+    },
+    "random_seed": 1796326162,
+    "source_defines": [],
+    "env": {
+      "ADD8_SETTLE_NS": "1.1"
+    },
+    "parameters": {},
+    "plusargs": [],
+    "initial_state": null,
+    "sdf": {
+      "file": {
+        "path": "flow/records/20261203-d0b7a0a/add8.routed.sdf",
+        "scope": "repo",
+        "sha256": "sha256:19b363438c853c05070d2158104785d5f75bac47606178744880902a3e1ab12c"
+      },
+      "corner": "typ",
+      "entries": "all",
+      "annotated": true,
+      "partial": true,
+      "dropped": {
+        "iopath_cond_expression": {
+          "count": 83,
+          "reason": "Icarus Verilog's SDF parser accepts only a bare signal or a simple equality as a conditional-path condition; an operator expression (e.g. '(COND ~CLK&~D&SETN (IOPATH ...))', OpenSTA's write_sdf shape for state-dependent arcs) is 'Invalid/malformed COND' and aborts the whole annotation. Those COND-wrapped IOPATH entries were removed before annotation and counted here, and 'arcs' names every affected cell arc. The cell's unconditional arcs are kept, but the state-dependent delay detail of the dropped arcs is NOT represented in this run. Simple 'COND D' / 'COND D==1'b1' entries are left in place",
+          "arcs": [
+            {
+              "celltype": "sg13g2_a21oi_1",
+              "from": "B1",
+              "to": "Y"
+            },
+            {
+              "celltype": "sg13g2_a221oi_1",
+              "from": "A1",
+              "to": "Y"
+            },
+            {
+              "celltype": "sg13g2_a221oi_1",
+              "from": "A2",
+              "to": "Y"
+            },
+            {
+              "celltype": "sg13g2_a221oi_1",
+              "from": "B1",
+              "to": "Y"
+            },
+            {
+              "celltype": "sg13g2_a221oi_1",
+              "from": "B2",
+              "to": "Y"
+            },
+            {
+              "celltype": "sg13g2_a221oi_1",
+              "from": "C1",
+              "to": "Y"
+            },
+            {
+              "celltype": "sg13g2_o21ai_1",
+              "from": "B1",
+              "to": "Y"
+            },
+            {
+              "celltype": "sg13g2_xnor2_1",
+              "from": "A",
+              "to": "Y"
+            },
+            {
+              "celltype": "sg13g2_xnor2_1",
+              "from": "B",
+              "to": "Y"
+            },
+            {
+              "celltype": "sg13g2_xor2_1",
+              "from": "A",
+              "to": "X"
+            },
+            {
+              "celltype": "sg13g2_xor2_1",
+              "from": "B",
+              "to": "X"
+            }
+          ]
+        },
+        "zero_delay_bus_port_source_interconnect": {
+          "count": 40,
+          "reason": "Icarus Verilog can fail to insert an intermodpath for an INTERCONNECT entry whose source is a bit-selected top-level input port -- such an entry fails with 'Could not find intermodpath!'. Entries whose every min:typ:max delay value is zero model no delay at any corner, so they are removed before annotation and counted here instead of failing the run -- a non-zero-delay entry on the same source is left in place and still fails loudly"
+        }
+      },
+      "timescale": "1ns",
+      "time_unit": "1ns"
+    },
+    "sources": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "9c91c5311e0b10525b2e02bfd30910927d821c0928aff45cb7f34f3a6a3280f8"
+      },
+      {
+        "path": "flow/records/20261203-d0b7a0a/add8.routed.v",
+        "scope": "repo",
+        "sha256": "6da47c0f69e87dc9788a2aef718830ce2895c623c32df122511b91d3e7f52949"
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.10.1.dev15+gc883ff3fa255",
+    "klt_git_commit": "c883ff3fa2554da374c3ea1b35fe1cc9239b4e33",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@c883ff3fa2554da374c3ea1b35fe1cc9239b4e33",
+    "klayout_version": "0.30.13",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "role": "source",
+      "content_hash": "sha256:e1060a621c811a88de472a9a28ea92a683213c3c9686092a688325e982d479a5"
+    },
+    "request_sha256": "0a3bc53a4783f023737dae6da6c75aa7100a968503fcbf7635d89898ff367253",
+    "sdf_sha256": "19b363438c853c05070d2158104785d5f75bac47606178744880902a3e1ab12c"
+  }
+}

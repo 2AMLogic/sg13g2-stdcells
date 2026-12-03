@@ -9103,23 +9103,23 @@
   "tier": null,
   "t1_item_count": 22,
   "build_t1_item_count": 22,
-  "t1_met_count": 17,
+  "t1_met_count": 18,
   "t1_not_applicable_count": 1,
   "unmet_reason_counts": {
     "check_failed": 1,
-    "no_evidence": 2,
+    "no_evidence": 1,
     "supply_spec_incomplete": 1
   },
   "source_doc": "docs/design-evidence-tiers.md",
-  "source_doc_content_hash": "sha256:589f39656b16d78d72504caff9088eddeed49136e2513d074cae1bc95e53837c",
+  "source_doc_content_hash": "sha256:6df22f04827861ce3f33e4a8753e1bcee7c78c79fdd806e2d04802efab2f05ca",
   "build": {
-    "version": "0.9.3.dev6167+g368d3dedaf37",
-    "package_version": "0.9.3.dev6167+g368d3dedaf37",
-    "git_commit": "368d3dedaf37ffcd85a5c9083b0e45d4065b022c",
+    "version": "0.10.1.dev15+gc883ff3fa255",
+    "package_version": "0.10.1.dev15+gc883ff3fa255",
+    "git_commit": "c883ff3fa2554da374c3ea1b35fe1cc9239b4e33",
     "git_tag": null,
     "dirty": false,
     "is_release": false,
-    "grading_ruleset_id": "sha256:38ce34d0ad6d0397b5ab0a2b31377cc893a941cd2cb60902accfffacbe127eb9"
+    "grading_ruleset_id": "sha256:fe89795a74f275e93d19d565bfccde5750d289fda383a09e1c943f9305f425cc"
   },
   "items": [
     {
@@ -9355,7 +9355,7 @@
       "title": "DRC clean",
       "partition": "analog",
       "partition_boundary": "transistor-level cells (sg13g2_inv_1, sg13g2_inv_2, sg13g2_inv_4, sg13g2_nand2_1): SPICE characterization, klt sim corner evidence and layout DRC/LVS",
-      "text": "latest `klt drc` JSON report: `status: clean`, fresh, with the deck identified (content hash). Known deck coverage gaps (rule-free layers, skipped rules) must be enumerated in the claim, not hidden behind \"clean\" \u2014 a clean verdict from a deck with undisclosed holes is a false claim. The report already states its own gaps, so the disclosure is those fields quoted from the cited envelope's `coverage` block (`docs/cli/drc.md`), not prose written from memory: `coverage.layers_in_stream_without_rules` (layers drawn in this stream that the deck has no rule for), `coverage.rules_skipped` (rules the deck carries but this run did not evaluate), and `coverage.deck_scope` (which chapters of the foundry DRM the deck transcribes at all). A claim that leaves a non-empty `layers_in_stream_without_rules` or `rules_skipped` unstated, or that never states the `deck_scope` its \"clean\" was measured inside, has not satisfied this item however clean the `status` is. **This disclosure is claimant-enforced, not tool-enforced**: `klt signoff` grades item 3 on `status: \"clean\"` alone \u2014 a deck with rule-free drawn layers or skipped rules grades `met` exactly like a fully-covering one. Since #2002 it does *report* all three fields (item 3's citation carries a `coverage` block quoting them verbatim, `docs/cli/signoff.md` \u2192 \"DRC coverage is reported, not graded\"), so a reviewer no longer has to re-open the DRC envelope to find them \u2014 but reporting is not enforcing: nothing compares them against what the claim actually disclosed, so a `met` verdict from `klt signoff` is still not evidence that the gaps were disclosed. A reviewer must read the reported `coverage` against the claim themselves. **Opt-in exception (#5789)**: a manifest that sets `require_coverage_disclosure: true` and enumerates its gaps on item 3's evidence entry (`coverage_disclosed`) has the comparison graded \u2014 a declaration that is not set-equal to the reported coverage renders the item `unmet` / `coverage_undisclosed`. The default remains claimant-enforced; the tool-enforced form is something a project opts into per manifest. **Disclosed exception for unmodified foundry cells** (operator ruling 2026-10-28): DRC violations inside an unmodified foundry-library cell (a stock I/O pad, a foundry SRAM macro) do not block `met`, provided all three of these hold: (1) the same violations \u2014 same rules, same counts \u2014 reproduce when the unmodified PDK cell is checked alone, with none of the block's own geometry; (2) the exception is pinned to the stock cell by content hash and names its rules and counts, and lapses if the cell or the counts change; (3) the T1 claim lists every such exception, and says nothing about the internals of those cells. `klt signoff` grades this from a `foundry_cell_exceptions` list on the item 3 evidence entry (`docs/cli/signoff.md` \u2192 \"Foundry-cell DRC exceptions\") and lists each applied exception in item 3's citation.",
+      "text": "latest `klt drc` JSON report: `status: clean`, fresh, with the deck identified (content hash). Known deck coverage gaps (rule-free layers, skipped rules) must be enumerated in the claim, not hidden behind \"clean\" \u2014 a clean verdict from a deck with undisclosed holes is a false claim. The report already states its own gaps, so the disclosure is those fields quoted from the cited envelope's `coverage` block (`docs/cli/drc.md`), not prose written from memory: `coverage.layers_in_stream_without_rules` (layers drawn in this stream that the deck has no rule for), `coverage.rules_skipped` (rules the deck carries but this run did not evaluate), and `coverage.deck_scope` (which chapters of the foundry DRM the deck transcribes at all). A claim that leaves a non-empty `layers_in_stream_without_rules` or `rules_skipped` unstated, or that never states the `deck_scope` its \"clean\" was measured inside, has not satisfied this item however clean the `status` is. **This disclosure is claimant-enforced, not tool-enforced**: `klt signoff` grades item 3 on `status: \"clean\"` alone \u2014 a deck with rule-free drawn layers or skipped rules grades `met` exactly like a fully-covering one. Since #2002 it does *report* all three fields (item 3's citation carries a `coverage` block quoting them verbatim, `docs/cli/signoff.md` \u2192 \"DRC coverage is reported, not graded\"), so a reviewer no longer has to re-open the DRC envelope to find them \u2014 but reporting is not enforcing: nothing compares them against what the claim actually disclosed, so a `met` verdict from `klt signoff` is still not evidence that the gaps were disclosed. A reviewer must read the reported `coverage` against the claim themselves. **Opt-in exception (#5789)**: a manifest that sets `require_coverage_disclosure: true` and enumerates its gaps on item 3's evidence entry (`coverage_disclosed`) has the comparison graded \u2014 a declaration that is not set-equal to the reported coverage renders the item `unmet` / `coverage_undisclosed`. The default remains claimant-enforced; the tool-enforced form is something a project opts into per manifest. **Disclosed exception for unmodified foundry cells** (operator ruling 2026-10-28): DRC violations inside an unmodified foundry-library cell (a stock I/O pad, a foundry SRAM macro) do not block `met`, provided all three of these hold: (1) the same violations \u2014 same rules, same counts \u2014 reproduce when the unmodified PDK cell is checked alone, with none of the block's own geometry; (2) the exception is pinned to the stock cell by content hash and names its rules and counts, and lapses if the cell or the counts change; (3) the T1 claim lists every such exception, and says nothing about the internals of those cells. `klt signoff` grades this from a `foundry_cell_exceptions` list on the item 3 evidence entry (`docs/cli/signoff.md` \u2192 \"Foundry-cell DRC exceptions\") and lists each applied exception in item 3's citation. A report capped by `--max-violations` (`violations_truncated: true`) cannot carry the exception: only its first N violations are serialized, so the dropped ones cannot be checked against the excepted cells, and the item stays `unmet` (`violations_truncated`) until an uncapped report is cited.",
       "notes": [],
       "status": "met",
       "reason": null,
@@ -9448,7 +9448,7 @@
       "title": "DRC clean",
       "partition": "digital",
       "partition_boundary": "add8 synthesis/place-and-route benchmark flow on the stock sg13g2_stdcell baseline",
-      "text": "latest `klt drc` JSON report: `status: clean`, fresh, with the deck identified (content hash). Known deck coverage gaps (rule-free layers, skipped rules) must be enumerated in the claim, not hidden behind \"clean\" \u2014 a clean verdict from a deck with undisclosed holes is a false claim. The report already states its own gaps, so the disclosure is those fields quoted from the cited envelope's `coverage` block (`docs/cli/drc.md`), not prose written from memory: `coverage.layers_in_stream_without_rules` (layers drawn in this stream that the deck has no rule for), `coverage.rules_skipped` (rules the deck carries but this run did not evaluate), and `coverage.deck_scope` (which chapters of the foundry DRM the deck transcribes at all). A claim that leaves a non-empty `layers_in_stream_without_rules` or `rules_skipped` unstated, or that never states the `deck_scope` its \"clean\" was measured inside, has not satisfied this item however clean the `status` is. **This disclosure is claimant-enforced, not tool-enforced**: `klt signoff` grades item 3 on `status: \"clean\"` alone \u2014 a deck with rule-free drawn layers or skipped rules grades `met` exactly like a fully-covering one. Since #2002 it does *report* all three fields (item 3's citation carries a `coverage` block quoting them verbatim, `docs/cli/signoff.md` \u2192 \"DRC coverage is reported, not graded\"), so a reviewer no longer has to re-open the DRC envelope to find them \u2014 but reporting is not enforcing: nothing compares them against what the claim actually disclosed, so a `met` verdict from `klt signoff` is still not evidence that the gaps were disclosed. A reviewer must read the reported `coverage` against the claim themselves. **Opt-in exception (#5789)**: a manifest that sets `require_coverage_disclosure: true` and enumerates its gaps on item 3's evidence entry (`coverage_disclosed`) has the comparison graded \u2014 a declaration that is not set-equal to the reported coverage renders the item `unmet` / `coverage_undisclosed`. The default remains claimant-enforced; the tool-enforced form is something a project opts into per manifest. **Disclosed exception for unmodified foundry cells** (operator ruling 2026-10-28): DRC violations inside an unmodified foundry-library cell (a stock I/O pad, a foundry SRAM macro) do not block `met`, provided all three of these hold: (1) the same violations \u2014 same rules, same counts \u2014 reproduce when the unmodified PDK cell is checked alone, with none of the block's own geometry; (2) the exception is pinned to the stock cell by content hash and names its rules and counts, and lapses if the cell or the counts change; (3) the T1 claim lists every such exception, and says nothing about the internals of those cells. `klt signoff` grades this from a `foundry_cell_exceptions` list on the item 3 evidence entry (`docs/cli/signoff.md` \u2192 \"Foundry-cell DRC exceptions\") and lists each applied exception in item 3's citation.",
+      "text": "latest `klt drc` JSON report: `status: clean`, fresh, with the deck identified (content hash). Known deck coverage gaps (rule-free layers, skipped rules) must be enumerated in the claim, not hidden behind \"clean\" \u2014 a clean verdict from a deck with undisclosed holes is a false claim. The report already states its own gaps, so the disclosure is those fields quoted from the cited envelope's `coverage` block (`docs/cli/drc.md`), not prose written from memory: `coverage.layers_in_stream_without_rules` (layers drawn in this stream that the deck has no rule for), `coverage.rules_skipped` (rules the deck carries but this run did not evaluate), and `coverage.deck_scope` (which chapters of the foundry DRM the deck transcribes at all). A claim that leaves a non-empty `layers_in_stream_without_rules` or `rules_skipped` unstated, or that never states the `deck_scope` its \"clean\" was measured inside, has not satisfied this item however clean the `status` is. **This disclosure is claimant-enforced, not tool-enforced**: `klt signoff` grades item 3 on `status: \"clean\"` alone \u2014 a deck with rule-free drawn layers or skipped rules grades `met` exactly like a fully-covering one. Since #2002 it does *report* all three fields (item 3's citation carries a `coverage` block quoting them verbatim, `docs/cli/signoff.md` \u2192 \"DRC coverage is reported, not graded\"), so a reviewer no longer has to re-open the DRC envelope to find them \u2014 but reporting is not enforcing: nothing compares them against what the claim actually disclosed, so a `met` verdict from `klt signoff` is still not evidence that the gaps were disclosed. A reviewer must read the reported `coverage` against the claim themselves. **Opt-in exception (#5789)**: a manifest that sets `require_coverage_disclosure: true` and enumerates its gaps on item 3's evidence entry (`coverage_disclosed`) has the comparison graded \u2014 a declaration that is not set-equal to the reported coverage renders the item `unmet` / `coverage_undisclosed`. The default remains claimant-enforced; the tool-enforced form is something a project opts into per manifest. **Disclosed exception for unmodified foundry cells** (operator ruling 2026-10-28): DRC violations inside an unmodified foundry-library cell (a stock I/O pad, a foundry SRAM macro) do not block `met`, provided all three of these hold: (1) the same violations \u2014 same rules, same counts \u2014 reproduce when the unmodified PDK cell is checked alone, with none of the block's own geometry; (2) the exception is pinned to the stock cell by content hash and names its rules and counts, and lapses if the cell or the counts change; (3) the T1 claim lists every such exception, and says nothing about the internals of those cells. `klt signoff` grades this from a `foundry_cell_exceptions` list on the item 3 evidence entry (`docs/cli/signoff.md` \u2192 \"Foundry-cell DRC exceptions\") and lists each applied exception in item 3's citation. A report capped by `--max-violations` (`violations_truncated: true`) cannot carry the exception: only its first N violations are serialized, so the dropped ones cannot be checked against the excepted cells, and the item stays `unmet` (`violations_truncated`) until an uncapped report is cited.",
       "notes": [],
       "status": "met",
       "reason": null,
@@ -10180,10 +10180,18 @@
       "notes": [
         "A `klt pex` citation is only as good as the **device-body bias** of the netlist it ran on (#1983). A device body left on an anonymous, deck-synthesized net has no DC bias path at all, which makes a resimulation of that extracted netlist *physically wrong, not merely imprecise* (`docs/cli/extract.md` \u2192 \"Coverage\") \u2014 the run converges and reports numbers, and those numbers are not comparable to the schematic leg they are being diffed against. A `klt pex` report states the condition in its own `body_bias` block (`docs/cli/pex.md`), and `klt signoff` surfaces it verbatim on this item's citation (`citation.body_bias`). **It does not grade on it**: an item-7 citation whose `body_bias.status` is `\"unbiased\"` still renders `met`, because the condition is a deck-coverage property some PDKs produce on every layout they extract, not a defect this command can adjudicate. So a claim citing item 7 must read that field and state whether its post-layout numbers were measured on a properly-biased netlist \u2014 claimant-enforced, exactly like item 3's DRC-coverage disclosure. The same discipline applies upstream at item 4: `klt lvs`'s `body_verification` block says whether the compare verified the body ties at all, and `\"unchecked\"` (a pre-extracted netlist) is not `\"verified\"`."
       ],
-      "status": "unmet",
-      "reason": "no_evidence",
+      "status": "met",
+      "reason": null,
       "graded_by_build": true,
-      "citation": null
+      "citation": {
+        "file": "flow/records/20261203-d0b7a0a/functional-verification-sdf.json",
+        "command": null,
+        "kind": "functional-verification",
+        "check_status": "pass",
+        "content_hash": "sha256:e1060a621c811a88de472a9a28ea92a683213c3c9686092a688325e982d479a5",
+        "input_verified": null,
+        "exit_status": 0
+      }
     },
     {
       "tier": "T1",
@@ -10307,13 +10315,14 @@
           },
           "content_hash": "sha256:4bd2c9878210e148c0e5d5ee31f893de1a0c92ab230afc5908ead1cb34004f85",
           "input_verified": true,
-          "summary": "T1 item 9 (Testbenches shipped): 6/6 attestation checks passed (klt signoff --attest)",
+          "summary": "T1 item 9 (Testbenches shipped): 9/9 attestation checks passed (klt signoff --attest)",
           "source": "manifests/inventories/item9.digital.json",
           "attestation": {
             "producer": "klt signoff --attest",
             "inventory_schema_version": 1,
-            "check_count": 6,
-            "passed_count": 6
+            "check_count": 9,
+            "passed_count": 9,
+            "description": "Digital partition testbenches: the exhaustive cocotb check of rtl/add8.v (all 2^17 a/b/cin cases) together with the Makefile that drives it and the cold-start script that provisions cocotb and runs it from a clean checkout. The cold start is run, not merely declared: cocotb's Makefile fails on a failing test, so a passing attestation means the exhaustive check really passed on this tree."
           }
         }
       }
