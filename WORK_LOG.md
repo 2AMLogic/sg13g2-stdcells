@@ -6,6 +6,8 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-03
 
+- **PR #359**: feat(flow): export the post-route SDF and run the SDF-annotated add8 regression for T1 item 7
+- **Issue #176** (closed): T1 item 7 digital: SDF-annotated klt functional-verification on the routed add8 netlist
 - **PR #358**: feat(flow): compute the digital ERC tie check and cite it for T1 item 11
 - **Issue #173** (closed): T1 item 11 digital: declare well/substrate ties in flow/erc-spec.json, re-run the flow and re-cite
 - **PR #205**: spec: add proposed statistical delay row 0003-R1 with pilot klt yield mismatch campaign
