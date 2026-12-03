@@ -27,8 +27,30 @@ run's `write_verilog`. One layout, one netlist, one delay file.
 | `request-fv-sdf.settle-1p1ns.json`, `functional-verification-sdf.settle-1p1ns.json` | Boundary control: the same request at 1.1 ns. Passes |
 | `add8.routed.def`, `add8.routed.gds`, `sta.json`, `functional-verification.json`, `add8_synth.v`, `synthesize.json`, `place-and-route.json`, `extract.json`, `lvs.json`, `erc.json`, `drc.json` | The full flow baseline, re-run unchanged (`../20261124-32b1130/RECORD.md`) |
 
-`klt functional-verification <request> --check <report>` reports `match`
-for all three annotated reports from inside this directory.
+## Checking the recorded inputs
+
+From this directory, with `PDK_ROOT` set to the directory containing
+`ihp-sg13g2`, run the offline input check.
+
+```sh
+klt functional-verification request-fv-sdf.json \
+  --check functional-verification-sdf.json --pdk-root "$PDK_ROOT" --format json
+```
+
+For the controls, insert `.settle-1ns` or `.settle-1p1ns` before `.json` in
+both filenames. For each report, verify that the four `checks` entries for
+`provenance.request_sha256`, `environment.sources[0].sha256` (PDK cell model),
+`environment.sources[1].sha256` (routed netlist) and `provenance.sdf_sha256`
+all have `match: true`. A mismatch on any of these identifies input drift.
+
+The remaining entry, `provenance.input.content_hash`, combines the two source
+hashes in absolute-path order in klt `c883ff3`. All three reports gave the
+same result for each layout with identical input files.
+
+| Resolved cell-model path sorts | Overall `--check` result | Actual aggregate SHA-256 |
+|---|---|---|
+| After the routed netlist (recorded order) | `match`, exit 0 | `e1060a62…` |
+| Before the routed netlist | `drifted`, exit 3, only the aggregate differs | `d23451d4…` |
 
 ## Result
 

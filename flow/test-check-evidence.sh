@@ -172,6 +172,7 @@ if [ -n "$fvsdf" ]; then
   sdf_mutant fvsdf-nokey 'del(.environment.sdf.annotated)' "a missing environment.sdf.annotated"
   sdf_mutant fvsdf-noenv 'del(.environment)' "a missing environment block"
   sdf_mutant fvsdf-fail '.status="fail" | .failed_count=1 | .passed_count=0 | .tests[0].status="failed"' "a failing SDF-annotated run"
+  sdf_mutant fvsdf-pass-count '.passed_count += 1' "an SDF-annotated pass count greater than the number of passing tests"
   reject_sdf "" "an empty SDF-annotated FV path"
   : > "$t/fvsdf-empty.json"
   reject_sdf "$t/fvsdf-empty.json" "an empty SDF-annotated FV file"

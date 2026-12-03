@@ -79,9 +79,11 @@ into the record pointing at those two copies, and runs the exhaustive
 `verification/test_add8.py` bench through `klt functional-verification` with
 `options.sdf` into `functional-verification-sdf.json`. The request's `pdk`
 block resolves the `sg13g2_stdcell` behavioural models from the installed
-PDK, so no cell model is tracked here and no host path enters the request or
-the report; `klt functional-verification <request> --check <report>` inside
-the record re-verifies the committed run from a clean checkout.
+PDK. In klt `c883ff3`, the individual input hashes are portable, but
+`functional-verification --check` combines the source hashes in absolute-path
+order. Moving the PDK can therefore change the aggregate hash. The
+[record's input check](records/20261203-d0b7a0a/RECORD.md#checking-the-recorded-inputs)
+shows how to verify the request, cell model, netlist and SDF in either layout.
 
 `check-evidence.sh` takes that report as an optional seventh argument (gate
 6): a passing run whose `environment.sdf.annotated` is the JSON boolean

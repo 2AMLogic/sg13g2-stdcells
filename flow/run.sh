@@ -82,11 +82,10 @@ klt sta build/sta.json "${PDK_ARGS[@]}" --format json > "$rec/sta.json"
 klt functional-verification ../verification/request-fv.json --format json > "$rec/functional-verification.json" || true
 # SDF-annotated post-route regression (issue #176, T1 item 7): the same exhaustive
 # bench on this run's routed gate-level netlist with the post-route SDF
-# back-annotated. The request is written into the record beside the two inputs
-# it names, so `klt functional-verification <request> --check <report>` re-verifies
-# the committed report from a clean checkout. The pdk block resolves the
-# sg13g2_stdcell behavioural models from the install; no cell model is tracked
-# here. Paths resolve from the record directory; scratch goes to build/ (-o).
+# back-annotated. The request names the adjacent netlist and SDF. Its pdk
+# block resolves the cell model from the install. In klt c883ff3, --check
+# combines source hashes in absolute-path order, so moving the PDK can change
+# the aggregate. See flow/README.md for the individual input checks.
 jq -n --arg settle "$SETTLE_NS" '{
   engine: "icarus",
   sources: ["add8.routed.v"],

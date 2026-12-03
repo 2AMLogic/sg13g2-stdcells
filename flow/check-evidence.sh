@@ -38,6 +38,15 @@ bad() { echo "INVALID EVIDENCE: $*" >&2; fail=1; }
 # Every input must hold exactly one JSON object. A verifier that exits early
 # leaves a zero-byte file, which some jq versions treat as "no input, success".
 single() { [ -r "$1" ] && jq -es 'length==1 and (.[0]|type=="object")' "$1" >/dev/null 2>&1; }
+passing_fv() {
+  jq -e '(.tests|type=="array")
+    and ([.test_count,.passed_count,.failed_count,.skipped_count]|all(type=="number" and .==floor))
+    and .status=="pass" and .test_count>=1 and .passed_count>=1
+    and .failed_count==0 and .skipped_count==0
+    and (.tests|length)==.test_count
+    and ([.tests[]|select(.status=="passed")]|length)==.passed_count
+    and all(.tests[]; .status=="passed")' "$1" >/dev/null
+}
 for f in "$req" "$par" "$lvs" "$erc"; do
   single "$f" || bad "$f is missing, empty, or not exactly one JSON object"
 done
@@ -91,13 +100,7 @@ if [ "$nargs" -ge 6 ]; then
     bad "STA report missing or unreadable: ${sta:-<empty>}"
   fi
   if single "$fv"; then
-    jq -e '(.tests|type=="array")
-      and ([.test_count,.passed_count,.failed_count,.skipped_count]|all(type=="number" and .==floor))
-      and .status=="pass" and .test_count>=1 and .passed_count>=1
-      and .failed_count==0 and .skipped_count==0
-      and (.tests|length)==.test_count
-      and ([.tests[]|select(.status=="passed")]|length)==.passed_count
-      and all(.tests[]; .status=="passed")' "$fv" >/dev/null \
+    passing_fv "$fv" \
       || bad "gate 5: functional-verification is not a passing run with at least one test ($fv)"
   else
     bad "functional-verification report missing or unreadable: ${fv:-<empty>}"
@@ -108,16 +111,11 @@ if [ "$nargs" -eq 7 ]; then
     # The strict predicate, not truthiness: `==true` in jq is false for null,
     # false, 1 and the strings "true"/"false", exactly the values klt signoff
     # grades not_post_layout.
-    jq -e '(.tests|type=="array")
-      and ([.test_count,.passed_count,.failed_count,.skipped_count]|all(type=="number" and .==floor))
-      and .status=="pass" and .test_count>=1 and .passed_count>=1
-      and .failed_count==0 and .skipped_count==0
-      and (.tests|length)==.test_count
-      and all(.tests[]; .status=="passed")
-      and (.environment|type=="object")
+    if ! passing_fv "$fvsdf" || ! jq -e '(.environment|type=="object")
       and (.environment.sdf|type=="object")
-      and (.environment.sdf.annotated==true)' "$fvsdf" >/dev/null \
-      || bad "gate 6: SDF-annotated functional-verification is not a passing run with environment.sdf.annotated == true ($fvsdf)"
+      and (.environment.sdf.annotated==true)' "$fvsdf" >/dev/null; then
+      bad "gate 6: SDF-annotated functional-verification is not a passing run with environment.sdf.annotated == true ($fvsdf)"
+    fi
   else
     bad "SDF-annotated functional-verification report missing or unreadable: ${fvsdf:-<empty>}"
   fi
