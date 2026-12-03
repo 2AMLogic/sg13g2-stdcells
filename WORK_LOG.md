@@ -4,8 +4,16 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-03
+
+- **PR #341**: feat(layout): route single-finger buffer gate pad via direct join and outer bar offset
+- **PR #346**: refactor: use netlist device tuples directly in the layout generator
+- **Issue #256** (closed): layout: place a buffer's output-stage input pad on a 3360 nm row at 420 nm pitch
+- **Issue #344** (closed): Drop unread device index, duplicate gate grouping, and unused config_name in layout/gen_layouts.py
+
 ### 2026-12-02
 
+- **Issue #210** (closed): layout: a poly stripe that stops in the channel is not checked against poly_endcap_nm
 - **PR #342**: refactor: simplify gate column and diffusion node records
 - **PR #340**: fix: snap common-fold diffusion contacts to the manufacturing grid
 - **PR #184**: fix: keep per-device netlist finger counts when the common fold misses the grid
