@@ -6,6 +6,8 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-03
 
+- **PR #205**: spec: add proposed statistical delay row 0003-R1 with pilot klt yield mismatch campaign
+- **Issue #182** (closed): T1 item 6 analog: propose a statistical spec row for the cells (decision record 0003) backed by a pilot klt yield campaign
 - **PR #354**: feat(layout): share channel track heights over bounded pairing retries
 - **PR #355**: refactor(layout): unify gate-pad placers and drop dead bookkeeping
 - **PR #353**: feat(layout): retry bounded strip pairings when placement fails
