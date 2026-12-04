@@ -133,12 +133,12 @@ member pins (`item8.analog` 2, `item8.digital` 4), which are outside this table)
 | item9.digital | `verification/Makefile` | `c9e504120822d2c10` | content-bearing | drives the same bench; same two guarantees |
 | item9.digital | `verification/cold_start.sh` | `7bf48dc164e2f6fc6` | content-bearing | provisions and runs the bench, and is itself the command the rerun executes; same two guarantees |
 | item10 | `.github/workflows/ci.yml` | `42495d4a48f73f78b` | predicate-bearing | the inventory checks presence and runs the three audit commands in `check-ci.sh`. Those commands do not inspect which gates the workflow schedules. Under the proposed binding, klt checks the workflow's canonical YAML at grading time. Deletion detection depends on an independent invocation if the workflow stops running |
-| item10 | `README.md` | `00ae975fee0365d0d` | predicate-bearing | the inventory checks presence. Keep the reviewed bytes pinned until PR review verifies the block description, spec table and reproduction instructions and the checker verifies file existence |
-| item10 | `LICENSE` | `cfc7749b96f63bd31` | predicate-bearing | the inventory checks presence. Keep the reviewed bytes pinned until a check verifies the Apache-2.0 licence text and the checker verifies file existence |
+| item10 | `README.md` | `00ae975fee0365d0d` | predicate-bearing | the inventory checks presence, but item 10 grades the README itself, so its bytes keep their pin (see Policy). A presence-only entry would reduce the graded artifact to "a file exists" |
+| item10 | `LICENSE` | `cfc7749b96f63bd31` | predicate-bearing | the inventory checks presence. The file has zero measured churn, so its byte pin costs nothing and keeps the licence text identity bound (see Policy) |
 | item10 | `check-ci.sh` | `8145173163f7aa75a` | content-bearing | the file's bytes *are* the three audit gates the inventory's `netlists-fresh`, `layouts-fresh` and `flow-evidence-accepts-committed-record` checks run (`./check-ci.sh <stage>`); its own inventory description says it is pinned so that a weakening edit to a stage function stales the attestation. A presence-only entry would let a gutted gate keep a passing attestation, so it keeps its byte pin (`README.md` already states this: editing it "requires re-minting the item 10 envelope") |
 | item9.analog | `design/gen_netlists.py` | `3368146511ff0b26d` | content-bearing | generates the reference cell netlists used for measurements. The item 5 request builder also imports its Boolean parser and evaluator |
 | item9.analog | `layout/example_config.json` | `a9431e088eebbca9b` | content-bearing | defines the measured cells. The characterization tests build requests from it and the freshness checker verifies its hash against the committed provenance |
-| item9.analog | `sim/characterize/__main__.py` | `a60b7526de2d6fca4` | content-bearing | dispatches the full characterization command to the runner. The inventory records this entry point in `documented_argv` |
+| item9.analog | `sim/characterize/__main__.py` | `a60b7526de2d6fca4` | content-bearing | dispatches the full characterization command to the runner. The inventory records this entry point in `documented_argv`. It is a 5-line import shim, byte-identical to `sim/item5/__main__.py` (shared digest), so the digest binds the dispatch bytes only; the two files' roles differ by path, not by bytes |
 | item9.analog | `sim/characterize/check_library.py` | `64256c062f0ff3db9` | content-bearing | the cold start runs this checker on the committed Liberty view, sidecar and evidence record. The pin identifies the reviewed checker |
 | item9.analog | `sim/characterize/cold_start.sh` | `df5e9a92f2678cf51` | content-bearing | the inventory executes this script as `cold_start.argv`. Its bytes specify which tests and freshness checks run |
 | item9.analog | `sim/characterize/request.py` | `432aa501dbdf51cea` | content-bearing | builds the characterization request. The cold-start tests call the builder and check cell entries, corner settings and lookup-table axes |
@@ -147,7 +147,7 @@ member pins (`item8.analog` 2, `item8.digital` 4), which are outside this table)
 | item9.analog | `sim/harness/corners.py` | `34003179d1a15168b` | content-bearing | supplies the corner parameters. The cold-start tests compare the generated request with the process, voltage and temperature in this table |
 | item9.analog | `sim/harness/evidence.py` | `8cc00316d8b59bea8` | content-bearing | defines the characterization evidence fields and their validation. The cold-start record tests construct and validate these fields |
 | item9.analog | `sim/harness/report.py` | `a616f08ff790f4216` | content-bearing | allocates evidence record IDs and handles provenance stamps. The cold-start tests exercise append behavior and the freshness checker reads the stamps |
-| item9.analog | `sim/item5/__main__.py` | `a60b7526de2d6fca4` | content-bearing | dispatches the separate item 5 simulation command. The analog cold start does not invoke this entry point |
+| item9.analog | `sim/item5/__main__.py` | `a60b7526de2d6fca4` | content-bearing | dispatches the separate item 5 simulation command. A 5-line import shim, byte-identical to `sim/characterize/__main__.py`; the digest binds the dispatch bytes only. Coverage note, not a property of the bytes: the analog cold start does not invoke this entry point |
 | item9.analog | `sim/item5/request.py` | `fea6f8a5879abfc98` | content-bearing | builds the function and timing requests and SPICE stimuli for item 5. CI exercises these builders in the item 5 tests |
 | item9.analog | `sim/item5/runner.py` | `98cefdb99c61e2534` | content-bearing | drives the item 5 klt simulations and writes their evidence. The analog cold start does not run these sweeps |
 | item9.analog | `sim/item5/tests/test_request.py` | `a10569a6739a96b9d` | content-bearing | contains the item 5 builder assertions that CI collects through `./check-ci.sh tests`. The analog cold start runs a different test module |
@@ -191,36 +191,34 @@ canonical-YAML binding together with the checker change below. A change to
 a job, step, command, permission or trigger then stales item 10. Comments,
 formatting and mapping-key order can change without a re-mint.
 
-**Keep the byte pins on `README.md` and `LICENSE` for now.** Their
-classification describes what the inventory checks. T1 item 10 requires a
-README describing the block, giving its spec table and explaining how to
-reproduce each result, plus a licence. In a copy of `24819dc`, item 10 was
-minted with both documents present, `attest: "presence"` on each, and
-`attest: "yaml"` on the workflow. After both documents were emptied,
-`klt signoff --attest 10 … --check` still returned `status: match` and
-`fresh_status: pass`. A byte pin preserves the version a reviewer read.
-When it changes, the PR reviewer must verify the new contents before
-accepting a re-mint.
+**Keep the byte pins on `README.md` and `LICENSE`, unconditionally.**
+This record does not migrate either to presence-only.
 
-Switch each document to presence only once the adoption PR supplies the
-file-existence check below and establishes how its contents will be verified.
+- `README.md` is what item 10 grades: the block description, the spec table
+  and the reproduction instructions. A presence-only entry would grade "a
+  file exists" and replace a mechanical binding with an author-review
+  promise. In a copy of `24819dc`, item 10 minted with presence on both
+  documents still returned `status: match` and `fresh_status: pass` after
+  both were emptied. The measured cost of the byte pin is a re-mint after a
+  README edit (three stale observations above), and that re-mint is the
+  point at which a reviewer sees the edited bytes. Reducing that churn by
+  moving volatile content out of the README (upstream's "stable by
+  construction" route, klayout-tools#5603) is a separate content decision
+  and is not taken here.
+- `LICENSE` has one commit in its history (`8851ab2`, initial;
+  `git log --follow -- LICENSE` through `24819dc`). Its byte pin has cost
+  nothing measured, so there is no churn to relieve, and a presence-only
+  entry would trade a byte pin for a licence-text checker to maintain. It
+  keeps the pin.
 
-- For the README, the adopting PR must establish review of substantive edits.
-  A reviewer other than the author checks the description against the block,
-  follows the reference to the spec table, and checks the instructions for
-  reproducing each claimed result. The reviewer records that assessment on
-  the adoption PR and on subsequent PRs that change those contents.
-- For the licence, add a tool-free check against the approved Apache-2.0
-  licence text. The README declares that identity to readers. Only the initial
-  commit touched `LICENSE` through `24819dc` (`git log --follow -- LICENSE`).
-  Exercise it with an empty file and a different licence as negative cases.
-  An intentional licence change needs explicit review of the new identity
-  and text before updating the expected value.
+Neither document needs a checker change: the existing byte-pin verification
+already covers them.
 
-Today `manifests/inventories/item10.json` lists four bare paths. To adopt
-an eligible binding, change its inventory entry and re-mint
-`manifests/envelopes/item10.attest.json` with klt. The gate implementation
-`check-ci.sh` keeps its byte pin. Upstream added the presence binding on 2026-11-17.
+Today `manifests/inventories/item10.json` lists four bare paths. The only
+binding this record changes is the workflow's (below), adopted in #362:
+change its inventory entry and re-mint
+`manifests/envelopes/item10.attest.json` with klt. `check-ci.sh` keeps its
+byte pin. Upstream added the presence binding on 2026-11-17.
 [klayout-tools#6216](https://github.com/2AMLogic/klayout-tools/pull/6216).
 
 **Item 10 hygiene supports three bindings.** In addition to bare paths (byte
@@ -237,11 +235,11 @@ removed step or a changed command".
 ### The `ci.yml` pin
 
 For `.github/workflows/ci.yml` the recommendation is **`attest: "yaml"`, not
-presence-only**, adopted together with a follow-up to
-`manifests/check_attestations.py` (see the CI consequence). `yaml` is strictly
+presence-only**, adopted together with a change to
+`manifests/check_attestations.py` (see the CI consequence), tracked as #362. `yaml` is strictly
 better than presence on the merits this record argues: it keeps the gate-gutting
 coverage that presence gives up, and still does not stale on comment or
-formatting edits. Until that follow-up lands, adopting `yaml` would turn
+formatting edits. Until #362 lands, adopting `yaml` would turn
 `main` red in tool-free CI. At `24819dc`, klt's
 `signoff_attest_canonical_yaml.content_digest` gives
 `996472e2d98ea6cae…` for this workflow with no `select`, while SHA-256 of
@@ -256,7 +254,7 @@ consumer, `signoff.py` `_attested_check_members()`, already excludes
 `attest: "yaml"` checks and routes them to
 `signoff_attest_canonical_yaml.rehash_checks`, so the gap is local to this
 repo's tool-free checker. A presence-only workflow entry is a fallback if
-canonical verification or scoped deferral is declined. It still needs the
+canonical verification or scoped deferral is declined. It would still need the
 file-existence check below and gives up automated detection of changes to
 workflow commands. Keep the raw pin until the chosen checker support exists.
 
@@ -296,8 +294,8 @@ those inventories independently of this policy.
 
 Under **policy (b)**, all 29 content-bearing entries keep byte pins.
 The upstream schema supports narrower bindings for the three predicate-bearing
-entries in item 10. Each keeps its byte pin until its local adoption conditions
-above are met.
+entries in item 10. Only the workflow moves (to `yaml`, #362); `README.md` and
+`LICENSE` keep byte pins.
 
 Rejected alternatives, one line each:
 
@@ -320,9 +318,15 @@ Rejected alternatives, one line each:
   `README.md`: it changes what the README is for rather than how it is pinned,
   and is a content decision outside this record. It is a different alternative
   from the one above, since it keeps the predicate. Available to a later record.
+- **presence-only for `README.md`** — rejected: item 10 grades the README, so
+  presence would cut the graded artifact to "a file exists" (an emptied README
+  still graded `match`). The re-mint cost is the review point.
+- **presence-only for `LICENSE`** — rejected: one commit in its history, zero
+  measured churn, so it would be motivated by nothing measured and would add a
+  licence checker to maintain.
 - **presence-only for `ci.yml`** — the fallback, not the recommendation: it
   gives up gate-gutting coverage that `attest: "yaml"` keeps. Chosen only if the
-  canonical-YAML follow-up is declined and the checker verifies presence.
+  canonical-YAML change (#362) is declined and the checker verifies presence.
 - **hand-edit the committed envelopes to drop the hashes** — rejected: the
   envelope is `klt signoff --attest` output, generated never hand-edited, so the
   change comes from updating eligible inventory entries after their adoption
@@ -380,18 +384,13 @@ one and exits 3 on drift, "never rewriting it" (`klt signoff --help`).
    klt signoff --manifest "$manifest" --check manifests/signoff-report.json
    ```
 
-### What the tool-free checker must verify at adoption
+### What the tool-free checker must verify at adoption (#362)
 
-For **every** `attest: "presence"` entry, the follow-up must resolve the
-recorded path and require `is_file()`, including for the README and licence
-if they migrate. Today's `collect_records()` skips these entries because
-they lack a `content_hash`. With the README, licence and workflow missing,
-the current byte-pinned envelope reports three missing files among five hashes.
-In a fixture binding all three by presence, today's `verify_records()`
-checks just two hashes (`check-ci.sh` and the inventory) and reports zero
-mismatches. Test deletion of each presence-bound path when adding the
-existence check. Keep each document's content verification in effect
-after adoption.
+The only presence-style entry is the workflow's `yaml` binding. Today's
+`collect_records()` reads its path and content hash and compares the hash to
+SHA-256 of the raw bytes. The change in #362 must still require `is_file()`
+on that path, and add a test that deleting it fails the checker. `README.md`,
+`LICENSE` and `check-ci.sh` stay byte-pinned and need no checker change.
 
 For the workflow, either recompute the canonical digest or defer that one
 comparison to klt. The stdlib runner has no YAML parser, so the proposed
@@ -415,19 +414,18 @@ separate required workflow or branch-protection rule performs that check.
 
 The klt manifest grader re-hashes the recorded members of `present` checks
 (`_attested_check_members()` and `_attested_checks_refusal()` in `signoff.py`,
-klayout-tools#4197). While a document is byte-pinned, a changed file makes
-its item 10 evidence stale at the next `--manifest` grading even if nobody
-ran the CI stage. After a document
-qualifies for presence-only adoption, an edit by itself no longer stales
-its envelope. The content review or licence check above then supplies the
-evidence that the inventory's presence predicate cannot provide.
+klayout-tools#4197). Because `README.md` and `LICENSE` stay byte-pinned, a
+changed file makes its item 10 evidence stale at the next `--manifest`
+grading even if nobody ran the CI stage.
 
 ## Related records and issues
 
 - #110 — this record's issue, with the measured drift history this record
   re-verified at its own head.
 - #103 / PR #112 — the loud gate (merged `206dac1`); the current checker verifies
-  byte pins. Checker and inventory changes belong to the adoption follow-up.
+  byte pins. Checker and inventory changes belong to #362.
+- #362 — the follow-up that adopts `attest: "yaml"` for `ci.yml` and teaches
+  `check_attestations.py` the binding.
 - #82 / PR #98 — the same shape on item 8's Liberty-view config pin; cited as
   the second data point for the argument, a separate lane.
 - 2AMLogic/klayout-tools#5615 — the upstream gap: an inventory could only
