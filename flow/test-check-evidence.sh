@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Edge tests for check-evidence.sh (issues #9, #175, #190 and #247). With no
-# argument, runs one real klt place-and-route on a copy of request-par.json
+# Edge tests for check-evidence.sh (issues #9, #175, #190, #247 and #176). With
+# no argument, runs one real klt place-and-route on a copy of request-par.json
 # with `power` deleted, then asserts the check rejects it while still seeing
 # status ok / stage route. Then exercises the STA / functional-verification
 # gates: a passing pair is accepted, and each bad envelope alone -- a non-ok
@@ -9,15 +9,19 @@
 # negative setup slack, negative hold slack, an empty corner list, a failing
 # FV status, a partial pair, an unreadable report -- is rejected with
 # INVALID EVIDENCE on stderr, so a usage error (exit 2) cannot pass as a
-# gate rejection.
+# gate rejection. The SDF-annotated FV gate (gate 6) is exercised whenever the
+# record has `functional-verification-sdf.json`: a passing annotated run is
+# accepted, and each defect alone -- an unannotated pass, a non-boolean
+# `annotated`, a failing run, an unreadable report -- is rejected.
 # `--record DIR` (issue #288) skips the live klt run and replays the same
 # STA/FV edge cases against a committed record's place-and-route.json,
 # lvs.json, erc.json, sta.json and functional-verification.json, minting
 # mutants in a scratch dir: jq and bash only, no klt and no prior flow run,
-# which is how check-ci.sh covers gates 4 and 5 in tool-free CI.
+# which is how check-ci.sh covers gates 4 and 5 in tool-free CI. A record
+# without the SDF-annotated report (pre-#176) skips gate 6 and says so.
 # No-argument mode needs a completed flow/run.sh (flow/build/{add8_synth.v,
-# par.out.json,lvs.out.json,erc.json,sta.json,fv.json}). Single local run, no
-# grids.
+# par.out.json,lvs.out.json,erc.json,sta.json,fv.json,fv-sdf.json}). Single
+# local run, no grids.
 set -euo pipefail
 unset CDPATH
 # --record DIR resolves against the invoker's cwd, before the cd "$here" below.
@@ -44,14 +48,17 @@ if [ -z "$record" ]; then
   cat "$d/check.err"; echo "PASS: no-power request flagged invalid"
 fi
 
-# The five reports the STA/FV edge cases replay over: the flow/run.sh scratch
-# outputs by default, a committed record's five reports with --record (whose
-# mutants then go to a scratch dir, not build/ or the record itself).
+# The reports the STA/FV edge cases replay over: the flow/run.sh scratch
+# outputs by default, a committed record's reports with --record (whose
+# mutants then go to a scratch dir, not build/ or the record itself). The
+# SDF-annotated FV report (gate 6, issue #176) is mandatory after a live run
+# and optional in a record: one minted before #176 has none.
 req=request-par.json
+fvsdf=""
 if [ -z "$record" ]; then
   par=build/par.out.json; lvs=build/lvs.out.json; erc=build/erc.json
-  sta=build/sta.json; fv=build/fv.json
-  for f in "$par" "$lvs" "$erc" "$sta" "$fv"; do
+  sta=build/sta.json; fv=build/fv.json; fvsdf=build/fv-sdf.json
+  for f in "$par" "$lvs" "$erc" "$sta" "$fv" "$fvsdf"; do
     [ -s "$f" ] || { echo "setup: run flow/run.sh first ($f missing)" >&2; exit 2; }
   done
   t=build/evidence-edge; rm -rf "$t"; mkdir -p "$t"
@@ -61,6 +68,7 @@ else
   for f in "$par" "$lvs" "$erc" "$sta" "$fv"; do
     [ -s "$f" ] || { echo "setup: record $record is incomplete ($f missing)" >&2; exit 2; }
   done
+  [ -s "$record/functional-verification-sdf.json" ] && fvsdf="$record/functional-verification-sdf.json"
   t=$(mktemp -d)
   trap 'rm -rf "$t"' EXIT
 fi
@@ -68,19 +76,27 @@ fi
 ./check-evidence.sh "$req" "$par" "$lvs" "$erc" "$sta" "$fv"
 echo "PASS: passing STA + functional-verification pair accepted"
 
-reject() { # reject <sta> <fv> <label>: non-zero exit AND INVALID EVIDENCE on
-  # stderr, so a usage error (exit 2) or a missing file cannot pass as a
-  # gate rejection.
-  local rc=0
-  ./check-evidence.sh "$req" "$par" "$lvs" "$erc" "$1" "$2" 2>"$t/err" || rc=$?
-  if [ "$rc" -eq 0 ]; then
+assert_rejected() { # assert_rejected <stderr-file> <exit> <label>: non-zero
+  # exit AND INVALID EVIDENCE on stderr, so a usage error (exit 2) or a missing
+  # file cannot pass as a gate rejection.
+  if [ "$2" -eq 0 ]; then
     echo "FAIL: check accepted $3" >&2; exit 1
   fi
-  if ! grep -q 'INVALID EVIDENCE' "$t/err"; then
-    echo "FAIL: $3 rejected (exit $rc) without INVALID EVIDENCE:" >&2
-    sed 's/^/  /' "$t/err" >&2; exit 1
+  if ! grep -q 'INVALID EVIDENCE' "$1"; then
+    echo "FAIL: $3 rejected (exit $2) without INVALID EVIDENCE:" >&2
+    sed 's/^/  /' "$1" >&2; exit 1
   fi
-  sed 's/^/  /' "$t/err"; echo "PASS: $3 rejected"
+  sed 's/^/  /' "$1"; echo "PASS: $3 rejected"
+}
+reject() { # reject <sta> <fv> <label>: the six-argument form
+  local rc=0
+  ./check-evidence.sh "$req" "$par" "$lvs" "$erc" "$1" "$2" 2>"$t/err" || rc=$?
+  assert_rejected "$t/err" "$rc" "$3"
+}
+reject_sdf() { # reject_sdf <fvsdf> <label>: the seven-argument form (gate 6)
+  local rc=0
+  ./check-evidence.sh "$req" "$par" "$lvs" "$erc" "$sta" "$fv" "$1" 2>"$t/err" || rc=$?
+  assert_rejected "$t/err" "$rc" "$2"
 }
 reject_sta() {
   jq "$2" "${4:-$sta}" > "$t/$1.json"
@@ -142,4 +158,35 @@ for five in "" "$sta"; do
   fi
   echo "PASS: five arguments [${five:-<empty>}] rejected as a usage error"
 done
+# Gate 6 (issue #176): the SDF-annotated report is judged by the same strict
+# predicate klt signoff applies to a digital item 7 citation, so each of the
+# values that are not the JSON boolean true is rejected on its own.
+if [ -n "$fvsdf" ]; then
+  ./check-evidence.sh "$req" "$par" "$lvs" "$erc" "$sta" "$fv" "$fvsdf"
+  echo "PASS: passing SDF-annotated functional-verification accepted"
+  sdf_mutant() { jq "$2" "$fvsdf" > "$t/$1.json"; reject_sdf "$t/$1.json" "$3"; }
+  sdf_mutant fvsdf-unannotated '.environment.sdf=null' "an unannotated passing run (environment.sdf null)"
+  sdf_mutant fvsdf-false '.environment.sdf.annotated=false' "environment.sdf.annotated false"
+  sdf_mutant fvsdf-string '.environment.sdf.annotated="true"' 'the string "true" in environment.sdf.annotated'
+  sdf_mutant fvsdf-one '.environment.sdf.annotated=1' "the number 1 in environment.sdf.annotated"
+  sdf_mutant fvsdf-nokey 'del(.environment.sdf.annotated)' "a missing environment.sdf.annotated"
+  sdf_mutant fvsdf-noenv 'del(.environment)' "a missing environment block"
+  sdf_mutant fvsdf-fail '.status="fail" | .failed_count=1 | .passed_count=0 | .tests[0].status="failed"' "a failing SDF-annotated run"
+  sdf_mutant fvsdf-pass-count '.passed_count += 1' "an SDF-annotated pass count greater than the number of passing tests"
+  reject_sdf "" "an empty SDF-annotated FV path"
+  : > "$t/fvsdf-empty.json"
+  reject_sdf "$t/fvsdf-empty.json" "an empty SDF-annotated FV file"
+  # Without the seventh argument this is the six-argument mode, not an error.
+  ./check-evidence.sh "$req" "$par" "$lvs" "$erc" "$sta" "$fv"
+  echo "PASS: six arguments accepted without the SDF-annotated report"
+  rc=0
+  ./check-evidence.sh "$req" "$par" "$lvs" "$erc" "$sta" "$fv" "$fvsdf" extra >/dev/null 2>/dev/null || rc=$?
+  if [ "$rc" -ne 2 ]; then
+    echo "FAIL: eight arguments exited $rc, expected usage error 2" >&2
+    exit 1
+  fi
+  echo "PASS: eight arguments rejected as a usage error"
+else
+  echo "SKIP: no functional-verification-sdf.json in this record; gate 6 not exercised"
+fi
 echo "all evidence edge cases hold"

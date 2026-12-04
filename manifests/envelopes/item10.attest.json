@@ -17,7 +17,7 @@
         "role": "hygiene",
         "path": ".github/workflows/ci.yml",
         "passed": true,
-        "content_hash": "sha256:42495d4a48f73f78b123c2f54c3101f67136054c7d8df23803df30e625865301"
+        "content_hash": "sha256:57230d00236a0be218766b51cb79356ee4ce637c86c58eb5448f8299d5576816"
       },
       {
         "check": "present",
@@ -31,14 +31,14 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:00ae975fee0365d0d966a4f9bd9c590a86a2797674544534592976a90d23bf48"
+        "content_hash": "sha256:2a48eeaee12b6fad998eec9ae3445f20034e3ebea49081a300ffe5326b76d2b1"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "check-ci.sh",
         "passed": true,
-        "content_hash": "sha256:8145173163f7aa75aa7dcf7ab27bda5edcba079f7bc80d61966d582cb11e403b"
+        "content_hash": "sha256:2e441956a2975e06a38eca7344c87fdc21cca0e6ca5121c8eac36d94a0b2bf78"
       },
       {
         "check": "command",
@@ -80,7 +80,9 @@
     "description": "Repo hygiene: the four repo-owned files README.md names as its T1 item 10 inventory, backed by the three dependency-free gates of .github/workflows/ci.yml. check-ci.sh is pinned because it holds the bytes of those three gates, so a weakening edit to a stage function fails the attestations stage until item 10 is re-minted. Each gate fails when a committed artifact drifts from the generator or config that produced it, so none of them can pass vacuously. Resync-managed paths (.gitignore, .loom/, .claude/, CLAUDE.md) are deliberately not listed -- see klt signoff docs, 'what belongs in a hygiene inventory'. One envelope serves both partitions."
   },
   "provenance": {
-    "klt_version": "0.9.3.dev5629+gdf750e8e4fcc",
+    "klt_version": "0.10.1.dev15+gc883ff3fa255",
+    "klt_git_commit": "c883ff3fa2554da374c3ea1b35fe1cc9239b4e33",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@c883ff3fa2554da374c3ea1b35fe1cc9239b4e33",
     "klayout_version": "0.30.13",
     "pdk": null,
     "deck": null,
