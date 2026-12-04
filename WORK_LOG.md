@@ -4,6 +4,13 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-04
+
+- **PR #367**: fix(flow): refuse multi-value JSON input in routed FV generator
+- **PR #365**: feat(flow): derive the routed add8 FV request from the RTL request
+- **Issue #366** (closed): Reject multiple top-level JSON values in the routed add8 request generator
+- **Issue #363** (closed): Derive the routed add8 verification request from the RTL testbench settings
+
 ### 2026-12-03
 
 - **PR #359**: feat(flow): export the post-route SDF and run the SDF-annotated add8 regression for T1 item 7
