@@ -18,9 +18,9 @@ paid on every ordinary edit to a pinned file.
 
 ## Measured state at this PR's head
 
-Re-measured on 2026-12-03 at PR head `24819dc`, which includes `main` at
-`8d3db53`. Only this decision record changed since the earlier measurement
-at `e94279e`.
+Measured on 2026-12-04 at `bc36147`, after merging `main` at `b75ecdb`.
+The commands below read the committed envelopes, their inputs and the signoff
+report from that tree.
 The policy covers five envelopes (items 1, 2, 9 digital, 9 analog and 10).
 Together they contain 32 member pins. The measurement also includes the two
 item 8 envelopes because `check_attestations.py` checks every envelope on disk.
@@ -40,7 +40,7 @@ check_attestations: 44 recorded hashes across 7 envelopes all match the tree
 (exit 0)
 ```
 
-At `24819dc` the loop below finds 32 matching member pins across the five
+At `bc36147` the loop below finds 32 matching member pins across the five
 policy envelopes. Item 8 adds six more (two analog and four digital). Six
 inventory-backed envelopes each record one inventory hash. The checker
 deduplicates repeated (path, digest) pairs within each envelope, giving
@@ -58,17 +58,18 @@ doc_drift: false
 (exit 0)
 ```
 
-The command above used the build recorded in `manifests/signoff-report.json`,
-`klt 0.9.3.dev6167+g368d3dedaf37`. Running the same command on the same tree
-with `klt 0.10.1.dev9+g5b4b265961f6` also returned `status: match` (exit 0),
-with `doc_drift: true` and `build_skew`. The newer grading ruleset changes
-the checklist wording at `items.4.text` and `items.5.text` and the
-`source_doc_content_hash`. The grader reports these differences separately
-from its evidence verdict. The installed grading ruleset determines
-`doc_drift`. Both runs agree with the committed grade of **17/22 T1 items
-met** and one `not_applicable`, including its disclosure of stale SPICE
-includes for the inv_2 and inv_4 netlists in the analog item 5 citations.
-[Recorded klt source](https://github.com/2AMLogic/klayout-tools/commit/368d3dedaf37ffcd85a5c9083b0e45d4065b022c) · [Comparison klt source](https://github.com/2AMLogic/klayout-tools/commit/5b4b265961f676f181a9ec3a96c10e94913aa128)
+The report records `klt 0.10.1.dev15+gc883ff3fa255`. The output above is
+from that build. The committed and fresh grades agree on **19/22 T1 items
+met** and one `not_applicable`. Digital items 7 and 11 are now met. Analog
+item 5 still discloses four `input CHANGED` citations for the `inv_2` and
+`inv_4` netlists. With `klt 0.10.1.dev112+g995164d46fa5`, the same command
+also returned `match` (exit 0) and `doc_drift: false`, with `build_skew`
+reported separately. [Recorded klt source](https://github.com/2AMLogic/klayout-tools/commit/c883ff3fa2554da374c3ea1b35fe1cc9239b4e33) · [Comparison klt source](https://github.com/2AMLogic/klayout-tools/commit/995164d46fa51190438df194d8a75507420982e9)
+
+On 2026-12-03 at `24819dc`, the committed grade was **17/22**. Its recorded
+build (`368d3dedaf37`) matched with `doc_drift: false`. The comparison
+build (`5b4b265961f6`) matched with `doc_drift: true` and `build_skew`
+because the checklist wording and source document hash had changed.
 
 The 2026-11-30 comparison at `62ff430` returned `drifted` (exit 3) with
 17 differences under `items.8.*` and the same T1 count in both grades.
@@ -84,8 +85,9 @@ tree) hash pairs** during this issue's lifetime (one per 2026-11-15 observation
 point: the filing, the body's `ef9e57f` table, and the champion's re-measure),
 with `fresh_status: pass` every time it was checked — every one of those drifts
 came from an ordinary README edit, and every one invalidated an attestation
-that was still true. It matched a fourth pair at the 2026-11-15 snapshot and matches a fifth
-(`00ae975fee0365d0d`) at this head: the churn continued after the snapshot.
+that was still true. The pin and file matched at a fourth pair on 2026-11-15,
+a fifth at `24819dc` (`00ae975fee0365d0d`), and a sixth at `bc36147`
+(`2a48eeaee12b6fad9`).
 
 ## Classification of every pinned path
 
@@ -129,13 +131,13 @@ member pins (`item8.analog` 2, `item8.digital` 4), which are outside this table)
 | item2.analog | `layout/gds/sg13g2_inv_2.gds` | `73f8d732af8418431` | content-bearing | as above |
 | item2.analog | `layout/gds/sg13g2_inv_4.gds` | `9ef5817bbba510eab` | content-bearing | as above |
 | item2.analog | `layout/gds/sg13g2_nand2_1.gds` | `12f02067276b8d3c9` | content-bearing | as above |
-| item9.digital | `verification/test_add8.py` | `095bf6541170ee425` | content-bearing | the file is the bench. The digest identifies the exact bench bytes that were reviewed; the item's `cold_start` command (`sh verification/cold_start.sh`, `timeout_s` 1800) separately verifies their behavior, and it **does run** under `--check` (the inventory does not declare `local_only`; measured below). Two different guarantees, both kept: an edit to the bench stales the pin even if the rerun still passes, which is the point of reviewing bench bytes |
-| item9.digital | `verification/Makefile` | `c9e504120822d2c10` | content-bearing | drives the same bench; same two guarantees |
+| item9.digital | `verification/test_add8.py` | `7c8b826232f08fc00` | content-bearing | the file is the bench. The digest identifies the exact bench bytes that were reviewed; the item's `cold_start` command (`sh verification/cold_start.sh`, `timeout_s` 1800) separately verifies their behavior, and it **does run** under `--check` (the inventory does not declare `local_only`; measured below). Two different guarantees, both kept: an edit to the bench stales the pin even if the rerun still passes, which is the point of reviewing bench bytes |
+| item9.digital | `verification/Makefile` | `6d3d7d71a0f07a8eb` | content-bearing | drives the same bench; same two guarantees |
 | item9.digital | `verification/cold_start.sh` | `7bf48dc164e2f6fc6` | content-bearing | provisions and runs the bench, and is itself the command the rerun executes; same two guarantees |
-| item10 | `.github/workflows/ci.yml` | `42495d4a48f73f78b` | predicate-bearing | the inventory checks presence and runs the three audit commands in `check-ci.sh`. Those commands do not inspect which gates the workflow schedules. Under the proposed binding, klt checks the workflow's canonical YAML at grading time. Deletion detection depends on an independent invocation if the workflow stops running |
-| item10 | `README.md` | `00ae975fee0365d0d` | predicate-bearing | the inventory checks presence, but item 10 grades the README itself, so its bytes keep their pin (see Policy). A presence-only entry would reduce the graded artifact to "a file exists" |
+| item10 | `.github/workflows/ci.yml` | `57230d00236a0be21` | predicate-bearing | the inventory checks presence and runs the three audit commands in `check-ci.sh`. Those commands do not inspect which gates the workflow schedules. Under the proposed binding, klt checks the workflow's canonical YAML at grading time. Deletion detection depends on an independent invocation if the workflow stops running |
+| item10 | `README.md` | `2a48eeaee12b6fad9` | predicate-bearing | the inventory checks presence, but item 10 grades the README itself, so its bytes keep their pin (see Policy). A presence-only entry would reduce the graded artifact to "a file exists" |
 | item10 | `LICENSE` | `cfc7749b96f63bd31` | predicate-bearing | the inventory checks presence. The file has zero measured churn, so its byte pin costs nothing and keeps the licence text identity bound (see Policy) |
-| item10 | `check-ci.sh` | `8145173163f7aa75a` | content-bearing | the file's bytes *are* the three audit gates the inventory's `netlists-fresh`, `layouts-fresh` and `flow-evidence-accepts-committed-record` checks run (`./check-ci.sh <stage>`); its own inventory description says it is pinned so that a weakening edit to a stage function stales the attestation. A presence-only entry would let a gutted gate keep a passing attestation, so it keeps its byte pin (`README.md` already states this: editing it "requires re-minting the item 10 envelope") |
+| item10 | `check-ci.sh` | `2e441956a2975e06a` | content-bearing | the file's bytes *are* the three audit gates the inventory's `netlists-fresh`, `layouts-fresh` and `flow-evidence-accepts-committed-record` checks run (`./check-ci.sh <stage>`); its own inventory description says it is pinned so that a weakening edit to a stage function stales the attestation. A presence-only entry would let a gutted gate keep a passing attestation, so it keeps its byte pin (`README.md` already states this: editing it "requires re-minting the item 10 envelope") |
 | item9.analog | `design/gen_netlists.py` | `3368146511ff0b26d` | content-bearing | generates the reference cell netlists used for measurements. The item 5 request builder also imports its Boolean parser and evaluator |
 | item9.analog | `layout/example_config.json` | `a9431e088eebbca9b` | content-bearing | defines the measured cells. The characterization tests build requests from it and the freshness checker verifies its hash against the committed provenance |
 | item9.analog | `sim/characterize/__main__.py` | `a60b7526de2d6fca4` | content-bearing | dispatches the full characterization command to the runner. The inventory records this entry point in `documented_argv`. It is a 5-line import shim, byte-identical to `sim/item5/__main__.py` (shared digest), so the digest binds the dispatch bytes only; the two files' roles differ by path, not by bytes |
@@ -157,16 +159,16 @@ member pins (`item8.analog` 2, `item8.digital` 4), which are outside this table)
 whose bytes the envelope identifies. The executed command is
 `sh sim/characterize/cold_start.sh`. It runs
 `python3 -m unittest sim.characterize.tests.test_request` (14 tests at
-`24819dc`) and `python3 -m sim.characterize.check_library` (fresh). The
+`bc36147`) and `python3 -m sim.characterize.check_library` (fresh). The
 inventory's `documented_argv` records how to run full SPICE characterization
 with the pinned PDK. Item 5 has its own simulation driver and its builder
 tests run separately in CI (`python3 -m pytest -q sim/item5/tests/test_request.py`,
-29 passed). The item 9 analog envelope check returned `status: match` and
-`fresh_status: pass` at the measured head. Full characterization and the item 5
+29 passed). With the inventory's pinned klt (`368d3dedaf37`), the item 9
+analog envelope check returned `status: match` and `fresh_status: pass`. Full characterization and the item 5
 sweeps require separate runs. Each digest identifies the reviewed bytes even
 where the cold start exercises only part of the implementation.
 
-**Count at `24819dc`.** Three of the 32 entries are predicate-bearing
+**Count at `bc36147`.** Three of the 32 entries are predicate-bearing
 (`README.md`, `LICENSE` and `.github/workflows/ci.yml`). The 29 content-bearing
 entries comprise two item 1 sources and four derived netlists, four item 2 GDS
 files, three digital and 15 analog item 9 bench files, and item 10's
@@ -183,7 +185,7 @@ predicate-bearing set is the 2 item 1 inputs and the 3 item 10 hygiene files.
 
 ## Policy
 
-**Recommend option (b), with a condition on each item 10 binding.** Keep
+**Recommend option (b). Only the workflow binding changes, in #362.** Keep
 the 29 content-bearing entries byte-pinned. A change to the reviewed bench
 or generator requires a re-mint even when the bench passes or its generated
 netlists are identical. For `.github/workflows/ci.yml`, adopt the
@@ -206,7 +208,7 @@ This record does not migrate either to presence-only.
   construction" route, klayout-tools#5603) is a separate content decision
   and is not taken here.
 - `LICENSE` has one commit in its history (`8851ab2`, initial;
-  `git log --follow -- LICENSE` through `24819dc`). Its byte pin has cost
+  `git log --follow -- LICENSE` through `bc36147`). Its byte pin has cost
   nothing measured, so there is no churn to relieve, and a presence-only
   entry would trade a byte pin for a licence-text checker to maintain. It
   keeps the pin.
@@ -215,8 +217,8 @@ Neither document needs a checker change: the existing byte-pin verification
 already covers them.
 
 Today `manifests/inventories/item10.json` lists four bare paths. The only
-binding this record changes is the workflow's (below), adopted in #362:
-change its inventory entry and re-mint
+proposed change is the workflow binding. In #362, update its inventory
+entry and re-mint
 `manifests/envelopes/item10.attest.json` with klt. `check-ci.sh` keeps its
 byte pin. Upstream added the presence binding on 2026-11-17.
 [klayout-tools#6216](https://github.com/2AMLogic/klayout-tools/pull/6216).
@@ -234,16 +236,18 @@ removed step or a changed command".
 
 ### The `ci.yml` pin
 
-For `.github/workflows/ci.yml` the recommendation is **`attest: "yaml"`, not
-presence-only**, adopted together with a change to
-`manifests/check_attestations.py` (see the CI consequence), tracked as #362. `yaml` is strictly
-better than presence on the merits this record argues: it keeps the gate-gutting
-coverage that presence gives up, and still does not stale on comment or
-formatting edits. Until #362 lands, adopting `yaml` would turn
-`main` red in tool-free CI. At `24819dc`, klt's
+For `.github/workflows/ci.yml`, #362 pairs **`attest: "yaml"`** with a
+change to `manifests/check_attestations.py`. Under the proposed deferral,
+tool-free CI checks file existence and klt detects changed gates at grading
+time. A future comment, formatting or mapping-key-order edit that preserves
+the parsed workflow would avoid a re-mint. Through `bc36147`,
+all ten revisions from `git log -- .github/workflows/ci.yml` have distinct
+raw and canonical digests, so none would have saved a re-mint.
+
+The current tool-free checker would reject the proposed binding. At `bc36147`, klt's
 `signoff_attest_canonical_yaml.content_digest` gives
-`996472e2d98ea6cae…` for this workflow with no `select`, while SHA-256 of
-the file's raw bytes gives `42495d4a48f73f78b…`. In a copy of the item 10
+`eb7b3d426b3b68bc2…` for this workflow with no `select`, while SHA-256 of
+the file's raw bytes gives `57230d00236a0be21…`. In a copy of the item 10
 envelope, switching just the workflow to the klt YAML form
 (`attest: "yaml"`, `hash_algorithm: "sha256-canonical-yaml-v1"`, canonical
 `content_hash`, original `raw_content_hash`) gave one mismatch in five hashes
@@ -281,16 +285,15 @@ those inventories independently of this policy.
   constraint on any future extension.
 - **Item 9 `testbenches`.** Upstream issue #5615 gives the schema rationale
   for keeping byte pins on benches. Each partition inventory separately
-  defines the behavior its cold start exercises. At `24819dc`, the digital
-  command `klt signoff --attest 9 --inventory manifests/inventories/item9.digital.json
-  --check manifests/envelopes/item9.digital.attest.json` ran the exhaustive
-  adder bench via `sh verification/cold_start.sh`. It reported
-  `fresh_status: pass`. The envelope comparison returned `drifted` (exit 3)
-  because klt `368d3dedaf37` adds three dependency checks to the older
-  digital envelope's six checks. All three bench hashes matched. On the analog side,
-  the envelope comparison matched and the cold start exercised the subset
-  listed beneath the table. In both partitions the pin identifies the exact
-  implementation that was reviewed.
+  defines the behavior its cold start exercises. At `bc36147`,
+  `klt signoff --attest 9 --inventory manifests/inventories/item9.digital.json --check manifests/envelopes/item9.digital.attest.json`
+  ran the exhaustive adder bench via `sh verification/cold_start.sh` with
+  klt `c883ff3fa255`. It returned `status: match` and `fresh_status: pass`
+  (exit 0). The digital envelope now passes all nine checks, including the
+  three `dependency_binding` checks absent from the six-check envelope at
+  `24819dc`. The analog envelope matched with its own pinned klt. With
+  `995164d46fa5`, its cold start passed and all 15 bench hashes matched,
+  but `checks.33` rejected the running klt version (`drifted`, exit 3).
 
 Under **policy (b)**, all 29 content-bearing entries keep byte pins.
 The upstream schema supports narrower bindings for the three predicate-bearing
@@ -300,11 +303,9 @@ entries in item 10. Only the workflow moves (to `yaml`, #362); `README.md` and
 Rejected alternatives, one line each:
 
 - **(a) keep byte pins everywhere and re-mint on churn** (the post-#112 status
-  quo) — three ordinary README edits staled the pin while the predicates still
-  passed. Once the separate content and existence checks are in place, those
-  edits can be reviewed without re-minting.
-  Items 1 and 9 keep byte pins because their sources, derived artifacts
-  and bench implementations are content-bearing.
+  quo) would require a re-mint even for a workflow comment that leaves every
+  gate intact. Option (b) binds the parsed workflow gates and accepts the
+  re-mint cost of all three observed README edits.
 - **(c) automate the re-mint on merge** — rejected: `.github/workflows/ci.yml`
   is tool-free by constraint (`ci.yml:1`), so the automaton must live off-CI and
   would mint evidence on a trigger with no one reviewing the re-run; it also
@@ -327,10 +328,9 @@ Rejected alternatives, one line each:
 - **presence-only for `ci.yml`** — the fallback, not the recommendation: it
   gives up gate-gutting coverage that `attest: "yaml"` keeps. Chosen only if the
   canonical-YAML change (#362) is declined and the checker verifies presence.
-- **hand-edit the committed envelopes to drop the hashes** — rejected: the
-  envelope is `klt signoff --attest` output, generated never hand-edited, so the
-  change comes from updating eligible inventory entries after their adoption
-  conditions are met and re-minting with `klt signoff --attest`.
+- **Hand-edit the committed envelopes to drop the hashes.** The envelope is
+  generated evidence. In #362 the contributor updates the workflow's inventory
+  entry, adds checker support and re-mints item 10 with `klt signoff --attest`.
 - **declare presence-only entries in the item 1 / item 9 inventories anyway** —
   not a choice this record can make: #5615's schema accepts the key on
   `hygiene` only and errors elsewhere, and no inventory form expresses it
@@ -347,8 +347,8 @@ failure on `main`. The runner has no klt installation to repair it.
 
 ### Re-mint in dependency order
 
-The contributor changing a pinned input reviews the change and re-mints on
-a host with klt installed. For inventory-backed items, use
+The contributor changing a pinned input reviews the change and re-mints in
+an environment with klt installed. For inventory-backed items, use
 `klt signoff --attest <item> --inventory <inventory> -o <envelope>`.
 The `--check <envelope>` form only compares a fresh result with the saved
 one and exits 3 on drift, "never rewriting it" (`klt signoff --help`).
@@ -371,9 +371,9 @@ one and exits 3 on drift, "never rewriting it" (`klt signoff --help`).
 2. Once the envelopes are final, update affected manifest evidence pins.
    `klt signoff --manifest manifests/sg13g2-stdcells.json --repin` rewrites
    eligible pins whose live hashes the grader re-derived. Run **both**
-   `./check-ci.sh attestations` (44 hashes across seven envelopes at this
-   head) and `./check-ci.sh manifest-pins` (28 evidence pins). Both passed
-   after the dependent re-mint in the fixture.
+   `./check-ci.sh attestations` and `./check-ci.sh manifest-pins`. At
+   `bc36147` they passed for 44 hashes across seven envelopes and 29 manifest
+   evidence pins, respectively.
 3. Regenerate both reports and check the JSON report. Using the text
    rendering as the input to `--check` fails JSON parsing.
 
@@ -386,7 +386,7 @@ one and exits 3 on drift, "never rewriting it" (`klt signoff --help`).
 
 ### What the tool-free checker must verify at adoption (#362)
 
-The only presence-style entry is the workflow's `yaml` binding. Today's
+The workflow is the only hygiene entry proposed for a canonical hash. Today's
 `collect_records()` reads its path and content hash and compares the hash to
 SHA-256 of the raw bytes. The change in #362 must still require `is_file()`
 on that path, and add a test that deleting it fails the checker. `README.md`,
@@ -403,7 +403,7 @@ stales item 10 at the next `klt signoff --attest 10 … --check` or
 existence for this entry. A presence-only workflow fallback would lose the
 semantic comparison even at grading time.
 
-**Workflow deletion requires an independent invocation.** At `24819dc`,
+**Workflow deletion requires an independent invocation.** At `bc36147`,
 `git ls-files .github/workflows` lists only `ci.yml`. If a PR deletes it,
 disables its trigger or removes the attestation step, that workflow cannot
 be relied on to report the change. An independently invoked checker can
@@ -420,8 +420,8 @@ grading even if nobody ran the CI stage.
 
 ## Related records and issues
 
-- #110 — this record's issue, with the measured drift history this record
-  re-verified at its own head.
+- #110 records the original drift observations. The measurements above
+  identify the later tree used to verify the pins and grade.
 - #103 / PR #112 — the loud gate (merged `206dac1`); the current checker verifies
   byte pins. Checker and inventory changes belong to #362.
 - #362 — the follow-up that adopts `attest: "yaml"` for `ci.yml` and teaches
