@@ -6,6 +6,7 @@ cocotb testbenches. Recorded results are append-only evidence.
 |---|---|
 | `test_add8.py` | exhaustive cocotb check of `add8` — all 2^17 `a`/`b`/`cin` cases — on `rtl/add8.v` and, unchanged, on the routed gate-level netlist with SDF back-annotation; samples each output `ADD8_SETTLE_NS` after the stimulus (default 1 ns) |
 | `Makefile` | cocotb + Icarus harness (`RTL_DIR` overrides the DUT dir to run the same test on an alternative *behavioral* `add8.v`; the gate-level netlist is not run through it — its cell models come from the PDK, which `klt functional-verification` resolves from a request `pdk` block, see `../flow/README.md`) |
+| `request-fv.json` | the `klt functional-verification` request `flow/run.sh` runs on `rtl/add8.v` (its paths resolve from this directory); the one declaration of the bench's settings — engine, HDL top, testbench module and testcase, coverage, trace, timescale — from which the SDF-annotated request in the flow record is derived (`../flow/gen-request-fv-sdf.sh`) |
 | `cold_start.sh` | provisions cocotb in a throwaway virtualenv and runs the testbench from a clean checkout |
 
 ## Running it
@@ -56,7 +57,10 @@ cell library, SDF or parasitics, so the cold start consumes no PDK.
 The same bench is the post-layout check of the digital partition: `flow/run.sh`
 runs it through `klt functional-verification` on the routed gate-level netlist
 with the post-route SDF back-annotated (`request-fv-sdf.json` →
-`functional-verification-sdf.json` inside the record). Under real delays a
+`functional-verification-sdf.json` inside the record). That request is
+`request-fv.json` with the routed netlist, SDF, cell-model `pdk` block and
+settle interval applied (`../flow/gen-request-fv-sdf.sh`), so the bench is not
+declared twice. Under real delays a
 carry-chain glitch unwinds more slowly than the 1 ns default, so that request
 sets `ADD8_SETTLE_NS` from the record's own worst-case path delay (its
 `RECORD.md` quotes the figure and its source). The bench file is the same one
