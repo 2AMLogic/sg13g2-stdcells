@@ -28,6 +28,12 @@
 #                    accepts the committed SDF_FV_RECORD record
 #   evidence-sdf-fv-reject  the same suite rejects jq-minted mutants of that
 #                    record's SDF-annotated report (issue #176)
+#   request-fv-sdf  the SDF-annotated request recorded in the SDF_FV_RECORD
+#                    record is what flow/gen-request-fv-sdf.sh derives from
+#                    verification/request-fv.json, byte for byte at each
+#                    settle interval the record carries, and each shared
+#                    setting read from the RTL request reaches the routed one
+#                    (issue #363)
 #
 # With no argument every stage runs, in the order above. The workflow passes a
 # stage name per step so GitHub still reports pass/fail per check.
@@ -39,7 +45,7 @@ cd "$(dirname "$0")"
 # The flow record CI gates on. Repointing CI at a newer record is this one line.
 FLOW_RECORD=flow/records/20261104-df96543
 
-ALL_STAGES="tests attestations manifest-pins netlists layouts evidence-accept evidence-reject evidence-sta-fv-accept evidence-sta-fv-reject evidence-sdf-fv-accept evidence-sdf-fv-reject"
+ALL_STAGES="tests attestations manifest-pins netlists layouts evidence-accept evidence-reject evidence-sta-fv-accept evidence-sta-fv-reject evidence-sdf-fv-accept evidence-sdf-fv-reject request-fv-sdf"
 
 stage_tests() {
   python3 -m pytest design/tests layout/tests sim manifests/tests
@@ -154,6 +160,20 @@ stage_evidence_sdf_fv_reject() {
   flow/test-check-evidence.sh --record "$SDF_FV_RECORD"
 }
 
+# The routed functional-verification request (issue #363) is the RTL request
+# with the post-route inputs applied, so the exhaustive bench is declared once
+# (verification/request-fv.json). flow/run.sh derives it through
+# flow/gen-request-fv-sdf.sh; the same generator must reproduce the request
+# committed in the SDF_FV_RECORD record byte for byte at each settle interval
+# that record carries, and a SETTLE_NS override may change env.ADD8_SETTLE_NS
+# and nothing else. Those golden checks alone would also pass for a second
+# literal declaration of the bench, so the suite edits each shared setting in
+# the RTL request and requires the edit to reach the routed one. jq and bash
+# only, like the reject stages above.
+stage_request_fv_sdf() {
+  flow/test-gen-request-fv-sdf.sh "$SDF_FV_RECORD"
+}
+
 run_stage() {
   case "$1" in
     tests) stage_tests ;;
@@ -167,6 +187,7 @@ run_stage() {
     evidence-sta-fv-reject) stage_evidence_sta_fv_reject ;;
     evidence-sdf-fv-accept) stage_evidence_sdf_fv_accept ;;
     evidence-sdf-fv-reject) stage_evidence_sdf_fv_reject ;;
+    request-fv-sdf) stage_request_fv_sdf ;;
     *)
       echo "check-ci.sh: unknown stage '$1' (stages: $ALL_STAGES)" >&2
       return 2

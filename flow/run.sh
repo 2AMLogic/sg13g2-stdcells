@@ -82,20 +82,13 @@ klt sta build/sta.json "${PDK_ARGS[@]}" --format json > "$rec/sta.json"
 klt functional-verification ../verification/request-fv.json --format json > "$rec/functional-verification.json" || true
 # SDF-annotated post-route regression (issue #176, T1 item 7): the same exhaustive
 # bench on this run's routed gate-level netlist with the post-route SDF
-# back-annotated. The request names the adjacent netlist and SDF. Its pdk
-# block resolves the cell model from the install. In klt c883ff3, --check
-# combines source hashes in absolute-path order, so moving the PDK can change
-# the aggregate. See flow/README.md for the individual input checks.
-jq -n --arg settle "$SETTLE_NS" '{
-  engine: "icarus",
-  sources: ["add8.routed.v"],
-  hdl_toplevel: "add8",
-  testbench: {"module": "test_add8", "testcase": null, "search_path": "../../../verification"},
-  pdk: {"variant": "ihp-sg13g2", "cell_library": "sg13g2_stdcell"},
-  env: {"ADD8_SETTLE_NS": $settle},
-  options: {"coverage": false, "trace": false, "timescale": ["1ns", "1ps"],
-            "sdf": {"file": "add8.routed.sdf", "corner": "typ"}}
-}' > "$rec/request-fv-sdf.json"
+# back-annotated. The request is the RTL request above with the routed inputs
+# applied (gen-request-fv-sdf.sh, issue #363), so the bench is declared once.
+# It names the adjacent netlist and SDF. Its pdk block resolves the cell model
+# from the install. In klt c883ff3, --check combines source hashes in
+# absolute-path order, so moving the PDK can change the aggregate. See
+# flow/README.md for the individual input checks.
+./gen-request-fv-sdf.sh ../verification/request-fv.json "$SETTLE_NS" > "$rec/request-fv-sdf.json"
 klt functional-verification "$rec/request-fv-sdf.json" "${PDK_ARGS[@]}" -o build/fv-sdf --format json > "$rec/functional-verification-sdf.json" || true
 cp "$rec/sta.json" build/sta.json; cp "$rec/functional-verification.json" build/fv.json
 cp "$rec/functional-verification-sdf.json" build/fv-sdf.json
