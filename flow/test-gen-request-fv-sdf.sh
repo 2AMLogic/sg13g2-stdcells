@@ -18,8 +18,8 @@
 #    (netlist, search path, pdk, settle interval, SDF) are the generator's
 #    whatever the RTL request carries under those keys;
 #  - wiring: flow/run.sh builds its request through the generator;
-#  - input: a wrong argument count, an unreadable, empty or non-object RTL
-#    request fails and prints no request.
+#  - input: a wrong argument count, an unreadable, empty, non-object or
+#    multi-value RTL request fails and prints no request.
 #
 # Usage: flow/test-gen-request-fv-sdf.sh <record-dir>
 set -euo pipefail
@@ -133,11 +133,11 @@ grep -qF -- "$needle" run.sh \
 echo "PASS: flow/run.sh derives its routed request through the generator"
 
 # Input: nothing that is not one JSON object becomes a request.
-refused() { # refused <args...>: non-zero exit, nothing on stdout
-  local rc=0 out
-  out="$(./gen-request-fv-sdf.sh "$@" 2>/dev/null)" || rc=$?
-  if [ "$rc" -eq 0 ] || [ -n "$out" ]; then
-    fail "arguments [$*] exited $rc with stdout '$out', expected a refusal"
+refused() { # refused <args...>: non-zero exit, zero bytes on stdout
+  local rc=0
+  ./gen-request-fv-sdf.sh "$@" > "$t/stdout" 2>/dev/null || rc=$?
+  if [ "$rc" -eq 0 ] || [ -s "$t/stdout" ]; then
+    fail "arguments [$*] exited $rc with stdout '$(cat "$t/stdout")', expected a refusal"
   fi
   echo "PASS: arguments [$*] refused"
 }
@@ -149,4 +149,6 @@ refused "$t/missing.json" 3
 refused "$t/empty.json" 3
 echo '["../rtl/add8.v"]' > "$t/array.json"
 refused "$t/array.json" 3
+printf '{}\n{}\n' > "$t/two-objects.json"
+refused "$t/two-objects.json" 3
 echo "all routed-request edge cases hold"

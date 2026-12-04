@@ -17,9 +17,11 @@
 set -euo pipefail
 [ "$#" -eq 2 ] || { echo "usage: $0 <rtl-request.json> <settle-ns>" >&2; exit 2; }
 [ -r "$1" ] || { echo "$0: cannot read '$1'" >&2; exit 2; }
-# An empty file is "no input, success" to jq, and a request that is not an
-# object has no bench to read: neither may become a request.
-jq -e 'type == "object"' "$1" >/dev/null || { echo "$0: '$1' is not one JSON object" >&2; exit 2; }
+# jq runs a filter once per top-level value of its input and -e reads only the
+# last output, so per value, an empty file is "no input, success" and two
+# objects in a row are two requests. A request that is not an object has no
+# bench to read. The input is slurped: one object, or nothing is printed.
+jq -es 'length==1 and (.[0]|type=="object")' "$1" >/dev/null || { echo "$0: '$1' is not one JSON object" >&2; exit 2; }
 jq --arg settle "$2" '
   # options is lifted out only so the routed additions land before it.
   .options as $options
