@@ -61,8 +61,11 @@ doc_drift: false
 The report records `klt 0.10.1.dev15+gc883ff3fa255`. The output above is
 from that build. The committed and fresh grades agree on **19/22 T1 items
 met** and one `not_applicable`. Digital items 7 and 11 are now met. Analog
-item 5 still discloses four `input CHANGED` citations for the `inv_2` and
-`inv_4` netlists. With `klt 0.10.1.dev112+g995164d46fa5`, the same command
+item 5 still discloses four `input CHANGED` citations. They are input members
+3-6 of 8: the `klt sim` reports
+`sim/item5/records/20261121-135717-f5cb68a/sg13g2_inv_{2,4}.{function,timing}.report.json`,
+not the `inv_2` and `inv_4` netlists. The artifact class decides whether the
+remedy is a re-run or a re-pin. With `klt 0.10.1.dev112+g995164d46fa5`, the same command
 also returned `match` (exit 0) and `doc_drift: false`, with `build_skew`
 reported separately. [Recorded klt source](https://github.com/2AMLogic/klayout-tools/commit/c883ff3fa2554da374c3ea1b35fe1cc9239b4e33) · [Comparison klt source](https://github.com/2AMLogic/klayout-tools/commit/995164d46fa51190438df194d8a75507420982e9)
 
@@ -304,8 +307,16 @@ Rejected alternatives, one line each:
 
 - **(a) keep byte pins everywhere and re-mint on churn** (the post-#112 status
   quo) would require a re-mint even for a workflow comment that leaves every
-  gate intact. Option (b) binds the parsed workflow gates and accepts the
-  re-mint cost of all three observed README edits.
+  gate intact. No such edit has occurred: all ten `ci.yml` revisions changed
+  the parsed workflow, so (a) and (b) would have cost the same re-mints to
+  date. Option (b)'s `yaml` binding is therefore a forward-looking bet that a
+  comment-, formatting- or key-order-only edit will eventually happen. It is not
+  a measured saving. Its price is stated in "What the tool-free checker must
+  verify at adoption": the per-PR lane compares presence only. If the
+  ratifying keys judge that price too high for an unobserved benefit, (a) is
+  the conservative alternative, and the `ci.yml` row (#362) can be deferred
+  until such an edit is observed. The other six rows stand independently of
+  this choice.
 - **(c) automate the re-mint on merge** — rejected: `.github/workflows/ci.yml`
   is tool-free by constraint (`ci.yml:1`), so the automaton must live off-CI and
   would mint evidence on a trigger with no one reviewing the re-run; it also
@@ -400,7 +411,14 @@ checker must still require `is_file()` on that path. Reject any other
 unrecognised hash algorithm. Under deferral, a semantic workflow edit
 stales item 10 at the next `klt signoff --attest 10 … --check` or
 `--manifest` grading and requires a re-mint. The tool-free run checks only
-existence for this entry. A presence-only workflow fallback would lose the
+existence for this entry. **Accepted gap, stated openly:** the only lane that
+runs on every PR drops `ci.yml` from byte comparison to presence, and klt
+grading cannot run in that lane. Nothing in CI closes this gap, so a gutted
+gate is caught only at the next klt grading or by the reviewer. This is the
+same reviewer-inspection substitution the record rejects for `README.md`,
+accepted here because the workflow's semantics, unlike the README's, are
+re-derived by klt at grading. The record claims presence-only parity for
+`ci.yml` in the tool-free lane, not equal coverage. A presence-only workflow fallback would lose the
 semantic comparison even at grading time.
 
 **Workflow deletion requires an independent invocation.** At `bc36147`,
