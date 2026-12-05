@@ -74,8 +74,8 @@ deck's coverage limits. `GDS_HASH_ONLY=1` keeps only a sha256 and size.)
 that reads the extracted SPEF — one layout, one netlist, one delay file.
 `flow/run.sh` copies that SDF into the record as `add8.routed.sdf`, next to
 the `add8.routed.v` it was written for (the envelope's own
-`spef_sta.sdf_path` names gitignored scratch), writes `request-fv-sdf.json`
-into the record pointing at those two copies, and runs the exhaustive
+`spef_sta.sdf_path` names gitignored scratch), derives `request-fv-sdf.json`
+into the record with `flow/gen-request-fv-sdf.sh`, and runs the exhaustive
 `verification/test_add8.py` bench through `klt functional-verification` with
 `options.sdf` into `functional-verification-sdf.json`. The request's `pdk`
 block resolves the `sg13g2_stdcell` behavioural models from the installed
@@ -84,6 +84,19 @@ PDK. In klt `c883ff3`, the individual input hashes are portable, but
 order. Moving the PDK can therefore change the aggregate hash. The
 [record's input check](records/20261203-d0b7a0a/RECORD.md#checking-the-recorded-inputs)
 shows how to verify the request, cell model, netlist and SDF in either layout.
+
+The routed request is the RTL request, `verification/request-fv.json`, with
+the post-route inputs applied, so the bench the RTL and the routed
+regression share is declared once (issue #363). `gen-request-fv-sdf.sh` reads
+the engine, HDL top, testbench module and testcase, coverage, trace and
+timescale from the RTL request and supplies only what the routed run adds:
+the routed netlist in place of the RTL sources, the record-relative
+`testbench.search_path`, the `pdk` block, `ADD8_SETTLE_NS` and the
+`options.sdf` block. `flow/test-gen-request-fv-sdf.sh`, run by CI as
+`./check-ci.sh request-fv-sdf`, regenerates the requests committed in
+`records/20261203-d0b7a0a` from the RTL request byte for byte, and checks
+that an edit to each shared setting in the RTL request reaches the routed
+one.
 
 `check-evidence.sh` takes that report as an optional seventh argument (gate
 6): a passing run whose `environment.sdf.annotated` is the JSON boolean

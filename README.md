@@ -196,6 +196,7 @@ call it too, so there is no second copy to drift. To reproduce CI locally, run
 - `evidence-sta-fv-reject` — the six-argument check rejects jq-minted mutants of the `STA_FV_RECORD` record
 - `evidence-sdf-fv-accept` — the seven-argument check (gate 6, the SDF-annotated functional-verification behind T1 item 7) accepts the committed `SDF_FV_RECORD` record
 - `evidence-sdf-fv-reject` — the same suite rejects jq-minted mutants of that record's SDF-annotated report
+- `request-fv-sdf` — the SDF-annotated `add8` request is derived from the RTL one: the generator reproduces the requests recorded in the `SDF_FV_RECORD` record byte for byte at each settle interval they name, and a change to any shared setting in `verification/request-fv.json` reaches the routed request
 
 Which flow records CI gates on are the `FLOW_RECORD`, `STA_FV_RECORD` and `SDF_FV_RECORD` lines of that script.
 

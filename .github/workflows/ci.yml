@@ -44,3 +44,5 @@ jobs:
         run: ./check-ci.sh evidence-sdf-fv-accept
       - name: SDF-annotated FV evidence check rejects mutants
         run: ./check-ci.sh evidence-sdf-fv-reject
+      - name: Routed FV request is derived from the RTL request
+        run: ./check-ci.sh request-fv-sdf
