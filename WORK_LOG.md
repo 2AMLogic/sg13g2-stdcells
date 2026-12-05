@@ -6,6 +6,7 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-04
 
+- **PR #369**: Install Repo Skills 0.27.8
 - **PR #367**: fix(flow): refuse multi-value JSON input in routed FV generator
 - **PR #365**: feat(flow): derive the routed add8 FV request from the RTL request
 - **Issue #366** (closed): Reject multiple top-level JSON values in the routed add8 request generator
