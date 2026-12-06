@@ -3,21 +3,21 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 10,
-  "summary": "T1 item 10 (Repo hygiene): 6/6 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 10 (Repo hygiene): 7/7 attestation checks passed (klt signoff --attest)",
   "source": "manifests/inventories/item10.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 6,
-    "passed_count": 6,
+    "check_count": 7,
+    "passed_count": 7,
     "checks": [
       {
         "check": "present",
         "role": "hygiene",
         "path": ".github/workflows/ci.yml",
         "passed": true,
-        "content_hash": "sha256:e362c2ca3e291e3808d193898e64846d067f7075ac6a6687af7b6b022c33f232"
+        "content_hash": "sha256:3ce3c2053da7ac0dbb14c663a73282ef2852ba728f7ff8e262e9f37adf358515"
       },
       {
         "check": "present",
@@ -31,20 +31,22 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:1762405db6353d924c2ab565b827d10ed56668acd6445b7fcb0f157ee1900aad"
+        "content_hash": "sha256:ed51367139c18dd1afaaec798bf725994bd3d0ad427874df77f1d143466a02c3"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": "check-ci.sh",
+        "passed": true,
+        "content_hash": "sha256:7e1d1855198a8f2a19be18d244ca71dc258a7d0ca5afea8d55ff5076030e12b0"
       },
       {
         "check": "command",
         "role": "audit",
         "name": "netlists-fresh",
         "argv": [
-          "python3",
-          "design/gen_netlists.py",
-          "--config",
-          "layout/example_config.json",
-          "--out",
-          "layout/lvs/netlists",
-          "--check"
+          "./check-ci.sh",
+          "netlists"
         ],
         "cwd": ".",
         "exit_status": 0,
@@ -55,11 +57,8 @@
         "role": "audit",
         "name": "layouts-fresh",
         "argv": [
-          "python3",
-          "layout/gen_layouts.py",
-          "--config",
-          "layout/example_config.json",
-          "--check"
+          "./check-ci.sh",
+          "layouts"
         ],
         "cwd": ".",
         "exit_status": 0,
@@ -70,22 +69,21 @@
         "role": "audit",
         "name": "flow-evidence-accepts-committed-record",
         "argv": [
-          "flow/check-evidence.sh",
-          "flow/request-par.json",
-          "flow/records/20261104-df96543/place-and-route.json",
-          "flow/records/20261104-df96543/lvs.json",
-          "flow/records/20261104-df96543/erc.json"
+          "./check-ci.sh",
+          "evidence-accept"
         ],
         "cwd": ".",
         "exit_status": 0,
         "passed": true
       }
     ],
-    "description": "Repo hygiene: the three repo-owned files README.md names as its T1 item 10 inventory, backed by the three dependency-free gates of .github/workflows/ci.yml. Each gate fails when a committed artifact drifts from the generator or config that produced it, so none of them can pass vacuously. Resync-managed paths (.gitignore, .loom/, .claude/, CLAUDE.md) are deliberately not listed -- see klt signoff docs, 'what belongs in a hygiene inventory'. One envelope serves both partitions."
+    "description": "Repo hygiene: the four repo-owned files README.md names as its T1 item 10 inventory, backed by the three dependency-free gates of .github/workflows/ci.yml. check-ci.sh is pinned because it holds the bytes of those three gates, so a weakening edit to a stage function fails the attestations stage until item 10 is re-minted. Each gate fails when a committed artifact drifts from the generator or config that produced it, so none of them can pass vacuously. Resync-managed paths (.gitignore, .loom/, .claude/, CLAUDE.md) are deliberately not listed -- see klt signoff docs, 'what belongs in a hygiene inventory'. One envelope serves both partitions."
   },
   "provenance": {
-    "klt_version": "0.9.3.dev2575+g6bd18bbc8637",
-    "klayout_version": "0.30.12",
+    "klt_version": "0.10.1.dev149+g99923ca91653",
+    "klt_git_commit": "99923ca91653c5897eec0c53e212cec36f201800",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@99923ca91653c5897eec0c53e212cec36f201800",
+    "klayout_version": "0.30.13",
     "pdk": null,
     "deck": null,
     "input": {
@@ -93,7 +91,7 @@
         "path": "manifests/inventories/item10.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:50d2ba3a7c5aeb44920bcbaa19f374703e955b20b426fe8cf3ce3efb0677ca16"
+      "content_hash": "sha256:b020ce76cc150d23a5c54d33bc25df18e66756c4ee714266edcda215fa67cf4e"
     }
   }
 }

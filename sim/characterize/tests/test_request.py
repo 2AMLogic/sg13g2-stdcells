@@ -6,41 +6,10 @@ from pathlib import Path
 from sim.characterize import runner
 from sim.harness.corners import CHAR_CORNER_PVT
 from sim.harness.evidence import CharacterizationExtensions
-from sim.characterize.request import (DEFAULT_CORNER, SG13G2_INV_1, RequestError, build_library_request,
-                                      build_request, cells_from_config, library_view_name)
+from sim.characterize.request import (DEFAULT_CORNER, CellSpec, RequestError, build_library_request,
+                                      cells_from_config, library_view_name)
 
-
-class RequestTests(unittest.TestCase):
-    def test_shape(self):
-        r = build_request(SG13G2_INV_1, DEFAULT_CORNER, "/pdk")
-        self.assertEqual(r["cell"]["pins"][1], {"name": "Y", "direction": "output", "function": "!A"})
-        self.assertEqual(r["corner"]["supply_v"], 1.2)
-        self.assertEqual(r["corner"]["process"], "mos_tt")
-        self.assertTrue(r["cell"]["netlist"].startswith("/pdk/libs.ref"))
-        self.assertTrue(r["options"]["osdi_preload"][0].startswith("/pdk/"))
-        self.assertIs(r["options"]["keep_artifacts"], False)
-        json.dumps(r)
-
-    def test_osdi_preload_is_the_module_the_models_declare(self):
-        # The PDK's `.model ... psp103va` cards bind to psp103.osdi; psp103_nqs.osdi
-        # registers a different module name and leaves them "unknown model type"
-        # (ngspice_fatal on the first real run).
-        r = build_request(SG13G2_INV_1, DEFAULT_CORNER, "/pdk")
-        self.assertEqual(r["options"]["osdi_preload"], ["/pdk/libs.tech/ngspice/osdi/psp103.osdi"])
-
-    def test_corner_comes_from_harness(self):
-        for name, (process, vdd, temp) in CHAR_CORNER_PVT.items():
-            c = build_request(SG13G2_INV_1, name, "/pdk")["corner"]
-            self.assertEqual((c["process"], c["supply_v"], c["temperature_c"]),
-                             (process, vdd, temp))
-        with self.assertRaises(RequestError):
-            build_request(SG13G2_INV_1, "fs", "/pdk")
-
-    def test_bad_axes(self):
-        with self.assertRaises(RequestError):
-            build_request(SG13G2_INV_1, DEFAULT_CORNER, "/pdk", slews_ns=[0.1, 0.1])
-        with self.assertRaises(RequestError):
-            build_request(SG13G2_INV_1, DEFAULT_CORNER, "/pdk", loads_pf=[])
+INV = CellSpec("sg13g2_inv_1", inputs=("A",), outputs={"Y": "!A"}, netlist="/nl/sg13g2_inv_1.spice")
 
 
 def fake_response(cell="sg13g2_inv_1", arcs=True):
@@ -56,15 +25,15 @@ def record_payload(response):
     """The one record shape: run-level blocks plus a one-element ``cells`` list."""
     return {**runner.build_run_data(response, "local"),
             "netlist_provenance": "test netlist",
-            "cells": [runner.build_cell_data(response, SG13G2_INV_1)]}
+            "cells": [runner.build_cell_data(response, INV)]}
 
 
 class RecordTests(unittest.TestCase):
     def test_missing_cell_or_arc_fails_loudly(self):
         with self.assertRaises(runner.CharacterizeFailed):
-            runner.extract_arcs(fake_response(cell="other"), SG13G2_INV_1)
+            runner.extract_arcs(fake_response(cell="other"), INV)
         with self.assertRaises(runner.CharacterizeFailed):
-            runner.extract_arcs(fake_response(arcs=False), SG13G2_INV_1)
+            runner.extract_arcs(fake_response(arcs=False), INV)
 
     def test_driver_record_validates(self):
         data = record_payload(fake_response())
@@ -154,29 +123,40 @@ class LibraryRequestTests(unittest.TestCase):
         with self.assertRaises(RequestError):
             build_library_request(self.cells[:1] * 2, DEFAULT_CORNER, "/pdk")
 
-    def test_both_forms_describe_a_cell_identically(self):
-        # One cell-entry builder serves both request forms, so a new pin attribute
-        # or power-pin convention cannot land in one and be forgotten in the other.
-        for cell in [SG13G2_INV_1, *self.cells]:
-            single = build_request(cell, DEFAULT_CORNER, "/pdk")["cell"]
-            library = build_library_request([cell], DEFAULT_CORNER, "/pdk")["cells"][0]
-            self.assertEqual(single, library, cell.name)
+    def test_osdi_preload_is_the_module_the_models_declare(self):
+        # The PDK's `.model ... psp103va` cards bind to psp103.osdi; psp103_nqs.osdi
+        # registers a different module name and leaves them "unknown model type"
+        # (ngspice_fatal on the first real run).
+        self.assertEqual(self.req["options"]["osdi_preload"],
+                         ["/pdk/libs.tech/ngspice/osdi/psp103.osdi"])
+        self.assertIs(self.req["options"]["keep_artifacts"], False)
 
-    def test_both_forms_share_the_corner_grid_models_options_blocks(self):
-        single = build_request(SG13G2_INV_1, DEFAULT_CORNER, "/pdk")
-        library = build_library_request(self.cells, DEFAULT_CORNER, "/pdk")
-        for block in ("corner", "grid", "models", "options"):
-            self.assertEqual(single[block], library[block], block)
-        self.assertIs(single["options"]["keep_artifacts"], False)
-        self.assertIs(library["options"]["keep_artifacts"], False)
+    def test_relative_netlist_resolves_against_pdk(self):
+        rel = CellSpec("c", inputs=("A",), outputs={"Y": "!A"}, netlist="libs.ref/c.spice")
+        entry = build_library_request([rel], DEFAULT_CORNER, "/pdk")["cells"][0]
+        self.assertEqual(entry["netlist"], "/pdk/libs.ref/c.spice")
+
+    def test_corner_comes_from_harness(self):
+        for name, (process, vdd, temp) in CHAR_CORNER_PVT.items():
+            c = build_library_request(self.cells, name, "/pdk")["corner"]
+            self.assertEqual((c["process"], c["supply_v"], c["temperature_c"]),
+                             (process, vdd, temp))
+        with self.assertRaises(RequestError):
+            build_library_request(self.cells, "fs", "/pdk")
+
+    def test_bad_axes(self):
+        with self.assertRaises(RequestError):
+            build_library_request(self.cells, DEFAULT_CORNER, "/pdk", slews_ns=[0.1, 0.1])
+        with self.assertRaises(RequestError):
+            build_library_request(self.cells, DEFAULT_CORNER, "/pdk", loads_pf=[])
 
 
 class LibraryRecordTests(unittest.TestCase):
     def test_multi_cell_record_validates_and_picks_each_cells_leakage(self):
-        a = runner.build_cell_data(fake_response("sg13g2_inv_1"), SG13G2_INV_1)
+        a = runner.build_cell_data(fake_response("sg13g2_inv_1"), INV)
         resp = fake_response("sg13g2_inv_1")
         resp["cells"].append({**fake_response("other")["cells"][0], "leakage": "x"})
-        self.assertIsNone(runner.build_cell_data(resp, SG13G2_INV_1)["leakage"])
+        self.assertIsNone(runner.build_cell_data(resp, INV)["leakage"])
         run = runner.build_run_data(fake_response(), "local")
         with tempfile.TemporaryDirectory() as d:
             path = runner.record({**run, "netlist_provenance": "x", "cells": [a, a]},

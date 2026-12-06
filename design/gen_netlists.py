@@ -31,7 +31,10 @@ Sizing rule (numbers injected):
     first stage of a non-inverting cell it is max(1, drive // 2); input
     inverters for inverted literals are unit size;
   * the width is the TOTAL device width, split into `ng` equal fingers, each
-    at most finger_max_n / finger_max_p.
+    at most finger_max_n / finger_max_p;
+  * devices on one gate net share its largest `ng` if every width divides
+    into that many fingers on the grid. Otherwise they keep their own legal
+    counts. The layout uses these same counts for the drawn devices.
 """
 import argparse
 import difflib
@@ -183,6 +186,16 @@ class Cell:
                 raise ValueError(f"no finger split of {w_nm} nm fits finger cap {cap} nm on the {grid} nm grid")
         self.devices.append((kind, d, g, s, w_nm, ng))
 
+    def reconcile_gate_fingers(self):
+        """Share the largest count on a gate if every width admits that fold."""
+        grid = grid_nm(self.proc)
+        top = {}
+        for d in self.devices:
+            top[d[2]] = max(top.get(d[2], 1), d[5])
+        unequal = {gate for _, _, gate, _, w_nm, _ in self.devices if w_nm % (top[gate] * grid)}
+        self.devices = [(kind, drn, gate, src, w_nm, ng if gate in unequal else top[gate])
+                        for kind, drn, gate, src, w_nm, ng in self.devices]
+
     def network(self, tree, kind, top, bot, signal, unit, scale, outside=0):
         """Emit tree between top and bot. `kind` n: AND=series; p: AND=parallel."""
         if tree[0] == "lit":
@@ -234,6 +247,7 @@ def build(cell, proc):
             mid = f"{pin}_i"
             c.stage(g, mid, signal, max(1, drive // 2))
             c.inverter(mid, pin, drive)
+    c.reconcile_gate_fingers()
     return c
 
 
