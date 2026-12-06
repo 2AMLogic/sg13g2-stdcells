@@ -2,6 +2,193 @@
 
 Chronological record of merged PRs and closed issues. Maintained by the Guide role.
 
+## Entries
+
+### 2026-12-06
+
+- **PR #373**: test(flow): compare the whole request in the add8 settle override
+- **Issue #372** (closed): Simplify the routed add8 settle-override test by comparing the whole request
+
+### 2026-12-04
+
+- **PR #369**: Install Repo Skills 0.27.8
+- **PR #367**: fix(flow): refuse multi-value JSON input in routed FV generator
+- **PR #365**: feat(flow): derive the routed add8 FV request from the RTL request
+- **Issue #366** (closed): Reject multiple top-level JSON values in the routed add8 request generator
+- **Issue #363** (closed): Derive the routed add8 verification request from the RTL testbench settings
+
+### 2026-12-03
+
+- **PR #359**: feat(flow): export the post-route SDF and run the SDF-annotated add8 regression for T1 item 7
+- **Issue #176** (closed): T1 item 7 digital: SDF-annotated klt functional-verification on the routed add8 netlist
+- **PR #358**: feat(flow): compute the digital ERC tie check and cite it for T1 item 11
+- **Issue #173** (closed): T1 item 11 digital: declare well/substrate ties in flow/erc-spec.json, re-run the flow and re-cite
+- **PR #205**: spec: add proposed statistical delay row 0003-R1 with pilot klt yield mismatch campaign
+- **Issue #182** (closed): T1 item 6 analog: propose a statistical spec row for the cells (decision record 0003) backed by a pilot klt yield campaign
+- **PR #354**: feat(layout): share channel track heights over bounded pairing retries
+- **PR #355**: refactor(layout): unify gate-pad placers and drop dead bookkeeping
+- **PR #353**: feat(layout): retry bounded strip pairings when placement fails
+- **PR #351**: docs(layout): reconcile 3360 nm routing table and pin CLI checks
+- **Issue #347** (closed): layout: no strip pairing routes a four-finger output stage on the 3360 nm row (fx_buf_4)
+- **Issue #352** (closed): Consolidate duplicate gate-pad placement and drop unread bookkeeping in layout/gen_layouts.py
+- **Issue #349** (closed): layout: retry strip pairing with a deeper break budget when the fewest-break pairing cannot route (places buf_2 and and2_1)
+- **Issue #171** (closed): layout: gen_layouts.py cannot join two nets in the Metal1 channel of a 3.36 um / 0.42 um-pitch row (buf, folded nand2/nor2, and2)
+- **PR #341**: feat(layout): route single-finger buffer gate pad via direct join and outer bar offset
+- **PR #346**: refactor: use netlist device tuples directly in the layout generator
+- **Issue #256** (closed): layout: place a buffer's output-stage input pad on a 3360 nm row at 420 nm pitch
+- **Issue #344** (closed): Drop unread device index, duplicate gate grouping, and unused config_name in layout/gen_layouts.py
+
+### 2026-12-02
+
+- **Issue #210** (closed): layout: a poly stripe that stops in the channel is not checked against poly_endcap_nm
+- **PR #342**: refactor: simplify gate column and diffusion node records
+- **PR #340**: fix: snap common-fold diffusion contacts to the manufacturing grid
+- **PR #184**: fix: keep per-device netlist finger counts when the common fold misses the grid
+- **Issue #285** (closed): Drop unread finger ordinals and diffusion chain numbers from layout placement
+- **Issue #209** (closed): layout: common-fold diffusion contact stacks can land off the manufacturing grid
+- **Issue #170** (closed): layout: gen_layouts.py refuses a cell when the complementary device's width does not divide by the larger finger count on the width grid
+
+### 2026-11-30
+
+- **PR #330**: refactor: remove unused build_timing/function_request wrappers
+- **Issue #333** (closed): Liberty view stale for inv_2/inv_4 after the 67f6c15 finger fold: timing drifts up to 8.6 %, re-characterize then re-mint the item 5 record
+- **Issue #329** (closed): Remove unused build_timing_request/build_function_request wrappers from sim/item5/request.py
+- **PR #327**: refactor: dedupe helpers in test_runner_provenance.py
+- **PR #311**: refactor(flow): share jq-mutant helpers in test-check-evidence.sh
+- **Issue #325** (closed): Share config, header-line, PDK-checkout, and fake-klt helpers in sim/tests/test_runner_provenance.py
+- **Issue #310** (closed): Share jq-mutant helpers and drop duplicate empty-STA test in flow/test-check-evidence.sh
+
+### 2026-11-29
+
+- **PR #322**: refactor: call gen_layouts in-process and share layout test helpers
+- **Issue #321** (closed): Call gen_layouts in-process and consolidate refusal, census, and fake-process helpers in layout/tests/test_gen_layouts.py
+
+### 2026-11-28
+
+- **PR #328**: refactor: share envelope builders and item-9 setup in attestation tests
+- **Issue #326** (closed): Share envelope builders, empty-repo fixture, run_manifest, and run_item9 in manifests/tests/test_check_attestations.py
+- **PR #320**: refactor: call gen_netlists in-process in run_lvs and netlist tests
+- **Issue #319** (closed): Call gen_netlists in-process and share demo-config helpers across design/tests/test_gen_netlists.py and layout/run_lvs.py
+- **PR #307**: refactor: share layout test fixtures and failure checks
+- **Issue #303** (closed): Share CLI temp-config, wide-row config, strip-run, and driven-route helpers in layout/tests/test_gen_layouts.py
+
+### 2026-11-27
+
+- **PR #316**: refactor(layout): generate only the requested control set
+- **Issue #315** (closed): Simplify target selection, row loops, and CLI/patch-restoration tests in layout/gen_controls.py
+- **PR #314**: refactor: share run_lvs/run_erc runner plumbing via toolchain_pin
+- **Issue #312** (closed): Consolidate run_lvs and run_erc preflight, check-mode, and config plumbing in layout/toolchain_pin.py
+- **PR #309**: refactor: share provenance-input, pin-check and report helpers in check_attestations
+- **Issue #308** (closed): Share provenance-input validation, manifest pin dispatch, and CLI reporting in manifests/check_attestations.py
+- **PR #305**: refactor: count shared diffusion breaks during strip pairing
+- **Issue #304** (closed): Count diffusion breaks once per column in the bounded pairing search
+- **PR #294**: refactor: share evidence and single-envelope setup in manifest tests
+- **Issue #292** (closed): Share manifest evidence wrapper and single-envelope setup in manifests/tests/test_check_attestations.py
+
+### 2026-11-26
+
+- **PR #300**: fix(sim): assemble item 5 requests once and reject an off-corner rail
+- **Issue #299** (closed): Share the item 5 transient request builder and check its stimulus voltage against TT
+- **PR #287**: feat: attest the add8 stock-library characterization across three corners
+- **Issue #177** (closed): T1 item 8 digital: aggregate the add8 baseline delay, area and power into one attested characterization report (rows 10-12 declared unmeasured)
+- **PR #296**: refactor(sim): dedupe fixture-mutation helpers in test_check_library
+- **Issue #295** (closed): Share record-header, sidecar, and text-replace helpers in sim/tests/test_check_library.py
+- **PR #291**: refactor(sim): grade item 5 reports with targets from each request
+- **Issue #290** (closed): Reuse item 5 measurement targets when grading simulation reports
+- **PR #289**: ci: delegate evidence-sta-fv-reject to the shared flow edge suite
+- **Issue #288** (closed): Share STA/FV jq mutation suite between check-ci.sh and flow/test-check-evidence.sh
+
+### 2026-11-24
+
+- **PR #281**: chore(layout): drop unread pin fields, append correction paragraph
+- **Issue #62** (closed): Remove two unused layout toolchain fields and append a correction to the bootstrap note
+- **PR #214**: fix(sim): make run_klt workdir required, drop leaking mkdtemp fallback
+- **Issue #202** (closed): Remove leaking workdir=None mkdtemp fallback in sim/characterize/runner.py:run_klt and pass tmp_path from test_runner_batch_flags.py
+- **PR #278**: test: add substrate-tap ERC negative control (missing-tie-substrate-inv1)
+- **Issue #232** (closed): ERC: no negative control for the substrate tie, the one tie the grader says rests on a caller assertion
+- **PR #187**: Add klt erc supply/tie evidence: T1 item 11 analog MET (groups 4/4)
+- **Issue #179** (closed): T1 item 11 analog: run klt erc supply checks on the four generated cells and cite them with their LVS reports
+- **PR #276**: refactor: drop the layout-side gate-finger fold duplicated by gen_netlists
+- **Issue #272** (closed): gen_layouts' per-gate finger fold is now redundant with the netlist generator's
+- **PR #273**: layout: pick each strip independently in the greedy pairing fallback
+- **Issue #269** (closed): Simplify greedy strip pairing by choosing each strip independently
+- **PR #270**: tests: reuse gen_controls.forced_break for DiffusionBreaks forcing
+- **Issue #268** (closed): Share gen_controls.forced_break with DiffusionBreaks in layout tests
+- **PR #266**: fix(flow): time the committed routed DEF so STA geometry is re-hashable
+- **Issue #235** (closed): Item 5 digital's STA geometry cannot be re-derived from the repo: the timed DEF is uncommitted scratch
+- **Issue #181** (closed): T1 item 7 analog: klt pex schematic-vs-extracted delta on the four generated cells
+- **PR #267**: feat: cite graded klt pex reports for item 7 after finger reconciliation
+- **PR #265**: test: exhaust the pairing space to re-name the folded series stack limit
+- **Issue #257** (closed): layout: join the internal node of a folded series stack without crossing the output
+- **PR #263**: docs: name both flow-record variables in the CI section
+- **Issue #264** (closed): Remove unused extra/notes slot and as_dict from sim/harness BaseExtensions
+- **Issue #260** (closed): Share the simulation report setup in manifest list-pin tests
+- **PR #262**: refactor(manifests): share report setup in list-pin tests via item5 fixture
+- **Issue #255** (closed): README names only FLOW_RECORD, but CI now gates on two flow records
+- **PR #254**: fix: require ok status, routed geometry and array corners in evidence gate 4
+- **Issue #190** (closed): A degraded klt sta envelope still grades met: neither the evidence gate nor the signoff grader pins status or geometry_source
+- **PR #252**: docs: add add8 baseline characterization report for T1 item 8 digital
+- **PR #251**: refactor(sim): delegate item-5 function parse/eval to design.gen_netlists
+- **Issue #239** (closed): Deduplicate boolean function parser/evaluator in sim/item5/request.py using design/gen_netlists.py
+- **PR #248**: feat(sim): record klt pex post-layout deltas as findings for the four cells
+- **PR #241**: test: assert merge.treeChecks entries match check-ci.sh stage commands
+- **Issue #237** (closed): merge.treeChecks and check-ci.sh stage commands are kept in step only by a comment
+- **PR #204**: layout: place multi-chain strips via rule-derived diffusion breaks
+- **Issue #169** (closed): layout: place cells that need a diffusion break in gen_layouts.py (XOR/mux, AOI/OAI, AND/OR, even-finger series stacks)
+
+### 2026-11-23
+
+- **PR #259**: docs: record as-built on-grid cell widths and row 10 implication
+- **Issue #244** (closed): Record the (columns + 2) cell-width cost of the row-4 grid phasing against row 10's area target
+- **PR #258**: docs: measure why buf and folded nand2/nor2 do not place, pin with a fixture
+- **PR #253**: ci: replay six-argument STA/FV evidence gate on the committed record
+- **Issue #189** (closed): CI never exercises the six-argument STA/FV evidence gate
+- **PR #250**: fix: require complete STA constraint_completeness in evidence gate 4
+- **Issue #247** (closed): flow/check-evidence.sh gate 4 does not check STA constraint_completeness
+- **PR #246**: docs(layout): document klt pin semantics and item 9 analog re-mint sequence
+- **Issue #243** (closed): item 9 analog klt pin churns: the attested envelope cannot be re-minted once the workers' klt rolls past pins.tools.klt
+- **PR #240**: feat(layout): place every pin label on the 420 nm routing grid
+- **Issue #225** (closed): layout: place the 15 off-grid pin labels on the 0.42 µm routing grid across the four shipped cells
+- **PR #238**: refactor(sim): remove single-cell characterization mode, one-mode CLI
+- **Issue #211** (closed): Remove bootstrap single-cell mode in sim/characterize: build_request, characterize_and_record and SG13G2_INV_1
+- **PR #226**: fix(manifests): check pinned-object elements of list evidence entries
+- **Issue #220** (closed): manifest-pin CI check skips list-shaped evidence entries, so the eight item-5 citation pins are unguarded in tool-free CI
+- **PR #242**: feat(manifests): content-pin check-ci.sh in item 10 hygiene inventory
+- **Issue #233** (closed): Consider content-pinning check-ci.sh in the T1 item 10 hygiene inventory
+- **PR #236**: docs(roadmap): cite rows 1/2 tests by name, not stale line numbers
+- **Issue #229** (closed): ROADMAP rows 1/2 cite stale test line numbers (test_gen_layouts.py:113,127,129,133)
+- **PR #234**: ci: run attestation checks on the merge tree before merge
+- **Issue #228** (closed): Attestation content-hash gate can go red on main from two green PRs (semantic merge conflict)
+- **PR #227**: test: check every pin label against the routing grid and record the off-grid labels
+- **Issue #221** (closed): spec row 4 (pin access on the routing grid) has no check and no tracking issue
+- **PR #224**: docs(sim): correct the item 5 timing tolerance rationale
+- **Issue #222** (closed): sim/item5/request.py's 2 % tolerance rationale quotes a stale worst-case drift (~0.03 %, not the recorded 0.058 %)
+- **PR #219**: refactor(manifests): route item10 audit checks through check-ci.sh stages
+- **Issue #218** (closed): Route manifests/inventories/item10.json checks through check-ci.sh instead of duplicating CI commands
+- **Issue #213** (closed): fix: re-attest item9.analog.attest.json after PR #199 updated design/gen_netlists.py
+- **PR #197**: feat(sim): grade T1 item 5 analog met with klt sim row-9 corner evidence
+- **Issue #180** (closed): T1 item 5 analog: commit klt sim corner evidence for the four generated cells with a declared spec-row set
+- **PR #195**: refactor: share one forced_strip_profile context manager between gen_controls and ForcedNotch
+- **Issue #192** (closed): Share the notch profile override between DRC controls and layout tests
+- **PR #191**: docs: link roadmap evidence grade to the committed signoff report
+- **Issue #188** (closed): Link the roadmap evidence grade to the committed signoff report
+- **PR #186**: feat: add multi-corner STA and functional-verification evidence to the add8 flow (T1 item 5 digital)
+- **Issue #175** (closed): T1 item 5 digital: add klt sta and klt functional-verification to the add8 flow and cite both
+- **PR #212**: docs: give the signoff-manifest and characterization tails their own headings in layout/README.md
+- **Issue #208** (closed): layout/README.md: the LVS-evidence section's tail outlines signoff-manifest and characterization records as part of the #42/#73 LVS result
+- **PR #207**: docs: give the recorded LVS result its own heading in layout/README.md
+- **Issue #206** (closed): layout/README.md: the #198 re-verification subsection outlines the LVS signoff result under itself
+- **PR #203**: fix: route a diffusion-driven gate as a terminal of its net's Metal1 track
+- **Issue #201** (closed): layout: generated buffer leaves its internal gate disconnected from the Metal1 track
+- **PR #193**: feat: pin IHP-Open-PDK in characterization records and attest T1 item 9 analog
+
+### 2026-11-22
+
+- **PR #200**: docs(layout): document isolated re-verification of committed LVS reports
+- **Issue #198** (closed): Document how to reproduce the committed LVS checks and diagnose deck drift
+- **PR #199**: fix: compare generated netlists byte-for-byte and gate LVS --check on the generator
+- **Issue #196** (closed): Reuse the generator freshness check for LVS reference netlists
+
 ### 2026-11-21
 
 - **PR #185**: feat: verify document pins for digital item 6 signoff

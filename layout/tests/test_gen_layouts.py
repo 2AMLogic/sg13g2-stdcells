@@ -1,12 +1,16 @@
 """Tests for layout/gen_layouts.py: config validation, determinism, --check
 exit codes, named placement failures, and a second (fake) process config."""
+import contextlib
 import copy
+import io
 import json
 import pathlib
-import subprocess
 import sys
 import tempfile
+import types
 import unittest
+from collections import Counter
+from unittest.mock import patch
 
 LAYOUT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(LAYOUT))
@@ -15,11 +19,29 @@ import gen_layouts as gl  # noqa: E402
 
 CONFIG = LAYOUT / "example_config.json"
 CFG = json.loads(CONFIG.read_text())
-SCRIPT = LAYOUT / "gen_layouts.py"
+DESIGN_CELLS = json.loads((LAYOUT.parent / "design" / "example_config.json").read_text())["cells"]
+T1_FIXTURE = json.loads((LAYOUT / "tests" / "fixtures" / "t1_row3360.json").read_text())
+AND2 = {"name": "x_and2_1", "family": "and2", "drive": 1,
+        "inputs": ["A", "B"], "outputs": {"X": "(A*B)"}}
+NOR2 = {"name": "x_nor2_1", "family": "nor2", "drive": 1,
+        "inputs": ["A", "B"], "outputs": {"Y": "!(A+B)"}}
 
 
 def run(*args):
-    return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True)
+    """The CLI in-process: a .returncode / .stdout / .stderr result."""
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        rc = gl.main(list(args))
+    return types.SimpleNamespace(returncode=rc, stdout=out.getvalue(), stderr=err.getvalue())
+
+
+@contextlib.contextmanager
+def run_config(cfg):
+    with tempfile.TemporaryDirectory() as directory:
+        config = pathlib.Path(directory) / "c.json"
+        config.write_text(json.dumps(cfg))
+        result = run("--config", str(config))
+        yield result, config.parent / "gds"
 
 
 def read_gds_boxes(data):
@@ -43,49 +65,97 @@ def read_gds_boxes(data):
     return out
 
 
-class Validation(unittest.TestCase):
-    def bad(self, mutate):
-        cfg = copy.deepcopy(CFG)
-        mutate(cfg)
-        with self.assertRaises(ValueError):
-            gl.generate(cfg)
+def gds_rectangles(data, layout):
+    """Read emitted boundaries as (layer name, x0, y0, x1, y1)."""
+    layers = {tuple(pair): layer for layer, pair in layout["layers"].items()}
+    return [(layers[l, d], min(xs), min(ys), max(xs), max(ys))
+            for l, d, xs, ys in read_gds_boxes(data)]
 
+
+def one_cell_cfg(cell, base=CFG):
+    """`base` generating `cell` alone."""
+    return {**copy.deepcopy(base), "cells": [cell]}
+
+
+def fake_process_cfg():
+    """The committed config on a second process: other model and rail names, a
+    taller, wider row."""
+    cfg = copy.deepcopy(CFG)
+    cfg["process"].update(nmos_model="fake_n", pmos_model="fake_p", vdd_net="PWR", vss_net="GND", l_nm=200)
+    lay = cfg["layout"]
+    lay["row_height_nm"] = 4800
+    lay["gate_pitch_nm"] = 600
+    lay["rules"].update(m1_width_nm=200, m1_space_nm=220, rail_width_nm=200, poly_width_nm=200)
+    return cfg
+
+
+def assert_bad_config(tc, mutate):
+    """A committed config mutated by `mutate` is refused by validate() as a
+    ValueError; the message is returned."""
+    cfg = copy.deepcopy(CFG)
+    mutate(cfg)
+    with tc.assertRaises(ValueError) as cm:
+        gl.generate(cfg)
+    return str(cm.exception)
+
+
+def assert_place_error(tc, cfg, *fragments, regex=None, cli=False):
+    """`gl.generate(cfg)` refuses as a PlaceError naming every `fragment` (and
+    matching `regex`); with `cli` the CLI refuses the same way: exit 3, the
+    fragments on stderr, and no GDS directory written. The message is returned."""
+    with tc.assertRaises(gl.PlaceError) as cm:
+        gl.generate(cfg)
+    msg = str(cm.exception)
+    for fragment in fragments:
+        tc.assertIn(fragment, msg)
+    if regex is not None:
+        tc.assertRegex(msg, regex)
+    if cli:
+        with run_config(cfg) as (r, gds):
+            tc.assertEqual(r.returncode, 3)
+            for fragment in fragments:
+                tc.assertIn(fragment, r.stderr)
+            if regex is not None:
+                tc.assertRegex(r.stderr, regex)
+            tc.assertFalse(gds.exists())
+    return msg
+
+
+class Validation(unittest.TestCase):
     def test_missing_layout_block(self):
-        self.bad(lambda c: c.pop("layout"))
+        assert_bad_config(self, lambda c: c.pop("layout"))
 
     def test_missing_rule(self):
-        self.bad(lambda c: c["layout"]["rules"].pop("m1_width_nm"))
+        assert_bad_config(self, lambda c: c["layout"]["rules"].pop("m1_width_nm"))
 
     def test_missing_notch_space_rule(self):
         """The notch predicate reads psd_space_nm / nwell_space_nm; a config
         without one must exit 2 naming the key, not silently skip a check."""
-        self.bad(lambda c: c["layout"]["rules"].pop("psd_space_nm"))
-        self.bad(lambda c: c["layout"]["rules"].pop("nwell_space_nm"))
+        assert_bad_config(self, lambda c: c["layout"]["rules"].pop("psd_space_nm"))
+        assert_bad_config(self, lambda c: c["layout"]["rules"].pop("nwell_space_nm"))
 
     def test_bad_layer(self):
-        self.bad(lambda c: c["layout"]["layers"].update(metal1=[8]))
+        assert_bad_config(self, lambda c: c["layout"]["layers"].update(metal1=[8]))
 
     def test_odd_pitch(self):
-        self.bad(lambda c: c["layout"].update(gate_pitch_nm=421))
+        assert_bad_config(self, lambda c: c["layout"].update(gate_pitch_nm=421))
 
     def test_netlist_side_validation_still_applies(self):
-        self.bad(lambda c: c["process"].pop("l_nm"))
+        assert_bad_config(self, lambda c: c["process"].pop("l_nm"))
 
     def test_schema_version_must_be_1(self):
-        self.bad(lambda c: c.update(schema_version=99))
-        self.bad(lambda c: c.pop("schema_version"))
-        self.bad(lambda c: c.update(schema_version=True))
+        assert_bad_config(self, lambda c: c.update(schema_version=99))
+        assert_bad_config(self, lambda c: c.pop("schema_version"))
+        assert_bad_config(self, lambda c: c.update(schema_version=True))
 
     def test_cli_exit_2(self):
-        with tempfile.TemporaryDirectory() as d:
-            p = pathlib.Path(d) / "c.json"
-            p.write_text("{}")
-            self.assertEqual(run("--config", str(p)).returncode, 2)
+        with run_config({}) as (r, _):
+            self.assertEqual(r.returncode, 2)
 
 
 class Determinism(unittest.TestCase):
     def test_two_runs_identical(self):
-        self.assertEqual(gl.generate(CFG), gl.generate(copy.deepcopy(CFG)))
+        self.assertEqual(CFG_FILES, gl.generate(copy.deepcopy(CFG)))
 
     def test_committed_gds_fresh(self):
         r = run("--config", str(CONFIG), "--check")
@@ -109,8 +179,44 @@ class Determinism(unittest.TestCase):
 
 
 class Geometry(unittest.TestCase):
+    def test_common_fold_contacts_in_an_odd_height_strip(self):
+        cell = cell_named("sg13g2_inv_1")
+        cfg = one_cell_cfg(cell)
+        cfg["process"].update(grid_nm=5, unit_n_nm=745, unit_p_nm=1120)
+        lay = cfg["layout"]
+        lay.update(n_diff_y0_nm=350, p_diff_top_margin_nm=330)
+
+        data = gl.generate(cfg)[cell["name"] + ".gds"]
+        # Both NMOS nodes should keep two cuts, with each edge on the 5 nm grid.
+        cuts = sorted(
+            (min(xs), min(ys), max(xs), max(ys))
+            for layer, dt, xs, ys in read_gds_boxes(data)
+            if [layer, dt] == lay["layers"]["cont"] and 350 <= min(ys) < 1095
+        )
+        self.assertEqual(
+            cuts,
+            [
+                (340, 470, 500, 630),
+                (340, 810, 500, 970),
+                (760, 470, 920, 630),
+                (760, 810, 920, 970),
+            ],
+        )
+
+    def test_common_fold_refuses_when_no_grid_point_meets_contact_enclosure(self):
+        cfg = one_cell_cfg(cell_named("sg13g2_inv_1"))
+        cfg["process"].update(grid_nm=5, unit_n_nm=305)
+        cfg["layout"]["rules"]["activ_enc_cont_nm"] = 72
+        # The enclosure allows a bottom edge at 472 or 473 nm.
+        assert_place_error(
+            self,
+            cfg,
+            "cannot enclose a 160 nm contact on the 5 nm grid",
+            "NMOS on gate A (1 finger of 305 nm)",
+        )
+
     def test_gds_is_parseable_and_on_layout_grid(self):
-        files = gl.generate(CFG)
+        files = CFG_FILES
         L = {tuple(v): k for k, v in CFG["layout"]["layers"].items()}
         for name, data in files.items():
             boxes = read_gds_boxes(data)
@@ -120,16 +226,22 @@ class Geometry(unittest.TestCase):
                 self.assertTrue(all(x >= -1000 for x in xs + ys))
 
     def test_cell_width_follows_pitch(self):
-        cell = next(c for c in CFG["cells"] if c["name"] == "sg13g2_nand2_1")
-        S, W, H = gl.layout_cell(cell, CFG["process"], CFG["layout"])
-        self.assertEqual((W, H), (3 * 420, 3360))
+        S, W, H = layout_of(cell_named("sg13g2_nand2_1"))
+        self.assertEqual((W, H), (4 * 420, 3360))
 
 
-def cell_named(name):
-    return next(c for c in CFG["cells"] if c["name"] == name)
+def cell_named(name, cells=CFG["cells"]):
+    return next(c for c in cells if c["name"] == name)
+
+
+CFG_FILES = gl.generate(CFG)  # the committed GDS, and its cells' layouts: built once, shared read-only
+CFG_LAYOUTS = {c["name"]: gl.layout_cell(c, CFG["process"], CFG["layout"]) for c in CFG["cells"]}
 
 
 def layout_of(cell, cfg=CFG):
+    """A config cell's (shapes, width, height); the committed config's come from CFG_LAYOUTS."""
+    if cfg is CFG:
+        return CFG_LAYOUTS[cell["name"]]
     return gl.layout_cell(cell, cfg["process"], cfg["layout"])
 
 
@@ -163,33 +275,24 @@ class PinOnGrid(unittest.TestCase):
     routing-grid key, and row 2's own check reads the widths off the same
     value -- with its origin at the cell origin: the rails are centred on
     y=0 and y=row_height_nm = 8 * pitch, so both are grid lines and the cell's
-    (0, 0) is a grid point. As the generator stands the row is **not met**,
-    and that is recorded rather than claimed: the assertion itself is an
-    expected failure, OFF_GRID_RECORD pins what it finds, and the generator
-    fix is tracked in #225. Nothing in `gen_layouts.py` snaps a pin to the
-    grid, and with the shipped rules three placements land off it:
+    (0, 0) is a grid point. The row is **met** (issue #225): the generator
+    puts the diffusion nodes on the grid columns (x = (j + 1) * pitch) and the
+    gates a half pitch between them, so a cell is (columns + 2) pitches wide;
 
-      * a gate pad's contact sits beside its on-grid gate column, at
-        gate_x +/- (poly_enc_cont_nm + cont_nm / 2), and the label at the pad
-        M1's centre: off on both axes;
-      * an output label is the centre of the net's first diffusion stub, on
-        a node column, which is at a half pitch: off on x, and on y wherever
-        the stub's contact stack is not centred on a grid line;
-      * the rail labels sit at x = width / 2, a half pitch whenever the cell
-        has an even number of gate columns.
+      * a rail label sits on the first node column, on its rail;
+      * an output label is a grid point of the net's final Metal1, on its
+        node column;
+      * an input gate's pad reaches the node column beside it by a vertical
+        Metal1 bar up to a grid y in the channel.
 
-    Every label does lie on Metal1, so the grid is the only thing the row
-    fails on."""
+    The label of an *internal* net's gate pad (a multi-stage cell's `X_i`)
+    stays on the pad centre. It is still checked: `off_grid_labels()` tests
+    every `metal1_label` with no exemption, so a shipped multi-stage cell would
+    fail this row for that label."""
 
     P = CFG["layout"]["gate_pitch_nm"]
     maxDiff = None
-    OFF_GRID_RECORD = {
-        "sg13g2_inv_1": [("A", 270, 1940), ("Y", 630, 650)],
-        "sg13g2_inv_2": [("A", 270, 1940), ("VSS", 630, 0), ("VDD", 630, 3360), ("Y", 630, 650)],
-        "sg13g2_inv_4": [("A", 270, 1940), ("VSS", 1050, 0), ("VDD", 1050, 3360), ("Y", 630, 650)],
-        "sg13g2_nand2_1": [("A", 270, 1940), ("B", 990, 1940), ("VSS", 630, 0), ("VDD", 630, 3360),
-                           ("Y", 210, 900)],
-    }
+    OFF_GRID_RECORD = {}  # cell name -> [(label, x, y)] of its off-grid labels: none (#225)
 
     def offenders(self, cells):
         """One line per failing label of {cell name: shapes}."""
@@ -210,19 +313,40 @@ class PinOnGrid(unittest.TestCase):
             rails = sorted((b[2] + b[4]) // 2 for b in S.boxes if b[0] == "metal1" and b[1] == 0 and b[3] == W)
             self.assertEqual(rails, [0, H], cell["name"])
 
-    @unittest.expectedFailure
     def test_every_pin_label_is_on_the_routing_grid(self):
-        """Row 4's assertion over every config cell. Expected to fail until
-        the generator places its pins on the grid (#225); an unexpected
-        success means it does, and this decorator, OFF_GRID_RECORD and
-        ROADMAP's row-4 sentence then go together."""
+        """Row 4's assertion over every config cell (ROADMAP's row-4 sentence
+        cites this test)."""
         self.assert_on_grid({c["name"]: layout_of(c)[0] for c in CFG["cells"]})
 
+    def test_input_bridge_covers_contact_and_reaches_grid_at_configured_width(self):
+        # Exercise both ordinary side-hung pads and the tight buffer fallback.
+        fake = fake_process_cfg()
+        for base, name, width in ((fake, "sg13g2_inv_1", 140), (fake, "sg13g2_inv_1", 200),
+                                  (T1_FIXTURE, "fx_buf_1", 200), (T1_FIXTURE, "fx_buf_1", 210)):
+            with self.subTest(cell=name, m1_width_nm=width):
+                cell = cell_named(name, base["cells"])
+                cfg = one_cell_cfg(cell, base)
+                lay = cfg["layout"]
+                lay["rules"]["m1_width_nm"] = width  # contacts remain 160 nm
+                data = gl.generate(cfg)[name + ".gds"]
+                shapes, _, _ = gl.layout_cell(cell, cfg["process"], lay)
+                # Use the pin label to trace the metal and contact boxes read from GDS.
+                shapes.boxes = gds_rectangles(data, lay)
+                self.assertNotIn("A", [item[0] for item in off_grid_labels(shapes, lay["gate_pitch_nm"])])
+                metal, contacts = m1_route(shapes, "A")
+                (contact,) = contacts
+                self.assertTrue(cont_on_poly(shapes, contact))
+                _, left, bottom, right, top = contact
+                self.assertTrue(any(x0 <= left and y0 <= bottom and x1 >= right and y1 >= top
+                                    for x0, y0, x1, y1 in metal))
+                for x0, y0, x1, y1 in metal:
+                    self.assertGreaterEqual(min(x1 - x0, y1 - y0), width)
+
     def test_row4_off_grid_record(self):
-        """The measurement the expected failure stands on, pinned so the
-        count ROADMAP quotes is CI-checked. A failure here means the
-        generator's pin placement moved: re-measure, then update the record,
-        the expected failure and ROADMAP's row-4 sentence together (#225)."""
+        """The measurement ROADMAP quotes, pinned so it is CI-checked: no
+        shipped cell has an off-grid label. A failure here means the
+        generator's pin placement moved: re-measure, then update the record
+        and ROADMAP's row-4 sentence together."""
         found = {c["name"]: off_grid_labels(layout_of(c)[0], self.P) for c in CFG["cells"]}
         self.assertEqual({n: [o[:3] for o in off] for n, off in found.items() if off}, self.OFF_GRID_RECORD)
         self.assertTrue(all(o[3].startswith("off grid") for off in found.values() for o in off),
@@ -238,39 +362,37 @@ class PinOnGrid(unittest.TestCase):
     def test_control_baseline_passes(self):
         self.assert_on_grid({"sg13g2_inv_1": self.rail_only()})
 
+    def assert_shifted_label_fails(self, dx, dy, why):
+        """inv_1's last rail label moved by (dx, dy): the check fails naming
+        exactly that label, at its new position, with `why`."""
+        S = self.rail_only()
+        layer, x, y, text = S.labels[-1]
+        S.labels[-1] = (layer, x + dx, y + dy, text)
+        cells = {"sg13g2_inv_1": S}
+        self.assertEqual(self.offenders(cells), [f"sg13g2_inv_1: {text} at ({x + dx}, {y + dy}) -- {why}"])
+        with self.assertRaises(AssertionError):
+            self.assert_on_grid(cells)
+
     def test_control_one_label_moved_off_the_grid_fails_naming_it(self):
         """One DBU (the GDS unit, 1 nm) on either axis, or the half pitch the
         generator's own labels carry: the check fails on exactly that label."""
         for dx, dy, axes in ((1, 0, "x"), (0, 1, "y"), (self.P // 2, 0, "x")):
-            S = self.rail_only()
-            layer, x, y, text = S.labels[-1]
-            S.labels[-1] = (layer, x + dx, y + dy, text)
-            cells = {"sg13g2_inv_1": S}
-            self.assertEqual(self.offenders(cells),
-                             [f"sg13g2_inv_1: {text} at ({x + dx}, {y + dy}) -- off grid on {axes}"])
-            with self.assertRaises(AssertionError):
-                self.assert_on_grid(cells)
+            self.assert_shifted_label_fails(dx, dy, f"off grid on {axes}")
 
     def test_control_label_on_the_grid_but_off_metal_fails_naming_it(self):
-        S = self.rail_only()
-        layer, x, y, text = S.labels[-1]
-        S.labels[-1] = (layer, x, y + self.P, text)
-        cells = {"sg13g2_inv_1": S}
-        self.assertEqual(self.offenders(cells), [f"sg13g2_inv_1: {text} at ({x}, {y + self.P}) -- not on Metal1"])
-        with self.assertRaises(AssertionError):
-            self.assert_on_grid(cells)
+        self.assert_shifted_label_fails(0, self.P, "not on Metal1")
 
 
 class MultiFinger(unittest.TestCase):
     def test_two_finger_inverter_places(self):
         S, W, H = layout_of(cell_named("sg13g2_inv_2"))
-        self.assertEqual((W, H), (3 * 420, 3360))
+        self.assertEqual((W, H), (4 * 420, 3360))
         cols = [b for b in S.boxes if b[0] == "gatpoly" and b[4] - b[2] > 1000]  # full-height stripes
-        self.assertEqual(sorted((b[1] + b[3]) // 2 for b in cols), [420, 840])
+        self.assertEqual(sorted((b[1] + b[3]) // 2 for b in cols), [630, 1050])
 
     def test_width_grows_with_finger_count(self):
         w = {n: layout_of(cell_named(n))[1] for n in ("sg13g2_inv_1", "sg13g2_inv_2", "sg13g2_inv_4")}
-        self.assertEqual(w, {"sg13g2_inv_1": 2 * 420, "sg13g2_inv_2": 3 * 420, "sg13g2_inv_4": 5 * 420})
+        self.assertEqual(w, {"sg13g2_inv_1": 3 * 420, "sg13g2_inv_2": 4 * 420, "sg13g2_inv_4": 6 * 420})
 
     def test_fingers_share_a_gate_bridge_and_one_pad(self):
         S, _, _ = layout_of(cell_named("sg13g2_inv_4"))
@@ -285,30 +407,20 @@ class MultiFinger(unittest.TestCase):
         self.assertEqual(sum(1 for b in S.boxes if b[0] == "gatpoly" and b[4] - b[2] == pw and b[3] - b[1] > pw), 0)
 
     def test_multi_finger_output_deterministic(self):
-        a = gl.generate(CFG)["sg13g2_inv_4.gds"]
-        self.assertEqual(a, gl.generate(copy.deepcopy(CFG))["sg13g2_inv_4.gds"])
+        self.assertEqual(CFG_FILES["sg13g2_inv_4.gds"], gl.generate(copy.deepcopy(CFG))["sg13g2_inv_4.gds"])
 
     def test_series_stack_of_fingers_still_exits_3_with_reason(self):
         cfg = copy.deepcopy(CFG)
         cfg["cells"].append({"name": "x_nand2_2", "family": "nand2", "drive": 2, "inputs": ["A", "B"], "outputs": {"Y": "!(A*B)"}})
-        with self.assertRaises(gl.PlaceError) as cm:
-            gl.generate(cfg)
-        self.assertIn("x_nand2_2", str(cm.exception))
-        self.assertIn("channel tracks", str(cm.exception))
-        with tempfile.TemporaryDirectory() as d:
-            p = pathlib.Path(d) / "c.json"
-            p.write_text(json.dumps(cfg))
-            r = run("--config", str(p))
-            self.assertEqual(r.returncode, 3)
-            self.assertIn("x_nand2_2", r.stderr)
+        assert_place_error(self, cfg, "x_nand2_2", "channel tracks", cli=True)
 
-    def test_even_finger_series_chain_needs_diffusion_break(self):
-        cfg = copy.deepcopy(CFG)
-        cfg["cells"] = [{"name": "x_nand4_1", "family": "nand4", "drive": 1, "inputs": ["A", "B", "C", "D"], "outputs": {"Y": "!(A*B*C*D)"}}]
-        with self.assertRaises(gl.PlaceError) as cm:
-            gl.generate(cfg)
-        self.assertIn("x_nand4_1", str(cm.exception))
-        self.assertIn("diffusion", str(cm.exception))
+    def test_even_finger_series_stack_needs_two_tracks(self):
+        """The break model places nand4's even-finger series stack as two
+        chains, but the stack's middle net is split across them, so with one
+        track the refusal is the channel-track one, naming the split net."""
+        cfg = one_cell_cfg({"name": "x_nand4_1", "family": "nand4", "drive": 1,
+                            "inputs": ["A", "B", "C", "D"], "outputs": {"Y": "!(A*B*C*D)"}})
+        assert_place_error(self, cfg, "x_nand4_1", "channel tracks", "'n2'", cli=True)
 
     def test_no_rule_value_loosened(self):
         self.assertEqual(CFG["layout"]["rules"], {
@@ -366,7 +478,7 @@ class Taps(unittest.TestCase):
             S, W, H, sub, well = self.bands(cell["name"])
             for band, ry in ((sub, 0), (well, H)):
                 conts = [b for b in S.boxes if b[0] == "cont" and band[2] <= b[2] and b[4] <= band[4]]
-                self.assertEqual(len(conts), W // CFG["layout"]["gate_pitch_nm"], cell["name"])
+                self.assertEqual(len(conts), W // CFG["layout"]["gate_pitch_nm"] - 1, cell["name"])  # one per node column
                 for c in conts:  # enclosed by the band diffusion
                     self.assertGreaterEqual(c[2] - band[2], R["activ_enc_cont_nm"], cell["name"])
                     self.assertGreaterEqual(band[4] - c[4], R["activ_enc_cont_nm"], cell["name"])
@@ -409,36 +521,24 @@ class Taps(unittest.TestCase):
         # nsd is a required layer (issue #80): a config without it is an
         # exit-2 config error from validate(), not a per-cell placement
         # failure -- the message names the key and no cell.
-        cfg = copy.deepcopy(CFG)
-        cfg["layout"]["layers"].pop("nsd")
-        with self.assertRaises(ValueError) as cm:
-            gl.generate(cfg)
-        self.assertIn("layout.layers.nsd", str(cm.exception))
-        self.assertNotIn("sg13g2_inv_1", str(cm.exception))
+        msg = assert_bad_config(self, lambda c: c["layout"]["layers"].pop("nsd"))
+        self.assertIn("layout.layers.nsd", msg)
+        self.assertNotIn("sg13g2_inv_1", msg)
 
     def test_malformed_nsd_layer_is_a_config_error(self):
-        cfg = copy.deepcopy(CFG)
-        cfg["layout"]["layers"]["nsd"] = [7]  # not [layer, datatype]
-        with self.assertRaises(ValueError) as cm:
-            gl.generate(cfg)
-        self.assertIn("layout.layers.nsd must be [layer, datatype]", str(cm.exception))
-        self.assertNotIn("sg13g2_inv_1", str(cm.exception))
+        msg = assert_bad_config(self, lambda c: c["layout"]["layers"].update(nsd=[7]))  # not [layer, datatype]
+        self.assertIn("layout.layers.nsd must be [layer, datatype]", msg)
+        self.assertNotIn("sg13g2_inv_1", msg)
 
     def test_implant_reaching_past_the_band_is_a_named_failure(self):
         cfg = copy.deepcopy(CFG)
         cfg["layout"]["rules"]["sd_enc_activ_nm"] = 260  # > activ_space_nm, so psd would swallow the band
-        with self.assertRaises(gl.PlaceError) as cm:
-            gl.generate(cfg)
-        self.assertIn("sd_enc_activ", str(cm.exception))
+        assert_place_error(self, cfg, "sd_enc_activ")
 
     def test_taps_follow_the_second_process(self):
         """FakeProcess geometry: taps come from the config, with no engine change."""
-        cfg = copy.deepcopy(CFG)
-        cfg["process"].update(nmos_model="fake_n", pmos_model="fake_p", vdd_net="PWR", vss_net="GND", l_nm=200)
+        cfg = fake_process_cfg()
         lay = cfg["layout"]
-        lay["row_height_nm"] = 4800
-        lay["gate_pitch_nm"] = 600
-        lay["rules"].update(m1_width_nm=200, m1_space_nm=220, rail_width_nm=200, poly_width_nm=200)
         R = lay["rules"]
         for name in ("sg13g2_inv_1", "sg13g2_inv_4"):
             S, W, H, sub, well = self.bands(name, cfg)
@@ -449,50 +549,48 @@ class Taps(unittest.TestCase):
             nw = next(b for b in S.boxes if b[0] == "nwell")
             self.assertEqual(nw[4], well[4] + R["nwell_enc_nactiv_nm"], name)
             self.assertEqual(len([b for b in S.boxes if b[0] == "cont" and sub[2] <= b[2] <= sub[4]]),
-                             W // lay["gate_pitch_nm"], name)
+                             W // lay["gate_pitch_nm"] - 1, name)
+
+
+def wide_cfg(cell=AND2, pitch=840):
+    """A wider two-track row fits AND2's 1000 nm series pair and 500 nm inverter."""
+    cfg = copy.deepcopy({**CFG, "cells": [cell]})
+    cfg["layout"].update(row_height_nm=4200, gate_pitch_nm=pitch, channel_tracks=2)
+    return cfg
+
+
+def strip_runs(S, lay, strip, layer="activ", offset=0):
+    """Select device runs left to right using the strip edge plus a y offset."""
+    if strip == "n":
+        index, edge = 2, lay["n_diff_y0_nm"]
+    else:
+        index, edge = 4, lay["row_height_nm"] - lay["p_diff_top_margin_nm"]
+    runs = (box for box in S.boxes if box[0] == layer and box[index] == edge + offset)
+    return sorted(runs, key=lambda box: box[1])
 
 
 class MixedFingerWidths(unittest.TestCase):
     """One diffusion strip, devices of different drawn finger widths (issue #74).
 
     No cell in `example_config.json` has a mixed-width strip -- every candidate
-    that does is still blocked by a limit this slice does not lift (a diffusion
-    break, a second channel track, gate-net realignment), so the capability is
+    that does is still blocked by a limit this slice does not lift (a second
+    channel track, a contact floor, gate-net realignment), so the capability is
     exercised on synthetic configs, the way `FakeProcess` exercises a second
     process. `channel_tracks` and every `rules` value in the committed config are
     untouched; see `test_no_rule_value_loosened`."""
 
-    # and2_1's NMOS strip is the series pair (1000 nm fingers) plus the output
-    # inverter (500 nm). It needs two channel tracks and a wider pitch to place
-    # at all -- both out of scope here, hence the synthetic row.
-    AND2 = {"name": "x_and2_1", "family": "and2", "drive": 1,
-            "inputs": ["A", "B"], "outputs": {"X": "(A*B)"}}
-
-    def mixed_cfg(self, cell=None):
-        cfg = copy.deepcopy(CFG)
-        cfg["layout"].update(row_height_nm=4200, gate_pitch_nm=840, channel_tracks=2)
-        cfg["cells"] = [copy.deepcopy(cell or self.AND2)]
-        return cfg
-
-    def strip_runs(self, S, lay, strip):
-        """The strip's `activ` rectangles, left to right (the tap bands sit on
-        neither strip edge, so matching an edge selects the device runs)."""
-        edge = lay["n_diff_y0_nm"] if strip == "n" else lay["row_height_nm"] - lay["p_diff_top_margin_nm"]
-        i = 1 if strip == "n" else 3
-        return sorted((b for b in S.boxes if b[0] == "activ" and b[i + 1] == edge), key=lambda b: b[1])
-
     def test_mixed_width_strip_places(self):
-        cfg = self.mixed_cfg()
+        cfg = wide_cfg()
         S, W, H = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
-        self.assertEqual((W, H), (4 * 840, 4200))
+        self.assertEqual((W, H), (5 * 840, 4200))
 
     def test_activ_really_steps(self):
-        cfg = self.mixed_cfg()
+        cfg = wide_cfg()
         lay = cfg["layout"]
         S, _, _ = gl.layout_cell(cfg["cells"][0], cfg["process"], lay)
-        runs = self.strip_runs(S, lay, "n")
+        runs = strip_runs(S, lay, "n")
         self.assertEqual([b[4] - b[2] for b in runs], [1000, 500])  # two heights, not one
-        self.assertEqual(len({b[4] - b[2] for b in self.strip_runs(S, lay, "p")}), 1)  # PMOS is uniform
+        self.assertEqual(len({b[4] - b[2] for b in strip_runs(S, lay, "p")}), 1)  # PMOS is uniform
         # Consecutive runs overlap in x, so the two rectangles merge into one
         # stepped polygon instead of leaving a gap at the shared node column.
         act_hang = CFG["layout"]["rules"]["cont_nm"] // 2 + CFG["layout"]["rules"]["activ_enc_cont_nm"]
@@ -501,12 +599,12 @@ class MixedFingerWidths(unittest.TestCase):
 
     def test_implants_and_well_follow_the_step(self):
         """One rectangle over the tallest run would over-enclose the short one."""
-        cfg = self.mixed_cfg()
+        cfg = wide_cfg()
         lay, R = cfg["layout"], cfg["layout"]["rules"]
         sd = R["sd_enc_activ_nm"]
         S, _, _ = gl.layout_cell(cfg["cells"][0], cfg["process"], lay)
         for strip, implant in (("n", "nsd"), ("p", "psd")):
-            for run in self.strip_runs(S, lay, strip):
+            for run in strip_runs(S, lay, strip):
                 cover = [b for b in S.boxes if b[0] == implant
                          and b[1] <= run[1] - sd and b[2] <= run[2] - sd
                          and b[3] >= run[3] + sd and b[4] >= run[4] + sd]
@@ -514,13 +612,13 @@ class MixedFingerWidths(unittest.TestCase):
                 self.assertTrue(any(b[4] - b[2] == (run[4] - run[2]) + 2 * sd for b in cover),
                                 f"{implant} over {run[1:]} is not sized to that run")
         nwell = [b for b in S.boxes if b[0] == "nwell"]
-        for run in self.strip_runs(S, lay, "p"):
+        for run in strip_runs(S, lay, "p"):
             self.assertTrue(any(b[2] <= run[2] - R["nwell_enc_pactiv_nm"] for b in nwell), run[1:])
 
     def test_mixed_width_output_is_byte_deterministic(self):
-        cfg = self.mixed_cfg()
+        cfg = wide_cfg()
         a = gl.generate(cfg)
-        self.assertEqual(a, gl.generate(self.mixed_cfg()))
+        self.assertEqual(a, gl.generate(wide_cfg()))
         self.assertEqual(set(a), {"x_and2_1.gds"})
         self.assertTrue(read_gds_boxes(a["x_and2_1.gds"]))
 
@@ -529,49 +627,488 @@ class MixedFingerWidths(unittest.TestCase):
         for cell in CFG["cells"]:
             S, _, _ = layout_of(cell_named(cell["name"]))
             for strip in ("n", "p"):
-                self.assertEqual(len(self.strip_runs(S, CFG["layout"], strip)), 1, cell["name"])
+                self.assertEqual(len(strip_runs(S, CFG["layout"], strip)), 1, cell["name"])
 
     def test_device_folded_below_the_contact_floor_is_named(self):
         """nor2's NMOS folds to 250 nm fingers, under the 300 nm a contact needs
         (2 * activ_enc_cont + cont). The floor is per device, so it fires even
         though the strip's tallest run is 800 nm."""
-        cell = {"name": "x_nor2_1", "family": "nor2", "drive": 1,
-                "inputs": ["A", "B"], "outputs": {"Y": "!(A+B)"}}
-        cfg = self.mixed_cfg(cell)
-        with self.assertRaises(gl.PlaceError) as cm:
-            gl.generate(cfg)
-        msg = str(cm.exception)
-        self.assertIn("x_nor2_1", msg)
-        self.assertIn("too short for a contact", msg)
-        self.assertIn("250", msg)
-        with tempfile.TemporaryDirectory() as d:
-            p = pathlib.Path(d) / "c.json"
-            p.write_text(json.dumps(cfg))
-            r = run("--config", str(p))
-            self.assertEqual(r.returncode, 3)
-            self.assertIn("x_nor2_1", r.stderr)
-            self.assertFalse((pathlib.Path(d) / "gds").exists())
+        assert_place_error(self, wide_cfg(NOR2), "x_nor2_1", "too short for a contact", "250", cli=True)
 
-    def test_failure_message_separates_netlist_and_drawn_width(self):
-        """The fold can divide a width that is uniform in the netlist, so a
-        message quoting one number sends the reader hunting for a width the
-        netlist does not contain (nor2's netlist is a uniform 500 nm)."""
-        cell = {"name": "x_nor2_1", "family": "nor2", "drive": 1,
-                "inputs": ["A", "B"], "outputs": {"Y": "!(A+B)"}}
-        with self.assertRaises(gl.PlaceError) as cm:
-            gl.generate(self.mixed_cfg(cell))
-        msg = str(cm.exception)
-        self.assertIn("netlist 500 nm", msg)
-        self.assertIn("drawn 2 x 250 nm", msg)
+    def test_failure_message_names_one_fingered_geometry(self):
+        """The netlist generator states the fold itself (its `build` folds
+        devices on a gate net to the shared count), so the netlist and the
+        drawing cannot disagree on fingering and the message names one
+        geometry -- nor2's NMOS is 2 fingers of 250 nm in both (issue #272
+        dropped the layout-side fold that made the two differ)."""
+        msg = assert_place_error(self, wide_cfg(NOR2), "2 fingers of 250 nm")
+        self.assertNotIn("netlist 500 nm", msg)
+
+    def test_unequal_nor4_split_reaches_the_track_limit(self):
+        cell = {"name": "x_nor4_1", "family": "nor4", "drive": 1,
+                "inputs": ["A", "B", "C", "D"], "outputs": {"Y": "!(A+B+C+D)"}}
+        assert_place_error(self, wide_cfg(cell), "x_nor4_1", "need 4 channel tracks, config allows 2")
 
     def test_implants_may_not_meet_in_the_channel(self):
         """Both implants grow `sd_enc_activ` into the channel, so a channel that
         clears the strips can still leave psd over nsd -- not a real mask."""
-        cfg = self.mixed_cfg()
+        cfg = wide_cfg()
         cfg["layout"]["rules"] = dict(cfg["layout"]["rules"], sd_enc_activ_nm=900)
-        with self.assertRaises(gl.PlaceError) as cm:
+        assert_place_error(self, cfg, "sd_enc_activ")
+
+
+class DiffusionBreaks(unittest.TestCase):
+    """Several diffusion chains per strip, separated by a diffusion break
+    (issue #169): the break is a rule-derived gap, both strips shift at the
+    union of their break positions so poly columns still cross both, the
+    continuing strip bridges the other's break with its own diffusion, the
+    n-well bridges every break (one well, one tap), and a net the break splits
+    must be re-joined in Metal1 like any multi-node net -- the channel-track
+    budget is the named limit it is, and some census break cells hit it next
+    (others hit the contact floor or the n-well notch). The geometry tests
+    force the same single break as the recorded `break-pmos-p420` control,
+    whose DRC report and LVS match are committed in layout/drc/controls/."""
+
+    A22OI = {"name": "x_a22oi_1", "family": "a22oi", "drive": 1,
+             "inputs": ["A1", "A2", "B1", "B2"], "outputs": {"X": "!((A1*A2)+(B1*B2))"}}
+
+    def force_break(self, strip="p", at=1):
+        """The shared forcing (`gen_controls.forced_break`), entered for the
+        rest of the test: one diffusion break forced into the pairing the
+        model picks, keeping everything else about it."""
+        self.enterContext(gc.forced_break(strip, at))
+
+    def forced(self, cfg=None):
+        cfg = cfg or CFG
+        return gl.layout_cell(cell_named("sg13g2_nand2_1"), cfg["process"], cfg["layout"])
+
+    def test_forced_break_places_and_parts_the_strip(self):
+        self.force_break("p", 1)
+        S, W, H = self.forced()
+        # (N+2)*pitch + one gap: the 970 nm rule need rounded up to 3 pitches
+        self.assertEqual((W, H), (4 * 420 + 1260, 3360))
+        lay = CFG["layout"]
+        pruns = strip_runs(S, lay, "p")
+        self.assertEqual(len(pruns), 2, "the PMOS strip must part at its break")
+
+    def test_break_gap_meets_the_space_rules(self):
+        R, lay = CFG["layout"]["rules"], CFG["layout"]
+        self.force_break("p", 1)
+        S, _, _ = self.forced()
+        act_hang = R["cont_nm"] // 2 + R["activ_enc_cont_nm"]
+        pruns = strip_runs(S, lay, "p")
+        self.assertGreaterEqual(pruns[1][1] - pruns[0][3], R["activ_space_nm"])
+        psd = strip_runs(S, lay, "p", layer="psd", offset=R["sd_enc_activ_nm"])
+        self.assertEqual(len(psd), 2)
+        self.assertGreaterEqual(psd[1][1] - psd[0][3], R["psd_space_nm"])
+        gap = pruns[1][1] - pruns[0][3] + 2 * act_hang  # the break width between node centres
+        self.assertGreaterEqual(gap, 970)  # the rule need (psd binds) ...
+        self.assertEqual(gap, 1260)  # ... rounded up to whole gate pitches (node columns stay on the grid)
+        self.assertEqual(gap % CFG["layout"]["gate_pitch_nm"], 0)
+
+    def test_break_cell_pins_stay_on_the_row4_grid(self):
+        """The gap is a whole number of gate pitches, so node columns after a
+        break are still routing-grid columns (issue #225 phase) and spec row 4's
+        `off_grid_labels` is empty for a break cell, for a PMOS-strip break."""
+        P = CFG["layout"]["gate_pitch_nm"]
+        self.force_break("p", 1)
+        S, W, _ = self.forced()
+        self.assertEqual(off_grid_labels(S, P), [])
+        self.assertEqual(W % P, 0)
+
+    def test_continuing_strip_bridges_the_break(self):
+        """The NMOS chain runs through the PMOS break: one activ run spans
+        the gap, so the unbroken strip's diffusion stays continuous."""
+        self.force_break("p", 1)
+        lay = CFG["layout"]
+        S, _, _ = self.forced()
+        nruns = strip_runs(S, lay, "n")
+        self.assertEqual(len(nruns), 1)
+        pruns = strip_runs(S, lay, "p")
+        self.assertLess(pruns[0][3], nruns[0][3])  # the gap is inside the NMOS span
+
+    def test_nwell_bridges_the_break_as_one_well(self):
+        self.force_break("p", 1)
+        S, W, H = self.forced()
+        nwell = sorted((b for b in S.boxes if b[0] == "nwell"), key=lambda b: b[1])
+        # A uniform strip that breaks draws one box per chain, but each
+        # reaches past the gap's midpoint, so the two merge into one region:
+        # one well, one tap -- no nwell_space is owed across the break.
+        self.assertEqual(len(nwell), 2)
+        for a, b in zip(nwell, nwell[1:]):
+            self.assertLessEqual(b[1], a[3], "the n-well boxes must overlap across the break")
+        self.assertLessEqual(nwell[0][1], 420 - (CFG["layout"]["rules"]["cont_nm"] // 2
+                                                 + CFG["layout"]["rules"]["activ_enc_cont_nm"]
+                                                 + CFG["layout"]["rules"]["nwell_enc_pactiv_nm"]))
+        self.assertGreater(nwell[-1][3], W)
+
+    def test_break_width_comes_from_the_rules(self):
+        cfg = copy.deepcopy(CFG)
+        # The binding rule grows the gap: need 970 -> 1370, so the gap goes from
+        # 3 to 4 pitches. (+100 would stay inside the 1260 nm quantum.)
+        cfg["layout"]["rules"]["psd_space_nm"] += 400
+        self.force_break("p", 1)
+        a = self.forced()[1]
+        b = self.forced(cfg)[1]
+        self.assertEqual(b - a, CFG["layout"]["gate_pitch_nm"])
+
+    def test_break_output_is_byte_deterministic(self):
+        def gen():
+            with gc.forced_break("p", 1):
+                return gl.generate(copy.deepcopy(CFG))
+        a, b = gen(), gen()
+        self.assertEqual(a, b)
+        self.assertTrue(read_gds_boxes(a["sg13g2_nand2_1.gds"]))
+
+    def test_committed_config_names_the_split_nets(self):
+        """a22oi's strips order only as two chains each; every internal net
+        then has nodes in both chains and the split is named per net, with
+        the break no longer the failure."""
+        msg = assert_place_error(self, one_cell_cfg(self.A22OI),
+                                 "x_a22oi_1", "channel tracks", "'X'", "'n1'", "'n2'", "'n3'")
+        self.assertNotIn("diffusion break", msg)
+
+    def test_demo_census_reports_no_diffusion_break(self):
+        """AC of issue #169: every demo cell either places or names a different
+        limit. demo_xor2_1 / demo_mux2_1 / demo_a21oi_1 land on their measured
+        next limits (a contact floor, a 550 nm nwell opening, a contact floor)."""
+        limits = {}  # cell name -> the limit it refuses naming; absent: it places
+        for cell in DESIGN_CELLS:
+            try:
+                gl.generate(one_cell_cfg(cell))
+            except gl.PlaceError as e:
+                limits[cell["name"]] = str(e)
+                self.assertNotIn("diffusion break", str(e), cell["name"])
+        self.assertEqual({c["name"] for c in DESIGN_CELLS} - limits.keys(),
+                         {"demo_inv_1", "demo_inv_2", "demo_nand2_1", "demo_buf_2", "demo_and2_1"})
+        for name, fragment in (("demo_xor2_1", "too short for a contact"),
+                               ("demo_mux2_1", "an opening of 550 nm in nwell"),
+                               ("demo_a21oi_1", "too short for a contact")):
+            self.assertIn(name, limits, f"{name} places instead of naming its limit")
+            self.assertIn(fragment, limits[name], name)
+
+
+class GreedyFallback(unittest.TestCase):
+    """The first-fit pairing `order_strips` falls back to when the bounded
+    search exhausts its step cap (strips too large to search): at each
+    position the lowest gate net and device indices win, and each strip
+    independently takes the first orientation that continues its chain, or
+    the first orientation at all when only breaking ones remain. The cap
+    fires only on strips far larger than any census cell, so the fallback is
+    asserted directly (the way NotchPredicate asserts its predicate), on a
+    pairing with repeated gate nets and a break in each strip at a position
+    where the other strip continues -- the tie-breaking the fallback owns,
+    frozen from the nested-scan implementation it replaces (issue #269)."""
+
+    def dev(self, kind, l, g, r, fingers=1):
+        return (kind, l, g, r, 500 * fingers, fingers)
+
+    def test_search_cap_offers_the_greedy_pairing_once(self):
+        nd = [self.dev("n", "X", "A", "Y"), self.dev("n", "Y", "B", "Z")]
+        pd = [self.dev("p", "P", "A", "Q"), self.dev("p", "Q", "B", "R")]
+        greedy = gl._greedy_pairing(nd, pd)
+        with patch.object(gl, "_pairings", return_value=None):
+            self.assertEqual(list(gl.order_strips(nd, pd)), [greedy])
+        # If the cap fires at budget one, greedy has already been offered.
+        zero = gl._pairings(nd, pd, 0, cap=300_000)
+        with patch.object(gl, "_pairings", side_effect=[zero, None]):
+            tried = list(gl.order_strips(nd, pd))
+            self.assertCountEqual(tried, zero)
+            self.assertEqual(tried.count(greedy), 1)
+
+    def test_repeated_gates_and_asymmetric_breaks(self):
+        ndevs = [self.dev("n", "Y", "A", "Z", fingers=2),  # even fingers: the chain ends on its left net
+                 self.dev("n", "Y", "A", "X"),
+                 self.dev("n", "M", "B", "K"),  # no free B device continues X: the NMOS strip parts here
+                 self.dev("n", "K", "B", "W")]
+        pdevs = [self.dev("p", "Q", "A", "Z"),
+                 self.dev("p", "Z", "A", "V"),
+                 self.dev("p", "V", "B", "T"),  # continues its chain where the NMOS strip parts ...
+                 self.dev("p", "R", "B", "S")]  # ... and parts where the NMOS strip continues
+        self.assertEqual(gl._greedy_pairing(ndevs, pdevs), (
+            [(0, "Y", "Z"), (1, "Y", "X"), (2, "M", "K"), (3, "K", "W")], (2,),
+            [(0, "Q", "Z"), (1, "Z", "V"), (2, "V", "T"), (3, "R", "S")], (3,),
+        ))
+
+
+class UnequalFingerCounts(unittest.TestCase):
+    """A gate net whose devices cannot share the larger netlist finger count
+    (the shorter width does not divide on the grid) falls back to each
+    device's own netlist count (issue #170): the gate net's columns become a
+    block of max(n, p) columns, the shorter device occupies only the first
+    few, the remaining block columns carry no channel for it (the diffusion
+    node spans them, the poly clears the strip), and a PMOS device with
+    NMOS-free finger columns gets a second poly bridge above the PMOS strip.
+    No width is ever rounded.
+
+    The three stack shapes the issue measured on the 5 nm grid (740 nm vs
+    three PMOS fingers, 1480 nm vs six, 1120 nm vs three NMOS fingers) refuse
+    on channel-track capacity, so the
+    inverter fixtures exercise 3-vs-1 and 2-vs-1 blocks in both directions."""
+
+    NOR3 = {"name": "x_nor3_1", "family": "nor3", "drive": 1,
+            "inputs": ["A", "B", "C"], "outputs": {"Y": "!(A+B+C)"}}
+    NOR3D2 = {"name": "x_nor3_2", "family": "nor3", "drive": 2,
+              "inputs": ["A", "B", "C"], "outputs": {"Y": "!(A+B+C)"}}
+    NAND3 = {"name": "x_nand3_1", "family": "nand3", "drive": 1,
+             "inputs": ["A", "B", "C"], "outputs": {"Y": "!(A*B*C)"}}
+    INVP3 = {"name": "x_inv_p3", "family": "inv", "drive": 1,
+             "inputs": ["A"], "outputs": {"Y": "!A"}}
+    INVN3 = {"name": "x_inv_n3", "family": "inv", "drive": 1,
+             "inputs": ["A"], "outputs": {"Y": "!A"}}
+
+    def cfg5(self, unit_n, unit_p, cell):
+        """5 nm grid, the SG13CMOS5L sizing class from the issue (units and
+        finger caps), one cell."""
+        cfg = copy.deepcopy(CFG)
+        cfg["process"].update(grid_nm=5, unit_n_nm=unit_n, unit_p_nm=unit_p,
+                              finger_max_n=1000, finger_max_p=1200)
+        cfg["cells"] = [copy.deepcopy(cell)]
+        return cfg
+
+    def p3_cfg(self):
+        # PMOS 2430 nm ng=3 (3 x 810 nm) opposite an NMOS 740 nm ng=1: 740
+        # does not divide by 3 x 5, so the counts stay unequal.
+        cfg = self.cfg5(740, 2430, self.INVP3)
+        cfg["layout"].update(n_diff_y0_nm=350, p_diff_top_margin_nm=330)
+        return cfg
+
+    def n3_cfg(self):
+        # NMOS 2100 nm ng=3 (3 x 700 nm) opposite a PMOS 1120 nm ng=1: 1120
+        # does not divide by 3 x 5 either -- the fold in the other direction.
+        cfg = self.cfg5(2100, 1120, self.INVN3)
+        cfg["layout"].update(n_diff_y0_nm=350, p_diff_top_margin_nm=330)
+        return cfg
+
+    def stripes(self, S, lay):
+        """One poly stripe per gate column, left to right (width poly_width_nm,
+        taller than wide; the bridges are wider than tall)."""
+        pw = lay["rules"]["poly_width_nm"]
+        return sorted((b for b in S.boxes if b[0] == "gatpoly"
+                       and b[3] - b[1] == pw and b[4] - b[2] > pw), key=lambda b: b[1])
+
+    def crossings(self, S, lay, strip):
+        """Per gate column: the channel height where its stripe crosses the
+        strip's activ (the transistor width drawn there), else 0."""
+        edge = lay["n_diff_y0_nm"] if strip == "n" else lay["row_height_nm"] - lay["p_diff_top_margin_nm"]
+        i = 2 if strip == "n" else 4  # activ box edge anchored on the strip's outer edge
+        runs = [b for b in S.boxes if b[0] == "activ" and b[i] == edge]
+        out = []
+        for s in self.stripes(S, lay):
+            h = 0
+            for r in runs:
+                if s[1] < r[3] and r[1] < s[3] and s[2] < r[4] and r[2] < s[4]:
+                    h = max(h, r[4] - r[2])
+            out.append(h)
+        return out
+
+    def test_pmos_heavier_fallback_places_with_a_top_bridge(self):
+        cfg = self.p3_cfg()
+        S, W, H = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
+        self.assertEqual((W, H), (5 * 420, 3360))  # 3 gate columns + 2 pitches
+        R, lay = cfg["layout"]["rules"], cfg["layout"]
+        p_y1 = H - lay["p_diff_top_margin_nm"]
+        bridges = [b for b in S.boxes if b[0] == "gatpoly" and b[4] - b[2] == R["poly_width_nm"] and b[3] - b[1] > R["poly_width_nm"]]
+        self.assertEqual(len(bridges), 1)
+        self.assertGreaterEqual(bridges[0][2], p_y1 + R["poly_to_activ_nm"])  # above the PMOS strip
+        # the NMOS-free columns' stripes stop above the NMOS diffusion instead
+        # of crossing it, poly_to_activ clear of the tallest run they pass
+        n_y0, ss = lay["n_diff_y0_nm"], self.stripes(S, lay)
+        self.assertEqual(ss[0][2], n_y0 - R["poly_endcap_nm"])      # column 0 crosses both strips
+        for s in ss[1:]:
+            self.assertEqual(s[2], n_y0 + 740 + R["poly_to_activ_nm"])
+
+    def test_nmos_heavier_fallback_places_with_the_low_bridge(self):
+        cfg = self.n3_cfg()
+        S, W, H = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
+        self.assertEqual((W, H), (5 * 420, 3360))
+        R, lay = cfg["layout"]["rules"], cfg["layout"]
+        bridges = [b for b in S.boxes if b[0] == "gatpoly" and b[4] - b[2] == R["poly_width_nm"] and b[3] - b[1] > R["poly_width_nm"]]
+        self.assertEqual(len(bridges), 1)  # the usual bridge below the NMOS strip
+        self.assertLessEqual(bridges[0][4], lay["n_diff_y0_nm"] - R["poly_to_activ_nm"])
+        # the PMOS-free columns' stripes stop below the PMOS diffusion
+        p_y1 = H - lay["p_diff_top_margin_nm"]
+        for s in self.stripes(S, lay)[1:]:
+            self.assertEqual(s[4], p_y1 - 1120 - R["poly_to_activ_nm"])
+
+    def test_reordered_pmos_blocks_reach_the_contact_height_limit(self):
+        cell = {"name": "x_and", "family": "and2", "drive": 1,
+                "inputs": ["A", "B"], "outputs": {"Y": "!(!A+!B)"}}
+        cfg = self.cfg5(350, 1440, cell)
+        # Gates A, B, B_b, A_b need 2, 2, 3, 3 columns. Indexing both
+        # device lists by the NMOS order truncates the final PMOS bridge.
+        with self.assertRaisesRegex(gl.PlaceError, r"diffusion 175 nm tall is too short for a contact: NMOS on gate A "):
             gl.generate(cfg)
-        self.assertIn("sd_enc_activ", str(cm.exception))
+
+    def test_poly_stop_clears_adjacent_diffusion_on_both_strips(self):
+        buf = {"name": "x_buf", "family": "buf", "drive": 2,
+               "inputs": ["A"], "outputs": {"Y": "A"}}
+        for n, p in ((500, 2430), (2430, 500)):
+            cfg = self.cfg5(n, p, buf)
+            lay = cfg["layout"]
+            # The third stripe is beside a step from 500 to 1000 nm.
+            # Its lateral gap to the tall run is 60 nm or exactly 70 nm.
+            for pitch, height in ((550, 1000), (570, 500)):
+                with self.subTest(n=n, p=p, pitch=pitch):
+                    lay.update(gate_pitch_nm=pitch, row_height_nm=4200, channel_tracks=2)
+                    shapes, _, _ = layout_of(buf, cfg)
+                    stripe = self.stripes(shapes, lay)[2]
+                    gap = lay["rules"]["poly_to_activ_nm"]
+                    if n < p:
+                        self.assertEqual(stripe[2], lay["n_diff_y0_nm"] + height + gap)
+                    else:
+                        self.assertEqual(stripe[4], lay["row_height_nm"] - lay["p_diff_top_margin_nm"] - height - gap)
+
+    def test_stopped_stripe_must_fit_endcap_and_clearance(self):
+        for cfg, row, pmos_only in ((self.p3_cfg(), 4540, True), (self.n3_cfg(), 4810, False)):
+            cell, lay = cfg["cells"][0], cfg["layout"]
+            with self.subTest(cell=cell["name"]):
+                lay.update(row_height_nm=row, n_diff_y0_nm=1120, p_diff_top_margin_nm=1120)
+                lay["rules"]["poly_endcap_nm"] = 700
+                assert_place_error(self, cfg, cell["name"], "stopped poly stripe", "680 nm",
+                                   "poly_to_activ_nm=70 nm", "poly_endcap_nm=700 nm", cli=True)
+
+                # The channel is 750 nm wide here. Both stopped stripes fit
+                # exactly when the two rules divide it into 680 nm and 70 nm.
+                lay["rules"]["poly_endcap_nm"] = 680
+                shapes, _, _ = layout_of(cell, cfg)
+                n_run, = strip_runs(shapes, lay, "n")
+                p_run, = strip_runs(shapes, lay, "p")
+                _, second, third = self.stripes(shapes, lay)
+                for stripe in (second, third):
+                    tip = stripe[2] if pmos_only else stripe[4]
+                    self.assertEqual((tip - n_run[4], p_run[2] - tip),
+                                     (70, 680) if pmos_only else (680, 70))
+
+    def test_diffusion_break_follows_the_entire_unequal_block(self):
+        buf = {"name": "x_buf", "family": "buf", "drive": 2,
+               "inputs": ["A"], "outputs": {"Y": "A"}}
+        for n, p, strip in ((500, 2430, "n"), (2430, 500, "p")):
+            with self.subTest(strip=strip):
+                cfg = self.cfg5(n, p, buf)
+                lay = cfg["layout"]
+                lay.update(gate_pitch_nm=550, row_height_nm=4200, channel_tracks=2)
+                with gc.forced_break(strip, 1):
+                    shapes, _, _ = layout_of(buf, cfg)
+                # The shorter first device ends after one crossing. Its tail
+                # extends across two more columns before the diffusion breaks.
+                first, second = strip_runs(shapes, lay, strip)
+                stripes = self.stripes(shapes, lay)
+                self.assertLess(stripes[2][3], first[3])
+                self.assertLess(first[3], second[1])
+                self.assertLess(second[1], stripes[3][1])
+                self.assertEqual(self.crossings(shapes, lay, strip),
+                                 [500, 0, 0, 1000, 0, 0, 0, 0, 0])
+
+    def test_two_finger_fallback_contacts_fit_on_the_grid(self):
+        for n, p, row, stack in ((745, 1760, 3360, [470, 810]),
+                                 (1700, 1125, 4200, [2885, 3225, 3565])):
+            with self.subTest(n=n, p=p):
+                cell = self.INVP3 if n < p else self.INVN3
+                cfg = self.cfg5(n, p, cell)
+                lay = cfg["layout"]
+                lay.update(row_height_nm=row, n_diff_y0_nm=350, p_diff_top_margin_nm=330)
+                data = gl.generate(cfg)[cell["name"] + ".gds"]
+                contacts = [(xs, ys) for layer, dt, xs, ys in read_gds_boxes(data)
+                            if [layer, dt] == lay["layers"]["cont"]]
+                grid = cfg["process"]["grid_nm"]
+                self.assertTrue(all(v % grid == 0 for xs, ys in contacts for v in xs + ys))
+                # All cuts of the first node in the odd-height strip survive
+                # snapping, centred within one grid step of equal enclosure.
+                lo, hi = (350, 350 + n) if n < p else (row - 330 - p, row - 330)
+                first_cut_x = lay["gate_pitch_nm"] - lay["rules"]["cont_nm"] // 2
+                self.assertEqual(sorted(min(ys) for xs, ys in contacts
+                                        if min(xs) == first_cut_x and lo <= min(ys) < hi), stack)
+
+    def test_fallback_refuses_when_no_grid_point_meets_contact_enclosure(self):
+        cfg = self.cfg5(305, 1760, self.INVP3)
+        cfg["layout"]["rules"]["activ_enc_cont_nm"] = 72
+        # A 160 nm cut would fit at y=472 or 473, both off the 5 nm grid.
+        with self.assertRaisesRegex(gl.PlaceError, r"cannot enclose a 160 nm contact on the 5 nm grid"):
+            gl.generate(cfg)
+
+    def test_drawn_width_equals_netlist_width_and_unused_columns_do_not_cross(self):
+        """Read the emitted poly/activ intersections per strip, count them per
+        device and sum their channel widths against gen_netlists' own device
+        list: a tail column that drew a crossing would be an extra transistor
+        even though the fold bookkeeping summed correctly."""
+        sys.path.insert(0, str(LAYOUT.parent / "design"))
+        import gen_netlists as gn
+        for cfg, nfing, pfing in ((self.p3_cfg(), 1, 3), (self.n3_cfg(), 3, 1)):
+            cell, proc, lay = cfg["cells"][0], cfg["process"], cfg["layout"]
+            S, W, H = gl.layout_cell(cell, proc, lay)
+            want = {(d[0], d[2]): (d[4], d[5]) for d in gn.build(cell, proc).devices}
+            self.assertEqual(want, {("n", "A"): (740 if nfing == 1 else 2100, nfing),
+                                    ("p", "A"): (2430 if pfing == 3 else 1120, pfing)})
+            for strip, fingers, per in (("n", nfing, 740 if nfing == 1 else 700),
+                                        ("p", pfing, 810 if pfing == 3 else 1120)):
+                cr = self.crossings(S, lay, strip)
+                self.assertEqual(cr, [per] * fingers + [0] * (3 - fingers), strip)
+                self.assertEqual(sum(cr), want[("n" if strip == "n" else "p", "A")][0])
+
+    def test_tail_columns_introduce_no_node_transition(self):
+        """The shorter device's block columns carry its tail diffusion node:
+        the strip's activ stays one run across the whole block, so the unused
+        columns neither break the chain nor add a source/drain edge."""
+        cfg = self.p3_cfg()
+        S, _, _ = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
+        lay = cfg["layout"]
+        for strip in ("n", "p"):
+            edge = lay["n_diff_y0_nm"] if strip == "n" else lay["row_height_nm"] - lay["p_diff_top_margin_nm"]
+            i = 2 if strip == "n" else 4
+            runs = [b for b in S.boxes if b[0] == "activ" and b[i] == edge]
+            self.assertEqual(len(runs), 1, f"{strip} strip is not one run")
+
+    def test_series_tail_uses_one_contact_site_per_island(self):
+        for cell, n, p, pitch, short_strip in (
+                (cell_named("sg13g2_nand2_1"), 365, 2430, 420, "n"),
+                (NOR2, 2430, 370, 550, "p")):
+            with self.subTest(cell=cell["name"]):
+                cfg = self.cfg5(n, p, cell)
+                lay = cfg["layout"]
+                lay.update(row_height_nm=4200, gate_pitch_nm=pitch, channel_tracks=1)
+                shapes, _, _ = layout_of(cell, cfg)
+                # The series strip has two single fingers and three islands.
+                # Its complement has six real crossings and seven islands.
+                for strip in ("n", "p"):
+                    run, = strip_runs(shapes, lay, strip)
+                    sites = sorted({(x0 + x1) // 2 for layer, x0, y0, x1, y1 in shapes.boxes
+                                    if layer == "cont" and run[2] <= y0 and y1 <= run[4]})
+                    columns = (1, 4, 7) if strip == short_strip else range(1, 8)
+                    self.assertEqual(sites, [c * pitch for c in columns])
+
+                # A real break splits the series node n1 into two islands.
+                with gc.forced_break(short_strip, 1):
+                    assert_place_error(self, cfg, "nets ['Y', 'n1'] need 2 channel tracks")
+
+    def test_three_finger_complement_refuses_on_the_next_named_limit(self):
+        """740 nm NMOS opposite three PMOS fingers: the fold succeeds, the
+        named refusal moves past it (the cell needs three channel tracks)."""
+        assert_place_error(self, self.cfg5(740, 1120, self.NOR3), "x_nor3_1",
+                           "need 3 channel tracks, config allows 1", cli=True)
+
+    def test_six_finger_complement_with_diffusion_breaks_needs_three_tracks(self):
+        assert_place_error(self, self.cfg5(740, 1120, self.NOR3D2), "x_nor3_2",
+                           "need 3 channel tracks, config allows 1", cli=True)
+
+    def test_pmos_fold_direction_refuses_on_the_next_named_limit(self):
+        """1120 nm PMOS opposite three NMOS fingers (the nand3 shape)."""
+        assert_place_error(self, self.cfg5(740, 1120, self.NAND3), "x_nand3_1",
+                           "need 3 channel tracks, config allows 1", cli=True)
+
+    def test_demo_nor4_1_names_its_next_limit_at_10_nm(self):
+        """The historical 10 nm demo uses a four-finger PMOS and a one-finger NMOS."""
+        cell = {"name": "demo_nor4_1", "family": "nor4", "drive": 1,
+                "inputs": ["A", "B", "C", "D"], "outputs": {"Y": "!(A+B+C+D)"}}
+        assert_place_error(self, one_cell_cfg(cell), "demo_nor4_1",
+                           "need 4 channel tracks, config allows 1", cli=True)
+
+    def test_unequal_count_output_is_byte_deterministic(self):
+        for cfg in (self.p3_cfg(), self.n3_cfg()):
+            name = cfg["cells"][0]["name"]
+            a = gl.generate(cfg)
+            self.assertEqual(a[name + ".gds"], gl.generate(copy.deepcopy(cfg))[name + ".gds"])
+            self.assertTrue(read_gds_boxes(a[name + ".gds"]))
 
 
 def m1_components(S):
@@ -595,6 +1132,48 @@ def m1_components(S):
     return boxes, [find(i) for i in range(len(boxes))]
 
 
+def m1_label_root(S, text):
+    """`m1_components(S)`, and the root of the component carrying the
+    `metal1_label` `text`."""
+    boxes, roots = m1_components(S)
+    lx, ly = next((x, y) for lay, x, y, t in S.labels if lay == "metal1_label" and t == text)
+    root = next(roots[i] for i, b in enumerate(boxes) if b[0] <= lx <= b[2] and b[1] <= ly <= b[3])
+    return boxes, roots, root
+
+
+def assert_m1_spacing(tc, boxes, roots, space):
+    for i, rect in enumerate(boxes):
+        for j in range(i):
+            if roots[i] != roots[j]:
+                tc.assertFalse(gl._overlap_or_close(rect, boxes[j], space), (rect, boxes[j]))
+
+
+def m1_route(S, text):
+    """(Metal1 boxes, contacts under them) of the component carrying a
+    net label: reading the drawn geometry, not the generator's bookkeeping."""
+    boxes, roots, root = m1_label_root(S, text)
+    comp = [b for i, b in enumerate(boxes) if roots[i] == root]
+    conts = [c for c in S.boxes if c[0] == "cont"
+             and any(c[1] < b[2] and b[0] < c[3] and c[2] < b[3] and b[1] < c[4] for b in comp)]
+    return comp, conts
+
+
+def cont_on_poly(S, cont):
+    return any(cont[1] < p[3] and p[1] < cont[3] and cont[2] < p[4] and p[2] < cont[4]
+               for p in S.boxes if p[0] == "gatpoly")
+
+
+def assert_driven_route(tc, S, net, row_height):
+    """Assert that a driven internal gate net is one Metal1 conductor reaching
+    both its gate poly contact and its driving NMOS and PMOS drain contacts."""
+    _, conts = m1_route(S, net)
+    tc.assertTrue(any(cont_on_poly(S, c) for c in conts), f"no gate contact on the {net} route")
+    mid = row_height // 2
+    diffs = [c for c in conts if not cont_on_poly(S, c)]
+    tc.assertTrue(any((c[2] + c[4]) // 2 < mid for c in diffs), f"{net} does not reach the NMOS strip")
+    tc.assertTrue(any((c[2] + c[4]) // 2 > mid for c in diffs), f"{net} does not reach the PMOS strip")
+
+
 class DrivenGateRoute(unittest.TestCase):
     """A gate whose net is also driven from diffusion -- buf's internal Y_i,
     the first stage's output feeding the second stage's gate -- is a terminal
@@ -612,50 +1191,48 @@ class DrivenGateRoute(unittest.TestCase):
                          "inputs": ["A"], "outputs": {"Y": "A"}}]
         return cfg
 
-    def route(self, S, text):
-        """(Metal1 boxes, contacts under them) of the component carrying a
-        net label: reading the drawn geometry, not the generator's bookkeeping
-        -- the bug was that the bookkeeping said fine while the metal was
-        two pieces."""
-        boxes, roots = m1_components(S)
-        lx, ly = next((x, y) for lay, x, y, t in S.labels if lay == "metal1_label" and t == text)
-        root = next(roots[i] for i, b in enumerate(boxes) if b[0] <= lx <= b[2] and b[1] <= ly <= b[3])
-        comp = [b for i, b in enumerate(boxes) if roots[i] == root]
-        conts = [c for c in S.boxes if c[0] == "cont"
-                 and any(c[1] < b[2] and b[0] < c[3] and c[2] < b[3] and b[1] < c[4] for b in comp)]
-        return comp, conts
-
-    def on_poly(self, S, cont):
-        return any(cont[1] < p[3] and p[1] < cont[3] and cont[2] < p[4] and p[2] < cont[4]
-                   for p in S.boxes if p[0] == "gatpoly")
+    def buf_layout(self, cfg):
+        """The buffer of `cfg`, a `buf_cfg()`: (shapes, width, height)."""
+        return gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
 
     def test_driven_gate_is_a_terminal_of_its_nets_route(self):
         cfg = self.buf_cfg()
-        S, W, H = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
-        comp, conts = self.route(S, "Y_i")
-        # the second-stage gate contact: a contact of this component on poly
-        self.assertTrue(any(self.on_poly(S, c) for c in conts), "no gate contact on the Y_i route")
-        # the first-stage drains: contacts of the SAME component in each strip
-        mid = cfg["layout"]["row_height_nm"] // 2
-        diffs = [c for c in conts if not self.on_poly(S, c)]
-        self.assertTrue(any((c[2] + c[4]) // 2 < mid for c in diffs), "Y_i does not reach the NMOS strip")
-        self.assertTrue(any((c[2] + c[4]) // 2 > mid for c in diffs), "Y_i does not reach the PMOS strip")
+        S, _, _ = self.buf_layout(cfg)
+        assert_driven_route(self, S, "Y_i", cfg["layout"]["row_height_nm"])
+
+    def test_metal1_covers_contacts_wider_than_the_wire(self):
+        # The tight buffer lands its driven gate on the track. The taller
+        # buffer reaches its gate through a riser.
+        tight = one_cell_cfg(cell_named("fx_buf_1", T1_FIXTURE["cells"]), T1_FIXTURE)
+        for cfg, driven_net in ((tight, "X_i"), (self.buf_cfg(), "Y_i")):
+            name = cfg["cells"][0]["name"]
+            with self.subTest(cell=name):
+                lay = cfg["layout"]
+                lay["rules"]["m1_width_nm"] = 140
+                self.assertEqual(lay["rules"]["cont_nm"], 160)
+                data = gl.generate(cfg)[name + ".gds"]
+                shapes, _, height = self.buf_layout(cfg)
+                shapes.boxes = gds_rectangles(data, lay)
+                assert_driven_route(self, shapes, driven_net, height)
+                metal, roots = m1_components(shapes)
+                assert_m1_spacing(self, metal, roots, lay["rules"]["m1_space_nm"])
+                cuts = [box[1:] for box in shapes.boxes if box[0] == "cont"]
+                uncovered = [(x0, y0, x1, y1) for x0, y0, x1, y1 in cuts
+                             if not any(left <= x0 and bottom <= y0 and right >= x1 and top >= y1
+                                        for left, bottom, right, top in metal)]
+                self.assertEqual(uncovered, [])
 
     def test_input_gate_keeps_its_standalone_pad(self):
-        cfg = self.buf_cfg()
-        S, _, _ = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
-        comp, conts = self.route(S, "A")
+        S, _, _ = self.buf_layout(self.buf_cfg())
+        comp, conts = m1_route(S, "A")
         self.assertEqual(len(conts), 1, "an input pad should carry exactly its gate contact")
-        self.assertTrue(self.on_poly(S, conts[0]))
+        self.assertTrue(cont_on_poly(S, conts[0]))
 
     def test_nets_stay_separate_conductors(self):
-        cfg = self.buf_cfg()
-        S, W, H = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
-        boxes, roots = m1_components(S)
+        S = self.buf_layout(self.buf_cfg())[0]
         seen = set()
         for text in ("A", "Y_i", "Y", "VSS", "VDD"):
-            lx, ly = next((x, y) for lay, x, y, t in S.labels if lay == "metal1_label" and t == text)
-            root = next(roots[i] for i, b in enumerate(boxes) if b[0] <= lx <= b[2] and b[1] <= ly <= b[3])
+            root = m1_label_root(S, text)[2]
             self.assertNotIn(root, seen, f"{text} shares Metal1 with another labelled net")
             seen.add(root)
 
@@ -663,26 +1240,30 @@ class DrivenGateRoute(unittest.TestCase):
         cfg = self.buf_cfg()
         self.assertEqual(gl.generate(cfg), gl.generate(self.buf_cfg()))
 
-    def test_unroutable_driven_gate_refuses_naming_cell_net_and_constraint(self):
-        """At the shipped 420 pitch the same drive-2 buffer cannot land Y_i's
-        riser clear of the neighbouring stubs: exit 3 naming the cell, the
-        internal net and the routing constraint, with no partial GDS written
-        (a standalone labelled pad instead of the riser is exactly the split
-        this issue is about, so the refusal is the only other outcome)."""
+    def test_retry_connects_driven_gate_after_crowded_pairing_refuses(self):
         cfg = self.buf_cfg(gate_pitch_nm=420)
-        with self.assertRaises(gl.PlaceError) as cm:
-            gl.generate(cfg)
-        msg = str(cm.exception)
-        self.assertIn("buf", msg)
-        self.assertIn("Y_i", msg)
-        self.assertIn("riser", msg)
-        with tempfile.TemporaryDirectory() as d:
-            p = pathlib.Path(d) / "c.json"
-            p.write_text(json.dumps(cfg))
-            r = run("--config", str(p))
-            self.assertEqual(r.returncode, 3)
-            self.assertIn("Y_i", r.stderr)
-            self.assertFalse((pathlib.Path(d) / "gds").exists())
+        with patch.object(gl, "MAX_LAYOUT_ATTEMPTS", 1):
+            assert_place_error(self, cfg, "buf", regex=r"riser|gate contact of A", cli=True)
+        S, _, H = self.buf_layout(cfg)
+        assert_driven_route(self, S, "Y_i", H)
+
+    def test_break_selected_buffer_beside_inverter_is_placed_or_refused(self):
+        """A buffer on A beside an inverter on B needs an automatic diffusion
+        break (issue #169 review). Its internal gate net Y_i must either be
+        one conductor with the first stage's drains, or the cell must be
+        refused naming Y_i and the riser -- never drawn with Y_i's pad as an
+        island (the split LVS reports as net.split)."""
+        cfg = copy.deepcopy(CFG)
+        cfg["layout"].update(row_height_nm=6200, gate_pitch_nm=840, channel_tracks=5)
+        cfg["cells"] = [{"name": "probe", "family": "probe", "drive": 1,
+                         "inputs": ["A", "B"], "outputs": {"Y": "A", "Z": "!B"}}]
+        try:
+            S, W, H = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
+        except gl.PlaceError as e:
+            self.assertIn("Y_i", str(e))
+            self.assertIn("riser", str(e))
+            return
+        assert_driven_route(self, S, "Y_i", cfg["layout"]["row_height_nm"])
 
 
 def notch_layers(cfg=CFG):
@@ -773,15 +1354,6 @@ class ForcedNotch(unittest.TestCase):
     control generator's own `forced_strip_profile` -- the code the recorded
     controls in layout/drc/controls/ were produced with."""
 
-    AND2 = {"name": "x_and2_1", "family": "and2", "drive": 1,
-            "inputs": ["A", "B"], "outputs": {"X": "(A*B)"}}
-
-    def forced_cfg(self, pitch=840):
-        cfg = copy.deepcopy(CFG)
-        cfg["layout"].update(row_height_nm=4200, gate_pitch_nm=pitch, channel_tracks=2)
-        cfg["cells"] = [copy.deepcopy(self.AND2)]
-        return cfg
-
     def force(self, strip, prof, notch_off=False):
         """The shared forcing (`gen_controls.forced_strip_profile`), entered
         for the rest of the test: `prof` handed back for `strip`'s devices --
@@ -789,26 +1361,26 @@ class ForcedNotch(unittest.TestCase):
         self.enterContext(gc.forced_strip_profile(strip, prof, notch_off))
 
     def test_pmos_notch_refused_naming_cell_strip_layer_and_numbers(self):
-        cfg = self.forced_cfg(pitch=840)
+        cfg = wide_cfg(pitch=840)
         self.force("p", [800, 500, 800])
-        with self.assertRaises(gl.PlaceError) as cm:
-            gl.generate(cfg)
-        msg = str(cm.exception)
-        self.assertIn("x_and2_1", msg)                                   # the cell
-        self.assertIn("PMOS strip height profile [800, 500, 800]", msg)  # the strip and the profile
-        self.assertIn("psd", msg)                                        # the offending layer
-        self.assertIn("180 nm", msg)                                     # the opening: 840 - 2 * (150 + 180)
-        self.assertIn("310 nm", msg)                                     # the threshold: psd_space_nm
+        assert_place_error(
+            self, cfg,
+            "x_and2_1",                                   # the cell
+            "PMOS strip height profile [800, 500, 800]",  # the strip and the profile
+            "psd",                                        # the offending layer
+            "180 nm",                                     # the opening: 840 - 2 * (150 + 180)
+            "310 nm",                                     # the threshold: psd_space_nm
+        )
         # the identical valley on the NMOS strip is fine -- psd/nwell do not
         # bind there and activ admits it; only the PMOS strip refuses the cell
         self.assertIsNone(gl._notch_violation([800, 500, 800], 840, notch_layers()["n"]))
 
     def test_admitted_nmos_notch_places_and_draws(self):
-        cfg = self.forced_cfg(pitch=840)
+        cfg = wide_cfg(pitch=840)
         self.force("n", [1000, 500, 1000])
         S, W, H = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
-        self.assertEqual(W, 4 * 840)
-        runs = [b for b in S.boxes if b[0] == "activ" and b[2] == cfg["layout"]["n_diff_y0_nm"]]
+        self.assertEqual(W, 5 * 840)
+        runs = strip_runs(S, cfg["layout"], "n")
         self.assertEqual(sorted(b[4] - b[2] for b in runs), [500, 1000, 1000])  # the notch is really drawn
 
     def test_admitted_pmos_merged_valley_places_and_draws(self):
@@ -823,12 +1395,11 @@ class ForcedNotch(unittest.TestCase):
         cell = next(c for c in cfg["cells"] if c["name"] == "sg13g2_inv_4")
         self.force("p", [800, 500, 800, 800])
         S, W, H = gl.layout_cell(cell, cfg["process"], cfg["layout"])
-        self.assertEqual(W, 5 * 600)  # (N + 1) * pitch for N = 4 columns
-        p_y1 = cfg["layout"]["row_height_nm"] - cfg["layout"]["p_diff_top_margin_nm"]
+        self.assertEqual(W, 6 * 600)  # (N + 2) * pitch for N = 4 columns
         R = cfg["layout"]["rules"]
         hang = R["cont_nm"] // 2 + R["activ_enc_cont_nm"]
         pitch = cfg["layout"]["gate_pitch_nm"]
-        runs = [b for b in S.boxes if b[0] == "activ" and b[4] == p_y1]
+        runs = strip_runs(S, cfg["layout"], "p")
         self.assertEqual(sorted(b[4] - b[2] for b in runs), [500, 800, 800])  # the merged valley is really drawn
         self.assertEqual(sorted(b[3] - b[1] for b in runs),                     # runs [800] [500] [800 800]:
                          [pitch + 2 * hang, pitch + 2 * hang, 2 * pitch + 2 * hang])  # the tall side is two columns
@@ -839,42 +1410,395 @@ class Failures(unittest.TestCase):
     def test_unplaceable_cell_named_and_nothing_written(self):
         cfg = copy.deepcopy(CFG)
         cfg["cells"].append({"name": "x_xor2_1", "family": "xor2", "drive": 1, "inputs": ["A", "B"], "outputs": {"X": "(A^B)"}})
-        with self.assertRaises(gl.PlaceError) as cm:
-            gl.generate(cfg)
-        self.assertIn("x_xor2_1", str(cm.exception))
-        with tempfile.TemporaryDirectory() as d:
-            p = pathlib.Path(d) / "c.json"
-            p.write_text(json.dumps(cfg))
-            r = run("--config", str(p))
-            self.assertEqual(r.returncode, 3)
-            self.assertIn("x_xor2_1", r.stderr)
-            self.assertFalse((pathlib.Path(d) / "gds").exists())
+        assert_place_error(self, cfg, "x_xor2_1", cli=True)
 
     def test_row_too_short(self):
         cfg = copy.deepcopy(CFG)
         cfg["layout"]["row_height_nm"] = 2000
-        with self.assertRaises(gl.PlaceError):
+        assert_place_error(self, cfg)
+
+
+class T1Fixture(unittest.TestCase):
+    """Issues #171, #256 and #257: the consumer shapes (buffer, folded nand2,
+    folded nor2) on a 3360 nm row at 420 nm pitch, margins 350/330, from a
+    committed synthetic config so the consumer case is exercised here without
+    reading another repo.
+
+    Reconciled #171 result after #256 (PR #341), #257 (PR #265), #347 and
+    #349: `fx_buf_1` places on one channel track via direct vertical join on
+    aligned single-column nets, straddling gate pads and outer-column
+    vertical-bar offsets; `fx_buf_2`, `demo_buf_2` and `demo_and2_1` place
+    through a bounded strip-pairing retry (#349); `fx_buf_4` places on one
+    channel track via disjoint horizontal spans sharing one track height over
+    the same bounded retry (#347). The remaining four fixture shapes still
+    exit 3 with their *measured* named limits and write no partial GDS, each
+    owned by open follow-up issue #348 (`fx_nand2_1`, `fx_nand2_2`,
+    `fx_nor2_1`, `fx_nor2_2`).
+    If a generator change places one of them, the matching row fails here and
+    the README table ("What blocks buf, folded nand2 and folded nor2") must be
+    re-measured in the same change."""
+    EXPECT = {
+        1: {
+            "fx_nand2_1": "need 2 channel tracks, config allows 1",
+            "fx_nand2_2": "need 2 channel tracks, config allows 1",
+            "fx_nor2_1": "need 2 channel tracks, config allows 1",
+            "fx_nor2_2": "need 2 channel tracks, config allows 1",
+        },
+        2: {
+            "fx_nand2_1": "Metal1 of Y overlaps n1",
+            "fx_nand2_2": "Metal1 of Y overlaps n1",
+            "fx_nor2_1": "no Metal1-clean spot for the gate contact of A",
+            "fx_nor2_2": "no Metal1-clean spot for the gate contact of A",
+        },
+        3: {
+            "fx_nand2_1": "Metal1 of Y overlaps n1",
+            "fx_nand2_2": "Metal1 of Y overlaps n1",
+            "fx_nor2_1": "no Metal1-clean spot for the gate contact of A",
+            "fx_nor2_2": "no Metal1-clean spot for the gate contact of A",
+        },
+    }
+
+    def one(self, cell, tracks):
+        cfg = one_cell_cfg(cell, T1_FIXTURE)
+        cfg["layout"]["channel_tracks"] = tracks
+        return cfg
+
+    def test_geometry_is_the_consumer_sizing(self):
+        lay = T1_FIXTURE["layout"]
+        self.assertEqual((lay["row_height_nm"], lay["gate_pitch_nm"], lay["n_diff_y0_nm"], lay["p_diff_top_margin_nm"]),
+                         (3360, 420, 350, 330))
+        self.assertEqual([c["name"] for c in T1_FIXTURE["cells"]],
+                         ["fx_buf_1", "fx_buf_2", "fx_buf_4", "fx_nand2_1", "fx_nand2_2", "fx_nor2_1", "fx_nor2_2"])
+
+    def assert_placed_buffer_geometry(self, S, W, H, lay, grid):
+        R = lay["rules"]
+        assert_driven_route(self, S, "X_i", H)
+        # Input A keeps its standalone gate contact.
+        _, a_conts = m1_route(S, "A")
+        self.assertEqual(len(a_conts), 1)
+        self.assertTrue(cont_on_poly(S, a_conts[0]))
+        # All five labelled nets stay electrically separate conductors.
+        seen = {}
+        for net in ("A", "X_i", "X", "VSS", "VDD"):
+            root = m1_label_root(S, net)[2]
+            self.assertNotIn(root, seen.values(), f"{net} shares Metal1 with another labelled net")
+            seen[net] = root
+        # Different Metal1 conductors clear m1_space_nm; signal shapes clear cell boundaries by half-space.
+        boxes, roots = m1_components(S)
+        rail_roots = {seen["VSS"], seen["VDD"]}
+        for i, ra in enumerate(boxes):
+            if roots[i] not in rail_roots:
+                self.assertGreaterEqual(ra[0], R["m1_space_nm"] // 2)
+                self.assertLessEqual(ra[2], W - R["m1_space_nm"] // 2)
+        assert_m1_spacing(self, boxes, roots, R["m1_space_nm"])
+        # Every contact sits on the process grid.
+        for layer, x0, y0, x1, y1 in S.boxes:
+            if layer == "cont":
+                self.assertEqual([v % grid for v in (x0, y0, x1, y1)], [0, 0, 0, 0])
+        # External pins sit on the 420 nm routing grid (only internal X_i may sit off-grid).
+        off_pins = [item for item in off_grid_labels(S, lay["gate_pitch_nm"]) if item[0] != "X_i"]
+        self.assertEqual(off_pins, [])
+
+    def test_fx_buf_1_places_deterministically_with_driven_route_and_separate_output(self):
+        cell = cell_named("fx_buf_1", T1_FIXTURE["cells"])
+        lay = T1_FIXTURE["layout"]
+        grid = T1_FIXTURE["process"]["grid_nm"]
+        first = gl.generate(self.one(cell, 1))["fx_buf_1.gds"]
+        self.assertTrue(read_gds_boxes(first))
+        for _ in range(2):
+            with run_config(self.one(cell, 1)) as (r, gds):
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual((gds / "fx_buf_1.gds").read_bytes(), first)
+        for tracks in (1, 2, 3):
+            with self.subTest(channel_tracks=tracks):
+                cfg = self.one(cell, tracks)
+                self.assertEqual(gl.generate(cfg)["fx_buf_1.gds"], first)
+                S, W, H = gl.layout_cell(cell, cfg["process"], cfg["layout"])
+                self.assertEqual((W, H), (4 * lay["gate_pitch_nm"], lay["row_height_nm"]))
+                self.assert_placed_buffer_geometry(S, W, H, lay, grid)
+
+    def test_preferred_fx_buf_1_pairing_refuses_when_full_width_input_cannot_reach_grid(self):
+        cfg = self.one(cell_named("fx_buf_1", T1_FIXTURE["cells"]), 1)
+        cfg["layout"]["rules"]["m1_width_nm"] = 210
+        with patch.object(gl, "MAX_LAYOUT_ATTEMPTS", 1):
+            assert_place_error(self, cfg, "fx_buf_1", "no Metal1-clean spot for the gate contact of A", cli=True)
+
+    def test_fx_buf_4_places_deterministically_with_shared_track_and_both_output_columns(self):
+        cell = cell_named("fx_buf_4", T1_FIXTURE["cells"])
+        lay = T1_FIXTURE["layout"]
+        R, grid = lay["rules"], T1_FIXTURE["process"]["grid_nm"]
+        first = gl.generate(self.one(cell, 1))["fx_buf_4.gds"]
+        self.assertTrue(read_gds_boxes(first))
+        for _ in range(2):
+            with run_config(self.one(cell, 1)) as (r, gds):
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual((gds / "fx_buf_4.gds").read_bytes(), first)
+        for tracks in (1, 2, 3):
+            with self.subTest(channel_tracks=tracks):
+                cfg = self.one(cell, tracks)
+                self.assertEqual(gl.generate(cfg)["fx_buf_4.gds"], first)
+                S, W, H = gl.layout_cell(cell, cfg["process"], cfg["layout"])
+                self.assertEqual((W, H), (11 * lay["gate_pitch_nm"], lay["row_height_nm"]))
+                self.assert_placed_buffer_geometry(S, W, H, lay, grid)
+                # Output X connects both interior output diffusion columns on NMOS and PMOS.
+                _, x_conts = m1_route(S, "X")
+                mid = H // 2
+                n_cols = {(c[1] + c[3]) // 2 for c in x_conts if (c[2] + c[4]) // 2 < mid}
+                p_cols = {(c[1] + c[3]) // 2 for c in x_conts if (c[2] + c[4]) // 2 > mid}
+                self.assertEqual(len(n_cols), 2)
+                self.assertEqual(n_cols, p_cols)
+                # X and X_i share one horizontal track height in the channel with >= m1_space_nm horizontal gap.
+                mw = R["m1_width_nm"]
+                xi_boxes, _ = m1_route(S, "X_i")
+                x_boxes, _ = m1_route(S, "X")
+                xi_bars = [b for b in xi_boxes if b[3] - b[1] == mw and b[2] - b[0] > mw]
+                x_bars = [b for b in x_boxes if b[3] - b[1] == mw and b[2] - b[0] > mw]
+                shared = [(a, b) for a in xi_bars for b in x_bars if (a[1], a[3]) == (b[1], b[3])]
+                self.assertTrue(shared, "expected X_i and X horizontal spans to share one track height")
+                xi_x0 = min(a[0] for a, _ in shared)
+                xi_x1 = max(a[2] for a, _ in shared)
+                x_x0 = min(b[0] for _, b in shared)
+                x_x1 = max(b[2] for _, b in shared)
+                gap = max(x_x0 - xi_x1, xi_x0 - x_x1)
+                self.assertGreaterEqual(gap, R["m1_space_nm"])
+
+    def test_later_track_fit_refusals_retry_after_an_initial_notch(self):
+        cell = {"name": "mixed", "family": "buf", "drive": 4,
+                "inputs": ["A", "B"], "outputs": {"X": "A", "Y": "!B"}}
+        cfg = self.one(cell, 1)
+        cfg["process"].update(unit_n_nm=540, unit_p_nm=720)
+        cfg["layout"].update(gate_pitch_nm=600, row_height_nm=3600)
+
+        # The first two pairings notch the well. The next two exhaust their
+        # dedicated tracks and still fail with sharing. Keep the first error.
+        with patch.object(gl, "MAX_LAYOUT_ATTEMPTS", 4):
+            assert_place_error(self, cfg, "opening of 280 nm in nwell")
+
+        # The fifth pairing fits with sharing. Retry only the track-fit
+        # refusals, in their original order, after exhausting dedicated tracks.
+        with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw, run_config(cfg) as (r, gds):
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertTrue(read_gds_boxes((gds / "mixed.gds").read_bytes()))
+        calls = draw.call_args_list
+        dedicated = [call.args[-1] for call in calls if not call.kwargs.get("allow_shared")]
+        shared = [call.args[-1] for call in calls if call.kwargs.get("allow_shared")]
+        self.assertEqual(len(dedicated), gl.MAX_LAYOUT_ATTEMPTS)
+        self.assertEqual(shared, dedicated[2:5])
+        self.assertTrue(all(call.kwargs.get("allow_shared") for call in calls[len(dedicated):]))
+
+    def test_fx_buf_4_rejects_shared_span_whose_gate_extension_violates_spacing(self):
+        cell = cell_named("fx_buf_4", T1_FIXTURE["cells"])
+        # Base diffusion spans still clear by > 1000 nm, but the 200 nm gap between
+        # X_i's driven-gate extension and X violates a 210 nm m1_space_nm rule.
+        cfg = self.one(cell, 1)
+        cfg["layout"]["rules"]["m1_space_nm"] = 210
+        assert_place_error(self, cfg, "fx_buf_4", "need 2 channel tracks, config allows 1", cli=True)
+
+        # A forced pairing whose base diffusion spans are disjoint ((340..1340) vs
+        # (2440..4280)) but whose stage-2 gate block sits inside X's span must refuse.
+        c = gl.gn.build(cell, T1_FIXTURE["process"])
+        nd = [d for d in c.devices if d[0] == "n"]
+        pd = [d for d in c.devices if d[0] == "p"]
+        bad_pairing = ([(0, "X_i", "VSS"), (1, "X", "VSS")], (1,),
+                       [(0, "X_i", "VDD"), (1, "X", "VDD")], (1,))
+        self.assertIn(bad_pairing, gl._pairings(nd, pd, len(nd) - 1, cap=300_000))
+        with patch.object(gl, "order_strips", return_value=[bad_pairing]), self.assertRaises(gl.PlaceError):
+            gl.layout_cell(cell, T1_FIXTURE["process"], self.one(cell, 1)["layout"])
+
+    def test_fx_buf_4_exhaustive_pairings_place_six_of_thirty_two(self):
+        cell = cell_named("fx_buf_4", T1_FIXTURE["cells"])
+        proc = T1_FIXTURE["process"]
+        lay = self.one(cell, 1)["layout"]
+        c = gl.gn.build(cell, proc)
+        nd = [d for d in c.devices if d[0] == "n"]
+        pd = [d for d in c.devices if d[0] == "p"]
+        pairings = gl._pairings(nd, pd, len(nd) - 1, cap=300_000)
+        self.assertEqual(len(pairings), 32)
+        placed = 0
+        for pairing in pairings:
+            with patch.object(gl, "order_strips", return_value=[pairing]):
+                try:
+                    S, W, H = gl.layout_cell(cell, proc, lay)
+                except gl.PlaceError:
+                    continue
+                placed += 1
+                self.assertEqual((W, H), (11 * lay["gate_pitch_nm"], lay["row_height_nm"]))
+                self.assert_placed_buffer_geometry(S, W, H, lay, proc["grid_nm"])
+        self.assertEqual(placed, 6)
+
+    def test_each_remaining_shape_exits_3_with_its_measured_limit(self):
+        for tracks, want in self.EXPECT.items():
+            for cell in T1_FIXTURE["cells"]:
+                if cell["name"] not in want:
+                    continue
+                with self.subTest(cell=cell["name"], channel_tracks=tracks):
+                    assert_place_error(self, self.one(cell, tracks), cell["name"], want[cell["name"]])
+
+    def test_failure_is_deterministic_and_writes_no_gds(self):
+        cfg = self.one(cell_named("fx_nand2_1", T1_FIXTURE["cells"]), 2)
+        with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw, run_config(cfg) as (r, gds):
+            self.assertEqual(r.returncode, 3)
+            self.assertEqual(r.stderr, "gen_layouts: cannot place: cell 'fx_nand2_1': "
+                                       "Metal1 of Y overlaps n1 (routing model cannot separate them)\n")
+            self.assertFalse(gds.exists())
+        self.assertEqual(draw.call_count, gl.MAX_LAYOUT_ATTEMPTS)
+        tried = [call.args[-1] for call in draw.call_args_list]
+        for i, pairing in enumerate(tried):
+            self.assertNotIn(pairing, tried[:i])
+
+    def test_first_success_stops_at_the_first_budget_and_draw(self):
+        cfg = self.one(cell_named("fx_buf_1", T1_FIXTURE["cells"]), 1)
+        with (patch.object(gl, "_pairings", wraps=gl._pairings) as search,
+              patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw):
             gl.generate(cfg)
+        draw.assert_called_once()
+        search.assert_called_once()
+        self.assertEqual(search.call_args.args[2], 0)
+
+    def test_retry_places_eight_pitch_cells_deterministically(self):
+        for name, cells, base, attempts in (
+                ("fx_buf_2", T1_FIXTURE["cells"], T1_FIXTURE, 3),
+                ("demo_buf_2", DESIGN_CELLS, CFG, 3),
+                ("demo_and2_1", DESIGN_CELLS, CFG, 9),
+        ):
+            with self.subTest(cell=name):
+                cfg = one_cell_cfg(cell_named(name, cells), base)
+                with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw, run_config(cfg) as (r, gds):
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    self.assertEqual(draw.call_count, attempts)
+                    first = (gds / f"{name}.gds").read_bytes()
+                with run_config(cfg) as (r, gds):
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    self.assertEqual((gds / f"{name}.gds").read_bytes(), first)
+                # The VSS rail in the emitted GDS spans the full cell width.
+                rail = cfg["layout"]["rules"]["rail_width_nm"]
+                self.assertIn(("metal1", 0, -rail // 2, 8 * 420, rail // 2),
+                              gds_rectangles(first, cfg["layout"]))
+                for tracks in (2, 3):
+                    cfg["layout"]["channel_tracks"] = tracks
+                    _, width, _ = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
+                    self.assertEqual(width, 8 * 420)
+
+
+class FoldedSeriesInterleave(unittest.TestCase):
+    """Issue #257, re-measured after the diffusion break (#169) merged: the
+    break does not lift the folded nand2/nor2 rows of `t1_row3360.json`. A
+    folded series device alternates its two terminals on successive
+    boundaries (l r l ...), so the internal node `n1` and the output `Y`
+    interleave *inside the series device's own columns* -- a break lands
+    between devices, where neither net is, so no ordering separates them:
+    whichever net takes the upper channel track, the other's far-side stubs
+    cross its band inside that span. The measurement exhausts the model's
+    own pairing search (`_pairings`: every ordering, orientation and break
+    position) crossed with both track assignments -- the second reached by
+    renaming `n1` ahead of `Y`, neither net being a gate, so the
+    alphabetical track order is the only difference -- with `layout_cell`
+    itself as the oracle. If a generator change places one of these cells,
+    these tests failing are the signal to re-measure the README table
+    ("What blocks buf, folded nand2 and folded nor2")."""
+
+    CELLS = [c for c in T1_FIXTURE["cells"] if c["family"] in ("nand2", "nor2")]
+
+    def pairings(self, cell):
+        """Every (n_order, n_breaks, p_order, p_breaks) the search space
+        holds: `_pairings` at the maximum break budget (`len(nd) - 1`)."""
+        c = gl.gn.build(cell, T1_FIXTURE["process"])
+        nd = [d for d in c.devices if d[0] == "n"]
+        pd = [d for d in c.devices if d[0] == "p"]
+        cand = gl._pairings(nd, pd, len(nd) - 1, cap=300_000)
+        self.assertIsNotNone(cand)
+        return cand
+
+    def renamed_build(self):
+        """A `gn.build` with `n1` renamed ahead of `Y`, swapping the two
+        channel tracks: neither net is a gate net, so the alphabetical track
+        order is the only thing the rename changes."""
+        build = gl.gn.build
+
+        def patched(cell, proc):
+            c = gl.gn.Cell(cell["name"], proc)
+            c.devices = [(k, "An" if d == "n1" else d, g, "An" if s == "n1" else s, w, ng)
+                         for (k, d, g, s, w, ng) in build(cell, proc).devices]
+            return c
+
+        return patched
+
+    def outcomes(self, cell, tracks, pitch=None, row=None):
+        """Count layout_cell outcomes for each spelling of the internal net."""
+        lay = copy.deepcopy(T1_FIXTURE["layout"])
+        lay["channel_tracks"] = tracks
+        if pitch is not None:
+            lay["gate_pitch_nm"] = pitch
+        if row is not None:
+            lay["row_height_nm"] = row
+        proc = T1_FIXTURE["process"]
+        summary = {}
+        for internal_net, build in (("n1", gl.gn.build), ("An", self.renamed_build())):
+            counts = Counter()
+            with patch.object(gl.gn, "build", build):
+                # Each pairing embeds the terminal names from this build.
+                pairings = self.pairings(cell)
+                self.assertEqual(len(pairings), 32)
+                for pairing in pairings:
+                    with patch.object(gl, "order_strips", return_value=[pairing]):
+                        try:
+                            gl.layout_cell(cell, proc, lay)
+                            verdict = "placed"
+                        except gl.PlaceError as e:
+                            verdict = str(e).partition(" (")[0]
+                            if verdict.startswith("no Metal1-clean spot for the gate contact of "):
+                                verdict = "gate-contact spot"
+                    counts[verdict] += 1
+            summary[internal_net] = counts
+        return summary
+
+    def test_exhausts_the_pairing_space_at_the_fixture_geometry(self):
+        for cell in self.CELLS:
+            for tracks in (2, 3):
+                with self.subTest(cell=cell["name"], channel_tracks=tracks):
+                    if cell["family"] == "nand2":
+                        expected = {
+                            "n1": {"Metal1 of Y overlaps n1": 8, "gate-contact spot": 24},
+                            "An": {"Metal1 of An overlaps Y": 8, "gate-contact spot": 24},
+                        }
+                    else:
+                        expected = {"n1": {"gate-contact spot": 32}, "An": {"gate-contact spot": 32}}
+                    self.assertEqual(self.outcomes(cell, tracks), expected)
+
+    def test_taller_rows_lift_nothing(self):
+        for cell in self.CELLS:
+            for row in (4200, 4620):
+                with self.subTest(cell=cell["name"], row_height_nm=row):
+                    for counts in self.outcomes(cell, 2, row=row).values():
+                        self.assertNotIn("placed", counts)
+
+    def test_a_pitch_that_fits_the_pads_leaves_only_the_crossing(self):
+        """At a 1260 nm pitch the 300 nm gate pads fit beside the poly
+        stripes, so the pad-crowding failure of the 420 nm fixture drops out
+        and every candidate of all four cells dies on the Y/n1 Metal1
+        crossing itself: the crossing, not the pad, is the pitch- and
+        row-height-independent limit (the recorded README numbers)."""
+        for cell in self.CELLS:
+            with self.subTest(cell=cell["name"]):
+                self.assertEqual(self.outcomes(cell, 2, pitch=1260),
+                                 {"n1": {"Metal1 of Y overlaps n1": 32},
+                                  "An": {"Metal1 of An overlaps Y": 32}})
 
 
 class FakeProcess(unittest.TestCase):
     """A second process (different names, layers, geometry) needs no code change."""
 
     def test_fake_process(self):
-        cfg = copy.deepcopy(CFG)
-        cfg["process"].update(nmos_model="fake_n", pmos_model="fake_p", vdd_net="PWR", vss_net="GND", l_nm=200)
+        cfg = fake_process_cfg()
         lay = cfg["layout"]
-        lay["row_height_nm"] = 4800
-        lay["gate_pitch_nm"] = 600
         lay["layers"] = {k: [50 + i, 3] for i, k in enumerate(lay["layers"])}
-        lay["rules"].update(m1_width_nm=200, m1_space_nm=220, rail_width_nm=200, poly_width_nm=200)
-        base, fake = gl.generate(CFG), gl.generate(cfg)
+        base, fake = CFG_FILES, gl.generate(cfg)
         self.assertEqual(set(base), set(fake))
         self.assertNotEqual(base["sg13g2_inv_1.gds"], fake["sg13g2_inv_1.gds"])
         layers = {(l, d) for data in fake.values() for l, d, _, _ in read_gds_boxes(data)}
         self.assertTrue(all(l >= 50 and d == 3 for l, d in layers))
         S, W, H = gl.layout_cell(cfg["cells"][0], cfg["process"], lay)
-        self.assertEqual((W, H), (2 * 600, 4800))
+        self.assertEqual((W, H), (3 * 600, 4800))
 
 
 if __name__ == "__main__":

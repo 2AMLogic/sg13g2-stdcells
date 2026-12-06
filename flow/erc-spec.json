@@ -1,4 +1,35 @@
 {
+  "_comment": [
+    "ERC supply spec for the stock sg13g2_stdcell add8 flow (flow/run.sh).",
+    "Layer numbers are the IHP-Open-PDK GDS numbers the stock cells and the",
+    "`power.preset: sg13g2` straps draw: activ 1/0, nsd 7/0, psd 14/0, nwell",
+    "31/0, gatpoly 5/0, cont 6/0 and the metal stack listed below.",
+    "",
+    "Supplies are the request-par.json power preset's VDD / VSS, drawn as the",
+    "row-edge Metal1 rails over a TopMetal1 / TopMetal2 strap grid. One",
+    "island per supply is the default nets[].islands expectation.",
+    "",
+    "ties[] names the well and substrate taps the stock cells carry inside",
+    "every cell (issue #173): the library has no separate tap cells, so the",
+    "only taps on the routed add8 stream are the in-cell ones. The n-well tap",
+    "is activ inside the drawn n-well (31/0) with no p-type implant (14/0)",
+    "over it, wired to the VDD rail. The substrate tap is activ intersected",
+    "with 14/0 outside every n-well -- a native p-substrate with no drawn tub",
+    "layer, so the region is the n-well complement (well_layer null +",
+    "well_complement_of) -- wired to the VSS rail.",
+    "",
+    "The n-well tap is declared by exclusion (tap_excludes 14/0), not as",
+    "activ intersected with the n-type implant 7/0: the stock cells draw no",
+    "7/0 at all (n+ is the default doping), so activ intersect 7/0 is empty",
+    "inside every well and each of the four n-wells reports a missing VDD",
+    "tie. The substrate tap keeps tap_requires 14/0, because a bare activ",
+    "tap_layer would also match every device source/drain diffusion in the",
+    "same region and grade as degenerate (degenerate_tap_declaration).",
+    "",
+    "Both taps join their rail by plan-view overlap (connect_to Metal1, no",
+    "`through`): klt erc checks that the tap diffusion reaches the Metal1",
+    "conductor of the named net; the contact cut is not part of the predicate."
+  ],
   "stackup": [
     {
       "name": "GatPoly",
@@ -108,6 +139,25 @@
     {
       "name": "VSS",
       "kind": "supply"
+    }
+  ],
+  "ties": [
+    {
+      "name": "nwell_tap",
+      "well_layer": "31/0",
+      "tap_layer": "1/0",
+      "tap_excludes": ["14/0"],
+      "connect_to": "Metal1",
+      "net": "VDD"
+    },
+    {
+      "name": "substrate_tap",
+      "well_layer": null,
+      "well_complement_of": ["31/0"],
+      "tap_layer": "1/0",
+      "tap_requires": ["14/0"],
+      "connect_to": "Metal1",
+      "net": "VSS"
     }
   ]
 }

@@ -64,7 +64,10 @@ selects use literal-complement structure, with one shared unit inverter per
 inverted input. A `!g` output is one inverting stage; a non-inverting output is
 an inverting stage (drive `max(1, drive // 2)`) plus an output inverter (full
 drive). Device width = unit × stage scale × longest series path through that
-device, split into the fewest equal fingers within the finger cap.
+device, split into the fewest equal fingers within the finger cap. Devices on
+one gate net share its largest finger count if every width divides into that
+many fingers on the process grid. Otherwise each device keeps its own count.
+The layout draws the resulting netlist finger counts and total widths.
 
 **Netlist shape.** `.subckt <name> <inputs> <sorted outputs> <vdd> <vss>`; one
 device line per transistor: `<prefix><i> d g s bulk model <device_params>`.

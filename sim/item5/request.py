@@ -37,6 +37,8 @@ from dataclasses import dataclass, field
 from itertools import product
 from pathlib import Path
 
+from design.gen_netlists import evaluate as _gn_evaluate, parse as _gn_parse
+
 from ..characterize.request import MODEL_LIB, OSDI_PRELOAD, CellSpec
 
 #: The one spec row this item-5 analog evidence set grades: row 9, "Liberty
@@ -194,84 +196,27 @@ def parse_liberty(text: str) -> LibertyView:
 
 # ------------------------------------------------- function parse/eval
 
-_TOKEN_RE = re.compile(r"\s*(?:([A-Za-z_][A-Za-z0-9_]*)|(.))")
-_OPS = {"*": "and", "+": "or", "^": "xor"}
-
-
 def parse_function(expr: str):
     """Parse a config/Liberty boolean function over the gen_netlists grammar.
 
-    Same strict grammar ``design/gen_netlists.py`` parses (``!`` ``*`` ``^``
-    ``+``; operators may not be mixed at one nesting level without
+    Delegates to ``design.gen_netlists.parse`` (the one grammar: ``!`` ``*``
+    ``^`` ``+``; operators may not be mixed at one nesting level without
     parentheses), so a function string means the same tree here as there.
+    Parse failures are re-raised as :class:`RequestError`.
     """
-    toks = [(m.group(1) or m.group(2),) for m in _TOKEN_RE.finditer(expr)
-            if (m.group(1) or (m.group(2) and m.group(2).strip()))]
-    pos = [0]
-
-    def peek():
-        return toks[pos[0]][0] if pos[0] < len(toks) else None
-
-    def take(kind):
-        if peek() != kind:
-            raise RequestError(f"expected {kind!r} in {expr!r}")
-        pos[0] += 1
-        return toks[pos[0] - 1][0]
-
-    def identifier():
-        kind = peek()
-        if not (kind and kind.isidentifier()):
-            raise RequestError(f"expected an identifier in {expr!r}")
-        return take(kind)
-
-    def atom():
-        if peek() == "!":
-            take("!")
-            return ("not", atom())
-        if peek() == "(":
-            take("(")
-            e = chain()
-            take(")")
-            return e
-        return ("var", identifier())
-
-    def chain():
-        first = atom()
-        sym = peek()
-        if sym not in _OPS:
-            return first
-        items = [first]
-        while peek() == sym:
-            take(sym)
-            items.append(atom())
-        if peek() in _OPS:
-            raise RequestError(f"mixed operators without parentheses in {expr!r}")
-        return (_OPS[sym], items)
-
-    e = chain()
-    if pos[0] != len(toks):
-        raise RequestError(f"trailing input in {expr!r}")
-    return e
+    try:
+        return _gn_parse(expr)
+    except ValueError as exc:
+        raise RequestError(str(exc)) from exc
 
 
 def evaluate_function(node, env: dict) -> int:
     """Evaluate a parsed function tree over ``{pin: 0|1}``."""
-    kind = node[0]
-    if kind == "var":
-        try:
-            return int(bool(env[node[1]]))
-        except KeyError as exc:
-            raise RequestError(f"function references unknown pin {node[1]!r}") from exc
-    if kind == "not":
-        return 1 - evaluate_function(node[1], env)
-    if kind == "and":
-        return int(all(evaluate_function(x, env) for x in node[1]))
-    if kind == "or":
-        return int(any(evaluate_function(x, env) for x in node[1]))
-    r = 0
-    for x in node[1]:
-        r ^= evaluate_function(x, env)
-    return r
+    try:
+        return _gn_evaluate(node, {k: int(bool(v)) for k, v in env.items()})
+    except KeyError as exc:
+        raise RequestError(
+            f"function references unknown pin {exc.args[0]!r}") from exc
 
 
 # ----------------------------------------------------------------- arcs
@@ -440,15 +385,42 @@ def _delay_input_edge(sense: str, table: str) -> str:
     raise RequestError(f"unknown timing sense {sense!r}")
 
 
-def build_timing_request(cell: CellSpec, arcs: list[Arc], view: LibertyView,
-                         pdk_dir: str | Path, spec_row: str = SPEC_ROW,
-                         tol: float = TIMING_TOLERANCE) -> dict:
-    """The timing ``klt sim`` request for one cell, at the view's corner.
+def _assemble_request(netlist: str, stop_s: float, measurements: list[dict],
+                      supply_v: float, pdk_dir: str | Path) -> dict:
+    """Wrap one testbench's measurements in the ``klt sim`` request document.
 
-    One measurement per (arc, slew, load, quantity); every measurement's
-    limit is agreement with the view's own value at that same point, every
-    measurement is tagged with the spec row it grades.
+    The corner is the row 9 TT pairing, read here and nowhere else.
+    ``supply_v`` is the rail the testbench's stimulus actually swings to (the
+    config rail for the function bench, the view's ``nom_voltage`` for the
+    timing bench) and must be that pairing's supply, or the deck would run at
+    one rail while the request -- and so the envelope's corner id -- cites
+    another.
     """
+    from ..harness.corners import CHAR_CORNER_PVT
+
+    process, corner_supply_v, temperature_c = CHAR_CORNER_PVT["tt"]
+    if supply_v != corner_supply_v:
+        raise RequestError(
+            f"{netlist}: stimulus rail {supply_v} V disagrees with"
+            f" the TT corner supply {corner_supply_v} V"
+        )
+    pdk = Path(pdk_dir)
+    return {
+        "netlist": netlist,
+        "corners": _corner_block(process, corner_supply_v, temperature_c),
+        "models": {"lib": str(pdk / MODEL_LIB)},
+        "options": {"osdi_preload": [str(pdk / p) for p in OSDI_PRELOAD]},
+        "analysis": {"kind": "tran",
+                     "args": f"{TRAN_STEP_S:.6g} {stop_s:.6g} 0 {TRAN_STEP_S:.6g}"},
+        "measurements": measurements,
+    }
+
+
+def build_timing_request_with_targets(
+    cell: CellSpec, arcs: list[Arc], view: LibertyView, pdk_dir: str | Path,
+    spec_row: str = SPEC_ROW, tol: float = TIMING_TOLERANCE,
+) -> tuple[dict, dict[str, float]]:
+    """Build the timing request and its nominal measurement values in seconds."""
     if not arcs:
         raise RequestError(f"cell {cell.name!r} has no timing arcs")
     missing = [a.related_pin for a in arcs
@@ -461,111 +433,87 @@ def build_timing_request(cell: CellSpec, arcs: list[Arc], view: LibertyView,
         raise RequestError(
             f"derived sense disagrees with the committed view for {cell.name} arcs {wrong}"
         )
-    from ..harness.corners import CHAR_CORNER_PVT
-
-    process, supply_v, temperature_c = CHAR_CORNER_PVT["tt"]
     supply = view.voltage
     v_delay = supply * view.delay_threshold
     v_lo, v_hi = supply * view.slew_lo, supply * view.slew_hi
     measurements = []
+    targets = {}
+
+    def add_measurement(name: str, clause: str, target: float) -> None:
+        targets[name] = target
+        measurements.append({
+            "name": name,
+            "spice": f".meas tran {name} {clause}",
+            "limits": _limits(target, tol),
+            "unit": "s",
+            "spec_row": spec_row,
+        })
+
+    edges = (("rise", v_lo, v_hi), ("fall", v_hi, v_lo))
     for arc in arcs:
         for i, slew_ns in enumerate(view.slews):
             slew_s = slew_ns * view.time_unit_scale
             for j, load_pf in enumerate(view.loads):
                 tag = f"{arc.related_pin}_s{_tag(slew_ns)}_l{_tag(load_pf)}"
                 vin, y = f"in_{tag}", f"y_{tag}"
-                common = {"unit": "s", "spec_row": spec_row}
                 for table, out_edge in (("cell_rise", "RISE"), ("cell_fall", "FALL")):
                     in_edge = _delay_input_edge(arc.sense, table)
-                    measurements.append({
-                        "name": f"{tag}_{table}",
-                        "spice": f".meas tran {tag}_{table} TRIG v({vin}) VAL={v_delay:.6g} "
-                                 f"{in_edge}=1 TARG v({y}) VAL={v_delay:.6g} {out_edge}=1",
-                        "limits": _limits(
-                            view.expected(cell.name, arc.related_pin, table, i, j)
-                            * view.time_unit_scale, tol),
-                        **common,
-                    })
-                measurements.append({
-                    "name": f"{tag}_rise_transition",
-                    "spice": f".meas tran {tag}_rise_transition TRIG v({y}) VAL={v_lo:.6g} "
-                             f"RISE=1 TARG v({y}) VAL={v_hi:.6g} RISE=1",
-                    "limits": _limits(
-                        view.expected(cell.name, arc.related_pin, "rise_transition", i, j)
-                        * view.time_unit_scale, tol),
-                    **common,
-                })
-                measurements.append({
-                    "name": f"{tag}_fall_transition",
-                    "spice": f".meas tran {tag}_fall_transition TRIG v({y}) VAL={v_hi:.6g} "
-                             f"FALL=1 TARG v({y}) VAL={v_lo:.6g} FALL=1",
-                    "limits": _limits(
-                        view.expected(cell.name, arc.related_pin, "fall_transition", i, j)
-                        * view.time_unit_scale, tol),
-                    **common,
-                })
+                    add_measurement(
+                        f"{tag}_{table}",
+                        f"TRIG v({vin}) VAL={v_delay:.6g} {in_edge}=1 "
+                        f"TARG v({y}) VAL={v_delay:.6g} {out_edge}=1",
+                        view.expected(cell.name, arc.related_pin, table, i, j) * view.time_unit_scale,
+                    )
+                for edge, trig_v, targ_v in edges:
+                    table = f"{edge}_transition"
+                    add_measurement(
+                        f"{tag}_{table}",
+                        f"TRIG v({y}) VAL={trig_v:.6g} {edge.upper()}=1 "
+                        f"TARG v({y}) VAL={targ_v:.6g} {edge.upper()}=1",
+                        view.expected(cell.name, arc.related_pin, table, i, j) * view.time_unit_scale,
+                    )
                 # stimulus self-check: the applied ramp's threshold-to-threshold
                 # duration is the tabulated input transition, both edges
                 # (a falling edge crosses the high threshold first)
-                for meas_edge, trig_v, targ_v in (("rise", v_lo, v_hi),
-                                                  ("fall", v_hi, v_lo)):
-                    measurements.append({
-                        "name": f"{tag}_in_slew_{meas_edge}",
-                        "spice": f".meas tran {tag}_in_slew_{meas_edge} "
-                                 f"TRIG v({vin}) VAL={trig_v:.6g} {meas_edge.upper()}=1 "
-                                 f"TARG v({vin}) VAL={targ_v:.6g} {meas_edge.upper()}=1",
-                        "limits": _limits(slew_s, tol),
-                        **common,
-                    })
-    pdk = Path(pdk_dir)
-    return {
-        "netlist": f"{cell.name}.timing.spice",
-        "corners": _corner_block(process, supply_v, temperature_c),
-        "models": {"lib": str(pdk / MODEL_LIB)},
-        "options": {"osdi_preload": [str(pdk / p) for p in OSDI_PRELOAD]},
-        "analysis": {"kind": "tran",
-                     "args": f"{TRAN_STEP_S:.6g} {TRAN_STOP_S:.6g} 0 {TRAN_STEP_S:.6g}"},
-        "measurements": measurements,
-    }
+                for edge, trig_v, targ_v in edges:
+                    add_measurement(
+                        f"{tag}_in_slew_{edge}",
+                        f"TRIG v({vin}) VAL={trig_v:.6g} {edge.upper()}=1 "
+                        f"TARG v({vin}) VAL={targ_v:.6g} {edge.upper()}=1",
+                        slew_s,
+                    )
+    return _assemble_request(f"{cell.name}.timing.spice", TRAN_STOP_S, measurements,
+                             supply, pdk_dir), targets
 
 
-def build_function_request(cell: CellSpec, pdk_dir: str | Path,
-                           supply_v: float, spec_row: str = SPEC_ROW,
-                           rail_tol_v: float = RAIL_TOLERANCE_V) -> dict:
-    """The function ``klt sim`` request for one cell, at the view's corner."""
-    from ..harness.corners import CHAR_CORNER_PVT
-
-    process, corner_supply, temperature_c = CHAR_CORNER_PVT["tt"]
+def build_function_request_with_targets(
+    cell: CellSpec, pdk_dir: str | Path, supply_v: float,
+    spec_row: str = SPEC_ROW, rail_tol_v: float = RAIL_TOLERANCE_V,
+) -> tuple[dict, dict[str, float]]:
+    """Build the function request and its expected output rails in volts."""
     asts = {pin: parse_function(func) for pin, func in cell.outputs.items()}
     states = list(product((0, 1), repeat=len(cell.inputs)))
     measurements = []
+    targets = {}
     for k, state in enumerate(states):
         env = dict(zip(cell.inputs, state))
         at = k * STATE_S + SAMPLE_AFTER_EDGE_S
         state_tag = "_".join(f"{p}{v}" for p, v in env.items())
         for out_pin, ast in asts.items():
-            expected = evaluate_function(ast, env)
-            if expected:
+            name = f"y_{state_tag}_{out_pin}"
+            if evaluate_function(ast, env):
+                targets[name] = supply_v
                 limits = {"min": supply_v - rail_tol_v, "max": supply_v + rail_tol_v}
             else:
+                targets[name] = 0.0
                 limits = {"max": rail_tol_v}
             measurements.append({
-                "name": f"y_{state_tag}_{out_pin}",
-                "spice": f".meas tran y_{state_tag}_{out_pin} "
-                         f"FIND v(y_dut_{out_pin}) AT={at:.6g}",
+                "name": name,
+                "spice": f".meas tran {name} FIND v(y_dut_{out_pin}) AT={at:.6g}",
                 "limits": limits,
                 "unit": "V",
                 "spec_row": spec_row,
             })
-    pdk = Path(pdk_dir)
-    return {
-        "netlist": f"{cell.name}.function.spice",
-        "corners": _corner_block(process, corner_supply, temperature_c),
-        "models": {"lib": str(pdk / MODEL_LIB)},
-        "options": {"osdi_preload": [str(pdk / p) for p in OSDI_PRELOAD]},
-        "analysis": {
-            "kind": "tran",
-            "args": f"{TRAN_STEP_S:.6g} {len(states) * STATE_S + 1e-9:.6g} 0 {TRAN_STEP_S:.6g}",
-        },
-        "measurements": measurements,
-    }
+    return _assemble_request(f"{cell.name}.function.spice",
+                             len(states) * STATE_S + 1e-9, measurements,
+                             supply_v, pdk_dir), targets
