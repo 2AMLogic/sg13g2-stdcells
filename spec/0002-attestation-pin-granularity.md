@@ -271,13 +271,14 @@ sg13cmos5l also greps the README for reproduction instructions and uses
 in `ci.yml`. These checks can run without a YAML parser and supplement the
 byte pin. A commented-out command would also match the grep.
 
-Divergence from the siblings: neither sibling's README carries a living
-`## Status` section in a hygiene-pinned path, so their byte pins do not
-collide with the stability clause; this repository's does. This record
-cites the siblings only for the raw-byte pin practice and does not follow
-them on the clause. The sg13cmos5l ruling in its record `0008` not to record
-item 5 as accepted-unmet is the precedent applied here: the clause is
-recorded as an open gap (#371), not as accepted.
+This record cites the siblings only for the raw-byte pin practice. It draws
+no conclusion about whether either sibling satisfies the item 10 stability
+clause: at the cited revisions both inventory their README and update status
+text in it, so the clause question applies to them as well and is not
+decided here. For this repository the stability clause is an open gap tracked
+in #371. The sg13cmos5l ruling in its record `0008` not to record item 5 as
+accepted-unmet is cited only as the precedent for recording a gap, not
+accepting it.
 [sg13cmos5l inventory](https://github.com/2AMLogic/sg13cmos5l-stdcells/blob/0cf04c3/manifests/item-10-inventory.json) · [sg13cmos5l envelope](https://github.com/2AMLogic/sg13cmos5l-stdcells/blob/0cf04c3/manifests/evidence/item-10-repo-hygiene.json) · [asap7 inventory](https://github.com/2AMLogic/asap7-stdcells/blob/39b3311d/manifests/t1-item10-inventory.json) · [asap7 envelope](https://github.com/2AMLogic/asap7-stdcells/blob/39b3311d/manifests/t1-item10.envelope.json)
 
 ### Scope: what upstream will actually accept
