@@ -217,11 +217,16 @@ This record does not migrate either to presence-only.
   `## Status` section. The grader reports item 10 as `met` in both partitions
   because its inventory checks pass. Those checks measure presence, digests
   and the listed commands. They do not assess whether status belongs in the
-  README. The policy accepts the unmet clause and the cost of re-minting on
-  README edits. The seventh observed pin/tree pair followed `257e6a4`,
-  which added a bullet to the CI stage list. Moving the living status to an
-  uninventoried file as described in klayout-tools#5603 would resolve the
-  discrepancy.
+  README. This record does not accept that clause as unmet and does not
+  settle it. It pins the README's bytes, which is a pin-granularity
+  decision, and it declares the stability clause an **open gap, tracked in
+  #371**: the item 10 `met` grade is not evidence that the clause holds, and
+  the inventory does not satisfy it until #371 is decided (move the living
+  status to an uninventoried file as described in klayout-tools#5603, or
+  drop the README from the hygiene inventory). That choice changes what the
+  README is for, so it is outside this record. Until then the cost of
+  re-minting on README edits stands. The seventh observed pin/tree pair
+  followed `257e6a4`, which added a bullet to the CI stage list.
 - `LICENSE` has one commit in its history (`8851ab2`, initial;
   `git log --follow -- LICENSE` through `51026b1`). Its byte pin has cost
   nothing measured, so there is no churn to relieve, and a presence-only
@@ -265,6 +270,14 @@ sg13cmos5l also greps the README for reproduction instructions and uses
 `ci-runs-signoff-check` to look for the literal `scripts/check_signoff.sh`
 in `ci.yml`. These checks can run without a YAML parser and supplement the
 byte pin. A commented-out command would also match the grep.
+
+Divergence from the siblings: neither sibling's README carries a living
+`## Status` section in a hygiene-pinned path, so their byte pins do not
+collide with the stability clause; this repository's does. This record
+cites the siblings only for the raw-byte pin practice and does not follow
+them on the clause. The sg13cmos5l ruling in its record `0008` not to record
+item 5 as accepted-unmet is the precedent applied here: the clause is
+recorded as an open gap (#371), not as accepted.
 [sg13cmos5l inventory](https://github.com/2AMLogic/sg13cmos5l-stdcells/blob/0cf04c3/manifests/item-10-inventory.json) · [sg13cmos5l envelope](https://github.com/2AMLogic/sg13cmos5l-stdcells/blob/0cf04c3/manifests/evidence/item-10-repo-hygiene.json) · [asap7 inventory](https://github.com/2AMLogic/asap7-stdcells/blob/39b3311d/manifests/t1-item10-inventory.json) · [asap7 envelope](https://github.com/2AMLogic/asap7-stdcells/blob/39b3311d/manifests/t1-item10.envelope.json)
 
 ### Scope: what upstream will actually accept
@@ -316,7 +329,7 @@ of this policy.
   "stable by construction" guidance, klayout-tools#5603: keep the content in an
   uninventoried file such as `STATUS.md` and link to it) — not adopted for
   `README.md`: it changes what the README is for rather than how it is pinned,
-  and is a content decision outside this record. It is a different alternative
+  and is a content decision outside this record, tracked in #371. It is a different alternative
   from the one above, since it keeps the predicate. Available to a later record.
 - **Hand-edit the committed envelopes to drop the hashes.** The envelopes
   are generated evidence. Contributors review the changed inputs and
