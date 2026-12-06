@@ -1,0 +1,31 @@
+{
+  "engine": "icarus",
+  "sources": [
+    "add8.routed.v"
+  ],
+  "hdl_toplevel": "add8",
+  "testbench": {
+    "module": "test_add8",
+    "testcase": null,
+    "search_path": "../../../verification"
+  },
+  "pdk": {
+    "variant": "ihp-sg13g2",
+    "cell_library": "sg13g2_stdcell"
+  },
+  "env": {
+    "ADD8_SETTLE_NS": "1"
+  },
+  "options": {
+    "coverage": false,
+    "trace": false,
+    "timescale": [
+      "1ns",
+      "1ps"
+    ],
+    "sdf": {
+      "file": "add8.routed.sdf",
+      "corner": "typ"
+    }
+  }
+}

@@ -34,8 +34,13 @@ pins the provenance.input.content_hash of the envelope it names -- the
 single-file digest for the path shape, the input-set aggregate for the paths
 shape (exactly the field the per-file walk above skips). For item 6's
 not_applicable form, the spec and statement pins each hash the raw bytes
-of the named document. Bare path strings and lists of them record locations
-without a pin and are skipped. The default run walks the envelope directory
+of the named document. Bare path strings record locations without a pin
+and are skipped. A list entry is handled element by element (#220): bare
+strings are skipped as locations, and {file, content_hash, ...} elements
+are envelope pins compared exactly like a top-level object pin -- item 5's
+analog citations are klt sim reports whose provenance.input.content_hash
+names the netlist the run consumed, and each is checked and counted on
+its own. The default run walks the envelope directory
 and checks the envelopes against the tree. Issue #116's defect was a
 re-minted envelope whose manifest pin was never re-pointed, so the committed
 signoff count disagreed with what the grader computed, and no CI stage could
@@ -90,6 +95,20 @@ def _path_of(value, envelope_name, where):
     return value["path"]
 
 
+def _provenance_input(envelope, envelope_name):
+    """Return envelope["provenance"]["input"], raising EnvelopeError unless the
+    envelope, its provenance, and provenance.input are all JSON objects."""
+    if not isinstance(envelope, dict):
+        raise EnvelopeError(f"{envelope_name}: top level is not a JSON object")
+    provenance = envelope.get("provenance")
+    if not isinstance(provenance, dict):
+        raise EnvelopeError(f"{envelope_name}: no provenance object")
+    inp = provenance.get("input")
+    if not isinstance(inp, dict):
+        raise EnvelopeError(f"{envelope_name}: provenance.input is not an object")
+    return inp
+
+
 def collect_records(envelope, envelope_name):
     """Return [(where, relpath, digest)] for every recorded content_hash that
     names a file."""
@@ -120,12 +139,7 @@ def collect_records(envelope, envelope_name):
         )
         records.append((f"attestation.checks[{i}]", check["path"], digest))
 
-    provenance = envelope.get("provenance")
-    if not isinstance(provenance, dict):
-        raise EnvelopeError(f"{envelope_name}: no provenance object")
-    inp = provenance.get("input")
-    if not isinstance(inp, dict):
-        raise EnvelopeError(f"{envelope_name}: provenance.input is not an object")
+    inp = _provenance_input(envelope, envelope_name)
 
     if "path" in inp:
         rel = _path_of(inp["path"], envelope_name, "provenance.input.path")
@@ -196,14 +210,7 @@ def envelope_input_hash(envelope, envelope_name):
     """Return the envelope's provenance.input.content_hash digest -- the
     single-file digest for the path shape, the input-set aggregate for the
     paths shape. This is the field a block manifest's evidence pin names."""
-    if not isinstance(envelope, dict):
-        raise EnvelopeError(f"{envelope_name}: top level is not a JSON object")
-    provenance = envelope.get("provenance")
-    if not isinstance(provenance, dict):
-        raise EnvelopeError(f"{envelope_name}: no provenance object")
-    inp = provenance.get("input")
-    if not isinstance(inp, dict):
-        raise EnvelopeError(f"{envelope_name}: provenance.input is not an object")
+    inp = _provenance_input(envelope, envelope_name)
     if "content_hash" not in inp:
         raise EnvelopeError(
             f"{envelope_name}: provenance.input records no content_hash"
@@ -337,6 +344,40 @@ def _document_pin_mismatch(entry, manifest_name, where, repo_root):
     return None
 
 
+def _envelope_pin_mismatch(entry, manifest_name, where, repo_root):
+    """Compare a {file, content_hash} pin against the envelope it names.
+
+    The envelope's provenance.input.content_hash is the single-file digest
+    for the path shape, the input-set aggregate for the paths shape -- the
+    field the pin names. Returns a failure string on disagreement, None on
+    a match; raises EnvelopeError on a structural problem (malformed pin,
+    missing or unparseable envelope).
+    """
+    rel, pin = _parse_file_pin(entry, manifest_name, where)
+    env_path = repo_root / rel
+    if not env_path.is_file():
+        raise EnvelopeError(
+            f"{manifest_name}: {where}: envelope {rel} does not exist"
+        )
+    try:
+        envelope = json.loads(env_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise EnvelopeError(
+            f"{manifest_name}: {where}: envelope {rel} is not valid JSON ({exc})"
+        ) from exc
+    try:
+        aggregate = envelope_input_hash(envelope, rel)
+    except EnvelopeError as exc:
+        raise EnvelopeError(f"{manifest_name}: {where}: {exc}") from exc
+    if pin != aggregate:
+        return (
+            f"{manifest_name}: {where} pins sha256:{pin} but envelope {rel} "
+            f"carries provenance.input.content_hash sha256:{aggregate}; "
+            f"{MANIFEST_FIX_HINT}"
+        )
+    return None
+
+
 def manifest_pin_findings(manifest, manifest_name, repo_root):
     """Return (checked, errors, failures) for the manifest's evidence pins.
 
@@ -354,69 +395,84 @@ def manifest_pin_findings(manifest, manifest_name, repo_root):
     if not isinstance(evidence, dict):
         errors.append(f"{manifest_name}: no evidence object")
         return checked, errors, failures
-    for key, entry in evidence.items():
-        where = f'evidence["{key}"]'
-        if isinstance(entry, str) or isinstance(entry, list):
-            # A bare evidence path, or a list of them: a location recorded
-            # without a pin, nothing to compare.
-            continue
-        if not isinstance(entry, dict):
-            errors.append(
-                f"{manifest_name}: {where}: expected a path string, a list of "
-                f"paths, or a {{file, content_hash}} object, got {type(entry).__name__}"
-            )
-            continue
-        if key in ("6", "6.digital") and "not_applicable" in entry:
-            form = entry["not_applicable"]
-            if not isinstance(form, dict):
-                errors.append(
-                    f"{manifest_name}: {where}.not_applicable: expected an object"
-                )
-                continue
-            for document in ("spec", "statement"):
-                location = f"{where}.not_applicable.{document}"
-                try:
-                    mismatch = _document_pin_mismatch(
-                        form.get(document), manifest_name, location, repo_root
-                    )
-                except EnvelopeError as exc:
-                    errors.append(str(exc))
-                    continue
-                checked += 1
-                if mismatch:
-                    failures.append(mismatch)
-            continue
+    def check_pin(check_fn, pin, location):
+        """Run one pin check, counting it unless it raised a structural error."""
+        nonlocal checked
         try:
-            rel, pin = _parse_file_pin(entry, manifest_name, where)
+            mismatch = check_fn(pin, manifest_name, location, repo_root)
         except EnvelopeError as exc:
             errors.append(str(exc))
-            continue
-        env_path = repo_root / rel
-        if not env_path.is_file():
-            errors.append(
-                f"{manifest_name}: {where}: envelope {rel} does not exist"
-            )
-            continue
-        try:
-            envelope = json.loads(env_path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError as exc:
-            errors.append(
-                f"{manifest_name}: {where}: envelope {rel} is not valid JSON ({exc})"
-            )
-            continue
-        try:
-            aggregate = envelope_input_hash(envelope, rel)
-        except EnvelopeError as exc:
-            errors.append(f"{manifest_name}: {where}: {exc}")
-            continue
+            return
         checked += 1
-        if pin != aggregate:
-            failures.append(
-                f"{manifest_name}: {where} pins sha256:{pin} but envelope {rel} "
-                f"carries provenance.input.content_hash sha256:{aggregate}; "
-                f"{MANIFEST_FIX_HINT}"
+        if mismatch:
+            failures.append(mismatch)
+
+    for key, entry in evidence.items():
+        where = f'evidence["{key}"]'
+        if isinstance(entry, dict):
+            if key in ("6", "6.digital") and "not_applicable" in entry:
+                form = entry["not_applicable"]
+                if not isinstance(form, dict):
+                    errors.append(
+                        f"{manifest_name}: {where}.not_applicable: expected an object"
+                    )
+                    continue
+                for document in ("spec", "statement"):
+                    check_pin(
+                        _document_pin_mismatch,
+                        form.get(document),
+                        f"{where}.not_applicable.{document}",
+                    )
+                continue
+            items = [(where, entry)]
+        elif isinstance(entry, (str, list)):
+            # A bare string is a location recorded without a pin. A list mixes
+            # shapes element by element (#220): bare strings are skipped and
+            # {file, content_hash, ...} objects are envelope pins compared
+            # exactly like a top-level object -- item 5's analog citations are
+            # klt sim reports whose provenance.input.content_hash is the pin.
+            # A nested list is a cited group (item 11's analog groups pair an
+            # ERC and an LVS record per cell); its elements are walked the
+            # same way, one level deep.
+            items = []
+            if isinstance(entry, list):
+                for i, element in enumerate(entry):
+                    if isinstance(element, list):
+                        items.extend(
+                            (f"{where}[{i}][{j}]", sub)
+                            for j, sub in enumerate(element)
+                        )
+                    else:
+                        items.append((f"{where}[{i}]", element))
+        else:
+            errors.append(
+                f"{manifest_name}: {where}: expected a path string, a list of "
+                f"paths or pinned objects, or a {{file, content_hash}} object, "
+                f"got {type(entry).__name__}"
             )
+            continue
+        for location, element in items:
+            if isinstance(element, str):
+                continue
+            if not isinstance(element, dict):
+                errors.append(
+                    f"{manifest_name}: {location}: expected a path string "
+                    f"or a {{file, content_hash}} object, got "
+                    f"{type(element).__name__}"
+                )
+                continue
+            check_pin(_envelope_pin_mismatch, element, location)
     return checked, errors, failures
+
+
+def _report_findings(errors, failures):
+    """Print errors then failures to stderr; return 2 if any error, else 1 if
+    any failure, else 0."""
+    for finding in (*errors, *failures):
+        print(f"check_attestations: {finding}", file=sys.stderr)
+    if errors:
+        return 2
+    return 1 if failures else 0
 
 
 def main(argv=None):
@@ -450,14 +506,9 @@ def main(argv=None):
         checked, errors, failures = manifest_pin_findings(
             manifest, args.manifest.name, repo_root
         )
-        for error in errors:
-            print(f"check_attestations: {error}", file=sys.stderr)
-        for failure in failures:
-            print(f"check_attestations: {failure}", file=sys.stderr)
-        if errors:
-            return 2
-        if failures:
-            return 1
+        status = _report_findings(errors, failures)
+        if status:
+            return status
         if not checked:
             print(f"check_attestations: no evidence pins found in "
                   f"{args.manifest.name}: every evidence entry records a "
@@ -505,14 +556,9 @@ def main(argv=None):
                     f"but the tree has sha256:{actual}"
                 )
 
-    for error in errors:
-        print(f"check_attestations: {error}", file=sys.stderr)
-    for failure in failures:
-        print(f"check_attestations: {failure}", file=sys.stderr)
-    if errors:
-        return 2
-    if failures:
-        return 1
+    status = _report_findings(errors, failures)
+    if status:
+        return status
     print(f"check_attestations: {total} recorded hashes across {len(envelopes)} "
           f"envelopes all match the tree")
     return 0
