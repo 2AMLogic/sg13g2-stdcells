@@ -18,7 +18,10 @@ paid on every ordinary edit to a pinned file.
 
 ## Measured state at this PR's head
 
-Measured on 2026-12-05 at `51026b1`, after merging `main` at `d43b03c`. This PR changes only this record and `spec/README.md`, so every measured file is identical at the delivering commit.
+The pin counts, workflow history and manifest grade measured at
+`51026b1` on 2026-12-05 were checked again at `fa674ff` on 2026-12-06, after merging `main` at `3e5e5fc`. The
+five policy envelopes, their inputs, the workflow and the signoff report
+have identical bytes at both revisions.
 The commands below read the committed envelopes, their inputs and the signoff
 report from that tree.
 The policy covers five envelopes (items 1, 2, 9 digital, 9 analog and 10).
@@ -64,8 +67,9 @@ met** and one `not_applicable`. Digital items 7 and 11 are now met. Analog
 item 5 still discloses four `input CHANGED` citations. They are input members
 3-6 of 8: the `klt sim` reports
 `sim/item5/records/20261121-135717-f5cb68a/sg13g2_inv_{2,4}.{function,timing}.report.json`,
-not the `inv_2` and `inv_4` netlists. The artifact class decides whether the
-remedy is a re-run or a re-pin. With `klt 0.10.1.dev112+g995164d46fa5`, the same command
+which cite the `inv_2` and `inv_4` netlists. Issue #332 tracks the stale
+netlist closure in those four reports. With `klt 0.10.1.dev112+g995164d46fa5`,
+the same command
 also returned `match` (exit 0) and `doc_drift: false`, with `build_skew`
 reported separately. [Recorded klt source](https://github.com/2AMLogic/klayout-tools/commit/c883ff3fa2554da374c3ea1b35fe1cc9239b4e33) · [Comparison klt source](https://github.com/2AMLogic/klayout-tools/commit/995164d46fa51190438df194d8a75507420982e9)
 
@@ -137,7 +141,7 @@ member pins (`item8.analog` 2, `item8.digital` 4), which are outside this table)
 | item9.digital | `verification/test_add8.py` | `7c8b826232f08fc00` | content-bearing | the file is the bench. The digest identifies the exact bench bytes that were reviewed; the item's `cold_start` command (`sh verification/cold_start.sh`, `timeout_s` 1800) separately verifies their behavior, and it **does run** under `--check` (the inventory does not declare `local_only`; measured below). Two different guarantees, both kept: an edit to the bench stales the pin even if the rerun still passes, which is the point of reviewing bench bytes |
 | item9.digital | `verification/Makefile` | `6d3d7d71a0f07a8eb` | content-bearing | drives the same bench; same two guarantees |
 | item9.digital | `verification/cold_start.sh` | `7bf48dc164e2f6fc6` | content-bearing | provisions and runs the bench, and is itself the command the rerun executes; same two guarantees |
-| item10 | `.github/workflows/ci.yml` | `3ce3c2053da7ac0db` | predicate-bearing | the inventory checks presence and runs the three audit commands in `check-ci.sh`. Those commands do not inspect which gates the workflow schedules. Under the proposed binding, klt checks the workflow's canonical YAML at grading time. Deletion detection depends on an independent invocation if the workflow stops running |
+| item10 | `.github/workflows/ci.yml` | `3ce3c2053da7ac0db` | predicate-bearing | the inventory checks presence and runs the three audit commands in `check-ci.sh`. Its byte pin lets the tool-free checker detect edits to the triggers and steps that schedule the gates. A reviewer runs the checker independently if the workflow cannot run it |
 | item10 | `README.md` | `ed51367139c18dd1a` | predicate-bearing | the inventory checks presence, but item 10 grades the README itself, so its bytes keep their pin (see Policy). A presence-only entry would reduce the graded artifact to "a file exists" |
 | item10 | `LICENSE` | `cfc7749b96f63bd31` | predicate-bearing | the inventory checks presence. The file has zero measured churn, so its byte pin costs nothing and keeps the licence text identity bound (see Policy) |
 | item10 | `check-ci.sh` | `7e1d1855198a8f2a1` | content-bearing | the file's bytes *are* the three audit gates the inventory's `netlists-fresh`, `layouts-fresh` and `flow-evidence-accepts-committed-record` checks run (`./check-ci.sh <stage>`); its own inventory description says it is pinned so that a weakening edit to a stage function stales the attestation. A presence-only entry would let a gutted gate keep a passing attestation, so it keeps its byte pin (`README.md` already states this: editing it "requires re-minting the item 10 envelope") |
@@ -188,13 +192,13 @@ predicate-bearing set is the 2 item 1 inputs and the 3 item 10 hygiene files.
 
 ## Policy
 
-**Recommend option (b). Only the workflow binding changes, in #362.** Keep
-the 29 content-bearing entries byte-pinned. A change to the reviewed bench
-or generator requires a re-mint even when the bench passes or its generated
-netlists are identical. For `.github/workflows/ci.yml`, adopt the
-canonical-YAML binding together with the checker change below. A change to
-a job, step, command, permission or trigger then stales item 10. Comments,
-formatting and mapping-key order can change without a re-mint.
+**Recommend option (a). Keep raw SHA-256 byte pins on all 32 entries.**
+For the 29 content-bearing entries, the digest identifies the reviewed
+source, artifact, bench or gate implementation. Contributors re-mint after
+an edit even when the bench still passes or the generated bytes are identical.
+The other three entries check for the presence of the README, licence and CI
+workflow. Their byte pins also bind what readers, users and CI rely on inside
+those files.
 
 **Keep the byte pins on `README.md` and `LICENSE`, unconditionally.**
 This record does not migrate either to presence-only.
@@ -205,77 +209,63 @@ This record does not migrate either to presence-only.
   promise. In a copy of `24819dc`, item 10 minted with presence on both
   documents still returned `status: match` and `fresh_status: pass` after
   both were emptied. The measured cost of the byte pin is a re-mint after a
-  README edit (three stale observations above), and that re-mint is the
-  point at which a reviewer sees the edited bytes. Reducing that churn by
-  moving volatile content out of the README (upstream's "stable by
-  construction" route, klayout-tools#5603) is a separate content decision
-  and is not taken here.
+  README edit (three stale observations above). The re-mint gives a reviewer
+  a chance to inspect the edited bytes.
 
-  **Conformance cost, named.** The tier document's item 10 definition
-  (`docs/design-evidence-tiers.md`) says inventoried hygiene files "must be
-  stable by construction — living status belongs in an uninventoried file".
-  This README carries a `## Status` section, so keeping it inventoried and
-  byte-pinned does not meet that clause: the repo accepts the clause as unmet
-  for `README.md` and pays for it in re-mints (seven distinct pin/tree pairs
-  above, the latest forced by `257e6a4`). The record keeps that cost
-  deliberately because the alternatives either empty the graded artifact
-  (presence-only) or change what the README is for (the #5603 split). A later
-  record may take the split and retire the cost; this one does not claim
-  conformance.
+  Item 10 of `docs/design-evidence-tiers.md` also requires inventoried
+  hygiene files to be stable by construction. This README carries a living
+  `## Status` section. The grader reports item 10 as `met` in both partitions
+  because its inventory checks pass. Those checks measure presence, digests
+  and the listed commands. They do not assess whether status belongs in the
+  README. The policy accepts the unmet clause and the cost of re-minting on
+  README edits. The seventh observed pin/tree pair followed `257e6a4`,
+  which added a bullet to the CI stage list. Moving the living status to an
+  uninventoried file as described in klayout-tools#5603 would resolve the
+  discrepancy.
 - `LICENSE` has one commit in its history (`8851ab2`, initial;
   `git log --follow -- LICENSE` through `51026b1`). Its byte pin has cost
   nothing measured, so there is no churn to relieve, and a presence-only
   entry would trade a byte pin for a licence-text checker to maintain. It
   keeps the pin.
 
-Neither document needs a checker change: the existing byte-pin verification
-already covers them.
-
-Today `manifests/inventories/item10.json` lists four bare paths. The only
-proposed change is the workflow binding. In #362, update its inventory
-entry and re-mint
-`manifests/envelopes/item10.attest.json` with klt. `check-ci.sh` keeps its
-byte pin. Upstream added the presence binding on 2026-11-17.
-[klayout-tools#6216](https://github.com/2AMLogic/klayout-tools/pull/6216).
-
-**Item 10 hygiene supports three bindings.** In addition to bare paths (byte
-hashes), upstream's `docs/cli/signoff.md` at `368d3dedaf37` documents a
-`{"path", "attest": "presence"|"content"|"yaml", "select"?}` object, with
-`"yaml"` added by klayout-tools#5862 (closed as completed 2026-11-18, one day
-after #5615). The `yaml` binding hashes the canonical representation of the
-selected YAML content, so a comment-only, whitespace-only, key-reorder or
-anchor/alias refactor is not drift, but a change to the workflow's gates is.
-Upstream names `.github/workflows/ci.yml` as the motivating case: presence
-"could not catch a `continue-on-error: true` added to the signoff job, a
-removed step or a changed command".
-
 ### The `ci.yml` pin
 
-For `.github/workflows/ci.yml`, #362 pairs **`attest: "yaml"`** with a
-change to `manifests/check_attestations.py`. Under the proposed deferral,
-tool-free CI checks file existence and klt detects changed gates at grading
-time. A future comment, formatting or mapping-key-order edit that preserves
-the parsed workflow would avoid a re-mint. Through `51026b1`,
-all eleven revisions from `git log -- .github/workflows/ci.yml` have distinct
-raw and canonical digests, so none would have saved a re-mint.
+`check-ci.sh` implements the gates and `.github/workflows/ci.yml` determines
+when and whether they run. Item 10 keeps a byte pin on each. When
+`./check-ci.sh attestations` runs, an edit to a stage function, the workflow
+command that invokes it, or a trigger makes the corresponding pin stale.
+The contributor reviews the diff and re-mints item 10. This also applies to
+a formatting-only edit.
 
-The current tool-free checker would reject the proposed binding. At `51026b1`, klt's
-`signoff_attest_canonical_yaml.content_digest` gives
-`84adff6179a40a40b…` for this workflow with no `select`, while SHA-256 of
-the file's raw bytes gives `3ce3c2053da7ac0db…`. In a copy of the item 10
-envelope, switching just the workflow to the klt YAML form
-(`attest: "yaml"`, `hash_algorithm: "sha256-canonical-yaml-v1"`, canonical
-`content_hash`, original `raw_content_hash`) gave one mismatch in five hashes
-through `verify_records()`. The single mismatch was the workflow.
-`collect_records()` reads the path and content hash and the checker compares
-it to SHA-256 of the raw bytes regardless of the algorithm. Upstream's grading-time
-consumer, `signoff.py` `_attested_check_members()`, already excludes
-`attest: "yaml"` checks and routes them to
-`signoff_attest_canonical_yaml.rehash_checks`, so the gap is local to this
-repo's tool-free checker. A presence-only workflow entry is a fallback if
-canonical verification or scoped deferral is declined. It would still need the
-file-existence check below and gives up automated detection of changes to
-workflow commands. Keep the raw pin until the chosen checker support exists.
+**Defer #362 until this repository observes a formatting-only workflow
+edit.** Through `fa674ff`, `git log -- .github/workflows/ci.yml` lists eleven
+revisions. Hashing each version's bytes and applying klt's
+`signoff_attest_canonical_yaml.content_digest` to the same bytes with no
+`select` gives eleven distinct raw hashes and eleven distinct canonical
+hashes. Canonical YAML would have spared zero re-mints here. A future
+revision whose raw hash changes while its canonical hash matches its
+predecessor would give the keys a concrete case for reconsideration. This
+threshold uses local history because it is this workflow whose per-PR
+coverage and re-mint cost would change.
+
+Under #362, the tool-free checker would verify only the workflow’s existence
+on each PR.
+Klt can detect a changed workflow command at grading time, but this CI has
+no scheduled klt grading step. At `fa674ff` the workflow's raw digest starts
+with `3ce3c2053da7ac0db` and its canonical digest with `84adff6179a40a40b`.
+Substituting the canonical digest in a copy of item 10 gives one mismatch
+in five hashes in the current tool-free checker. The mismatch is the
+workflow itself. Skipping that comparison would also let a present workflow
+with a required step removed pass the checker. Retaining the raw digest
+preserves that check for both the scheduler and the script it runs.
+
+Both sibling libraries use bare item 10 paths for the README, licence
+and workflow. Their envelopes record `sha256-raw-bytes`. At `0cf04c3`,
+sg13cmos5l also greps the README for reproduction instructions and uses
+`ci-runs-signoff-check` to look for the literal `scripts/check_signoff.sh`
+in `ci.yml`. These checks can run without a YAML parser and supplement the
+byte pin. A commented-out command would also match the grep.
+[sg13cmos5l inventory](https://github.com/2AMLogic/sg13cmos5l-stdcells/blob/0cf04c3/manifests/item-10-inventory.json) · [sg13cmos5l envelope](https://github.com/2AMLogic/sg13cmos5l-stdcells/blob/0cf04c3/manifests/evidence/item-10-repo-hygiene.json) · [asap7 inventory](https://github.com/2AMLogic/asap7-stdcells/blob/39b3311d/manifests/t1-item10-inventory.json) · [asap7 envelope](https://github.com/2AMLogic/asap7-stdcells/blob/39b3311d/manifests/t1-item10.envelope.json)
 
 ### Scope: what upstream will actually accept
 
@@ -285,11 +275,10 @@ Upstream (2AMLogic/klayout-tools#5615) accepts a presence-only entry (and, per
 refuses item 1 `sources` and item 9 `testbenches` outright (an
 `AttestationError` naming the accepted set). This record's own filing of the
 gap, 2AMLogic/klayout-tools#5831, was closed as a duplicate of #5615, so
-#5615 is the live route and its scoping is upstream's measurement, not a
-position this record can argue away by re-stating its classification. Policy
-(b) is therefore implementable upstream for **all three predicate-bearing
-pins**. Item 1 and item 9 both retain byte pins. Upstream also constrains
-those inventories independently of this policy.
+#5615 and its implementation in klayout-tools#6216 establish where the
+alternatives are available. All three predicate-bearing paths are item 10
+hygiene entries. The schema also constrains items 1 and 9 independently
+of this policy.
 
 - **Item 1 `sources` — the option would silently not work.** The manifest
   input binding (`signoff_attest_input.py` `input_binding()`) is not
@@ -310,25 +299,12 @@ those inventories independently of this policy.
   `995164d46fa5`, its cold start passed and all 15 bench hashes matched,
   but `checks.33` rejected the running klt version (`drifted`, exit 3).
 
-Under **policy (b)**, all 29 content-bearing entries keep byte pins.
-The upstream schema supports narrower bindings for the three predicate-bearing
-entries in item 10. Only the workflow moves (to `yaml`, #362); `README.md` and
-`LICENSE` keep byte pins.
+### Alternatives considered
 
-Rejected alternatives, one line each:
-
-- **(a) keep byte pins everywhere and re-mint on churn** (the post-#112 status
-  quo) would require a re-mint even for a workflow comment that leaves every
-  gate intact. No such edit has occurred: all eleven `ci.yml` revisions changed
-  the parsed workflow, so (a) and (b) would have cost the same re-mints to
-  date. Option (b)'s `yaml` binding is therefore a forward-looking bet that a
-  comment-, formatting- or key-order-only edit will eventually happen. It is not
-  a measured saving. Its price is stated in "What the tool-free checker must
-  verify at adoption": the per-PR lane compares presence only. If the
-  ratifying keys judge that price too high for an unobserved benefit, (a) is
-  the conservative alternative, and the `ci.yml` row (#362) can be deferred
-  until such an edit is observed. The other six rows stand independently of
-  this choice.
+- **(b) bind predicate-bearing inputs by presence or canonical content.**
+  Presence would accept an empty README, a replaced licence or a workflow
+  that merely exists. The canonical workflow variant in #362 would defer
+  detection of changed gates to klt grading for zero observed re-mints saved.
 - **(c) automate the re-mint on merge** — rejected: `.github/workflows/ci.yml`
   is tool-free by constraint (`ci.yml:1`), so the automaton must live off-CI and
   would mint evidence on a trigger with no one reviewing the re-run; it also
@@ -342,18 +318,9 @@ Rejected alternatives, one line each:
   `README.md`: it changes what the README is for rather than how it is pinned,
   and is a content decision outside this record. It is a different alternative
   from the one above, since it keeps the predicate. Available to a later record.
-- **presence-only for `README.md`** — rejected: item 10 grades the README, so
-  presence would cut the graded artifact to "a file exists" (an emptied README
-  still graded `match`). The re-mint cost is the review point.
-- **presence-only for `LICENSE`** — rejected: one commit in its history, zero
-  measured churn, so it would be motivated by nothing measured and would add a
-  licence checker to maintain.
-- **presence-only for `ci.yml`** — the fallback, not the recommendation: it
-  gives up gate-gutting coverage that `attest: "yaml"` keeps. Chosen only if the
-  canonical-YAML change (#362) is declined and the checker verifies presence.
-- **Hand-edit the committed envelopes to drop the hashes.** The envelope is
-  generated evidence. In #362 the contributor updates the workflow's inventory
-  entry, adds checker support and re-mints item 10 with `klt signoff --attest`.
+- **Hand-edit the committed envelopes to drop the hashes.** The envelopes
+  are generated evidence. Contributors review the changed inputs and
+  regenerate the affected envelopes with klt.
 - **declare presence-only entries in the item 1 / item 9 inventories anyway** —
   not a choice this record can make: #5615's schema accepts the key on
   `hygiene` only and errors elsewhere, and no inventory form expresses it
@@ -407,66 +374,42 @@ one and exits 3 on drift, "never rewriting it" (`klt signoff --help`).
    klt signoff --manifest "$manifest" --check manifests/signoff-report.json
    ```
 
-### What the tool-free checker must verify at adoption (#362)
+### Checking a change to the workflow
 
-The workflow is the only hygiene entry proposed for a canonical hash. Today's
-`collect_records()` reads its path and content hash and compares the hash to
-SHA-256 of the raw bytes. The change in #362 must still require `is_file()`
-on that path, and add a test that deleting it fails the checker. `README.md`,
-`LICENSE` and `check-ci.sh` stay byte-pinned and need no checker change.
+`manifests/check_attestations.py` checks the raw digest of the inventory
+and each of its four hygiene files, including the workflow and `check-ci.sh`.
+The five comparisons run in the tool-free attestation stage. Klt grading
+also re-hashes the recorded members of `present` checks through
+`_attested_check_members()` and `_attested_checks_refusal()` in
+`signoff.py` (klayout-tools#4197).
 
-For the workflow, either recompute the canonical digest or defer that one
-comparison to klt. The stdlib runner has no YAML parser, so the proposed
-deferral applies only to item 10's `.github/workflows/ci.yml` with both
-`attest: "yaml"` and `hash_algorithm: "sha256-canonical-yaml-v1"`. The
-checker must still require `is_file()` on that path. Reject any other
-unrecognised hash algorithm. Under deferral, a semantic workflow edit
-stales item 10 at the next `klt signoff --attest 10 … --check` or
-`--manifest` grading and requires a re-mint. The tool-free run checks only
-existence for this entry. **Accepted gap, stated openly:** the only lane that
-runs on every PR drops `ci.yml` from byte comparison to presence, and klt
-grading cannot run in that lane. Nothing in CI closes this gap, so a gutted
-gate is caught only at the next klt grading or by the reviewer. This is the
-same reviewer-inspection substitution the record rejects for `README.md`,
-accepted here because the workflow's semantics, unlike the README's, are
-re-derived by klt at grading. The record claims presence-only parity for
-`ci.yml` in the tool-free lane, not equal coverage. A presence-only workflow fallback would lose the
-semantic comparison even at grading time.
-
-**Workflow deletion requires an independent invocation.** At `51026b1`,
+**A workflow can disable its own check.** At `fa674ff`,
 `git ls-files .github/workflows` lists only `ci.yml`. If a PR deletes it,
 disables its trigger or removes the attestation step, that workflow cannot
 be relied on to report the change. An independently invoked checker can
-report a missing workflow file. For PRs changing the workflow, the reviewer
+detect a changed or missing workflow file. For PRs changing the workflow, the reviewer
 must inspect the proposed triggers and steps and run
 `./check-ci.sh attestations` on the proposed tree. This policy assumes no
 separate required workflow or branch-protection rule performs that check.
-
-The klt manifest grader re-hashes the recorded members of `present` checks
-(`_attested_check_members()` and `_attested_checks_refusal()` in `signoff.py`,
-klayout-tools#4197). Because `README.md` and `LICENSE` stay byte-pinned, a
-changed file makes its item 10 evidence stale at the next `--manifest`
-grading even if nobody ran the CI stage.
 
 ## Related records and issues
 
 - #110 records the original drift observations. The measurements above
   identify the later tree used to verify the pins and grade.
 - #103 / PR #112 — the loud gate (merged `206dac1`); the current checker verifies
-  byte pins. Checker and inventory changes belong to #362.
-- #362 — the follow-up that adopts `attest: "yaml"` for `ci.yml` and teaches
-  `check_attestations.py` the binding.
+  byte pins in tool-free CI.
+- #362 records the deferred canonical-YAML alternative. Reconsider it after a
+  local formatting-only edit yields the same canonical digest as its predecessor.
+
 - #82 / PR #98 — the same shape on item 8's Liberty-view config pin; cited as
   the second data point for the argument, a separate lane.
 - 2AMLogic/klayout-tools#5615 — the upstream gap: an inventory could only
   enumerate bare-path entries, so a presence-only input could not be declared and
-  every entry was content-hashed and diffed. The schema change (b) needs;
-  implemented for `hygiene` by klayout-tools#6216 (merged 2026-11-17), and the
-  item 10 `hygiene`-only scoping (b) adopts is its curatorial verdict.
-- 2AMLogic/klayout-tools#5862 — the canonical-YAML inventory mode
-  (`"attest": "yaml"`, optional `select`), closed as completed 2026-11-18; the
-  third value of the item 10 `hygiene` schema and the recommended binding for
-  `ci.yml` (see "The `ci.yml` pin").
+  every entry was content-hashed and diffed. Implemented for item 10
+  `hygiene` by klayout-tools#6216 (merged 2026-11-17).
+- 2AMLogic/klayout-tools#5862 added the canonical-YAML hygiene binding
+  (`"attest": "yaml"`, optional `select`) considered in #362.
+
 - 2AMLogic/klayout-tools#5831 — this record's original generic filing of the
   same gap (an attestation inventory binds a content hash to a check whose
   predicate does not depend on the file's bytes), closed as a duplicate of
