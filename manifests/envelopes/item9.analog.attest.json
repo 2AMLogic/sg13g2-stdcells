@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 34/34 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 36/36 attestation checks passed (klt signoff --attest)",
   "source": "manifests/inventories/item9.analog.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 34,
-    "passed_count": 34,
+    "check_count": 36,
+    "passed_count": 36,
     "checks": [
       {
         "check": "present",
@@ -59,7 +59,7 @@
         "role": "testbench",
         "path": "sim/characterize/runner.py",
         "passed": true,
-        "content_hash": "sha256:b617298bcdfad72354f208b5f23d398b0c11113c312118f08d75dea77f7b020e"
+        "content_hash": "sha256:b35725becdc568ff929a1252eae2d90564f24588e598e85675642f089aa06163"
       },
       {
         "check": "present",
@@ -81,6 +81,13 @@
         "path": "sim/harness/evidence.py",
         "passed": true,
         "content_hash": "sha256:8cc00316d8b59bea873c36b38143d99b448fc62e6cc1db13ed58f4669cca26c4"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/harness/klt.py",
+        "passed": true,
+        "content_hash": "sha256:29ac7cf728d551b387624ee4faa4363288c6350fa61793ee890efac90b9c774b"
       },
       {
         "check": "present",
@@ -108,7 +115,7 @@
         "role": "testbench",
         "path": "sim/item5/runner.py",
         "passed": true,
-        "content_hash": "sha256:98cefdb99c61e2534d9bef35c7a69cba70985a98223cd8684086100856f6e0c5"
+        "content_hash": "sha256:111c1cea88e1063a270f6768a05bd8aabd699743155aa22dd341a88fa9601c21"
       },
       {
         "check": "present",
@@ -209,6 +216,13 @@
       {
         "check": "dependency_binding",
         "role": "testbench",
+        "testbench": "sim/harness/klt.py",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
         "testbench": "sim/harness/report.py",
         "declared": 0,
         "passed": true
@@ -255,7 +269,7 @@
         "role": "tools",
         "passed": true,
         "value": {
-          "klt": "0.9.3.dev6167+g368d3dedaf37",
+          "klt": "0.10.1.dev673+g1eec571f3bb3",
           "ngspice": "47"
         }
       },
@@ -264,13 +278,15 @@
         "role": "tool_version",
         "tool": "klt",
         "passed": true,
-        "value": "0.9.3.dev6167+g368d3dedaf37"
+        "value": "0.10.1.dev673+g1eec571f3bb3"
       }
     ],
     "description": "Analog partition testbenches: (1) the characterization bench behind the committed TT/1.20V/25C Liberty view -- the pure klt characterize request builder, the runner that drives klt and appends the append-only evidence record (capturing the IHP-Open-PDK revision of the --pdk-dir checkout before anything is written), the freshness checker that re-derives the committed view's provenance claims, the harness modules they import, the netlist generator and the config every measurement is made from; and (2) the T1 item 5 klt sim corner testbenches (sim/item5/, #180 -- pure function/timing request and netlist builders, runner, and builder tests) covering spec row 9 at TT/1.20V/25C for the four committed cells. The attested cold start (sh sim/characterize/cold_start.sh) is honestly lighter than the full benches: it runs the characterization request-construction tests (python3 -m unittest sim.characterize.tests.test_request) and the freshness checker (python3 -m sim.characterize.check_library) -- both tool-free, stdlib Python only, and the checker fails on any stale or tampered committed artifact (config bytes, record, PDK pin, provenance stamps); the item 5 builder tests run in CI (python3 -m pytest sim/item5/tests). It does NOT re-run the SPICE characterization or item 5 klt sim sweeps themselves: those need klt, ngspice and an IHP-Open-PDK git checkout at the pinned commit (characterization recorded in documented_argv below and in README.md 'Reproducing the characterization'; item 5 in sim/item5/README.md). Later benches (klt pex -- issue #181) extend this inventory instead of adding a second one."
   },
   "provenance": {
-    "klt_version": "0.9.3.dev6167+g368d3dedaf37",
+    "klt_version": "0.10.1.dev673+g1eec571f3bb3",
+    "klt_git_commit": "1eec571f3bb39ce83ddf81ee206a2694c36ea18b",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@1eec571f3bb39ce83ddf81ee206a2694c36ea18b",
     "klayout_version": "0.30.13",
     "pdk": null,
     "deck": null,
@@ -279,7 +295,7 @@
         "path": "manifests/inventories/item9.analog.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:e787abf3d4610f5bb995d01deb88292885e31b9265b01c5ef264a06452a7709f"
+      "content_hash": "sha256:9c081d528abaae8a37e9b1d0874659312eca2dff821dbd1139e4a1098b6a7aeb"
     }
   }
 }
