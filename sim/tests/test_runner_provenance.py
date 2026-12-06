@@ -37,9 +37,8 @@ PDK = {"name": "IHP-Open-PDK", "revision": "5" * 40}
 
 
 def record_data():
-    """Minimal single-arc payload, the shape ``build_record_data()`` returns."""
+    """Minimal single-arc payload in the one record shape: run-level blocks plus ``cells``."""
     return {
-        "cell": "sg13g2_inv_1",
         "netlist_provenance": "netlist supplied to klt characterize: /tmp/sg13g2_inv_1.spice",
         "corner": {"name": "tt"},
         "backend": "local",
@@ -48,12 +47,15 @@ def record_data():
         "pdk": PDK,
         "axes": {"input_transition_ns": [0.01], "output_load_pf": [0.01]},
         "units": {},
-        "arcs": [{"related_pin": "A", "output_pin": "Y", "timing_sense": "positive_unate",
-                  "side_inputs": {},
-                  "cell_rise": [[0.05]], "cell_fall": [[0.06]],
-                  "rise_transition": [[0.02]], "fall_transition": [[0.03]],
-                  "rise_power": [[0.001]], "fall_power": [[0.002]]}],
-        "leakage": 1e-3,
+        "cells": [{
+            "cell": "sg13g2_inv_1",
+            "arcs": [{"related_pin": "A", "output_pin": "Y", "timing_sense": "positive_unate",
+                      "side_inputs": {},
+                      "cell_rise": [[0.05]], "cell_fall": [[0.06]],
+                      "rise_transition": [[0.02]], "fall_transition": [[0.03]],
+                      "rise_power": [[0.001]], "fall_power": [[0.002]]}],
+            "leakage": 1e-3,
+        }],
     }
 
 
@@ -71,7 +73,7 @@ def sidecar(tmp_path, path, git):
     config = tmp_path / "layout" / "example_config.json"
     config.parent.mkdir()
     config.write_text("{}\n")
-    library_data = {**record_data(), "cells": [record_data()], "record_id": path.stem}
+    library_data = {**record_data(), "record_id": path.stem}
     return runner.provenance_for(config, {"name": "tt"}, library_data, git=git)
 
 

@@ -59,14 +59,14 @@
         "role": "testbench",
         "path": "sim/characterize/runner.py",
         "passed": true,
-        "content_hash": "sha256:12c0c7bcf3de77664a0af4a822f077f9f95241e39ee59895d56b5de73bb21622"
+        "content_hash": "sha256:b10c30781a4f44059c5fd2e3457a24bac09a49ae63c090c046fad327c5dfda75"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/characterize/tests/test_request.py",
         "passed": true,
-        "content_hash": "sha256:0df999ec8aab400adf36990ba84113a7835922d9b78b4f2c70358cb18ebe527f"
+        "content_hash": "sha256:6e7d3691ef1bc2c36706b766ebacc9d3f9d36d267a02d2a9165e1649537b8400"
       },
       {
         "check": "present",
@@ -269,7 +269,7 @@
         "role": "tools",
         "passed": true,
         "value": {
-          "klt": "0.10.1.dev673+g1eec571f3bb3",
+          "klt": "0.10.1.dev692+g460e0d96fbae",
           "ngspice": "47"
         }
       },
@@ -278,15 +278,15 @@
         "role": "tool_version",
         "tool": "klt",
         "passed": true,
-        "value": "0.10.1.dev673+g1eec571f3bb3"
+        "value": "0.10.1.dev692+g460e0d96fbae"
       }
     ],
     "description": "Analog partition testbenches: (1) the characterization bench behind the committed TT/1.20V/25C Liberty view -- the pure klt characterize request builder, the runner that drives klt and appends the append-only evidence record (capturing the IHP-Open-PDK revision of the --pdk-dir checkout before anything is written), the freshness checker that re-derives the committed view's provenance claims, the harness modules they import, the netlist generator and the config every measurement is made from; and (2) the T1 item 5 klt sim corner testbenches (sim/item5/, #180 -- pure function/timing request and netlist builders, runner, and builder tests) covering spec row 9 at TT/1.20V/25C for the four committed cells. The attested cold start (sh sim/characterize/cold_start.sh) is honestly lighter than the full benches: it runs the characterization request-construction tests (python3 -m unittest sim.characterize.tests.test_request) and the freshness checker (python3 -m sim.characterize.check_library) -- both tool-free, stdlib Python only, and the checker fails on any stale or tampered committed artifact (config bytes, record, PDK pin, provenance stamps); the item 5 builder tests run in CI (python3 -m pytest sim/item5/tests). It does NOT re-run the SPICE characterization or item 5 klt sim sweeps themselves: those need klt, ngspice and an IHP-Open-PDK git checkout at the pinned commit (characterization recorded in documented_argv below and in README.md 'Reproducing the characterization'; item 5 in sim/item5/README.md). Later benches (klt pex -- issue #181) extend this inventory instead of adding a second one."
   },
   "provenance": {
-    "klt_version": "0.10.1.dev673+g1eec571f3bb3",
-    "klt_git_commit": "1eec571f3bb39ce83ddf81ee206a2694c36ea18b",
-    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@1eec571f3bb39ce83ddf81ee206a2694c36ea18b",
+    "klt_version": "0.10.1.dev692+g460e0d96fbae",
+    "klt_git_commit": "460e0d96fbae13e88a51bca2269af991e3a23932",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@460e0d96fbae13e88a51bca2269af991e3a23932",
     "klayout_version": "0.30.13",
     "pdk": null,
     "deck": null,
@@ -295,7 +295,7 @@
         "path": "manifests/inventories/item9.analog.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:9c081d528abaae8a37e9b1d0874659312eca2dff821dbd1139e4a1098b6a7aeb"
+      "content_hash": "sha256:a1fc586a3e5adfd3eee93a61882364f4e86e4704d3a5a3c0c7b010b0b0e4498e"
     }
   }
 }
