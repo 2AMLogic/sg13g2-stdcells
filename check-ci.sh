@@ -18,17 +18,34 @@
 #   layouts          generated layouts are fresh
 #   evidence-accept  the evidence check accepts the committed flow record
 #   evidence-reject  the evidence check rejects the negative control
+#   evidence-sta-fv-accept  the six-argument evidence check (gates 4 STA and 5
+#                    functional verification) accepts the committed record
+#   evidence-sta-fv-reject  the shared STA/FV edge-case suite in
+#                    flow/test-check-evidence.sh rejects jq-minted mutants of
+#                    the committed record
+#   evidence-sdf-fv-accept  the seven-argument evidence check (gate 6, the
+#                    SDF-annotated functional-verification of T1 item 7)
+#                    accepts the committed SDF_FV_RECORD record
+#   evidence-sdf-fv-reject  the same suite rejects jq-minted mutants of that
+#                    record's SDF-annotated report (issue #176)
+#   request-fv-sdf  the SDF-annotated request recorded in the SDF_FV_RECORD
+#                    record is what flow/gen-request-fv-sdf.sh derives from
+#                    verification/request-fv.json, byte for byte at each
+#                    settle interval the record carries, and each shared
+#                    setting read from the RTL request reaches the routed one
+#                    (issue #363)
 #
 # With no argument every stage runs, in the order above. The workflow passes a
 # stage name per step so GitHub still reports pass/fail per check.
 set -euo pipefail
+unset CDPATH
 
 cd "$(dirname "$0")"
 
 # The flow record CI gates on. Repointing CI at a newer record is this one line.
 FLOW_RECORD=flow/records/20261104-df96543
 
-ALL_STAGES="tests attestations manifest-pins netlists layouts evidence-accept evidence-reject"
+ALL_STAGES="tests attestations manifest-pins netlists layouts evidence-accept evidence-reject evidence-sta-fv-accept evidence-sta-fv-reject evidence-sdf-fv-accept evidence-sdf-fv-reject request-fv-sdf"
 
 stage_tests() {
   python3 -m pytest design/tests layout/tests sim manifests/tests
@@ -41,6 +58,13 @@ stage_tests() {
 # only. When the failure is a deliberate edit, re-attest locally with
 # `klt signoff --attest <item> --inventory <inventory> -o <envelope>` -- CI
 # has no klt, so re-attestation is always a local step.
+#
+# This stage and stage_manifest_pins below are ALSO declared as
+# `merge.treeChecks` in .loom/config.json (issue #228), so merge-pr.sh runs
+# them against the real merge tree (base + PR head) just before merging. PR CI
+# alone cannot see a PR that is green against an older main and red against
+# the current one. Keep the two command lists in step: a change to either
+# stage's command must be mirrored in .loom/config.json.
 stage_attestations() {
   python3 manifests/check_attestations.py
 }
@@ -90,6 +114,66 @@ stage_evidence_reject() {
   fi
 }
 
+# Gates 4 (STA) and 5 (functional verification) of check-evidence.sh, replayed
+# on the committed STA/FV record (issue #189). jq and bash only: the mutants are
+# minted from the committed sta.json / functional-verification.json, never from
+# a live flow run. The reject stage delegates to the shared edge-case suite in
+# flow/test-check-evidence.sh --record (issue #288), so CI and the local
+# post-flow run exercise one mutation list instead of two drifting copies.
+# FLOW_RECORD stays on the legacy record for the stages above.
+STA_FV_RECORD=flow/records/20261121-be3a384
+
+stage_evidence_sta_fv_accept() {
+  flow/check-evidence.sh flow/request-par.json \
+    "$STA_FV_RECORD/place-and-route.json" \
+    "$STA_FV_RECORD/lvs.json" \
+    "$STA_FV_RECORD/erc.json" \
+    "$STA_FV_RECORD/sta.json" \
+    "$STA_FV_RECORD/functional-verification.json"
+}
+
+stage_evidence_sta_fv_reject() {
+  # One shared suite (issue #288): the same jq + bash STA/FV edge cases the
+  # local post-flow run exercises, replayed against the committed record.
+  # Tool-free -- --record mode skips the live klt no-power control.
+  flow/test-check-evidence.sh --record "$STA_FV_RECORD"
+}
+
+# Gate 6 (issue #176) on the record that carries the SDF-annotated report of
+# T1 item 7. The same shared suite as above: --record exercises gate 6 only
+# where functional-verification-sdf.json exists, which is this record.
+SDF_FV_RECORD=flow/records/20261203-d0b7a0a
+
+stage_evidence_sdf_fv_accept() {
+  flow/check-evidence.sh flow/request-par.json \
+    "$SDF_FV_RECORD/place-and-route.json" \
+    "$SDF_FV_RECORD/lvs.json" \
+    "$SDF_FV_RECORD/erc.json" \
+    "$SDF_FV_RECORD/sta.json" \
+    "$SDF_FV_RECORD/functional-verification.json" \
+    "$SDF_FV_RECORD/functional-verification-sdf.json"
+}
+
+stage_evidence_sdf_fv_reject() {
+  # The accept stage above is what refuses a record without the annotated
+  # report, so this run cannot pass vacuously by skipping gate 6.
+  flow/test-check-evidence.sh --record "$SDF_FV_RECORD"
+}
+
+# The routed functional-verification request (issue #363) is the RTL request
+# with the post-route inputs applied, so the exhaustive bench is declared once
+# (verification/request-fv.json). flow/run.sh derives it through
+# flow/gen-request-fv-sdf.sh; the same generator must reproduce the request
+# committed in the SDF_FV_RECORD record byte for byte at each settle interval
+# that record carries, and a SETTLE_NS override may change env.ADD8_SETTLE_NS
+# and nothing else. Those golden checks alone would also pass for a second
+# literal declaration of the bench, so the suite edits each shared setting in
+# the RTL request and requires the edit to reach the routed one. jq and bash
+# only, like the reject stages above.
+stage_request_fv_sdf() {
+  flow/test-gen-request-fv-sdf.sh "$SDF_FV_RECORD"
+}
+
 run_stage() {
   case "$1" in
     tests) stage_tests ;;
@@ -99,6 +183,11 @@ run_stage() {
     layouts) stage_layouts ;;
     evidence-accept) stage_evidence_accept ;;
     evidence-reject) stage_evidence_reject ;;
+    evidence-sta-fv-accept) stage_evidence_sta_fv_accept ;;
+    evidence-sta-fv-reject) stage_evidence_sta_fv_reject ;;
+    evidence-sdf-fv-accept) stage_evidence_sdf_fv_accept ;;
+    evidence-sdf-fv-reject) stage_evidence_sdf_fv_reject ;;
+    request-fv-sdf) stage_request_fv_sdf ;;
     *)
       echo "check-ci.sh: unknown stage '$1' (stages: $ALL_STAGES)" >&2
       return 2

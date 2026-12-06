@@ -30,15 +30,22 @@ The three gates, and where each is read:
    Gate on **both** `status` and `power_connectivity.status`; the exit code
    reflects the signal verdict only.
 3. **A `klt erc` supply read** declaring `power_net`/`ground_net` as
-   `"kind": "supply"` over every strap layer, reporting one electrical
-   island per supply and zero `missing_tie`.
+   `"kind": "supply"` over every strap layer, with `ties[]` entries for the
+   library's well and substrate taps, reporting one electrical island per
+   supply and zero `missing_tie`. An undeclared tie is not a clean one: with
+   no `ties[]` the run records `erc.missing_tie` as inapplicable
+   (`no_ties_declared`) and still reports zero findings, so read
+   `erc_coverage.missing_tie_checked` and the `erc.missing_tie:["<name>"]`
+   entries under `erc_coverage.checked[]`, not the finding count alone.
 
 ## Baseline run (issue #9)
 
 `request-synth.json`, `request-par.json` (with `power: {"preset": "sg13g2"}`),
 `request-lvs.json` and `erc-spec.json` run the combinational `rtl/add8.v` on
 the stock `sg13g2_stdcell`: `flow/run.sh` writes a new, append-only
-`records/<date>-<sha>/` and ends with `check-evidence.sh`, which rejects a
+`records/<date>-<sha>/` (including a copy of `erc-spec.json`, which `klt
+signoff` resolves beside `erc.json` -- `records/20261203-9b914d4/RECORD.md`
+says why) and ends with `check-evidence.sh`, which rejects a
 request without a `power` block (`test-check-evidence.sh` proves it). Results,
 caveats and the metric definitions are in
 `records/20261104-df96543/RECORD.md`.
@@ -46,11 +53,62 @@ caveats and the metric definitions are in
 The earlier note that gate 1 was "unreachable on this PDK today" is
 superseded: klayout-tools#2441, #2444 and #2447 are closed, and
 `power.preset: "sg13g2"` reaches `power.pdn: true` at `target_stage: route`.
-The caveats that remain, from that record: the library has no tap/endcap
-cells (`tapcell_master: null`, `tapless: true`), so gate 3's `missing_tie` is
-inapplicable rather than zero. (That record's note that `klt drc` was not run
+The library has no tap/endcap cells (`tapcell_master: null`, `tapless: true`),
+so the P&R `tapcell` step has nothing to insert; the stock cells carry their
+well and substrate taps inside every cell, and `erc-spec.json` `ties[]`
+declares those, so gate 3's `missing_tie` is computed on the routed stream
+(issue #173, `records/20261203-9b914d4/RECORD.md`). The records before that
+declaration (`20261104-df96543`, `20261107-a1a4ec6`, `20261121-be3a384`,
+`20261124-32b1130`) carry an `erc.json` whose `erc.missing_tie` is
+inapplicable under `no_ties_declared`, with `missing_tie_checked` false (or,
+on the oldest, absent): their zero finding count says nothing about ties.
+(That record's note that `klt drc` was not run
 is superseded: `flow/run.sh` now copies the routed GDS into the record and
 runs `klt drc`; see `records/20261107-a1a4ec6/RECORD.md`, which quotes the
 deck's coverage limits. `GDS_HASH_ONLY=1` keeps only a sha256 and size.)
+
+## Post-route verification (T1 item 7, issue #176)
+
+`request-par.json` sets `post_route_spef` and `post_route_sdf`, so
+`klt place-and-route` writes the post-route SDF in the same OpenSTA session
+that reads the extracted SPEF — one layout, one netlist, one delay file.
+`flow/run.sh` copies that SDF into the record as `add8.routed.sdf`, next to
+the `add8.routed.v` it was written for (the envelope's own
+`spef_sta.sdf_path` names gitignored scratch), derives `request-fv-sdf.json`
+into the record with `flow/gen-request-fv-sdf.sh`, and runs the exhaustive
+`verification/test_add8.py` bench through `klt functional-verification` with
+`options.sdf` into `functional-verification-sdf.json`. The request's `pdk`
+block resolves the `sg13g2_stdcell` behavioural models from the installed
+PDK. In klt `c883ff3`, the individual input hashes are portable, but
+`functional-verification --check` combines the source hashes in absolute-path
+order. Moving the PDK can therefore change the aggregate hash. The
+[record's input check](records/20261203-d0b7a0a/RECORD.md#checking-the-recorded-inputs)
+shows how to verify the request, cell model, netlist and SDF in either layout.
+
+The routed request is the RTL request, `verification/request-fv.json`, with
+the post-route inputs applied, so the bench the RTL and the routed
+regression share is declared once (issue #363). `gen-request-fv-sdf.sh` reads
+the engine, HDL top, testbench module and testcase, coverage, trace and
+timescale from the RTL request and supplies only what the routed run adds:
+the routed netlist in place of the RTL sources, the record-relative
+`testbench.search_path`, the `pdk` block, `ADD8_SETTLE_NS` and the
+`options.sdf` block. `flow/test-gen-request-fv-sdf.sh`, run by CI as
+`./check-ci.sh request-fv-sdf`, regenerates the requests committed in
+`records/20261203-d0b7a0a` from the RTL request byte for byte, and checks
+that an edit to each shared setting in the RTL request reaches the routed
+one.
+
+`check-evidence.sh` takes that report as an optional seventh argument (gate
+6): a passing run whose `environment.sdf.annotated` is the JSON boolean
+`true`, the predicate `klt signoff` applies to a digital item 7 citation. An
+unannotated pass is still valid item 5 evidence but `not_post_layout` for
+item 7, so the gate rejects it.
+
+The bench samples `ADD8_SETTLE_NS` after each stimulus (default 1 ns, which
+the zero-delay RTL and gate-level runs keep). The annotated run sets it from
+the record's own `sta.json`: the 1 ns default is shorter than the worst
+carry path once real delays are back-annotated. `SETTLE_NS` overrides the
+value in `flow/run.sh`; the figure and its source are quoted in the record's
+`RECORD.md`.
 
 Cold start: `PDK_ROOT=<dir containing ihp-sg13g2> flow/run.sh`.
