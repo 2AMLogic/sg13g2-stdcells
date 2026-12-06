@@ -6,6 +6,11 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-06
 
+- **PR #231**: refactor: collapse evidence.py to the characterization record, fix stale DRAFT corner markers
+- **PR #245**: refactor: share klt_version and batch capacity wait between sim runners
+- **PR #216**: perf: hoist the record parse out of check_library's per-cell loop
+- **Issue #282** (closed): Remove unused extra/notes slot from sim/harness/evidence.py (logged as done in #111, still present)
+- **Issue #59** (closed): Collapse sim/harness/evidence.py to the one record kind in use and drop stale DRAFT corner markers
 - **PR #373**: test(flow): compare the whole request in the add8 settle override
 - **Issue #372** (closed): Simplify the routed add8 settle-override test by comparing the whole request
 
