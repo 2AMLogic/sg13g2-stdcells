@@ -4,6 +4,11 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-06
+
+- **PR #373**: test(flow): compare the whole request in the add8 settle override
+- **Issue #372** (closed): Simplify the routed add8 settle-override test by comparing the whole request
+
 ### 2026-12-04
 
 - **PR #369**: Install Repo Skills 0.27.8
