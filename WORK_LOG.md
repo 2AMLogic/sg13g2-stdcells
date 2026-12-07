@@ -6,6 +6,7 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-06
 
+- **PR #230**: refactor: write characterization records in one run-level-plus-cells shape
 - **PR #231**: refactor: collapse evidence.py to the characterization record, fix stale DRAFT corner markers
 - **PR #245**: refactor: share klt_version and batch capacity wait between sim runners
 - **PR #216**: perf: hoist the record parse out of check_library's per-cell loop
