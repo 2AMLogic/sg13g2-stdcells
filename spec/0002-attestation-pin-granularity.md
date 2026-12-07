@@ -18,21 +18,20 @@ paid on every ordinary edit to a pinned file.
 
 ## Measured state at this PR's head
 
-The pin counts, workflow history and manifest grade measured at
-`51026b1` on 2026-12-05 were checked again at `fa674ff` on 2026-12-06, after merging `main` at `3e5e5fc`.
-Three later commits, `52a9430`, `151ded4` and `2736d23` (the head under ratification), change only this
-record (`git diff --name-only fa674ff..2736d23` lists
-`spec/0002-attestation-pin-granularity.md` alone), so no measured value moves.
-At `2736d23`, `python3 -I manifests/check_attestations.py` and
-`./check-ci.sh attestations` report 44 recorded hashes across 7 envelopes all
+The measurements in this section were taken at `ee114ac` on 2026-12-07, the merge
+of `main` at `65bb8d3` (which carries the README relocation `4c0a867` and the
+item 10 re-mint `58892d4`). Earlier measurements, at `51026b1` on 2026-12-05
+and `fa674ff` on 2026-12-06, are kept below as dated history. A documentation-only
+commit that follows `ee114ac` may cite it as the measured parent.
+At `ee114ac`, `python3 -I manifests/check_attestations.py` and
+`./check-ci.sh attestations` report 45 recorded hashes across 7 envelopes all
 matching the tree, and `./check-ci.sh manifest-pins` reports 29 evidence pins
-matching. The
-five policy envelopes, their inputs, the workflow and the signoff report
-have identical bytes at both revisions.
+matching.
 The commands below read the committed envelopes, their inputs and the signoff
 report from that tree.
 The policy covers five envelopes (items 1, 2, 9 digital, 9 analog and 10).
-Together they contain 32 member pins. The measurement also includes the two
+Together they contain 33 member pins (6 item 1, 4 item 2, 3 digital item 9,
+16 analog item 9, 4 item 10). The measurement also includes the two
 item 8 envelopes because `check_attestations.py` checks every envelope on disk.
 Issue #110 leaves item 8's characterization and flow evidence to #82 / PR #98.
 
@@ -46,15 +45,16 @@ drifted member pins at `ef9e57f` and two at filing. On 2026-11-23
 
 ```
 $ python3 manifests/check_attestations.py
-check_attestations: 44 recorded hashes across 7 envelopes all match the tree
+check_attestations: 45 recorded hashes across 7 envelopes all match the tree
 (exit 0)
 ```
 
-At `51026b1` the loop below finds 32 matching member pins across the five
+At `ee114ac` the loop below finds 33 matching member pins across the five
 policy envelopes. Item 8 adds six more (two analog and four digital). Six
 inventory-backed envelopes each record one inventory hash. The checker
 deduplicates repeated (path, digest) pairs within each envelope, giving
-32 + 6 + 6 = **44 recorded hashes**. At `396de0f` the same loop found 16
+33 + 6 + 6 = **45 recorded hashes**. (At `51026b1` the count was 32 + 6 + 6 = 44;
+the 33rd pin is `sim/harness/klt.py`, added to the item 9 analog envelope since.) At `396de0f` the same loop found 16
 policy member pins and three item 8 member pins, and the checker reported
 23 hashes across five envelopes.
 
@@ -68,9 +68,12 @@ doc_drift: false
 (exit 0)
 ```
 
-The report records `klt 0.10.1.dev15+gc883ff3fa255`. The output above is
-from that build. The committed and fresh grades agree on **19/22 T1 items
-met** and one `not_applicable`. Digital items 7 and 11 are now met. Analog
+The report now records `klt 0.10.1.dev692+g460e0d96fbae`
+(`jq -r .build.version manifests/signoff-report.json`), the same build the item 9
+analog inventory pins (`.pins.tools.klt`). The `--check` output above is dated
+history from `51026b1`, run with `klt 0.10.1.dev15+gc883ff3fa255`; it was not
+repeated at `ee114ac`, where the committed report is read directly. The committed and fresh grades agreed at `51026b1` on **19/22 T1 items
+met** and one `not_applicable`; the committed grade at `ee114ac` is still 19/22 with one `not_applicable`. Digital items 7 and 11 are now met. Analog
 item 5 still discloses four `input CHANGED` citations. They are input members
 3-6 of 8: the `klt sim` reports
 `sim/item5/records/20261121-135717-f5cb68a/sg13g2_inv_{2,4}.{function,timing}.report.json`,
@@ -113,9 +116,9 @@ Two classes:
 - **predicate-bearing** — the check verifies a property such as a hygiene
   file's presence. A byte pin also detects edits that preserve that property.
 
-All 32 member pins across the five policy envelopes
+All 33 member pins across the five policy envelopes
 (`manifests/envelopes/{item1.analog,item2.analog,item9.digital,item9.analog,item10}.attest.json`),
-re-hashed at the merged head (all 32 match; the loop was first run at `396de0f`) with
+re-hashed at `ee114ac` (all 33 match; the loop was first run at `396de0f`) with
 
 ```bash
 for f in manifests/envelopes/*.json; do python3 -I -c "
@@ -130,7 +133,7 @@ for c in d['attestation']['checks']:
 ```
 
 (the two commands this section and the previous one summarize are #110's own
-implementation guidance, re-run at this head; the loop also prints item 8's 6
+implementation guidance, re-run at `ee114ac`; the loop also prints item 8's 6
 member pins (`item8.analog` 2, `item8.digital` 4), which are outside this table).
 
 | envelope | pinned path | pin (sha256:…) | class | why |
@@ -149,48 +152,52 @@ member pins (`item8.analog` 2, `item8.digital` 4), which are outside this table)
 | item9.digital | `verification/Makefile` | `6d3d7d71a0f07a8eb` | content-bearing | drives the same bench; same two guarantees |
 | item9.digital | `verification/cold_start.sh` | `7bf48dc164e2f6fc6` | content-bearing | provisions and runs the bench, and is itself the command the rerun executes; same two guarantees |
 | item10 | `.github/workflows/ci.yml` | `3ce3c2053da7ac0db` | predicate-bearing | the inventory checks presence and runs the three audit commands in `check-ci.sh`. Its byte pin lets the tool-free checker detect edits to the triggers and steps that schedule the gates. A reviewer runs the checker independently if the workflow cannot run it |
-| item10 | `README.md` | `ed51367139c18dd1a` | predicate-bearing | the inventory checks presence, but item 10 grades the README itself, so its bytes keep their pin (see Policy). A presence-only entry would reduce the graded artifact to "a file exists" |
+| item10 | `README.md` | `6fa9eff6b9e5b74ca` | predicate-bearing | the inventory checks presence, but item 10 grades the README itself, so its bytes keep their pin (see Policy). A presence-only entry would reduce the graded artifact to "a file exists" |
 | item10 | `LICENSE` | `cfc7749b96f63bd31` | predicate-bearing | the inventory checks presence. The file has zero measured churn, so its byte pin costs nothing and keeps the licence text identity bound (see Policy) |
 | item10 | `check-ci.sh` | `7e1d1855198a8f2a1` | content-bearing | the file's bytes *are* the three audit gates the inventory's `netlists-fresh`, `layouts-fresh` and `flow-evidence-accepts-committed-record` checks run (`./check-ci.sh <stage>`); its own inventory description says it is pinned so that a weakening edit to a stage function stales the attestation. A presence-only entry would let a gutted gate keep a passing attestation, so it keeps its byte pin (`README.md` already states this: editing it "requires re-minting the item 10 envelope") |
 | item9.analog | `design/gen_netlists.py` | `3368146511ff0b26d` | content-bearing | generates the reference cell netlists used for measurements. The item 5 request builder also imports its Boolean parser and evaluator |
 | item9.analog | `layout/example_config.json` | `a9431e088eebbca9b` | content-bearing | defines the measured cells. The characterization tests build requests from it and the freshness checker verifies its hash against the committed provenance |
 | item9.analog | `sim/characterize/__main__.py` | `a60b7526de2d6fca4` | content-bearing | dispatches the full characterization command to the runner. The inventory records this entry point in `documented_argv`. It is a 5-line import shim, byte-identical to `sim/item5/__main__.py` (shared digest), so the digest binds the dispatch bytes only; the two files' roles differ by path, not by bytes |
-| item9.analog | `sim/characterize/check_library.py` | `64256c062f0ff3db9` | content-bearing | the cold start runs this checker on the committed Liberty view, sidecar and evidence record. The pin identifies the reviewed checker |
+| item9.analog | `sim/characterize/check_library.py` | `60c8f790902f7395d` | content-bearing | the cold start runs this checker on the committed Liberty view, sidecar and evidence record. The pin identifies the reviewed checker |
 | item9.analog | `sim/characterize/cold_start.sh` | `df5e9a92f2678cf51` | content-bearing | the inventory executes this script as `cold_start.argv`. Its bytes specify which tests and freshness checks run |
 | item9.analog | `sim/characterize/request.py` | `432aa501dbdf51cea` | content-bearing | builds the characterization request. The cold-start tests call the builder and check cell entries, corner settings and lookup-table axes |
-| item9.analog | `sim/characterize/runner.py` | `b617298bcdfad7235` | content-bearing | drives klt and writes measurement records. The cold-start tests exercise record construction and appending with synthetic responses |
-| item9.analog | `sim/characterize/tests/test_request.py` | `0df999ec8aab400ad` | content-bearing | the cold start runs this unittest module directly. Its assertions define which changes to requests and records the tests detect |
-| item9.analog | `sim/harness/corners.py` | `34003179d1a15168b` | content-bearing | supplies the corner parameters. The cold-start tests compare the generated request with the process, voltage and temperature in this table |
-| item9.analog | `sim/harness/evidence.py` | `8cc00316d8b59bea8` | content-bearing | defines the characterization evidence fields and their validation. The cold-start record tests construct and validate these fields |
+| item9.analog | `sim/characterize/runner.py` | `b10c30781a4f44059` | content-bearing | drives klt and writes measurement records. The cold-start tests exercise record construction and appending with synthetic responses |
+| item9.analog | `sim/characterize/tests/test_request.py` | `6e7d3691ef1bc2c36` | content-bearing | the cold start runs this unittest module directly. Its assertions define which changes to requests and records the tests detect |
+| item9.analog | `sim/harness/corners.py` | `9117e46cae3cce8fe` | content-bearing | supplies the corner parameters. The cold-start tests compare the generated request with the process, voltage and temperature in this table |
+| item9.analog | `sim/harness/evidence.py` | `cbca58ced79323902` | content-bearing | defines the characterization evidence fields and their validation. The cold-start record tests construct and validate these fields |
+| item9.analog | `sim/harness/klt.py` | `29ac7cf728d551b38` | content-bearing | plumbing shared by the klt-driving runners: the batch capacity-wait rule and the `klt --version` probe. The version probe feeds the tool-version value the envelope's pinned-klt check compares, so its bytes bear on that check |
 | item9.analog | `sim/harness/report.py` | `a616f08ff790f4216` | content-bearing | allocates evidence record IDs and handles provenance stamps. The cold-start tests exercise append behavior and the freshness checker reads the stamps |
 | item9.analog | `sim/item5/__main__.py` | `a60b7526de2d6fca4` | content-bearing | dispatches the separate item 5 simulation command. A 5-line import shim, byte-identical to `sim/characterize/__main__.py`; the digest binds the dispatch bytes only. Coverage note, not a property of the bytes: the analog cold start does not invoke this entry point |
 | item9.analog | `sim/item5/request.py` | `fea6f8a5879abfc98` | content-bearing | builds the function and timing requests and SPICE stimuli for item 5. CI exercises these builders in the item 5 tests |
-| item9.analog | `sim/item5/runner.py` | `98cefdb99c61e2534` | content-bearing | drives the item 5 klt simulations and writes their evidence. The analog cold start does not run these sweeps |
+| item9.analog | `sim/item5/runner.py` | `111c1cea88e1063a2` | content-bearing | drives the item 5 klt simulations and writes their evidence. The analog cold start does not run these sweeps |
 | item9.analog | `sim/item5/tests/test_request.py` | `a10569a6739a96b9d` | content-bearing | contains the item 5 builder assertions that CI collects through `./check-ci.sh tests`. The analog cold start runs a different test module |
 
 **Analog cold-start coverage.** In
-`manifests/inventories/item9.analog.json`, `testbenches` lists the 15 paths
+`manifests/inventories/item9.analog.json`, `testbenches` lists the 16 paths
 whose bytes the envelope identifies. The executed command is
 `sh sim/characterize/cold_start.sh`. It runs
 `python3 -m unittest sim.characterize.tests.test_request` (14 tests at
-`51026b1`) and `python3 -m sim.characterize.check_library` (fresh). The
+`ee114ac`) and `python3 -m sim.characterize.check_library` (fresh). The
 inventory's `documented_argv` records how to run full SPICE characterization
 with the pinned PDK. Item 5 has its own simulation driver and its builder
 tests run separately in CI (`python3 -m pytest -q sim/item5/tests/test_request.py`,
-29 passed). With the inventory's pinned klt (`368d3dedaf37`), the item 9
-analog envelope check returned `status: match` and `fresh_status: pass`. Full characterization and the item 5
+29 passed at `51026b1`; not re-run at `ee114ac`). The item 9 analog
+inventory now pins klt `0.10.1.dev692+g460e0d96fbae`; the envelope
+`--check` at that pin was not reproduced at `ee114ac` (the host's default klt
+reports a different build), and at `51026b1`, with its then-pinned klt
+(`368d3dedaf37`), it returned `status: match` and `fresh_status: pass`. Full characterization and the item 5
 sweeps require separate runs. Each digest identifies the reviewed bytes even
 where the cold start exercises only part of the implementation.
 
-**Count at `51026b1`.** Three of the 32 entries are predicate-bearing
-(`README.md`, `LICENSE` and `.github/workflows/ci.yml`). The 29 content-bearing
+**Count at `ee114ac`.** Three of the 33 entries are predicate-bearing
+(`README.md`, `LICENSE` and `.github/workflows/ci.yml`). The 30 content-bearing
 entries comprise two item 1 sources and four derived netlists, four item 2 GDS
-files, three digital and 15 analog item 9 bench files, and item 10's
+files, three digital and 16 analog item 9 bench files, and item 10's
 `check-ci.sh`. The generator and its config each occur in two envelopes.
 Item 1 verifies their relationship to the netlists, and item 9 identifies
 the inputs to the reviewed bench. The stricter requirement governs both pins.
 
-Count at `396de0f` (superseded by the merged-head count above): **5 predicate-bearing, 11 content-bearing**. The content-bearing set is
+Count at `396de0f` (superseded by the `ee114ac` count above): **5 predicate-bearing, 11 content-bearing**. The content-bearing set is
 the generated artifacts (4 LVS netlists, 4 GDS) plus the 3 item 9 bench files,
 which are content-bearing because the digest identifies the reviewed bench
 bytes, a guarantee the cold-start rerun does not give (the rerun checks
@@ -199,8 +206,8 @@ predicate-bearing set is the 2 item 1 inputs and the 3 item 10 hygiene files.
 
 ## Policy
 
-**Recommend option (a). Keep raw SHA-256 byte pins on all 32 entries.**
-For the 29 content-bearing entries, the digest identifies the reviewed
+**Recommend option (a). Keep raw SHA-256 byte pins on all 33 entries.**
+For the 30 content-bearing entries, the digest identifies the reviewed
 source, artifact, bench or gate implementation. Contributors re-mint after
 an edit even when the bench still passes or the generated bytes are identical.
 The other three entries check for the presence of the README, licence and CI
@@ -220,25 +227,24 @@ This record does not migrate either to presence-only.
   a chance to inspect the edited bytes.
 
   Item 10 of `docs/design-evidence-tiers.md` also requires inventoried
-  hygiene files to be stable by construction. This README carries a living
-  `## Status` section. The grader reports item 10 as `met` in both partitions
-  because its inventory checks pass. Those checks measure presence, digests
-  and the listed commands. They do not assess whether status belongs in the
-  README. This record does not accept that clause as unmet and does not
-  settle it. It pins the README's bytes, which is a pin-granularity
-  decision. The stability clause was tracked as an open gap in #371, and
-  the item 10 `met` grade is not evidence that the clause holds. #371 is
-  now decided and closed (2026-12-07, `state_reason: completed`). The operator
-  resolution on #371 (comment 7465555839, 2026-12-06) chose option `a`:
-  move the living status to an uninventoried `STATUS.md` and have the README
-  link to it, as described in klayout-tools#5603. The choice of relocating
-  over dropping the README from the hygiene inventory is that resolution's,
-  not this record's, and this record does not alter it. The relocation
-  landed on `main` as `4c0a867`, after the revisions measured here, so the
-  measurements above describe the README as it was before it. Until a
-  re-mint at a revision that contains the relocation, the cost of re-minting
-  on README edits stands. The seventh observed pin/tree pair
-  followed `257e6a4`, which added a bullet to the CI stage list.
+  hygiene files to be stable by construction. Until 2026-12-07 this README
+  carried a living `## Status` section, and the grader reported item 10 as
+  `met` in both partitions even so, because its inventory checks measure
+  presence, digests and the listed commands, not whether status belongs in
+  the README. That stability clause was tracked as an open gap in #371. #371
+  is decided and closed (`state_reason: completed`). Its resolution (comment
+  7465555839, 2026-12-06) chose option `a`: move the living status to an
+  uninventoried `STATUS.md` and have the README link to it, as described in
+  klayout-tools#5603. The choice of relocating over dropping the README from
+  the hygiene inventory is that resolution's, not this record's, and this
+  record does not alter it. The relocation landed on `main` as `4c0a867` and
+  the item 10 envelope was re-minted at `58892d4`. At `ee114ac`, `README.md:16`
+  points to `STATUS.md`. The layout in which the README held the status is
+  history: the README churn counted above (seven pin/tree pairs, the seventh
+  following `257e6a4`, which added a bullet to the CI stage list) was measured
+  under it. The README keeps its byte pin, which is the pin-granularity
+  decision this record makes; ordinary status updates now go in `STATUS.md`,
+  which is not inventoried, so they no longer stale item 10.
 - `LICENSE` has one commit in its history (`8851ab2`, initial;
   `git log --follow -- LICENSE` through `51026b1`). Its byte pin has cost
   nothing measured, so there is no churn to relieve, and a presence-only
@@ -287,8 +293,8 @@ This record cites the siblings only for the raw-byte pin practice. It draws
 no conclusion about whether either sibling satisfies the item 10 stability
 clause: at the cited revisions both inventory their README and update status
 text in it, so the clause question applies to them as well and is not
-decided here. For this repository the stability clause is an open gap tracked
-in #371. The sg13cmos5l ruling in its record `0008` not to record item 5 as
+decided here. For this repository the stability clause was an open gap
+tracked in #371, since resolved by relocating the status to `STATUS.md`. The sg13cmos5l ruling in its record `0008` not to record item 5 as
 accepted-unmet is cited only as the precedent for recording a gap, not
 accepting it.
 [sg13cmos5l inventory](https://github.com/2AMLogic/sg13cmos5l-stdcells/blob/0cf04c3/manifests/item-10-inventory.json) · [sg13cmos5l envelope](https://github.com/2AMLogic/sg13cmos5l-stdcells/blob/0cf04c3/manifests/evidence/item-10-repo-hygiene.json) · [asap7 inventory](https://github.com/2AMLogic/asap7-stdcells/blob/39b3311d/manifests/t1-item10-inventory.json) · [asap7 envelope](https://github.com/2AMLogic/asap7-stdcells/blob/39b3311d/manifests/t1-item10.envelope.json)
@@ -323,7 +329,8 @@ of this policy.
   three `dependency_binding` checks absent from the six-check envelope at
   `24819dc`. The analog envelope matched with its own pinned klt. With
   `995164d46fa5`, its cold start passed and all 15 bench hashes matched,
-  but `checks.33` rejected the running klt version (`drifted`, exit 3).
+  but the tool-version check (`checks.33` in that envelope at `51026b1`;
+  `checks.35` at `ee114ac`, after `sim/harness/klt.py` joined the table) rejected the running klt version (`drifted`, exit 3).
 
 ### Alternatives considered
 
@@ -393,7 +400,7 @@ one and exits 3 on drift, "never rewriting it" (`klt signoff --help`).
    `klt signoff --manifest manifests/sg13g2-stdcells.json --repin` rewrites
    eligible pins whose live hashes the grader re-derived. Run **both**
    `./check-ci.sh attestations` and `./check-ci.sh manifest-pins`. At
-   `51026b1` they passed for 44 hashes across seven envelopes and 29 manifest
+   `ee114ac` they passed for 45 hashes across seven envelopes and 29 manifest
    evidence pins, respectively.
 3. Regenerate both reports and check the JSON report. Using the text
    rendering as the input to `--check` fails JSON parsing.
