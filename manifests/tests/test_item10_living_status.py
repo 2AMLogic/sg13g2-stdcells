@@ -110,7 +110,7 @@ class Item10LivingStatus(unittest.TestCase):
         body = "\n".join(lines[start:end])
         self.assertRegex(
             body,
-            r"\]\(STATUS\.md(?:#[^)\s]*)?\)",
+            r"\]\(STATUS\.md\)",
             "the README `## Status` section does not link to STATUS.md",
         )
 
