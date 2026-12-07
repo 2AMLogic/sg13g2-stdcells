@@ -19,7 +19,14 @@ paid on every ordinary edit to a pinned file.
 ## Measured state at this PR's head
 
 The pin counts, workflow history and manifest grade measured at
-`51026b1` on 2026-12-05 were checked again at `fa674ff` on 2026-12-06, after merging `main` at `3e5e5fc`. The
+`51026b1` on 2026-12-05 were checked again at `fa674ff` on 2026-12-06, after merging `main` at `3e5e5fc`.
+Three later commits, `52a9430`, `151ded4` and `2736d23` (the head under ratification), change only this
+record (`git diff --name-only fa674ff..2736d23` lists
+`spec/0002-attestation-pin-granularity.md` alone), so no measured value moves.
+At `2736d23`, `python3 -I manifests/check_attestations.py` and
+`./check-ci.sh attestations` report 44 recorded hashes across 7 envelopes all
+matching the tree, and `./check-ci.sh manifest-pins` reports 29 evidence pins
+matching. The
 five policy envelopes, their inputs, the workflow and the signoff report
 have identical bytes at both revisions.
 The commands below read the committed envelopes, their inputs and the signoff
@@ -219,13 +226,18 @@ This record does not migrate either to presence-only.
   and the listed commands. They do not assess whether status belongs in the
   README. This record does not accept that clause as unmet and does not
   settle it. It pins the README's bytes, which is a pin-granularity
-  decision, and it declares the stability clause an **open gap, tracked in
-  #371**: the item 10 `met` grade is not evidence that the clause holds, and
-  the inventory does not satisfy it until #371 is decided (move the living
-  status to an uninventoried file as described in klayout-tools#5603, or
-  drop the README from the hygiene inventory). That choice changes what the
-  README is for, so it is outside this record. Until then the cost of
-  re-minting on README edits stands. The seventh observed pin/tree pair
+  decision. The stability clause was tracked as an open gap in #371, and
+  the item 10 `met` grade is not evidence that the clause holds. #371 is
+  now decided and closed (2026-12-07, `state_reason: completed`). The operator
+  resolution on #371 (comment 7465555839, 2026-12-06) chose option `a`:
+  move the living status to an uninventoried `STATUS.md` and have the README
+  link to it, as described in klayout-tools#5603. The choice of relocating
+  over dropping the README from the hygiene inventory is that resolution's,
+  not this record's, and this record does not alter it. The relocation
+  landed on `main` as `4c0a867`, after the revisions measured here, so the
+  measurements above describe the README as it was before it. Until a
+  re-mint at a revision that contains the relocation, the cost of re-minting
+  on README edits stands. The seventh observed pin/tree pair
   followed `257e6a4`, which added a bullet to the CI stage list.
 - `LICENSE` has one commit in its history (`8851ab2`, initial;
   `git log --follow -- LICENSE` through `51026b1`). Its byte pin has cost
@@ -323,15 +335,20 @@ of this policy.
   is tool-free by constraint (`ci.yml:1`), so the automaton must live off-CI and
   would mint evidence on a trigger with no one reviewing the re-run; it also
   hides the moment the envelope changes behind machinery.
-- **shrink the item 10 inventory to stop naming the churny files** — rejected:
-  that trades away the predicate itself (the attestation would stop claiming
-  README/workflow hygiene at all), which is worse than re-minting for them.
+- **shrink the item 10 inventory to stop naming the churny files** — rejected
+  as an answer to the *pin-granularity* question: that trades away the
+  predicate itself (the attestation would stop claiming README/workflow
+  hygiene at all), which is worse than re-minting for them. This rejection
+  is scoped to pin granularity; it does not foreclose the stability-clause
+  path, which #371 has since decided separately (option `a`, relocation).
 - **keep the file listed but move the churning content out of it** (upstream's
   "stable by construction" guidance, klayout-tools#5603: keep the content in an
-  uninventoried file such as `STATUS.md` and link to it) — not adopted for
-  `README.md`: it changes what the README is for rather than how it is pinned,
-  and is a content decision outside this record, tracked in #371. It is a different alternative
-  from the one above, since it keeps the predicate. Available to a later record.
+  uninventoried file such as `STATUS.md` and link to it) — not adopted by
+  this record: it changes what the README is for rather than how it is pinned,
+  and is a content decision outside this record. It was taken in #371
+  (option `a`, comment 7465555839, closed 2026-12-07) and landed on `main`
+  as `4c0a867`. It is a different alternative from the one above, since it
+  keeps the predicate.
 - **Hand-edit the committed envelopes to drop the hashes.** The envelopes
   are generated evidence. Contributors review the changed inputs and
   regenerate the affected envelopes with klt.
