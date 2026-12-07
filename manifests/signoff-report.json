@@ -9112,9 +9112,9 @@
   "source_doc": "docs/design-evidence-tiers.md",
   "source_doc_content_hash": "sha256:0c275f234d1b382dcaa90a6cb205e9cadf9fc3a00c0f0a6536c90c18042fe9a8",
   "build": {
-    "version": "0.10.1.dev673+g1eec571f3bb3",
-    "package_version": "0.10.1.dev673+g1eec571f3bb3",
-    "git_commit": "1eec571f3bb39ce83ddf81ee206a2694c36ea18b",
+    "version": "0.10.1.dev692+g460e0d96fbae",
+    "package_version": "0.10.1.dev692+g460e0d96fbae",
+    "git_commit": "460e0d96fbae13e88a51bca2269af991e3a23932",
     "git_tag": null,
     "dirty": false,
     "is_release": false,
@@ -10264,7 +10264,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:9c081d528abaae8a37e9b1d0874659312eca2dff821dbd1139e4a1098b6a7aeb",
+        "content_hash": "sha256:a1fc586a3e5adfd3eee93a61882364f4e86e4704d3a5a3c0c7b010b0b0e4498e",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -10273,7 +10273,7 @@
             "path": "manifests/inventories/item9.analog.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:9c081d528abaae8a37e9b1d0874659312eca2dff821dbd1139e4a1098b6a7aeb",
+          "content_hash": "sha256:a1fc586a3e5adfd3eee93a61882364f4e86e4704d3a5a3c0c7b010b0b0e4498e",
           "input_verified": true,
           "summary": "T1 item 9 (Testbenches shipped): 36/36 attestation checks passed (klt signoff --attest)",
           "source": "manifests/inventories/item9.analog.json",

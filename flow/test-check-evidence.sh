@@ -19,9 +19,10 @@
 # mutants in a scratch dir: jq and bash only, no klt and no prior flow run,
 # which is how check-ci.sh covers gates 4 and 5 in tool-free CI. A record
 # without the SDF-annotated report (pre-#176) skips gate 6 and says so.
-# No-argument mode needs a completed flow/run.sh (flow/build/{add8_synth.v,
-# par.out.json,lvs.out.json,erc.json,sta.json,fv.json,fv-sdf.json}). Single
-# local run, no grids.
+# Both modes read the reports from the record directory itself (issue #379):
+# no-argument mode takes the record flow/run.sh just wrote from the path it
+# left in build/record-path, so it needs a completed flow/run.sh, and mints
+# its mutants in build/evidence-edge. Single local run, no grids.
 set -euo pipefail
 unset CDPATH
 # --record DIR resolves against the invoker's cwd, before the cd "$here" below.
@@ -35,42 +36,47 @@ elif [ "$#" -ne 0 ]; then
 fi
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; cd "$here"
 
-if [ -z "$record" ]; then
+# The reports the STA/FV edge cases replay over come from one record in both
+# modes (issue #379): the one flow/run.sh just wrote, which it names in
+# build/record-path, or a committed one with --record. Mutants go to a
+# scratch dir, never the record itself: build/evidence-edge after a live run,
+# a temp dir with --record.
+req=request-par.json
+if [ "$#" -eq 0 ]; then
+  [ -s build/record-path ] || { echo "setup: run flow/run.sh first (build/record-path missing)" >&2; exit 2; }
+  record="$(cat build/record-path)"
+  [ -d "$record" ] || { echo "setup: build/record-path names '$record', which is not a directory; run flow/run.sh" >&2; exit 2; }
+  record="$(cd "$record" && pwd)"
+  t=build/evidence-edge; rm -rf "$t"; mkdir -p "$t"
+else
+  t=$(mktemp -d)
+  trap 'rm -rf "$t"' EXIT
+fi
+par="$record/place-and-route.json"; lvs="$record/lvs.json"; erc="$record/erc.json"
+sta="$record/sta.json"; fv="$record/functional-verification.json"
+for f in "$par" "$lvs" "$erc" "$sta" "$fv"; do
+  [ -s "$f" ] || { echo "setup: record $record is incomplete ($f missing)" >&2; exit 2; }
+done
+# The SDF-annotated FV report (gate 6, issue #176) is optional in a record:
+# one minted before #176 has none. A flow/run.sh that completed carries it,
+# so after a live run a missing report means the run did not complete.
+fvsdf="$record/functional-verification-sdf.json"
+if [ ! -s "$fvsdf" ]; then
+  [ "$#" -eq 2 ] || { echo "setup: record $record is incomplete ($fvsdf missing)" >&2; exit 2; }
+  fvsdf=""
+fi
+
+if [ "$#" -eq 0 ]; then
   d=build/nopower; rm -rf "$d"; mkdir -p "$d"
   jq 'del(.power) | .netlist="../add8_synth.v"' request-par.json > "$d/request-par.json"
   klt place-and-route "$d/request-par.json" ${PDK_ARGS:---pdk ihp-sg13g2} --format json > "$d/par.json"
   jq -e '.status=="ok" and .stage_reached=="route"' "$d/par.json" >/dev/null \
     || { echo "setup: no-power run did not reach route" >&2; exit 2; }
   echo "no-power run: status ok, pdn=$(jq -c '.power.pdn // "absent"' "$d/par.json")"
-  if ./check-evidence.sh "$d/request-par.json" "$d/par.json" build/lvs.out.json build/erc.json build/sta.json build/fv.json 2>"$d/check.err"; then
+  if ./check-evidence.sh "$d/request-par.json" "$d/par.json" "$lvs" "$erc" "$sta" "$fv" 2>"$d/check.err"; then
     echo "FAIL: check accepted a request without power" >&2; exit 1
   fi
   cat "$d/check.err"; echo "PASS: no-power request flagged invalid"
-fi
-
-# The reports the STA/FV edge cases replay over: the flow/run.sh scratch
-# outputs by default, a committed record's reports with --record (whose
-# mutants then go to a scratch dir, not build/ or the record itself). The
-# SDF-annotated FV report (gate 6, issue #176) is mandatory after a live run
-# and optional in a record: one minted before #176 has none.
-req=request-par.json
-fvsdf=""
-if [ -z "$record" ]; then
-  par=build/par.out.json; lvs=build/lvs.out.json; erc=build/erc.json
-  sta=build/sta.json; fv=build/fv.json; fvsdf=build/fv-sdf.json
-  for f in "$par" "$lvs" "$erc" "$sta" "$fv" "$fvsdf"; do
-    [ -s "$f" ] || { echo "setup: run flow/run.sh first ($f missing)" >&2; exit 2; }
-  done
-  t=build/evidence-edge; rm -rf "$t"; mkdir -p "$t"
-else
-  par="$record/place-and-route.json"; lvs="$record/lvs.json"; erc="$record/erc.json"
-  sta="$record/sta.json"; fv="$record/functional-verification.json"
-  for f in "$par" "$lvs" "$erc" "$sta" "$fv"; do
-    [ -s "$f" ] || { echo "setup: record $record is incomplete ($f missing)" >&2; exit 2; }
-  done
-  [ -s "$record/functional-verification-sdf.json" ] && fvsdf="$record/functional-verification-sdf.json"
-  t=$(mktemp -d)
-  trap 'rm -rf "$t"' EXIT
 fi
 
 ./check-evidence.sh "$req" "$par" "$lvs" "$erc" "$sta" "$fv"

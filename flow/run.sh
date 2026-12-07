@@ -22,6 +22,11 @@ SETTLE_NS="${SETTLE_NS:-2}"
 rec="records/${RECORD_ID:-$(date -u +%Y%m%d)-$(git rev-parse --short HEAD)}"
 [ -e "$rec" ] && { echo "refusing to overwrite $rec (append-only)" >&2; exit 2; }
 mkdir -p "$rec" build; rm -rf .klt
+# test-check-evidence.sh (no argument) replays its edge cases over this run's
+# reports where they were written, the record; build/ holds requests and
+# scratch, never copies of the record (issue #379). Written first, so the
+# pointer names the latest run even when a step below fails.
+printf '%s\n' "$rec" > build/record-path
 
 klt synthesize request-synth.json "${PDK_ARGS[@]}" --format json > "$rec/synthesize.json"
 netlist="$(jq -r '.netlist_path.path' "$rec/synthesize.json")"
@@ -58,8 +63,6 @@ fi
 # Non-clean DRC exits non-zero: keep the envelope, record as is (like lvs/erc).
 klt drc "$gds" --deck sg13g2 --top add8 "${PDK_ARGS[@]}" --format json > "$rec/drc.json" || true
 cp build/add8_synth.v "$rec/add8_synth.v"; cp "$vlog" "$rec/add8.routed.v"; cp "$sdf" "$rec/add8.routed.sdf"
-cp "$rec/place-and-route.json" build/par.out.json
-cp "$rec/lvs.json" build/lvs.out.json; cp "$rec/erc.json" build/erc.json
 # Standalone multi-corner STA on this run's routed DEF (issue #175): the P&R
 # envelope's own timing fields stay unconstrained (clk drives nothing and no
 # I/O delays are set there), so the same geometry is timed explicitly at the
@@ -90,7 +93,5 @@ klt functional-verification ../verification/request-fv.json --format json > "$re
 # flow/README.md for the individual input checks.
 ./gen-request-fv-sdf.sh ../verification/request-fv.json "$SETTLE_NS" > "$rec/request-fv-sdf.json"
 klt functional-verification "$rec/request-fv-sdf.json" "${PDK_ARGS[@]}" -o build/fv-sdf --format json > "$rec/functional-verification-sdf.json" || true
-cp "$rec/sta.json" build/sta.json; cp "$rec/functional-verification.json" build/fv.json
-cp "$rec/functional-verification-sdf.json" build/fv-sdf.json
 ./check-evidence.sh request-par.json "$rec/place-and-route.json" "$rec/lvs.json" "$rec/erc.json" "$rec/sta.json" "$rec/functional-verification.json" "$rec/functional-verification-sdf.json"
 echo "power, timing, functional and post-route-annotation gates hold; record: flow/$rec"
