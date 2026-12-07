@@ -71,8 +71,8 @@ doc_drift: false
 The report now records `klt 0.10.1.dev692+g460e0d96fbae`
 (`jq -r .build.version manifests/signoff-report.json`), the same build the item 9
 analog inventory pins (`.pins.tools.klt`). The `--check` output above is dated
-history from `51026b1`, run with `klt 0.10.1.dev15+gc883ff3fa255`; it was not
-repeated at `ee114ac`, where the committed report is read directly. The committed and fresh grades agreed at `51026b1` on **19/22 T1 items
+history from `51026b1`, run with `klt 0.10.1.dev15+gc883ff3fa255`. It was not
+repeated at `ee114ac`; it was re-run at `33789d6` (below). The committed and fresh grades agreed at `51026b1` on **19/22 T1 items
 met** and one `not_applicable`; the committed grade at `ee114ac` is still 19/22 with one `not_applicable`. Digital items 7 and 11 are now met. Analog
 item 5 still discloses four `input CHANGED` citations. They are input members
 3-6 of 8: the `klt sim` reports
@@ -80,8 +80,19 @@ item 5 still discloses four `input CHANGED` citations. They are input members
 which cite the `inv_2` and `inv_4` netlists. Issue #332 tracks the stale
 netlist closure in those four reports. With `klt 0.10.1.dev112+g995164d46fa5`,
 the same command
-also returned `match` (exit 0) and `doc_drift: false`, with `build_skew`
-reported separately. [Recorded klt source](https://github.com/2AMLogic/klayout-tools/commit/c883ff3fa2554da374c3ea1b35fe1cc9239b4e33) · [Comparison klt source](https://github.com/2AMLogic/klayout-tools/commit/995164d46fa51190438df194d8a75507420982e9)
+also returned `match` (exit 0) and `doc_drift: false` at `51026b1`, with `build_skew`
+reported separately; at `33789d6` that build reports `doc_drift: true` (above). [Recorded klt source](https://github.com/2AMLogic/klayout-tools/commit/c883ff3fa2554da374c3ea1b35fe1cc9239b4e33) · [Comparison klt source](https://github.com/2AMLogic/klayout-tools/commit/995164d46fa51190438df194d8a75507420982e9)
+
+Fresh grade at `33789d6` (2026-12-07), the same command run with each build:
+
+| build | `status` | `doc_drift` | `build_skew` | exit |
+|---|---|---|---|---|
+| `460e0d96fbae` (recorded) | `match` | `false` | none | 0 |
+| `995164d46fa5` (comparison) | `match` | **`true`** | yes | 0 |
+
+With the comparison build the doc drift is checklist wording only, excluded
+from the verdict: `items.6.text`, `items.7.text`, `items.20.notes.0`,
+`items.21.notes.0` and `source_doc_content_hash`. Both grades match.
 
 On 2026-12-03 at `24819dc`, the committed grade was **17/22**. Its recorded
 build (`368d3dedaf37`) matched with `doc_drift: false`. The comparison
@@ -105,6 +116,11 @@ came from an ordinary README edit, and every one invalidated an attestation
 that was still true. The pin and file matched at a fourth pair on 2026-11-15,
 a fifth at `24819dc` (`00ae975fee0365d0d`), a sixth at `bc36147`
 (`2a48eeaee12b6fad9`) and a seventh at `51026b1` (`ed51367139c18dd1a`).
+An eighth pair, **matching**, was observed after the relocation: the item 10
+README pin and `git show <rev>:README.md | sha256sum` share the prefix
+`6fa9eff6b9e5b74ca` at `4c0a867`, `58892d4` and `33789d6`. The three stale
+observations above stand; the eighth shows the pin holding once status updates
+moved to `STATUS.md`.
 
 ## Classification of every pinned path
 
@@ -165,7 +181,7 @@ member pins (`item8.analog` 2, `item8.digital` 4), which are outside this table)
 | item9.analog | `sim/characterize/tests/test_request.py` | `6e7d3691ef1bc2c36` | content-bearing | the cold start runs this unittest module directly. Its assertions define which changes to requests and records the tests detect |
 | item9.analog | `sim/harness/corners.py` | `9117e46cae3cce8fe` | content-bearing | supplies the corner parameters. The cold-start tests compare the generated request with the process, voltage and temperature in this table |
 | item9.analog | `sim/harness/evidence.py` | `cbca58ced79323902` | content-bearing | defines the characterization evidence fields and their validation. The cold-start record tests construct and validate these fields |
-| item9.analog | `sim/harness/klt.py` | `29ac7cf728d551b38` | content-bearing | plumbing shared by the klt-driving runners: the batch capacity-wait rule and the `klt --version` probe. The version probe feeds the tool-version value the envelope's pinned-klt check compares, so its bytes bear on that check |
+| item9.analog | `sim/harness/klt.py` | `29ac7cf728d551b38` | content-bearing | runner code shared by the klt-driving runners: the batch capacity-wait rule and the `klt --version` probe whose text the simulation records carry. The item 9 attester takes its tool version from its own `build_version()`, not from this helper (changing the helper's output changed this digest but left check 35 passing), so the pin identifies the reviewed runner code rather than feeding the pinned-klt check |
 | item9.analog | `sim/harness/report.py` | `a616f08ff790f4216` | content-bearing | allocates evidence record IDs and handles provenance stamps. The cold-start tests exercise append behavior and the freshness checker reads the stamps |
 | item9.analog | `sim/item5/__main__.py` | `a60b7526de2d6fca4` | content-bearing | dispatches the separate item 5 simulation command. A 5-line import shim, byte-identical to `sim/characterize/__main__.py`; the digest binds the dispatch bytes only. Coverage note, not a property of the bytes: the analog cold start does not invoke this entry point |
 | item9.analog | `sim/item5/request.py` | `fea6f8a5879abfc98` | content-bearing | builds the function and timing requests and SPICE stimuli for item 5. CI exercises these builders in the item 5 tests |
@@ -240,8 +256,8 @@ This record does not migrate either to presence-only.
   record does not alter it. The relocation landed on `main` as `4c0a867` and
   the item 10 envelope was re-minted at `58892d4`. At `ee114ac`, `README.md:16`
   points to `STATUS.md`. The layout in which the README held the status is
-  history: the README churn counted above (seven pin/tree pairs, the seventh
-  following `257e6a4`, which added a bullet to the CI stage list) was measured
+  history: the README churn counted above (seven pin/tree pairs before the
+  relocation, the seventh following `257e6a4`, which added a bullet to the CI stage list) was measured
   under it. The README keeps its byte pin, which is the pin-granularity
   decision this record makes; ordinary status updates now go in `STATUS.md`,
   which is not inventoried, so they no longer stale item 10.
