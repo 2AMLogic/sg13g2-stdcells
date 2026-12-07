@@ -4,6 +4,14 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-07
+
+- **Issue #69** (closed): Write characterization records in one shape: drop the first-cell copy and per-cell run-level repeats in sim/characterize/runner.py
+- **Issue #215** (closed): Parse the Liberty evidence record once per freshness check
+- **Issue #223** (closed): Share klt_version and BATCH_CAPACITY_WAIT_S between the item5 and characterize runners
+- **Issue #379** (closed): Drop the flow/build report copies flow/run.sh makes for test-check-evidence.sh and read the record instead
+- **PR #380**: refactor(flow): read the edge suite's reports from the record instead of build/ copies
+
 ### 2026-12-06
 
 - **PR #230**: refactor: write characterization records in one run-level-plus-cells shape
