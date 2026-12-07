@@ -4,6 +4,29 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-07
+
+- **Issue #69** (closed): Write characterization records in one shape: drop the first-cell copy and per-cell run-level repeats in sim/characterize/runner.py
+- **Issue #215** (closed): Parse the Liberty evidence record once per freshness check
+- **Issue #223** (closed): Share klt_version and BATCH_CAPACITY_WAIT_S between the item5 and characterize runners
+- **Issue #379** (closed): Drop the flow/build report copies flow/run.sh makes for test-check-evidence.sh and read the record instead
+- **PR #380**: refactor(flow): read the edge suite's reports from the record instead of build/ copies
+- **PR #382**: chore: pin klt_install to the ERC report build, drop ERC_INSTALL
+- **Issue #378** (closed): Remove the runner-local ERC install pin: point klt_install at the build the layout reports were produced with
+- **PR #376**: docs: move the living Status block out of README.md into STATUS.md
+- **Issue #371** (closed): item 10's hygiene inventory pins README.md, whose living Status block the evidence-tier document forbids in a hygiene path
+
+### 2026-12-06
+
+- **PR #230**: refactor: write characterization records in one run-level-plus-cells shape
+- **PR #231**: refactor: collapse evidence.py to the characterization record, fix stale DRAFT corner markers
+- **PR #245**: refactor: share klt_version and batch capacity wait between sim runners
+- **PR #216**: perf: hoist the record parse out of check_library's per-cell loop
+- **Issue #282** (closed): Remove unused extra/notes slot from sim/harness/evidence.py (logged as done in #111, still present)
+- **Issue #59** (closed): Collapse sim/harness/evidence.py to the one record kind in use and drop stale DRAFT corner markers
+- **PR #373**: test(flow): compare the whole request in the add8 settle override
+- **Issue #372** (closed): Simplify the routed add8 settle-override test by comparing the whole request
+
 ### 2026-12-04
 
 - **PR #369**: Install Repo Skills 0.27.8

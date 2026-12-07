@@ -279,22 +279,20 @@ class RunnerCli(unittest.TestCase):
                 self.assertEqual(run_erc.main(["--config", str(no_process), "--check"]), 2)
         self.assertEqual(err.getvalue(), "run_erc: invalid config: 'process'\n")
 
-    def test_missing_erc_exits_1_naming_the_report_producing_build(self):
+    def test_missing_erc_exits_1_naming_the_shared_install_hint(self):
         err = io.StringIO()
         check = mock.patch.object(run_erc.toolchain_pin, "check_commands", return_value=["erc"])
         with check, contextlib.redirect_stderr(err):
             rc = run_erc.main(["--config", str(LAYOUT / "example_config.json"), "--check"])
-        expected = ("run_erc: klt lacks ['erc']; install a build with `erc` and "
-                    "the tie schema erc-spec.json uses: "
-                    f"{run_erc.ERC_INSTALL}\n")
+        expected = f"run_erc: klt lacks ['erc']; install: {run_erc.toolchain_pin.install_hint()}\n"
         self.assertEqual((rc, err.getvalue()), (1, expected))
 
 
 class Install(unittest.TestCase):
-    def test_install_command_is_the_report_producing_build(self):
+    def test_install_hint_is_the_report_producing_build(self):
         rep = json.loads((LAYOUT / "erc" / "sg13g2_inv_1.json").read_text())
         self.assertEqual(rep["provenance"]["klt_reinstall_spec"],
-                         "klayout-tools @ " + run_erc.ERC_INSTALL)
+                         "klayout-tools @ " + run_erc.toolchain_pin.install_hint())
         self.assertIn("well_complement_of", run_erc.SCHEMA_HINT)
 
     def test_well_boxes_failure_names_the_schema_requirement(self):
@@ -303,7 +301,7 @@ class Install(unittest.TestCase):
         with mock.patch.object(run_erc.subprocess, "run", return_value=bad), \
                 contextlib.redirect_stderr(err):
             self.assertIsNone(run_erc.run_klt_erc(["klt"], pathlib.Path("x")))
-        self.assertIn(run_erc.ERC_INSTALL, err.getvalue())
+        self.assertIn(run_erc.toolchain_pin.install_hint(), err.getvalue())
 
 
 if __name__ == "__main__":

@@ -89,14 +89,12 @@ class SharedRunner(unittest.TestCase):
         with contextlib.redirect_stderr(err), \
                 mock.patch.object(toolchain_pin, "check_commands", return_value=["drc", "erc"]):
             self.assertEqual(toolchain_pin.ensure_commands("run_x"), 1)
-            self.assertEqual(toolchain_pin.ensure_commands("run_x", "install the build"), 1)
         with contextlib.redirect_stderr(err), \
                 mock.patch.object(toolchain_pin, "check_commands", side_effect=OSError("no klt")):
             self.assertEqual(toolchain_pin.ensure_commands("run_x"), 1)
         hint = toolchain_pin.install_hint()
         self.assertEqual(err.getvalue(),
                          f"run_x: klt lacks ['drc', 'erc']; install: {hint}\n"
-                         "run_x: klt lacks ['drc', 'erc']; install the build\n"
                          "run_x: cannot run klt: no klt\n")
 
     def test_check_report_fresh_names_a_missing_or_stale_report(self):

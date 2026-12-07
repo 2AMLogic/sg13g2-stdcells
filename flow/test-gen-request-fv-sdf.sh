@@ -41,20 +41,17 @@ trap 'rm -rf "$t"' EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 # gen <rtl-request> <settle-ns> <out>: the generator, as flow/run.sh calls it.
 gen() { ./gen-request-fv-sdf.sh "$1" "$2" > "$3"; }
-# only_settle_differs <generated> <recorded> <expected settle>: the two
-# documents have the same paths, and exactly one value differs -- env.
-# ADD8_SETTLE_NS, from the recorded value to <expected settle>.
+# only_settle_differs <generated> <recorded> <expected settle>: the generated
+# file holds one document, the recorded one with only env.ADD8_SETTLE_NS
+# changed, from the recorded value to <expected settle>. Recorded file first:
+# .[0] is the recorded request, .[1] the generated, and length == 2 refuses a
+# second generated request.
 only_settle_differs() {
-  jq -en --slurpfile a "$2" --slurpfile b "$1" --arg settle "$3" '
-    def leaves: [paths(type != "object" and type != "array")];
-    ($a[0] | [paths]) as $pa | ($b[0] | [paths]) as $pb
-    | {same_paths: ([$pa[] | tojson] == [$pb[] | tojson]),
-       diffs: [$a[0] | leaves[] as $p
-               | getpath($p) as $before | ($b[0] | getpath($p)) as $after
-               | select($before != $after) | {path: $p, from: $before, to: $after}]}
-    | .same_paths
-      and .diffs == [{path: ["env", "ADD8_SETTLE_NS"], from: $a[0].env.ADD8_SETTLE_NS, to: $settle}]
-  ' >/dev/null
+  jq -es --arg settle "$3" '
+    length == 2
+    and (.[0].env.ADD8_SETTLE_NS | type == "string" and . != $settle)
+    and ((.[0] | .env.ADD8_SETTLE_NS = $settle | tojson) == (.[1] | tojson))
+  ' "$2" "$1" >/dev/null
 }
 
 # Golden: the generator reproduces what the flow wrote, byte for byte -- the
@@ -80,9 +77,10 @@ echo "PASS: byte comparison refuses a JSON-equal but differently formatted reque
 # Override: the settle interval is the one thing SETTLE_NS may change.
 gen "$rtl" 3 "$t/settle-3.json"
 only_settle_differs "$t/settle-3.json" "$record/request-fv-sdf.json" 3 \
-  || fail "SETTLE_NS=3: differences from the recorded request are not exactly env.ADD8_SETTLE_NS \"$recorded\" -> \"3\""
+  || fail "SETTLE_NS=3: the generated request is not the recorded one with only env.ADD8_SETTLE_NS \"$recorded\" -> \"3\""
 echo "PASS: SETTLE_NS=3 differs from the recorded request only in env.ADD8_SETTLE_NS (\"$recorded\" -> \"3\")"
-# ...so the comparison must refuse a second difference, and a missing key.
+# ...so the comparison must refuse a second difference, a missing key, and a
+# second request: the generator prints one.
 jq '.options.sdf.corner = "slow"' "$t/settle-3.json" > "$t/settle-3-corner.json"
 if only_settle_differs "$t/settle-3-corner.json" "$record/request-fv-sdf.json" 3; then
   fail "the JSON comparison accepted a changed options.sdf.corner beside the settle interval"
@@ -93,6 +91,11 @@ if only_settle_differs "$t/settle-3-nopdk.json" "$record/request-fv-sdf.json" 3;
   fail "the JSON comparison accepted a request without its pdk block"
 fi
 echo "PASS: JSON comparison refuses a missing key"
+cat "$t/settle-3.json" "$t/settle-3.json" > "$t/settle-3-twice.json"
+if only_settle_differs "$t/settle-3-twice.json" "$record/request-fv-sdf.json" 3; then
+  fail "the JSON comparison accepted a second request beside the first"
+fi
+echo "PASS: JSON comparison refuses a second request"
 
 # Derivation: a shared setting edited in the RTL request reaches the routed one.
 # reaches <label> <jq edit of the RTL request> <path in the routed request> <expected JSON>

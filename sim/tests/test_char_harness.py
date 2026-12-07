@@ -12,7 +12,6 @@ from sim.characterize.request import CellSpec
 from sim.harness import corners, evidence
 
 GOOD = dict(
-    record_kind="characterization",
     data_provenance="simulated",
     cell="sg13g2_nand2_1",
     arc_related_pin="A",
@@ -42,7 +41,7 @@ def test_characterization_corners_are_paired_not_factorial():
 def test_valid_record_passes_and_renders():
     ext = evidence.CharacterizationExtensions(**GOOD)
     ext.validate()
-    assert ext.as_dict()["cell"] == "sg13g2_nand2_1"
+    assert ext.cell == "sg13g2_nand2_1"
     assert any("Netlist provenance" in line for line in ext.render_lines())
 
 
@@ -62,11 +61,6 @@ def test_bad_sense_and_corner_rejected():
     for patch in ({"arc_sense": "sideways"}, {"corner": "fs"}, {"delay_ns": -1.0}):
         with pytest.raises(evidence.EvidenceFormatError):
             evidence.CharacterizationExtensions(**{**GOOD, **patch}).validate()
-
-
-def test_char_fields_rejected_on_other_record_kind():
-    with pytest.raises(evidence.EvidenceFormatError):
-        evidence.CharacterizationExtensions(record_kind="corner-matrix", cell="x").validate()
 
 
 # --- record provenance carries the simulator (issue #125) -----------------
@@ -97,13 +91,13 @@ def _response(simulation):
     }
 
 
-def _record_data(simulation):
-    return runner.build_record_data(_response(simulation), CELL, backend="local")
+def _cell_data(simulation):
+    return runner.build_cell_data(_response(simulation), CELL)
 
 
 def _library_data(simulation):
-    d = _record_data(simulation)
-    return {**d, "cells": [d], "record_id": RECORD_ID}
+    return {**runner.build_run_data(_response(simulation), backend="local"),
+            "cells": [_cell_data(simulation)], "record_id": RECORD_ID}
 
 
 def _notes(record_data):
@@ -111,10 +105,10 @@ def _notes(record_data):
     return next(line for line in md.splitlines() if line.startswith("**Notes**"))
 
 
-def test_build_record_data_captures_simulator_from_per_cell_block():
+def test_build_cell_data_captures_simulator_from_per_cell_block():
     # The response's top-level simulation is null (batch shape); the per-cell
     # entry is the only source -- reading the top-level key would drop it.
-    assert _record_data({"engine": "ngspice", "engine_version": "47"}).get("simulator") \
+    assert _cell_data({"engine": "ngspice", "engine_version": "47"}).get("simulator") \
         == {"engine": "ngspice", "version": "47"}
 
 
@@ -142,8 +136,8 @@ def test_sidecar_names_simulator_beside_klt(tmp_path):
     {"engine": None, "engine_version": "47"},
 ])
 def test_missing_simulator_renders_explicit_unknown(simulation):
-    data = _record_data(simulation)
-    captured = data["simulator"]
+    data = _library_data(simulation)
+    captured = data["cells"][0]["simulator"]
     assert captured == {"engine": (simulation or {}).get("engine"),
                         "version": (simulation or {}).get("engine_version")}
     assert captured["engine"] is None or captured["version"] is None

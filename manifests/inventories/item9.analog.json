@@ -16,6 +16,7 @@
     "sim/item5/tests/test_request.py",
     "sim/harness/corners.py",
     "sim/harness/evidence.py",
+    "sim/harness/klt.py",
     "sim/harness/report.py",
     "design/gen_netlists.py",
     "layout/example_config.json"
@@ -31,7 +32,7 @@
       "revision": "5cccb161f7492697cfa52eb14dc03beb00bdca9e"
     },
     "tools": {
-      "klt": "0.9.3.dev6167+g368d3dedaf37",
+      "klt": "0.10.1.dev692+g460e0d96fbae",
       "ngspice": "47"
     }
   }

@@ -1,6 +1,6 @@
 {
-  "loom_version": "0.20.92",
-  "loom_commit": "bea01ccadf79644cdca1c7c4afd7126f176ec187",
+  "loom_version": "0.20.103",
+  "loom_commit": "93013fd8792fb57b65b3a90e80e0ce12c91ccea4",
   "install_date": "2026-09-25",
   "loom_source_remote": "git@github.com:rjwalters/loom.git",
   "installed_files": [
@@ -821,8 +821,15 @@
     ".loom/scripts/tests/fixtures/champion-workflows/ci-workflow-run-trigger.yml",
     ".loom/scripts/tests/lib/guide-docs-pr-fixture.sh",
     ".loom/scripts/tests/test-dco-gate-routing.sh",
-    ".loom/scripts/tests/test-champion-merge-risk-self-release.sh"
+    ".loom/scripts/tests/test-champion-merge-risk-self-release.sh",
+    ".loom/scripts/tests/test-resync-migrate-project-owned.sh",
+    ".loom/docs/trace-identity.md",
+    ".loom/scripts/tests/test-worktree-lease-co-occupancy.sh",
+    ".loom/scripts/lib/install-metadata-json.sh",
+    ".loom/scripts/tests/lib/macos-readlink.sh",
+    ".loom/scripts/tests/test-verify-install-newline-paths.sh",
+    ".agents/skills/loom-cargo-target-isolation/SKILL.md"
   ],
-  "last_resync": "2026-12-05",
-  "requires_daemon": "0.20.92"
+  "last_resync": "2026-12-07",
+  "requires_daemon": "0.20.99"
 }
