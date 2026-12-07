@@ -46,19 +46,18 @@ def install_hint(toolchain=TOOLCHAIN):
     return json.loads(pathlib.Path(toolchain).read_text())["klt_install"]
 
 
-def ensure_commands(runner_name, install_detail=None):
+def ensure_commands(runner_name):
     """The capability preflight, reported the same way from every runner.
     Returns 0 when klt advertises every required command, else exit code 1
     after naming the problem on stderr as `<runner_name>: ...`. A missing
-    command is followed by `install_detail`, or by the `klt_install` hint."""
+    command is followed by the `klt_install` hint."""
     try:
         missing = check_commands()
     except (OSError, subprocess.CalledProcessError) as e:
         print(f"{runner_name}: cannot run klt: {e}", file=sys.stderr)
         return 1
     if missing:
-        detail = f"install: {install_hint()}" if install_detail is None else install_detail
-        print(f"{runner_name}: klt lacks {missing}; {detail}", file=sys.stderr)
+        print(f"{runner_name}: klt lacks {missing}; install: {install_hint()}", file=sys.stderr)
         return 1
     return 0
 

@@ -537,7 +537,7 @@ klayout-tools revisions.
 
 | klayout-tools revision | DRC | LVS |
 |---|---|---|
-| `068b0c1da0e8` (layout install pin) | `klt drc --deck sg13g2` | Runner request passed to `klt lvs - --format json` (stdout on this revision) |
+| `068b0c1da0e8` (superseded bootstrap hint, #378) | `klt drc --deck sg13g2` | Runner request passed to `klt lvs - --format json` (stdout on this revision) |
 | `368d3dedaf37` | `klt drc --deck sg13g2` | `python3 layout/run_lvs.py` |
 
 ### Well and substrate taps
@@ -1173,19 +1173,22 @@ tooling error or `--check` drift; `2` invalid config / spec (the spec must
 declare exactly the config's `vdd_net`/`vss_net` as supplies and tie both);
 `4` reports written but a verdict is wrong.
 
-**Install.** The shared pin's commit (`klt_install`, left unchanged by #179)
-advertises `erc` but predates the `well_complement_of` tie schema
-`erc-spec.json` uses: it exits 1 with `ties[1].well_boxes` required for the null
-`well_layer`. The ERC reports were produced by klt `db1e2f17146d` (KLayout 0.30.13), so install
-that build for this runner (a throwaway env, never the host tool):
+**Install.** One pinned URL for every layout/ runner (#378): `klt_install` in
+`layout/toolchain.json` names klt `db1e2f17146d`, the build that produced the
+ERC reports (`layout/tests/test_run_erc.py` asserts the pin against the
+committed report's `klt_reinstall_spec`). Install it in a throwaway env,
+never as the host tool:
 
 ```
 uvx --from "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@db1e2f17146dc834ec4aab351ef9ffd8c716d36c" klt --help
 uv tool install --force git+https://github.com/2AMLogic/klayout-tools@db1e2f17146dc834ec4aab351ef9ffd8c716d36c   # on a machine you own
 ```
 
-The runner prints this command when `klt` lacks `erc` and, on a `well_boxes`
-failure, names the schema requirement. `--check` is not just `klt erc --check`:
+A klt older than that pin advertises `erc` but predates the `well_complement_of`
+tie schema `erc-spec.json` uses: it exits 1 with `ties[1].well_boxes` required
+for the null `well_layer`. Both runners print the pinned command when `klt`
+lacks a required command, and `run_erc.py` names the schema requirement on a
+`well_boxes` failure. `--check` is not just `klt erc --check`:
 it also requires each report to name and hash the requested GDS and spec (a
 report copied over another cell's fails), re-grades every ordinary cell report
 (clean, exactly the configured VDD/VSS with one island each, both ties checked),

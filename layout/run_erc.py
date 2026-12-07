@@ -49,16 +49,11 @@ sys.path.insert(0, str(HERE))
 import toolchain_pin  # noqa: E402
 
 DECK = toolchain_pin.DECK
-# The shared pin in layout/toolchain.json is deliberately untouched by #179, but
-# its commit predates the `well_complement_of` tie schema erc-spec.json uses:
-# that build advertises `erc` and then rejects the spec. The reports were
-# produced by this build, so it is the install for this runner.
-ERC_INSTALL = ("git+https://github.com/2AMLogic/klayout-tools@"
-               "db1e2f17146dc834ec4aab351ef9ffd8c716d36c")
 SCHEMA_HINT = ("the spec's substrate tie uses `well_complement_of` with a null `well_layer`; "
-               "klt builds older than the ERC-capable one demand `well_boxes` instead. "
-               "Install a compatible build: uv tool install --force " + ERC_INSTALL
-               + " (or run `uvx --from " + ERC_INSTALL + " klt ...`)")
+               "klt builds older than the pinned one demand `well_boxes` instead. "
+               "Install the pinned build (klt_install in layout/toolchain.json): "
+               "uv tool install --force " + toolchain_pin.install_hint()
+               + " (or run `uvx --from " + toolchain_pin.install_hint() + " klt ...`)")
 ERC_EXIT_OK = (0, 3, 4)  # 3 violations / 4 antenna not_checked: report still written
 
 relpath = toolchain_pin.relpath
@@ -252,9 +247,7 @@ def main(argv=None):
     if problems:
         print("run_erc: invalid spec: " + "; ".join(problems), file=sys.stderr)
         return 2
-    preflight = toolchain_pin.ensure_commands(
-        "run_erc", "install a build with `erc` and the tie schema erc-spec.json uses: "
-        + ERC_INSTALL)
+    preflight = toolchain_pin.ensure_commands("run_erc")
     if preflight:
         return preflight
     if a.check:
