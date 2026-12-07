@@ -11,6 +11,10 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 - **Issue #223** (closed): Share klt_version and BATCH_CAPACITY_WAIT_S between the item5 and characterize runners
 - **Issue #379** (closed): Drop the flow/build report copies flow/run.sh makes for test-check-evidence.sh and read the record instead
 - **PR #380**: refactor(flow): read the edge suite's reports from the record instead of build/ copies
+- **PR #382**: chore: pin klt_install to the ERC report build, drop ERC_INSTALL
+- **Issue #378** (closed): Remove the runner-local ERC install pin: point klt_install at the build the layout reports were produced with
+- **PR #376**: docs: move the living Status block out of README.md into STATUS.md
+- **Issue #371** (closed): item 10's hygiene inventory pins README.md, whose living Status block the evidence-tier document forbids in a hygiene path
 
 ### 2026-12-06
 
