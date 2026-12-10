@@ -64,9 +64,9 @@ Definitions:
 - **Use.** Inside a named cell, for intra-cell routing only: joining the nodes
   of one net across the Metal1 of another. Rows 1, 2 and 4 of spec 0001 are
   unchanged for these cells (same row height, same routing grid, every pin on
-  a grid point). Pins and rails stay in Metal1. The second layer stays inside
-  the cell, clear of every cell edge by at least half of its space rule, so
-  that an abutting cell, Metal1-only or not, sees nothing new at the boundary.
+  a grid point). Pins and rails stay in Metal1. Metal2 and Via1 stay inside
+  the cell. Set their clearance at each edge to satisfy the applicable SG13G2
+  spacing rules for the geometry on both sides of every legal abutment.
 - **No extension by the generator.** A cell that is not named here and does
   not place on Metal1 alone stays unplaced until a later decision record
   names it.
@@ -228,25 +228,41 @@ draws the second layer, filed after this record is ratified.
    Every Metal1-only cell's committed GDS stays byte-identical, two
    generations of a two-layer cell are byte-identical, and the tool-free
    freshness stages (`./check-ci.sh netlists`, `./check-ci.sh layouts`) pass.
-5. **Router-visible Metal2.** Edge clearance protects abutting cells only;
-   it does not stop an unrelated block net from running across the interior
-   of a placed cell on Metal2 and shorting to an internal wire, which a
-   per-cell DRC and LVS pass cannot see. Before a two-layer cell is used in
-   place-and-route (`flow/request-par.json` routes on Metal2), the Metal2 it
-   occupies is published as obstruction geometry in the cell's LEF abstract
+5. **Abutment spacing.** Derive the edge setbacks from bounds on the
+   Metal2 polygon widths and facing parallel runs for both neighbors,
+   including Metal2 landing pads at Via1. For example, `M2.b` gives a
+   210 nm Metal2 minimum gap. `M2.e` requires 240 nm when either line is
+   wider than 390 nm and the parallel run exceeds 1 µm.
+   [IHP Metal2 rule deck][ihp-metal-rules] and
+   [rule values][ihp-rule-values].
+
+   Verify the bounds and resulting gaps on merged geometry at the limiting
+   legal pairs and orientations, including an abutment of two cells that
+   use 0004-R1. Require a clean curated-deck DRC result on those abutments.
+   For each spacing condition the deck omits, such as `M2.e` and `M2.f`
+   on the build cited in requirement 2, record the bounds that rule out the
+   condition or the measured gaps that satisfy it. Any condition left open
+   by that evidence requires a rule check that evaluates it.
+6. **Router-visible Metal2.** A block net can cross a cell's interior and
+   short to its internal Metal2 even when per-cell DRC and LVS pass.
+   Before a two-layer cell is used in place-and-route
+   (`flow/request-par.json` routes on Metal2), publish the occupied Metal2
+   as obstruction geometry in the cell's LEF abstract
    (the `views/` abstracts are future work, `ROADMAP.md`, `views/README.md`),
    so the router cannot route over it. On a merged routed layout, including
    one with an abutting instance, the implementing change checks pin access
    (every pin still reachable on Metal1 or via a legal Via1 landing) and
    connectivity and spacing of the merged shapes with `klt drc` and
-   `klt lvs`. Release to place-and-route requires the published abstract and
-   passing merged-layout checks. For the routing-access comparison, report
-   each cell's Metal2 obstruction footprint, through tracks still usable
-   across the cell and legal access points per pin. Use EZ130 8T as the
-   equal-height routing-layer reference and the corresponding IHP
-   `sg13g2_stdcell` LEF abstracts for router-visible access. The footprint
-   and access cost await a drawn cell.
-6. **Evidence.** DRC and LVS results are minted locally with klt and committed
+   `klt lvs`. Apply the spacing coverage in requirement 5 to interactions
+   between cell Metal2 and block routes as well. Release to place-and-route
+   requires the published abstract and passing merged-layout checks. For
+   the routing-access comparison, report each cell's Metal2 obstruction
+   footprint, usable through tracks and legal access points per pin. Use
+   EZ130 8T as the equal-height routing-layer reference and the corresponding
+   IHP `sg13g2_stdcell` LEF abstracts for router-visible access. Compare access
+   on each library's own grid and report the row-height difference to each
+   reference. The footprint and access cost await a drawn cell.
+7. **Evidence.** DRC and LVS results are minted locally with klt and committed
    as new records with a manifest re-point, never as an edit of an existing
    report (`layout/README.md`, issue #393). CI is tool-free and cannot produce
    them.
@@ -283,3 +299,6 @@ draws the second layer, filed after this record is ratified.
 - Whether a second layer places every named cell. That measurement has not
   been made.
 - Any cell not named here (Not determined above).
+
+[ihp-metal-rules]: https://github.com/IHP-GmbH/IHP-Open-PDK/blob/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/beol/5_17_metaln.drc
+[ihp-rule-values]: https://github.com/IHP-GmbH/IHP-Open-PDK/blob/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_tech_default.json
