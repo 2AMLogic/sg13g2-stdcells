@@ -9360,7 +9360,7 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "layout/drc/sg13g2_inv_1.json",
+        "file": "layout/drc/sg13g2_inv_1.20261210-8def458.json",
         "command": null,
         "kind": "drc",
         "check_status": "clean",
@@ -9440,10 +9440,10 @@
           ]
         },
         "deck_drift": {
-          "state": "stale",
-          "cited_deck_content_hash": "sha256:e5459fe971c6c008d99bd59da48f6dc87cdb6d601ce7aabcc755fa134c19da20",
+          "state": "current",
+          "cited_deck_content_hash": "sha256:715dfae188f8c4ced9340241da689d3c23066afb8af4a502a8eed5f57a5492c7",
           "running_deck_content_hash": "sha256:715dfae188f8c4ced9340241da689d3c23066afb8af4a502a8eed5f57a5492c7",
-          "cited_klt_version": "0.9.3.dev4174+g85b21713e8c0"
+          "cited_klt_version": "0.10.1.dev1514+g361873286a7c"
         }
       }
     },
@@ -9459,12 +9459,12 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "flow/records/20261107-a1a4ec6/drc.json",
+        "file": "flow/records/20261210-8def458/drc.json",
         "command": null,
         "kind": "drc",
         "check_status": "clean",
         "content_hash": "sha256:3a3336d6ce0bf0383fad65c3ad885f68a3cbbd83fde0971721a5daea61f2f1fd",
-        "input_verified": null,
+        "input_verified": true,
         "exit_status": 0,
         "coverage": {
           "layers_in_stream_without_rules": [
@@ -9491,6 +9491,7 @@
           "deck_scope": [
             "Act",
             "Cnt",
+            "Cont upper-landing containment (curated)",
             "Gat",
             "M1",
             "M2",
@@ -9499,6 +9500,7 @@
             "M5",
             "MIM",
             "NW",
+            "Offgrid",
             "TM1",
             "TM2",
             "TV1",
@@ -9507,14 +9509,18 @@
             "V2",
             "V3",
             "V4",
+            "Via1 upper-landing containment (curated)",
+            "Via2 upper-landing containment (curated)",
+            "Via3 upper-landing containment (curated)",
+            "Via4 upper-landing containment (curated)",
             "pSD"
           ]
         },
         "deck_drift": {
-          "state": "stale",
-          "cited_deck_content_hash": "sha256:1c95db40596afc5412e216009bcf0b775d1d74895b32738447eccbc76336dd15",
+          "state": "current",
+          "cited_deck_content_hash": "sha256:715dfae188f8c4ced9340241da689d3c23066afb8af4a502a8eed5f57a5492c7",
           "running_deck_content_hash": "sha256:715dfae188f8c4ced9340241da689d3c23066afb8af4a502a8eed5f57a5492c7",
-          "cited_klt_version": "0.9.2.dev244+g92e2b15a66f2"
+          "cited_klt_version": "0.10.1.dev1514+g361873286a7c"
         }
       }
     },

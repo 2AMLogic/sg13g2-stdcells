@@ -697,6 +697,50 @@ Multi-input cells with fingers (`nand2_2`, `buf_2`, ...) are not in the config: 
 `channel_tracks: 1` they exit `3` (see above), so the second multi-finger cell
 is the 4-finger inverter, not a multi-input cell.
 
+**`sg13g2_inv_1` was re-run on 2026-12-10 against the deck klt `0.10.1.dev1514`
+ships (issue #392), as a new report beside the four above, which are not
+edited.** `layout/drc/sg13g2_inv_1.20261210-8def458.json` supersedes
+`layout/drc/sg13g2_inv_1.json` as the T1 #3 analog citation. The GDS is the
+same bytes (sha256 `e5942af4...`, both reports' `provenance.input.content_hash`);
+what moved is the deck. Measured on `8def458` under klt
+`0.10.1.dev1514+g361873286a7c` (git `361873286a7c5a8ec7183f1d12c1d4889cc74969`,
+the build `pins.tools.klt` has named since PR #388 landed, run from a
+throwaway `uvx` environment): `klt drc --check layout/drc/sg13g2_inv_1.json`
+exits `3` on the deck row alone -- recorded `sha256:e5459fe9...`, running
+`sha256:715dfae1...` -- and `klt signoff --manifest` rendered the item `[MET]`
+with a `deck_drift: stale` line under it. The drift predates the pin roll: the
+four reports above were taken on klt `0.9.3.dev4174`, and the sign-off report
+committed on `8def458` was rendered by klt `0.10.1.dev692`, a build that
+performs no deck-drift check.
+
+The re-run is the `klt drc` command at the top of this file, on the unmodified
+committed GDS, KLayout `0.30.14` (`klayout_version_mismatch: false`): `clean`,
+0 violations, exit 0. `klt drc --check` passes on the new report in cheap mode
+and in full mode (`--rerun`, `drift: []`). No rule was selected with `--rules`
+and no waiver was applied.
+
+`klt deck diff` between the two decks (a `klt deck rules --deck sg13g2` report
+saved from each build) reports the enforced rule table unchanged -- 68 rules,
+none added, removed or re-thresholded -- plus 32 unmodeled rules newly declared
+(`M1` .. `M5`, `V1` .. `V4`), which is why the deck hash moved. The coverage
+block agrees: `rules_checked` 30 and `rules_skipped` 38 are the same ids as the
+superseded report's and `deck_scope` is 25 on both; `unmodeled_rules` grew
+14 -> 46 and `unchecked_rules` 1 -> 5 (`NW.b1`, plus `pSD.c`, `pSD.c1`,
+`pSD.d`, `pSD.d1`). So this is the same verdict under the same enforced rules,
+now on the deck the current build ships, with the deck's fuller disclosure of
+what it does not check. It is still the curated deck and still not a released
+one (`provenance.deck.released: false`), so the two paragraphs above on what a
+clean verdict here does and does not mean apply unchanged.
+
+`manifests/signoff-report.{json,txt}` were regenerated with the same build:
+the T1 #3 analog citation reads `deck_drift.state: "current"` and
+`input_verified: true`, the text report prints no `deck_drift` line for it, and
+the tally is unchanged at **T1 19/22**. No new report was recorded for
+`inv_2`, `inv_4` or `nand2_1`: their reports keep deck `sha256:e5459fe9...`,
+none of them is cited for T1 item 3 (the citation names `sg13g2_inv_1` only),
+and `klt drc --check` on each exits `3` on the deck row alone under klt
+`0.10.1.dev1514`.
+
 ### Recorded notch and break controls (issues #86, #169)
 
 `layout/drc/controls/` holds the measured counterpart of the height-profile
