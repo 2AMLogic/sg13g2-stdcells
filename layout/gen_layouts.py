@@ -429,8 +429,10 @@ def _notch_violation(prof, pitch, layers, brk=(), edge=None, bridging=frozenset(
     function of (boundary, hang, right-edge?, layer) -- supplying the real
     gap geometry in place of the k * pitch term. Without `brk` (a strip that
     does not break) the verdict is the original contiguous one.
-    Returns (layer, opening, threshold, (first column, last column)) for the
-    first valley and layer in the forbidden band, else None."""
+    Returns (layer, opening, threshold, (first column, last column), fill) for
+    the first valley and layer in the forbidden band, else None; `fill` is the
+    shorter of the valley's two taller neighbours' heights, the height the
+    n-well bridge fills the valley to."""
     runs = _runs(prof, brk)
     for i, (c0, c1, h) in enumerate(runs):
         left = [r for r in runs[:i] if r[2] > h]
@@ -447,7 +449,7 @@ def _notch_violation(prof, pitch, layers, brk=(), edge=None, bridging=frozenset(
                 opening = (edge(right[0][0], hang, False, layer)
                            - edge(left[-1][1] + 1, hang, True, layer))
             if 0 < opening < thr:
-                return layer, opening, thr, (c0, c1)
+                return layer, opening, thr, (c0, c1), min(left[-1][2], right[0][2])
     return None
 
 
@@ -465,13 +467,8 @@ def _bridged_nwell_profile(prof, pitch, hang, thr, brk=(), edge=None):
         if not hit:
             return prof
         c0, c1 = hit[3]
-        runs = _runs(prof, brk)
-        i = next(k for k, r in enumerate(runs) if r[0] == c0)
-        h = runs[i][2]
-        left = [r for r in runs[:i] if r[2] > h][-1][2]
-        right = [r for r in runs[i + 1:] if r[2] > h][0][2]
         for c in range(c0, c1 + 1):
-            prof[c] = min(left, right)
+            prof[c] = hit[4]
 
 
 def layout_cell(cell, proc, lay):
@@ -586,7 +583,7 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
         hit = _notch_violation(prof, P, notch_layers[kind.lower()], brk=brkc,
                                edge=strip_edges(brkc))
         if hit:
-            layer, opening, thr, (c0, c1) = hit
+            layer, opening, thr, (c0, c1), _ = hit
             raise PlaceError(
                 f"{kind}MOS strip height profile {prof} nm notches over columns {c0}..{c1}, leaving an "
                 f"opening of {opening} nm in {layer} between the taller runs, under the {thr} nm {layer}.space "
