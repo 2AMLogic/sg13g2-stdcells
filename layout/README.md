@@ -466,13 +466,15 @@ Findings, in the order the issue asked for:
   interleaving puts one gate net on non-adjacent columns and the model has no
   gate join (poly cannot cross the other net's poly; Metal1 needs tracks the
   channel does not have). (2) As an optimistic bound, each finger gets its
-  own gate net (a free gate join), searched at 0 and 1 diffusion breaks
-  (416 pairings per cell): none place. nand2 dies at the gate contact or on
-  `Metal1 of Y overlaps n1`; nor2 dies at the gate contact. At 2 breaks (2656
-  pairings, run once outside the tests) nothing places either. So interleaving
-  alone does not place these four cells; it would also need a gate-join route
+  own gate net (a free gate join), searched exhaustively (up to 3 diffusion
+  breaks, the generator's whole space: 6144 pairings per cell): none place.
+  nand2: 1488 die at the gate contact, 4656 on `Metal1 of Y overlaps n1`;
+  nor2: 6072 at the gate contact, 72 on `Metal1 of Y overlaps n1`. So
+  interleaving alone does not place the two cells measured (`fx_nand2_1`,
+  `fx_nor2_1`); it would also need a gate-join route
   and gate contacts outside the channel. Not measured: `klt lvs`/`klt drc`
-  (nothing placed to check), `fx_nand2_2`, `fx_nor2_2`. #348 stays open for
+  (nothing placed to check), and the `_2` drive strengths `fx_nand2_2`,
+  `fx_nor2_2` (no conclusion is drawn for them). #348 stays open for
   the choice between that model change and a second routing layer (a `spec/`
   decision record).
 * **What would place them** (each is a change to the model, not a tuning):

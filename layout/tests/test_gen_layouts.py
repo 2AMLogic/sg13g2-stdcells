@@ -1807,6 +1807,7 @@ class FoldedSeriesFingerInterleave(unittest.TestCase):
             c = build(cell, proc)
             out = []
             for k, d, g, s, w, ng in c.devices:
+                assert w % ng == 0, f"width {w} does not split into {ng} equal fingers"
                 for i in range(ng):
                     out.append((k, d, f"{g}{i}" if rename_gates and i else g, s, w // ng, 1))
             c.devices = out
@@ -1824,7 +1825,7 @@ class FoldedSeriesFingerInterleave(unittest.TestCase):
             nd = [d for d in c.devices if d[0] == "n"]
             pd = [d for d in c.devices if d[0] == "p"]
             cand = gl._pairings(nd, pd, budget, cap=300_000)
-            self.assertIsNotNone(cand)
+            self.assertTrue(cand)
             for pairing in cand:
                 with patch.object(gl, "order_strips", return_value=[pairing]):
                     try:
@@ -1842,14 +1843,18 @@ class FoldedSeriesFingerInterleave(unittest.TestCase):
     def test_split_fingers_are_refused_for_a_shared_gate_net(self):
         for cell in self.CELLS:
             with self.subTest(cell=cell["name"]):
-                self.assertEqual(set(self.verdicts(cell, False, 3)), {"gate net drives two devices"})
+                self.assertEqual(dict(self.verdicts(cell, False, 3)),
+                                 {"gate net drives two devices": 24576})
 
     def test_free_gate_joins_still_place_nothing(self):
         for cell in self.CELLS:
             with self.subTest(cell=cell["name"]):
-                counts = self.verdicts(cell, True, 1)
-                self.assertNotIn("placed", counts)
-                self.assertLessEqual(set(counts), {"gate-contact spot", "Metal1 of Y overlaps n1"})
+                # budget 3 is the generator's whole space for 4 split devices
+                expected = {
+                    "fx_nand2_1": {"gate-contact spot": 1488, "Metal1 of Y overlaps n1": 4656},
+                    "fx_nor2_1": {"gate-contact spot": 6072, "Metal1 of Y overlaps n1": 72},
+                }[cell["name"]]
+                self.assertEqual(dict(self.verdicts(cell, True, 3)), expected)
 
 
 class FakeProcess(unittest.TestCase):
