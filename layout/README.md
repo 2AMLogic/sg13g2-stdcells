@@ -263,8 +263,17 @@ verification passing on the one bridged well. Recorded on klt
 `0.9.3.dev4263+g473bcdb00d05` / klayout `0.30.12`.
 
 Outside that model the generator exits `3` naming the cell and the reason:
-* a gate net driving the columns of two different devices (XOR, mux: the
-  inverter and the driven device share the input net);
+* a gate net driving the columns of two devices that are not side by side in
+  the gate order (issue #386). Devices that share a gate net and sit adjacent
+  are one gate -- a poly bridge below the NMOS strip joins their stripes and
+  they get one pad -- and the pairing search tries those orderings first, so
+  `{"Y": "!(A*B)", "Z": "!(A*C)"}` places (DRC `clean`, LVS `match`). A split
+  net is refused as `gate net X drives the columns of devices that are not
+  adjacent in the gate order`: Metal1 cannot join it across the other nets'
+  stubs on one layer (measured: a track for the shared net crossed the
+  PMOS stubs of every tracked net). The demo xor2/xnor2/mux2i reach this
+  point and stop on the limits below (the nwell notch of their mixed device
+  widths, the channel-track budget) instead;
 * more nets to join than `channel_tracks` -- every extra finger boundary
   re-attaches its net, so a series stack that is folded (`nand2_2`: `Y` and
   `n1`) needs two tracks where the config allows one (a second track does not
