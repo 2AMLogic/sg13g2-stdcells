@@ -6,6 +6,12 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-10
 
+- **PR #398**: docs(layout): record routing limits for the five 4-finger cells (Part of #385)
+- **PR #397**: fix(evidence): re-cite T1 items 4/11 LVS/ERC from re-runs on the shipped klt deck
+- **Issue #395** (closed): main is red: FoldedSeriesFingerInterleave patches gn.build with the pre-#385 2-argument signature (4 subtests error)
+- **Issue #393** (closed): T1 items 4 and 11 grade MET on LVS/ERC reports that do not verify under the shipped klt (deck drift), and the sign-off report cannot show it
+- **PR #389**: feat(layout): bridge PMOS n-well notches instead of refusing them
+- **Issue #387** (closed): layout: avoid N-well notch spacing violation (< 620 nm) on mixed-height PMOS strips (s5l_mux2_1)
 - **PR #394**: fix: re-cite T1 item 3 DRC from re-runs against the shipped klt deck
 - **PR #391**: test(layout): measure interleaved fingers for folded nand2/nor2
 - **PR #388**: fix(layout): keep shared finger fold above the contact floor (part of #385)
