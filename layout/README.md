@@ -1029,6 +1029,19 @@ attested), on its final tree:
 This file itself is not hash-pinned by any envelope, so editing this
 paragraph needs no re-mint.
 
+**Re-attested for the #385 contact-floor change (PR #388).** The PR edits
+`design/gen_netlists.py`, an attested path of items 1 and 9, which turned the
+attestations gate red (both envelopes recorded
+`sha256:33681465…`, the tree has `sha256:c71bd4eb…`). Measured on the
+committed config: `design/gen_netlists.py --config layout/example_config.json
+--check --out layout/lvs/netlists` reports all 4 netlists fresh, so the
+generator's output for the committed configs is byte-unchanged and the
+envelopes' derived-netlist hashes did not move. Items 1, 9 and 8 were re-minted
+through `klt signoff --attest` per the sequence above (item 9's `pins.tools.klt`
+bumped to the running build, item 8 re-minted because it byte-pins item 9's
+envelope) and the manifest pins and `signoff-report.*` regenerated; no recorded
+`content_hash` was hand-patched.
+
 ### Characterization records and their supersession chain (issues #82, #134)
 
 `T1 #8 [analog] Characterization report` is **not** cited, and stays

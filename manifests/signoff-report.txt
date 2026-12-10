@@ -6,9 +6,9 @@ tier: none
 T1: 19/22 items met, 1 not_applicable
 
 [MET  ] T1 #1 [analog] Design sources
-        cite: manifests/envelopes/item1.analog.attest.json (kind=generic, status=pass, content_hash=sha256:e17346813bb434e1e561b4f81992c73330eedf624e45125c3a93f9afab3e5971, exit_status=0)
+        cite: manifests/envelopes/item1.analog.attest.json (kind=generic, status=pass, content_hash=sha256:8cb791de7ef7a0223d26999477d21eabc678f9ad6e31a2bc5d7f45775c74b3aa, exit_status=0)
         input: re-hashed the artifact this envelope names -- matches
-        bound: T1 item #1 -> 7 members (content_hash=sha256:e17346813bb434e1e561b4f81992c73330eedf624e45125c3a93f9afab3e5971)
+        bound: T1 item #1 -> 7 members (content_hash=sha256:8cb791de7ef7a0223d26999477d21eabc678f9ad6e31a2bc5d7f45775c74b3aa)
         member design/gen_netlists.py: verified
         member layout/example_config.json: verified
         member layout/lvs/netlists/sg13g2_inv_1.spice: verified
@@ -38,10 +38,12 @@ T1: 19/22 items met, 1 not_applicable
 [MET  ] T1 #3 [analog] DRC clean
         cite: layout/drc/sg13g2_inv_1.json (kind=drc, status=clean, content_hash=sha256:e5942af435743be27558fe427f8990c28d376d20ae7b86f13263e701e805f217, exit_status=0)
         input: re-hashed the artifact this envelope names -- matches
+        deck_drift: stale -- the cited report ran against a deck this klt does not ship (cited_deck_content_hash=sha256:e5459fe971c6c008d99bd59da48f6dc87cdb6d601ce7aabcc755fa134c19da20, running_deck_content_hash=sha256:715dfae188f8c4ced9340241da689d3c23066afb8af4a502a8eed5f57a5492c7, cited_klt_version=0.9.3.dev4174+g85b21713e8c0)
         coverage: layers_in_stream_without_rules=1 (8/25), rules_skipped=38 (metal1.enclosing.via1.1, metal2.enclosing.via1.1, metal2.enclosing.via2.1, metal2.space.1, +34 more), deck_scope=25 (Act, Cnt, Cont upper-landing containment (curated), Gat, +21 more)
 [MET  ] T1 #3 [digital] DRC clean
         cite: flow/records/20261107-a1a4ec6/drc.json (kind=drc, status=clean, content_hash=sha256:3a3336d6ce0bf0383fad65c3ad885f68a3cbbd83fde0971721a5daea61f2f1fd, exit_status=0)
         input: not re-hashed (content_hash compared against this envelope's own claim only -- the artifact itself was not read)
+        deck_drift: stale -- the cited report ran against a deck this klt does not ship (cited_deck_content_hash=sha256:1c95db40596afc5412e216009bcf0b775d1d74895b32738447eccbc76336dd15, running_deck_content_hash=sha256:715dfae188f8c4ced9340241da689d3c23066afb8af4a502a8eed5f57a5492c7, cited_klt_version=0.9.2.dev244+g92e2b15a66f2)
         coverage: layers_in_stream_without_rules=9 (8/2, 8/25, 10/2, 10/25, +5 more), rules_skipped=8 (metal5.enclosing.mim.1, mim.enclosing.topvia1.1, nwell.enclosing.nactiv.1, nwell.enclosing.nactiv.dig.1, +4 more), deck_scope=19 (Act, Cnt, Gat, M1, +15 more)
 [MET  ] T1 #4 [analog] LVS clean
         cite: layout/lvs/sg13g2_inv_1.json (kind=lvs, status=match, content_hash=sha256:e5942af435743be27558fe427f8990c28d376d20ae7b86f13263e701e805f217, exit_status=0)
@@ -88,9 +90,9 @@ T1: 19/22 items met, 1 not_applicable
         cite: manifests/envelopes/item8.digital.attest.json (kind=generic, status=pass, content_hash=sha256:08735f860f673c4d92524fbc500bdcb055a38c1a4177d9ce39bc584774329f07, exit_status=0)
         input: re-hashed the artifact this envelope names -- matches
 [MET  ] T1 #9 [analog] Testbenches shipped
-        cite: manifests/envelopes/item9.analog.attest.json (kind=generic, status=pass, content_hash=sha256:a1fc586a3e5adfd3eee93a61882364f4e86e4704d3a5a3c0c7b010b0b0e4498e, exit_status=0)
+        cite: manifests/envelopes/item9.analog.attest.json (kind=generic, status=pass, content_hash=sha256:8ba44ce1dbe9a9508cfaeef22702622d3e1e82fc1538eb3f584281a4d23397fd, exit_status=0)
         input: re-hashed the artifact this envelope names -- matches
-        bound: T1 item #9 -> manifests/inventories/item9.analog.json (content_hash=sha256:a1fc586a3e5adfd3eee93a61882364f4e86e4704d3a5a3c0c7b010b0b0e4498e)
+        bound: T1 item #9 -> manifests/inventories/item9.analog.json (content_hash=sha256:8ba44ce1dbe9a9508cfaeef22702622d3e1e82fc1538eb3f584281a4d23397fd)
 [MET  ] T1 #9 [digital] Testbenches shipped
         cite: manifests/envelopes/item9.digital.attest.json (kind=generic, status=pass, content_hash=sha256:4bd2c9878210e148c0e5d5ee31f893de1a0c92ab230afc5908ead1cb34004f85, exit_status=0)
         input: re-hashed the artifact this envelope names -- matches
@@ -887,5 +889,5 @@ spec rows (1):
         from: sim/item5/records/20261121-135717-f5cb68a/sg13g2_nand2_1.timing.report.json (B_s0p4_l0p1_in_slew_rise)
         from: sim/item5/records/20261121-135717-f5cb68a/sg13g2_nand2_1.timing.report.json (B_s0p4_l0p1_in_slew_fall)
 
-source: docs/design-evidence-tiers.md (content_hash=sha256:0c275f234d1b382dcaa90a6cb205e9cadf9fc3a00c0f0a6536c90c18042fe9a8)
-build: klt 0.10.1.dev692+g460e0d96fbae
+source: docs/design-evidence-tiers.md (content_hash=sha256:ac9a88856243cac0ee170e57d6268f102060c1f4f3511cec71353d4ae3eb67c7)
+build: klt 0.10.1.dev1514+g361873286a7c
