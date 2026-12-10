@@ -255,8 +255,8 @@ The break splits whatever net its two sides carried, and every diffusion node
 is its own island anyway (the channels separate them), so each net with more
 than one attachment needs its Metal1 join on a channel track as before. That
 is the named next limit for some of the census cells that used to fail with
-`needs a diffusion break` (the others hit the contact floor, per the
-table below; the n-well notch `mux2_1` formerly hit is bridged since #387): `nand4_1` reports `nets ['Y', 'n1', 'n2', 'n3'] need
+`needs a diffusion break` (the others need 2 or 3 channel tracks or stop on the
+poly bridge limit; the n-well notch `mux2_1` formerly hit is bridged since #387): `nand4_1` reports `nets ['Y', 'n1', 'n2', 'n3'] need
 4 channel tracks, config allows 1`. The channel-routing gap is tracked
 separately from this issue.
 
@@ -281,9 +281,10 @@ Outside that model the generator exits `3` naming the cell and the reason:
   adjacent in the gate order`: Metal1 cannot join it across the other nets'
   stubs on one layer (measured: a track for the shared net crossed the
   PMOS stubs of every tracked net). The demo xor2/xnor2/mux2i reach this
-  point and stop on the contact floor instead (measured on
-  `layout/example_config.json`: `diffusion 250 nm tall is too short for a
-  contact`, on the NMOS of gate A / B / S respectively; before #387 they
+  point and stop on the poly bridge limit instead (measured on
+  `layout/example_config.json`: `gate net X drives adjacent devices whose NMOS
+  and PMOS finger counts differ; the shared poly bridge needs full-height
+  stripes`, with X = A / B / S respectively; before #387 they
   stopped on the n-well notch, an opening of 550 nm under the 620 nm
   `nwell.space.1` minimum);
 * more nets to join than `channel_tracks` -- every extra finger boundary
@@ -321,7 +322,7 @@ The AND2 result below includes the #349 pairing retry.
 | `xor2_1` | `[250, 500]` / `[400, 800]` | 250 nm fingers are too short for a contact |
 | `a22oi_1` | `[500]` / `[800]` | needs 4 channel tracks (`X`, `n1`, `n2`, `n3`), config allows 1 |
 | `nand4_1` | `[500]` / `[400]` | needs 4 channel tracks (`Y`, `n1`, `n2`, `n3`), config allows 1 |
-| `mux2_1` | `[500]` / `[400, 800]` | the 550 nm `nwell` opening over columns 8..9 is bridged since issue #387; the cell then refuses at the contact floor (measured on this row's config: diffusion 250 nm tall is too short for a contact, NMOS on gate S, 2 fingers of 250 nm) |
+| `mux2_1` | `[500]` / `[400, 800]` | the 550 nm `nwell` opening over columns 8..9 is bridged since issue #387; the cell then refuses on the poly bridge limit (measured on this row's config: `gate net S drives adjacent devices whose NMOS and PMOS finger counts differ; the shared poly bridge needs full-height stripes`) |
 
 No cell fails with `needs a diffusion break` any more: the break model moved
 every one of them to its next named limit, dominated by the one-track channel
@@ -450,7 +451,7 @@ Six cells still hit the 250 nm contact floor (`demo_nor2_1`, `demo_a21o_2`,
 `demo_a21oi_1`, `demo_xor2_1`, `demo_xnor2_1`, `demo_mux2i_1`).
 `demo_nand4_1` still needs four tracks. `demo_mux2_1` reported a 550 nm
 n-well opening against the 620 nm minimum when this was recorded; the n-well
-is bridged since issue #387 and it now reaches the 250 nm contact floor too.
+is bridged since issue #387 and its next limit is the poly bridge (`gate net S drives adjacent devices whose NMOS and PMOS finger counts differ`).
 
 Findings, in the order the issue asked for:
 
@@ -729,7 +730,7 @@ passing against the committed GDS):
   `0.30.14` (local, single cell). It exercises the bridge on the PMOS profile
   class of `s5l_mux2_1`; the consumer cell itself was not run here (its config
   is in `2AMLogic/sg13cmos5l-stdcells`, not this repo, and after bridging it
-  meets the contact floor on this repo's `demo_mux2_1`).
+  meets the poly bridge limit on this repo's `demo_mux2_1`).
 * `break-pmos-p420` -- the shipped `nand2_1` with one diffusion break forced
   into the PMOS pairing `order_strips` picks (issue #169; the forcing
   `layout/tests/test_gen_layouts.py::DiffusionBreaks` exercises). The PMOS
