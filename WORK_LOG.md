@@ -4,6 +4,15 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-10
+
+- **PR #394**: fix: re-cite T1 item 3 DRC from re-runs against the shipped klt deck
+- **PR #391**: test(layout): measure interleaved fingers for folded nand2/nor2
+- **PR #388**: fix(layout): keep shared finger fold above the contact floor (part of #385)
+- **PR #390**: feat(layout): join side-by-side same-gate devices with a poly bridge
+- **Issue #392** (closed): T1 #3 DRC clean (both partitions) grades MET on reports whose deck this klt no longer ships (surfaced by the klt pin roll in PR #388)
+- **Issue #386** (closed): layout: support routing a gate net shared by columns of two different devices (3 cells blocked)
+
 ### 2026-12-07
 
 - **Issue #69** (closed): Write characterization records in one shape: drop the first-cell copy and per-cell run-level repeats in sim/characterize/runner.py
