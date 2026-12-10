@@ -576,12 +576,11 @@ Findings, in the order the issue asked for:
   is closed by the decision record (a `spec/` record, below).
 * **What would place them** (each is a change to the model, not a tuning):
   interleaved fingers with a net-aware LVS reference, gate contacts outside
-  the channel (for the folded series stack, measured: at the 1260 nm pitch
-  above the pads fit and the crossing still fires, so this alone no longer
-  places nand2/nor2), or a second routing layer (outside the ratified
-  Metal1-only rows; a spec decision record), drafted as
+  the channel (untested at 420 nm pitch), or a second routing layer (outside
+  the ratified Metal1-only rows; a spec decision record), drafted as
   `spec/0004-second-intra-cell-routing-layer.md` (row 0004-R1,
   `Status: proposed`: not ratified, and no cell is drawn on a second layer).
+  The 1260 nm pad-clearance experiment above still reached the Metal1 crossing.
   The diffusion break (#169,
   merged) is measured off this list for nand2/nor2: it cannot land inside a
   device. Closed #171 prerequisites: #256 (placed `fx_buf_1` via PR #341),

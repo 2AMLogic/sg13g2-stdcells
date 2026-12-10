@@ -16,11 +16,10 @@ keys and the operator ratify it.
 
 Spec 0001 row 3 requires Metal1-only intra-cell routing. On the ratified row
 height and grid (rows 1 and 2), the four folded `nand2`/`nor2` shapes of the
-committed fixture do not place under that rule, and each Metal1-only way out
-that has been tried is measured and fails (Evidence). This record proposes the
-remaining option, a second intra-cell routing layer, as one new and separately
-identified row beside row 3. Row 3 is not edited and keeps governing every
-other cell.
+committed fixture fail Metal1 placement in the generator's pairing search.
+This record proposes a second intra-cell routing layer as a new row beside
+row 3. It would relax row 3 for those four shapes after their measured
+placement failures.
 
 No cell has been drawn on a second layer. The row permits a layer; it is not
 a result, and it does not claim that any cell places because of it.
@@ -41,20 +40,24 @@ Definitions:
   four shapes measured as `fx_nand2_1`, `fx_nand2_2`, `fx_nor2_1` and
   `fx_nor2_2` in `layout/tests/fixtures/t1_row3360.json`. A cell that places
   on Metal1 alone is never drawn with a second layer, whatever its name.
-- **Sizing precondition.** The fold is a consequence of sizing, not of the
-  name. The fixture's NMOS unit width is 740 nm against a 1000 nm
-  `finger_max_n`, so a two-deep series stack asks for 2 x 740 = 1480 nm and
-  folds; the library example config (`layout/example_config.json`) uses 500
-  nm, so its `sg13g2_nand2_1` asks for 1000 nm per series device, does not
-  fold, and places on Metal1 alone (`ng=1`, DRC `clean`, LVS `match`). The
-  exception applies to a cell only while the sizing that forces the fold is
-  retained, that is, only while the series-stack width stays above
-  `finger_max_n`. This record does not decide that the intended drive-1 cell
-  needs the fixture's 740 nm unit; it names no drive or delay requirement
-  that rules the 500 nm sizing out. Where a unit width that does not fold is
-  acceptable for a cell, that cell stays Metal1-only and never uses the row;
-  the choice between the two sizings is a sizing decision, not a routing one,
-  and is not made here.
+- **Sizing precondition.** For these two-input gates the width of each
+  series device is `unit width × series depth × drive`. The retained sizing
+  must put that width strictly above the single-finger cap for the stack's
+  polarity. Verify the series devices have `ng > 1` in the reference netlist
+  from `design/gen_netlists.py` and that Metal1 placement fails at that sizing.
+
+  | Fixture series stack (depth 2) | Unit width | Single-finger cap | Drive 1 width per device | Drive 2 width per device |
+  |---|---:|---:|---:|---:|
+  | NAND2 NMOS | 740 nm | 1000 nm (`finger_max_n`) | 1480 nm, `ng=2` | 2960 nm, `ng=4` |
+  | NOR2 PMOS | 1120 nm | 1200 nm (`finger_max_p`) | 2240 nm, `ng=2` | 4480 nm, `ng=4` |
+
+  In `layout/example_config.json`, the 500 nm NMOS unit puts both series
+  devices of `sg13g2_nand2_1` exactly at the 1000 nm cap. Each has `ng=1`
+  and the cell places on Metal1 (DRC `clean`, LVS `match`). Applying the
+  same config's 800 nm PMOS unit to a drive-1 NOR2 gives 1600 nm per series
+  device and `ng=2` in a generated netlist. The example config ships only
+  the NAND2 of those two cells. This record sets no drive or delay requirement
+  that would rule out the demonstrated 500 nm sizing for drive-1 NAND2.
 - **Second layer.** Metal2 over Via1, the metal above Metal1 in the stack the
   `sg13g2` deck models (`M2` and `V1` in a `klt drc` report's
   `coverage.deck_scope`). No layer above Metal2.
@@ -70,13 +73,15 @@ Definitions:
 
 ### What this does to the benchmark basis
 
-Spec 0001 copies rows 1–4 from the EZ130 8T geometry (ETH Zurich's reference)
-deliberately, so that the benchmark rows (10–12) show the effect of the open
-tools and not of different geometry choices. A cell drawn under 0004-R1
-departs from that geometry in one respect, its second intra-cell layer. No
-bound and no item of the benchmark basis changes here, and no result is
-claimed. A later benchmark result that includes such a cell is recorded as
-including it.
+Spec 0001 matches rows 1–4 to ETH Zurich's EZ130 8T geometry to control for
+geometry differences when comparing tools. For rows 10–12, a run qualifies on
+the original basis only if every instance mapped to this library uses
+Metal1-only intra-cell routing and the run meets the other 0001 conditions.
+If any mapped instance uses 0004-R1, report area, energy and delay separately
+as a mixed-layer result, naming the cells and their instance counts. Mixing
+the geometries prevents attributing a difference to the tools alone. Only
+the original-basis run counts toward the ratified bounds. In a post-layout
+run, the block router must also avoid the cell's occupied Metal2.
 
 ## Evidence
 
@@ -135,9 +140,9 @@ instead of competing with the geometry. It is a proposal, not a measurement.
 - `fx_nand2_2` and `fx_nor2_2` under interleaving. PR #391 drew the drive-1
   shapes only; no conclusion is drawn for the drive-2 shapes, whose limit
   rests on measurements 1 and 2.
-- Interleaved fingers together with gate contacts outside the channel. Each
-  alone is measured insufficient (Alternatives); the two together were not
-  measured in one run.
+- Gate contacts outside the channel at the 420 nm pitch, either alone or
+  with interleaved fingers. Measurement 2 changed the pitch to give the
+  pads clearance beside the stripes.
 - Whether a second layer clears the nor2 gate-contact refusal. At the fixture
   pitch the gate contact, not the crossing, stops most nor2 candidates
   (measurements 1–3).
@@ -146,9 +151,10 @@ instead of competing with the geometry. It is a proposal, not a measurement.
 
 ## Which cells the row covers
 
-**Need it: the generator's own search space holds no Metal1-only placement.**
-`fx_nand2_1`, `fx_nand2_2`, `fx_nor2_1`, `fx_nor2_2`. These are the named
-cells.
+**Eligible for a Metal2 trial.** The generator's pairing search found no
+Metal1-only placement for `fx_nand2_1`, `fx_nand2_2`, `fx_nor2_1` or
+`fx_nor2_2`. A Metal2 crossing would still leave the implementer to
+demonstrate legal gate access for the NOR2 cells at 420 nm pitch.
 
 **Do not need it: place on Metal1 alone, DRC `clean`, LVS `match`.** In the
 fixture, `fx_buf_1` and `fx_buf_4` (each `clean`, 0 violations across 30
@@ -233,8 +239,13 @@ draws the second layer, filed after this record is ratified.
    one with an abutting instance, the implementing change checks pin access
    (every pin still reachable on Metal1 or via a legal Via1 landing) and
    connectivity and spacing of the merged shapes with `klt drc` and
-   `klt lvs`. No two-layer cell is released to place-and-route without
-   both.
+   `klt lvs`. Release to place-and-route requires the published abstract and
+   passing merged-layout checks. For the routing-access comparison, report
+   each cell's Metal2 obstruction footprint, through tracks still usable
+   across the cell and legal access points per pin. Use EZ130 8T as the
+   equal-height routing-layer reference and the corresponding IHP
+   `sg13g2_stdcell` LEF abstracts for router-visible access. The footprint
+   and access cost await a drawn cell.
 6. **Evidence.** DRC and LVS results are minted locally with klt and committed
    as new records with a manifest re-point, never as an edit of an existing
    report (`layout/README.md`, issue #393). CI is tool-free and cannot produce
@@ -245,10 +256,10 @@ draws the second layer, filed after this record is ratified.
 | Alternative | Outcome |
 |---|---|
 | Interleaved fingers of the two series devices, within Metal1 | Measured (PR #391), fails: none of 24576 pairings per cell places as the generator stands, none of 6144 under the free gate join. |
-| Gate contacts outside the channel, alone | Measured (#257, PR #265), the crossing still fires: at the 1260 nm pitch, where the gate pads fit beside the stripes, all 32 pairings in each order die on the `Y`/`n1` Metal1 crossing for all four cells. |
+| Gate contacts outside the channel, alone | Untested at 420 nm pitch. The pad-clearance experiment (#257, PR #265) widened the pitch to 1260 nm. With the pads clear of the stripes, all 32 pairings per order for each cell reached the `Y`/`n1` Metal1 crossing. |
 | Diffusion break (#169) | Cannot land inside a device: a break lands between devices, where neither `n1` nor `Y` is; it drops `n1` to two islands, and the two still cross (#257). |
 | More channel tracks or a taller row | Measured (#257), fails: 2 and 3 tracks and 4200 and 4620 nm rows leave all four cells unplaced. |
-| Series-stack sizing that does not fold (unit width at or below `finger_max_n` / series depth) | Not rejected here. It places on Metal1 alone for `sg13g2_nand2_1` at the example config's 500 nm unit. This record names no drive or delay requirement that rules it out, so the exception is conditional on the fold-forcing sizing being retained (Sizing precondition). Whether a cell keeps that sizing is a sizing decision outside this record. |
+| Choose a sizing with single-finger series devices | The example config demonstrates this alternative for drive-1 NAND2. It places on Metal1 and stays under row 3. Drive-1 NOR2 still folds at the example PMOS sizing. See the sizing precondition for the per-polarity caps and both drives. |
 | Keep row 3 as written and leave the four cells unplaced | The status quo this record would end: nothing changes and the limit stays as recorded. |
 
 ## Out of scope (unchanged by this record)
