@@ -771,8 +771,10 @@ class DiffusionBreaks(unittest.TestCase):
     def test_demo_census_reports_no_diffusion_break(self):
         """AC of issue #169: every demo cell either places or names a different
         limit. demo_xor2_1 / demo_mux2_1 / demo_a21oi_1 land on their measured
-        next limits (a contact floor each; demo_mux2_1's 550 nm nwell opening is
-        bridged since issue #387, so it now reaches the contact floor)."""
+        next limits (a contact floor each). demo_xor2_1 and demo_mux2_1 met a
+        550 nm nwell opening once issue #386 made side-by-side same-gate
+        pairings the first drawn; the opening is bridged since issue #387, so
+        both reach the contact floor."""
         limits = {}  # cell name -> the limit it refuses naming; absent: it places
         for cell in DESIGN_CELLS:
             try:
@@ -1441,11 +1443,84 @@ class ForcedNotch(unittest.TestCase):
         self.assertEqual(gl._bridged_nwell_profile([800, 500, 800], 840, hang, thr), [800, 500, 800])
 
 
+SHARED_A = {"name": "x_shared_1", "family": "nand2", "drive": 1, "inputs": ["A", "B", "C"],
+            "outputs": {"Y": "!(A*B)", "Z": "!(A*C)"}}  # gate net A drives two devices
+TWO_OUT = {"name": "x_twoout_1", "family": "inv", "drive": 1, "inputs": ["A"],
+           "outputs": {"Y1": "!A", "Y2": "!A"}}
+
+
+class SharedGateNet(unittest.TestCase):
+    """Issue #386: one gate net feeding the columns of two different devices.
+
+    Devices that sit side by side in the gate order are one gate: a poly bridge
+    joins their stripes and they get a single pad. A split net that is not
+    side by side is refused under its own name (the old message is gone)."""
+
+    def pairings(self, cell):
+        c = gl.gn.build(cell, CFG["process"])
+        nd = [d for d in c.devices if d[0] == "n"]
+        pd = [d for d in c.devices if d[0] == "p"]
+        return nd, pd
+
+    def test_shared_gate_cells_place(self):
+        for cell in (SHARED_A, TWO_OUT):
+            with self.subTest(cell=cell["name"]):
+                S, W, H = layout_of(cell, one_cell_cfg(cell))
+                self.assertEqual([t for _, _, _, t in S.labels if t == "A"], ["A"])  # one pad, one label
+                self.assertGreater(W, 0)
+
+    def test_bridge_joins_the_adjacent_columns(self):
+        """The poly bridge runs under the NMOS strip across every column of the
+        two devices that share A, so extraction sees one gate net."""
+        cfg = one_cell_cfg(SHARED_A)
+        S, _, _ = layout_of(SHARED_A, cfg)
+        R, pw = cfg["layout"]["rules"], cfg["layout"]["rules"]["poly_width_nm"]
+        n_y0 = cfg["layout"]["n_diff_y0_nm"]
+        bridges = [b for b in S.boxes if b[0] == "gatpoly" and b[4] - b[2] == pw and b[4] < n_y0]
+        wide = max(bridges, key=lambda b: b[3] - b[1])
+        stripes = sorted(b for b in S.boxes if b[0] == "gatpoly" and b[3] - b[1] == pw and b[4] - b[2] > 1000)
+        self.assertGreater(wide[3] - wide[1], 2 * cfg["layout"]["gate_pitch_nm"])
+        self.assertEqual(sum(wide[1] <= b[1] and b[3] <= wide[3] for b in stripes), 2)  # the two A stripes, not B or C
+
+    def test_adjacent_pairing_is_tried_within_the_attempt_budget(self):
+        """Within a break budget the side-by-side pairings sort first, so one
+        is among the MAX_LAYOUT_ATTEMPTS drawn; a cell with no repeated gate
+        net has nothing split, so its pick is left alone."""
+        nd, pd = self.pairings(SHARED_A)
+        self.assertIn(0, [gl._split_gates(p, nd) for p in gl.order_strips(nd, pd)])
+        inv = gl.gn.build(CFG["cells"][0], CFG["process"])
+        nd1 = [d for d in inv.devices if d[0] == "n"]
+        pd1 = [d for d in inv.devices if d[0] == "p"]
+        for p in gl.order_strips(nd1, pd1):
+            self.assertEqual(gl._split_gates(p, nd1), 0)
+
+    def test_split_gate_net_named(self):
+        nd, pd = self.pairings(SHARED_A)
+        split = next(p for p in gl._pairings(nd, pd, 1, cap=300_000) if gl._split_gates(p, nd))
+        with self.assertRaises(gl.PlaceError) as cm:
+            gl._layout_pairing(SHARED_A, CFG["process"], CFG["layout"], nd, pd, split)
+        self.assertIn("gate net A", str(cm.exception))
+        self.assertIn("not adjacent", str(cm.exception))
+        self.assertNotIn("one track model", str(cm.exception))
+
+    def test_demo_xor2_names_a_different_limit(self):
+        """The demo xor2 no longer reaches the old refusal: on a taller-device
+        process it stops on a different named limit."""
+        cfg = copy.deepcopy(CFG)
+        cfg["process"].update(unit_n_nm=1000, unit_p_nm=1600, finger_max_n=1000, finger_max_p=1600)
+        cfg["layout"]["row_height_nm"] = 5000
+        xor = next(c for c in DESIGN_CELLS if c["name"] == "demo_xor2_1")
+        with self.assertRaises(gl.PlaceError) as cm:
+            gl.generate({**cfg, "cells": [xor]})
+        self.assertNotIn("drives the columns of two different devices", str(cm.exception))
+        self.assertIn("channel tracks", str(cm.exception))  # the n-well notch (#169) is bridged since #387
+
+
 class Failures(unittest.TestCase):
     def test_unplaceable_cell_named_and_nothing_written(self):
         cfg = copy.deepcopy(CFG)
         cfg["cells"].append({"name": "x_xor2_1", "family": "xor2", "drive": 1, "inputs": ["A", "B"], "outputs": {"X": "(A^B)"}})
-        assert_place_error(self, cfg, "x_xor2_1", cli=True)
+        assert_place_error(self, cfg, "x_xor2_1", "too short for a contact", cli=True)  # the n-well notch is bridged since #387
 
     def test_row_too_short(self):
         cfg = copy.deepcopy(CFG)
