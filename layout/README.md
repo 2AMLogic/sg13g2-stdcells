@@ -676,7 +676,7 @@ edited.** `layout/drc/sg13g2_inv_1.20261210-8def458.json` supersedes
 same bytes (sha256 `e5942af4...`, both reports' `provenance.input.content_hash`);
 what moved is the deck. Measured on `8def458` under klt
 `0.10.1.dev1514+g361873286a7c` (git `361873286a7c5a8ec7183f1d12c1d4889cc74969`,
-the build PR #388's `pins.tools.klt` names as of `51d9ad7`, run from a
+the build `pins.tools.klt` has named since PR #388 landed, run from a
 throwaway `uvx` environment): `klt drc --check layout/drc/sg13g2_inv_1.json`
 exits `3` on the deck row alone -- recorded `sha256:e5459fe9...`, running
 `sha256:715dfae1...` -- and `klt signoff --manifest` rendered the item `[MET]`

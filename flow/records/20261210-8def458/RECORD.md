@@ -16,8 +16,8 @@ library's own cells.
 Issue #392: the sign-off report graded `[MET] T1 #3 [digital] DRC clean` on a
 report whose deck the shipped klt no longer carries. Measured on `8def458`
 before this re-run, with klt `0.10.1.dev1514+g361873286a7c` (git
-`361873286a7c5a8ec7183f1d12c1d4889cc74969`, the build PR #388's
-`pins.tools.klt` names as of `51d9ad7`, run from a throwaway `uvx`
+`361873286a7c5a8ec7183f1d12c1d4889cc74969`, the build `pins.tools.klt` has
+named since PR #388 landed at `1f8d35b`, run from a throwaway `uvx`
 environment built from that commit):
 
 ```
@@ -52,9 +52,11 @@ deck_drift: stale -- the cited report ran against a deck this klt does not ship 
 ```
 
 The drift predates the pin roll. On `8def458` the repo's `pins.tools.klt`
-(`manifests/inventories/item9.analog.json`) is still
-`0.10.1.dev692+g460e0d96fbae`, a build that performs no deck-drift check, which
-is why the sign-off report committed there carries no `deck_drift` line at all.
+(`manifests/inventories/item9.analog.json`) was still
+`0.10.1.dev692+g460e0d96fbae`, a build that performs no deck-drift check,
+which is why the sign-off report committed there carried no `deck_drift` line
+at all. PR #388 landed at `1f8d35b` with the pin on `0.10.1.dev1514`, and the
+report it regenerated carries this same `stale` line; this record removes it.
 
 ## The layout, and what this record does not contain
 
