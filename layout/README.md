@@ -76,7 +76,7 @@ The two rules the notch predicate added (issue #86):
   there is deliberately no `nsd_space_nm`: the NMOS strip's implant has
   nothing to violate, which is what makes the notch check strip-asymmetric.
 * `nwell_space_nm` -- n-well space-or-notch (`nwell.space.1`, 0.62 um), the
-  widest notch minimum the generator enforces; on the PMOS strip it binds
+  widest notch minimum the generator bridges (it never emits an n-well notch under it); on the PMOS strip it binds
   wherever `k * gate_pitch_nm` sits between the psd band and 1540 nm.
   Both are required keys: the notch predicate refuses a config that omits one
   (exit `2` naming the key) rather than silently skipping a check.
@@ -173,19 +173,28 @@ Two limits the step brings with it:
     or **>= the layer's space minimum**. Strictly between is the forbidden
     band, so legality is *non-monotone* in the pitch: wider can be legal again;
   - the check is **strip-asymmetric**: activ is checked on both strips, psd
-    and the n-well on the PMOS strip only. The sg13g2 deck models no `nsd`
+    on the PMOS strip only, and the n-well (PMOS strip only) is *bridged*
+    rather than refused (below). The sg13g2 deck models no `nsd`
     space rule, so the NMOS strip's implant has nothing to violate -- a notch
     can be legal on NMOS and refused on PMOS at the same geometry. The three
     thresholds live in `layout.rules` as `activ_space_nm`, `psd_space_nm` and
     `nwell_space_nm`; the generator refuses a config that omits one rather
     than silently skipping the check.
 
-  The generator refuses a profile whose valley falls into some layer's
-  forbidden band, naming the cell, the strip, the profile, the offending
-  layer and both numbers -- opening vs. threshold (exit `3`); a valley every
-  layer admits is drawn. The predicate is measured, not just asserted:
+  The generator refuses a profile whose valley falls into the forbidden band
+  of **activ** (either strip) or **psd** (PMOS), naming the cell, the strip,
+  the profile, the offending layer and both numbers -- opening vs. threshold
+  (exit `3`); a valley every layer admits is drawn. **The n-well is the
+  exception (issue #387):** it is one shape per cell with one tap, so a valley
+  whose n-well opening falls in `0 < opening < nwell_space_nm` is not refused;
+  the well is drawn over the valley at the shorter taller neighbour's depth
+  (`_bridged_nwell_profile`, repeated until no n-well valley is left), which
+  merges it there. Activ and psd are still drawn at the real profile, and
+  `nwell_space_nm` is unchanged. The predicate is measured, not just asserted:
   `layout/drc/controls/` holds a stub-forced NMOS notch at `gate_pitch_nm`
-  840 (admitted: `clean`) and refused controls at 840 (PMOS, one
+  840 (admitted: `clean`), a PMOS valley whose only forbidden-band layer is
+  the n-well, at 1000 (`notch-pmos-p1000-bridged`: n-well bridged, `clean`),
+  and refused controls at 840 (PMOS, one
   `psd.space.1`) and at the shipped 420 (NMOS, one `activ.space.1`). A
   monotone step is a single concave corner and is fine. Each candidate
   pairing gets its own profile and notch check. The recorded notch controls
@@ -246,8 +255,8 @@ The break splits whatever net its two sides carried, and every diffusion node
 is its own island anyway (the channels separate them), so each net with more
 than one attachment needs its Metal1 join on a channel track as before. That
 is the named next limit for some of the census cells that used to fail with
-`needs a diffusion break` (the others hit the contact floor or the n-well
-notch, per the table below): `nand4_1` reports `nets ['Y', 'n1', 'n2', 'n3'] need
+`needs a diffusion break` (the others need 2 or 3 channel tracks or stop on the
+poly bridge limit; the n-well notch `mux2_1` formerly hit is bridged since #387): `nand4_1` reports `nets ['Y', 'n1', 'n2', 'n3'] need
 4 channel tracks, config allows 1`. The channel-routing gap is tracked
 separately from this issue.
 
@@ -272,8 +281,12 @@ Outside that model the generator exits `3` naming the cell and the reason:
   adjacent in the gate order`: Metal1 cannot join it across the other nets'
   stubs on one layer (measured: a track for the shared net crossed the
   PMOS stubs of every tracked net). The demo xor2/xnor2/mux2i reach this
-  point and stop on the limits below (the nwell notch of their mixed device
-  widths, the channel-track budget) instead;
+  point and stop on the poly bridge limit instead (measured on
+  `layout/example_config.json`: `gate net X drives adjacent devices whose NMOS
+  and PMOS finger counts differ; the shared poly bridge needs full-height
+  stripes`, with X = A / B / S respectively; before #387 they
+  stopped on the n-well notch, an opening of 550 nm under the 620 nm
+  `nwell.space.1` minimum);
 * more nets to join than `channel_tracks` -- every extra finger boundary
   re-attaches its net, so a series stack that is folded (`nand2_2`: `Y` and
   `n1`) needs two tracks where the config allows one (a second track does not
@@ -309,7 +322,7 @@ The AND2 result below includes the #349 pairing retry.
 | `xor2_1` | `[250, 500]` / `[400, 800]` | 250 nm fingers are too short for a contact |
 | `a22oi_1` | `[500]` / `[800]` | needs 4 channel tracks (`X`, `n1`, `n2`, `n3`), config allows 1 |
 | `nand4_1` | `[500]` / `[400]` | needs 4 channel tracks (`Y`, `n1`, `n2`, `n3`), config allows 1 |
-| `mux2_1` | `[500]` / `[400, 800]` | PMOS height profile notches over columns 8..9, a 550 nm `nwell` opening under the 620 nm minimum |
+| `mux2_1` | `[500]` / `[400, 800]` | the 550 nm `nwell` opening over columns 8..9 is bridged since issue #387; the cell then refuses on the poly bridge limit (measured on this row's config: `gate net S drives adjacent devices whose NMOS and PMOS finger counts differ; the shared poly bridge needs full-height stripes`) |
 
 No cell fails with `needs a diffusion break` any more: the break model moved
 every one of them to its next named limit, dominated by the one-track channel
@@ -319,7 +332,8 @@ layout/process blocks (`test_gen_layouts.py::DiffusionBreaks` asserts it) and
 for the 40-cell `2AMLogic/sg13cmos5l-stdcells` census (`d91a3a3`): there 3 of
 40 place (the three inverters, unchanged), and of the 21 former break rows 12
 now name their channel-track count, 5 the contact floor (`and4_1`, `mux4_1`,
-`nand4_1`, `nor4_1`, `or4_1`), 1 an n-well notch (`mux2_1`) and 3 the
+`nand4_1`, `nor4_1`, `or4_1`), 1 formerly an n-well notch (`mux2_1`, bridged since issue #387; the census
+row above is from the earlier run) and 3 the
 repeated-gate limit (`mux2_2`, `xnor2_1`, `xor2_1`). The break geometry itself places and measures clean on the
 recorded `break-pmos-p420` control above.
 
@@ -435,8 +449,9 @@ and timing one `generate(one_cell_cfg(cell))` call per cell after imports.
 `demo_inv_1`, `demo_inv_2` and `demo_nand2_1` kept their baseline bytes.
 Six cells still hit the 250 nm contact floor (`demo_nor2_1`, `demo_a21o_2`,
 `demo_a21oi_1`, `demo_xor2_1`, `demo_xnor2_1`, `demo_mux2i_1`).
-`demo_nand4_1` still needs four tracks and `demo_mux2_1` still reports a
-550 nm n-well opening against the 620 nm minimum.
+`demo_nand4_1` still needs four tracks. `demo_mux2_1` reported a 550 nm
+n-well opening against the 620 nm minimum when this was recorded; the n-well
+is bridged since issue #387 and its next limit is the poly bridge (`gate net S drives adjacent devices whose NMOS and PMOS finger counts differ`).
 
 Findings, in the order the issue asked for:
 
@@ -776,6 +791,18 @@ passing against the committed GDS):
   shipped-cell geometry at a placeable pitch, so no control covers it. The
   deck agrees the merged rows are clean: `clean`, 0 violations, with all
   three space-or-notch rules in `rules_checked`.
+* `notch-pmos-p1000-bridged` -- the same `and2`-shaped row at
+  `gate_pitch_nm` 1000, PMOS strip forced to `[800, 500, 800]`, drawn with
+  `_notch_violation` live (issue #387). activ (`1000 - 300 = 700 >= 210`) and
+  psd (`1000 - 660 = 340 >= 310`) admit the valley; the n-well opening
+  `1000 - 920 = 80` is in its forbidden band, so the well is drawn bridged
+  over the valley instead of refusing. The deck agrees: `clean`, 0
+  violations, with `activ.space.1`, `psd.space.1` and `nwell.space.1` in
+  `rules_checked`. Recorded on klt `0.10.1.dev1514+g361873286a7c` / klayout
+  `0.30.14` (local, single cell). It exercises the bridge on the PMOS profile
+  class of `s5l_mux2_1`; the consumer cell itself was not run here (its config
+  is in `2AMLogic/sg13cmos5l-stdcells`, not this repo, and after bridging it
+  meets the poly bridge limit on this repo's `demo_mux2_1`).
 * `break-pmos-p420` -- the shipped `nand2_1` with one diffusion break forced
   into the PMOS pairing `order_strips` picks (issue #169; the forcing
   `layout/tests/test_gen_layouts.py::DiffusionBreaks` exercises). The PMOS

@@ -416,8 +416,10 @@ def _notch_violation(prof, pitch, layers, brk=(), edge=None, bridging=frozenset(
     >= threshold; strictly between is the layer's forbidden band. Legality is
     therefore non-monotone in the pitch. Per strip the caller passes exactly
     the layers drawn there that have a space-or-notch rule: activ on both
-    strips, psd and the n-well on the PMOS strip only (the sg13g2 deck models
-    no nsd space rule, so the NMOS strip's implant has nothing to violate).
+    strips, psd on the PMOS strip only (the sg13g2 deck models no nsd space
+    rule, so the NMOS strip's implant has nothing to violate). The n-well is
+    not passed by the refusal caller: `_bridged_nwell_profile` is its only
+    user, because the well is bridged rather than refused.
 
     `brk` names this strip's own diffusion-break boundaries. A layer that
     parts at a break is spaced by the break's own rule-derived width, so a
@@ -447,6 +449,29 @@ def _notch_violation(prof, pitch, layers, brk=(), edge=None, bridging=frozenset(
             if 0 < opening < thr:
                 return layer, opening, thr, (c0, c1)
     return None
+
+
+def _bridged_nwell_profile(prof, pitch, hang, thr, brk=(), edge=None):
+    """The PMOS strip's profile as the n-well draws it: every valley whose
+    n-well opening falls in the forbidden band (0 < opening < thr) is filled up
+    to its shorter taller neighbour, so the well merges there instead of
+    leaving a notch under nwell.space. The well is one shape per cell (one tap),
+    so deepening it over a valley only adds well, never a new net. Repeats until
+    stable: filling one valley can turn its neighbour into the next valley."""
+    prof = list(prof)
+    while True:
+        hit = _notch_violation(prof, pitch, {"nwell": (hang, thr)}, brk=brk, edge=edge,
+                               bridging=frozenset(("nwell",)))
+        if not hit:
+            return prof
+        c0, c1 = hit[3]
+        runs = _runs(prof, brk)
+        i = next(k for k, r in enumerate(runs) if r[0] == c0)
+        h = runs[i][2]
+        left = [r for r in runs[:i] if r[2] > h][-1][2]
+        right = [r for r in runs[i + 1:] if r[2] > h][0][2]
+        for c in range(c0, c1 + 1):
+            prof[c] = min(left, right)
 
 
 def layout_cell(cell, proc, lay):
@@ -549,13 +574,17 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     notch_layers = {
         "n": {"activ": (act_hang, R["activ_space_nm"])},
         "p": {"activ": (act_hang, R["activ_space_nm"]),
-              "psd": (act_hang + sd, R["psd_space_nm"]),
-              "nwell": (act_hang + R["nwell_enc_pactiv_nm"], R["nwell_space_nm"])},
+              "psd": (act_hang + sd, R["psd_space_nm"])},
     }
+    # The n-well is not refused: a valley in its forbidden band is bridged
+    # (issue #387), the well deepened over it to the shorter taller neighbour.
+    nwell_prof = _bridged_nwell_profile(
+        pprof, P, act_hang + R["nwell_enc_pactiv_nm"], R["nwell_space_nm"],
+        brk=pbrk_c, edge=strip_edges(pbrk_c))
     for kind, order, devs_, prof, brkc in (
             ("N", nord, ndevs, nprof, nbrk_c), ("P", pord, pdevs, pprof, pbrk_c)):
         hit = _notch_violation(prof, P, notch_layers[kind.lower()], brk=brkc,
-                               edge=strip_edges(brkc), bridging=frozenset(("nwell",)))
+                               edge=strip_edges(brkc))
         if hit:
             layer, opening, thr, (c0, c1) = hit
             raise PlaceError(
@@ -689,6 +718,8 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
             else:
                 S.box("activ", left, p_y1 - h, right, p_y1)
                 S.box("psd", edge(c0, act_hang + sd, False), p_y1 - h - sd, edge(c1 + 1, act_hang + sd, True), p_y1 + sd)
+        if strip == "p":
+            for c0, c1, h in _runs(nwell_prof, brkc):
                 S.box("nwell", edge(c0, act_hang + nwe, False, "nwell"), p_y1 - h - nwe,
                       edge(c1 + 1, act_hang + nwe, True, "nwell"), well_y1 + R["nwell_enc_nactiv_nm"])
 
