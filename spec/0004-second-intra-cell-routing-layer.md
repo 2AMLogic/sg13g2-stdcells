@@ -41,6 +41,20 @@ Definitions:
   four shapes measured as `fx_nand2_1`, `fx_nand2_2`, `fx_nor2_1` and
   `fx_nor2_2` in `layout/tests/fixtures/t1_row3360.json`. A cell that places
   on Metal1 alone is never drawn with a second layer, whatever its name.
+- **Sizing precondition.** The fold is a consequence of sizing, not of the
+  name. The fixture's NMOS unit width is 740 nm against a 1000 nm
+  `finger_max_n`, so a two-deep series stack asks for 2 x 740 = 1480 nm and
+  folds; the library example config (`layout/example_config.json`) uses 500
+  nm, so its `sg13g2_nand2_1` asks for 1000 nm per series device, does not
+  fold, and places on Metal1 alone (`ng=1`, DRC `clean`, LVS `match`). The
+  exception applies to a cell only while the sizing that forces the fold is
+  retained, that is, only while the series-stack width stays above
+  `finger_max_n`. This record does not decide that the intended drive-1 cell
+  needs the fixture's 740 nm unit; it names no drive or delay requirement
+  that rules the 500 nm sizing out. Where a unit width that does not fold is
+  acceptable for a cell, that cell stays Metal1-only and never uses the row;
+  the choice between the two sizings is a sizing decision, not a routing one,
+  and is not made here.
 - **Second layer.** Metal2 over Via1, the metal above Metal1 in the stack the
   `sg13g2` deck models (`M2` and `V1` in a `klt drc` report's
   `coverage.deck_scope`). No layer above Metal2.
@@ -154,7 +168,10 @@ poly bridge (`mux2_1`, `demo_xor2_1`, `demo_xnor2_1`, `demo_mux2i_1`) and the
 channel-track count (`nand4_1` and `a22oi_1` need 4 tracks, `o21ai_1` 3,
 `demo_nor2_1` 2, `demo_a21o_2` and `demo_a21oi_1` 3, where the config allows
 1), plus the five 4-finger cells of issue #385 (`and4_1`, `nand4_1`, `mux4_1`,
-`nor4_1`, `or4_1`), none placed. For these a second layer has not been shown
+`nor4_1`, `or4_1`). Four synthetic stand-ins (`nand4`, `nor4`, `and4`, `or4`)
+were drawn and none placed (`layout/README.md`, issue #385 measurement);
+`mux4` was not drawn, so no experiment exists for it and nothing is observed
+for it. For these a second layer has not been shown
 necessary and has not been tried; `layout/README.md` names it, beside a
 different stack/strip ordering, as an open way for the #385 cells. They stay
 Metal1-only and unplaced until a later record names them.
@@ -205,7 +222,20 @@ draws the second layer, filed after this record is ratified.
    Every Metal1-only cell's committed GDS stays byte-identical, two
    generations of a two-layer cell are byte-identical, and the tool-free
    freshness stages (`./check-ci.sh netlists`, `./check-ci.sh layouts`) pass.
-5. **Evidence.** DRC and LVS results are minted locally with klt and committed
+5. **Router-visible Metal2.** Edge clearance protects abutting cells only;
+   it does not stop an unrelated block net from running across the interior
+   of a placed cell on Metal2 and shorting to an internal wire, which a
+   per-cell DRC and LVS pass cannot see. Before a two-layer cell is used in
+   place-and-route (`flow/request-par.json` routes on Metal2), the Metal2 it
+   occupies is published as obstruction geometry in the cell's LEF abstract
+   (the `views/` abstracts are future work, `ROADMAP.md`, `views/README.md`),
+   so the router cannot route over it. On a merged routed layout, including
+   one with an abutting instance, the implementing change checks pin access
+   (every pin still reachable on Metal1 or via a legal Via1 landing) and
+   connectivity and spacing of the merged shapes with `klt drc` and
+   `klt lvs`. No two-layer cell is released to place-and-route without
+   both.
+6. **Evidence.** DRC and LVS results are minted locally with klt and committed
    as new records with a manifest re-point, never as an edit of an existing
    report (`layout/README.md`, issue #393). CI is tool-free and cannot produce
    them.
@@ -218,6 +248,7 @@ draws the second layer, filed after this record is ratified.
 | Gate contacts outside the channel, alone | Measured (#257, PR #265), the crossing still fires: at the 1260 nm pitch, where the gate pads fit beside the stripes, all 32 pairings in each order die on the `Y`/`n1` Metal1 crossing for all four cells. |
 | Diffusion break (#169) | Cannot land inside a device: a break lands between devices, where neither `n1` nor `Y` is; it drops `n1` to two islands, and the two still cross (#257). |
 | More channel tracks or a taller row | Measured (#257), fails: 2 and 3 tracks and 4200 and 4620 nm rows leave all four cells unplaced. |
+| Series-stack sizing that does not fold (unit width at or below `finger_max_n` / series depth) | Not rejected here. It places on Metal1 alone for `sg13g2_nand2_1` at the example config's 500 nm unit. This record names no drive or delay requirement that rules it out, so the exception is conditional on the fold-forcing sizing being retained (Sizing precondition). Whether a cell keeps that sizing is a sizing decision outside this record. |
 | Keep row 3 as written and leave the four cells unplaced | The status quo this record would end: nothing changes and the limit stays as recorded. |
 
 ## Out of scope (unchanged by this record)
