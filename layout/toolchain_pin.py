@@ -96,6 +96,51 @@ def parse_runner_args(doc, default_out, argv=None, extra_flags=()):
     return a, cfgdir, gds, out
 
 
+CURRENT_RECORD = "current-record"
+
+
+class RecordError(ValueError):
+    """`current_record` cannot resolve the record a directory cites. A
+    ValueError so every runner reports it with its invalid-config exit (2)."""
+
+
+def current_record(root):
+    """The report directory of the record `root` cites: the one path stored
+    in `<root>/current-record`, relative to `root` (for example
+    `records/20261210-414bbb4`). A dated directory beside the in-place
+    reports, so a re-run on a new deck is a new record and the superseded
+    reports stay; named by data beside them, not by a constant in a runner.
+    Raises RecordError when the pointer is missing, names nothing, names
+    anything outside `root`, or does not name a directory."""
+    pointer = pathlib.Path(root) / CURRENT_RECORD
+    try:
+        named = pointer.read_text(encoding="utf-8").strip()
+    except OSError as e:
+        raise RecordError(f"{relpath(pointer)} is missing or unreadable ({e.strerror}); "
+                          f"it names the cited record, one directory relative to "
+                          f"{relpath(root)}/ (or pass --out)") from e
+    path = pathlib.PurePosixPath(named) if named else None
+    if path is None or not path.parts or path.is_absolute() or ".." in path.parts:
+        raise RecordError(f"{relpath(pointer)} must name the cited record, one directory "
+                          f"relative to {relpath(root)}/; it reads {named!r}")
+    record = pathlib.Path(root) / path
+    if not record.is_dir():
+        raise RecordError(f"{relpath(pointer)} names {named}, which is not a directory "
+                          f"under {relpath(root)}/")
+    return record
+
+
+def report_dir(a, cfgdir, default_out):
+    """The directory a runner's reports live in. An explicit `--out` names
+    it. Without one, `--check` re-verifies the record `<config
+    dir>/<default_out>` cites (current_record), and a run rewrites `<config
+    dir>/<default_out>` in place, as it always has."""
+    root = cfgdir / default_out
+    if a.out:
+        return pathlib.Path(a.out)
+    return current_record(root) if a.check else root
+
+
 def check_report_fresh(what, rep, subcmd, run_fn):
     """Why the `klt <subcmd>` report `rep` cannot vouch for `what` ([] = it
     was re-checked and is fresh): it is missing, or `run_fn(rep)` (the

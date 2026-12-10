@@ -5,15 +5,22 @@ Usage: run_lvs.py --config CONFIG.json [--gds DIR] [--out DIR] [--check]
 
 For each cell in CONFIG the runner
   1. regenerates the reference netlist with design/gen_netlists.py from the
-     SAME config (written to <out>/netlists/<cell>.spice, committed so the
-     reports stay re-checkable),
+     SAME config (written to <config dir>/lvs/netlists/<cell>.spice,
+     committed so the reports stay re-checkable),
   2. runs `klt lvs` (inline extraction with the sg13g2 deck, reference form
      `subckt-call`, `options.combine_devices` on because the generator folds a
      device into F parallel fingers) on <gds>/<cell>.gds, writing
      <out>/<cell>.json.
 
-Defaults: --gds <config dir>/gds, --out <config dir>/lvs. Paths are given to
-klt relative to the current directory, so run from the repo root.
+Defaults: --gds <config dir>/gds. Paths are given to klt relative to the
+current directory, so run from the repo root. --out names the report
+directory: <config dir>/lvs for a run, and for --check the record that
+directory cites -- the path in <config dir>/lvs/current-record, a dated
+directory under records/ holding the reports the block manifest cites
+(issue #393). Pass --out to write a new record (<config dir>/lvs/records/
+<date>-<sha>) or to re-verify another set where it sits. The reference
+netlists are always the committed <config dir>/lvs/netlists: item 1's
+artifact, which every record's reports name.
 
 `--check` runs `klt lvs --check` (cheap mode: re-hash the layout and reference
 netlist recorded in each report) and fails on stale/missing/stray reports or
@@ -23,9 +30,10 @@ CI runs — so a missing, edited, stray or line-ending-rewritten netlist fails
 here exactly as it fails there, and both drifts are reported in one run.
 
 Exit codes: 0 every cell `match`; 1 tooling error (klt missing a command in
-layout/toolchain.json, klt failed) or `--check` drift; 2 invalid config;
-4 reports written but at least one cell is not `match` (the reports are the
-evidence; nothing is hidden or retried).
+layout/toolchain.json, klt failed) or `--check` drift; 2 invalid config, or
+`--check` with no current record to verify; 4 reports written but at least
+one cell is not `match` (the reports are the evidence; nothing is hidden or
+retried).
 """
 import contextlib
 import io
@@ -41,6 +49,7 @@ import toolchain_pin  # noqa: E402
 sys.path.insert(0, str(HERE.parent / "design"))
 import gen_netlists as gn  # noqa: E402
 
+ROOT = "lvs"
 DECK = toolchain_pin.DECK
 relpath = toolchain_pin.relpath
 cell_names = toolchain_pin.cell_names
@@ -112,10 +121,11 @@ def do_check(cells, out, netlists, config):
 
 
 def main(argv=None):
-    a, _, gds, out = toolchain_pin.parse_runner_args(__doc__, "lvs", argv)
-    netlists = out / "netlists"
+    a, cfgdir, gds, _ = toolchain_pin.parse_runner_args(__doc__, ROOT, argv)
+    netlists = cfgdir / ROOT / "netlists"
     try:
         cells = cell_names(a.config)
+        out = toolchain_pin.report_dir(a, cfgdir, ROOT)
     except (OSError, ValueError, KeyError) as e:
         print(f"run_lvs: invalid config: {e}", file=sys.stderr)
         return 2
