@@ -1433,6 +1433,9 @@ class ForcedNotch(unittest.TestCase):
         self.assertEqual(gl._bridged_nwell_profile([1000, 800, 500], 1000, hang, thr), [1000, 800, 500])  # monotone step
         self.assertEqual(gl._bridged_nwell_profile([1000, 500, 1000, 600, 800], 1000, hang, thr),
                          [1000, 1000, 1000, 800, 800])
+        # the consumer's s5l_mux2_1 PMOS profile (issue #387 AC1) fills flat
+        self.assertEqual(gl._bridged_nwell_profile([1120] * 6 + [560, 560] + [1120] * 3, 500, hang, thr),
+                         [1120] * 11)
         # an opening that clears the minimum, or merges, is left alone
         self.assertEqual(gl._bridged_nwell_profile([800, 500, 800], 1600, hang, thr), [800, 500, 800])
         self.assertEqual(gl._bridged_nwell_profile([800, 500, 800], 840, hang, thr), [800, 500, 800])

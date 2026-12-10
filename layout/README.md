@@ -303,7 +303,7 @@ The AND2 result below includes the #349 pairing retry.
 | `xor2_1` | `[250, 500]` / `[400, 800]` | 250 nm fingers are too short for a contact |
 | `a22oi_1` | `[500]` / `[800]` | needs 4 channel tracks (`X`, `n1`, `n2`, `n3`), config allows 1 |
 | `nand4_1` | `[500]` / `[400]` | needs 4 channel tracks (`Y`, `n1`, `n2`, `n3`), config allows 1 |
-| `mux2_1` | `[500]` / `[400, 800]` | the 550 nm `nwell` opening over columns 8..9 is bridged since issue #387; the cell then reaches the contact floor in the demo census (`demo_mux2_1`: 250 nm NMOS fingers); not re-measured on this row's config |
+| `mux2_1` | `[500]` / `[400, 800]` | the 550 nm `nwell` opening over columns 8..9 is bridged since issue #387; the cell then refuses at the contact floor (measured on this row's config: diffusion 250 nm tall is too short for a contact, NMOS on gate S, 2 fingers of 250 nm) |
 
 No cell fails with `needs a diffusion break` any more: the break model moved
 every one of them to its next named limit, dominated by the one-track channel

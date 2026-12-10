@@ -121,7 +121,7 @@ Probed with diffusion breaks (#169) and unequal finger counts (#170) by running
 | fails | `buf_1`, `and2_1` | needs 2 channel tracks (`X` and the inverter net `X_i`), config allows 1 |
 | fails | `nand3_1`, `o21ai_1` | needs 3 channel tracks, config allows 1 |
 | fails | `nand4_1`, `a22oi_1`, `nor4_1` | needs 4 channel tracks (the break splits the series middles), config allows 1 |
-| fails | `mux2_1` | PMOS height profile notches over columns 8..9, a 550 nm `nwell` opening under the 620 nm minimum |
+| fails | `mux2_1` | diffusion 250 nm tall is too short for a contact (NMOS on gate S, 2 fingers of 250 nm); the 550 nm `nwell` opening over columns 8..9 is bridged since issue #387 |
 
 No cell reports `needs a diffusion break` any more: the break model (#169)
 moved each of those cells to its next named limit, dominated by the one-track

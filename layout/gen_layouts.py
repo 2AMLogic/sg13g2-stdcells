@@ -406,8 +406,10 @@ def _notch_violation(prof, pitch, layers, brk=(), edge=None, bridging=frozenset(
     >= threshold; strictly between is the layer's forbidden band. Legality is
     therefore non-monotone in the pitch. Per strip the caller passes exactly
     the layers drawn there that have a space-or-notch rule: activ on both
-    strips, psd and the n-well on the PMOS strip only (the sg13g2 deck models
-    no nsd space rule, so the NMOS strip's implant has nothing to violate).
+    strips, psd on the PMOS strip only (the sg13g2 deck models no nsd space
+    rule, so the NMOS strip's implant has nothing to violate). The n-well is
+    not passed by the refusal caller: `_bridged_nwell_profile` is its only
+    user, because the well is bridged rather than refused.
 
     `brk` names this strip's own diffusion-break boundaries. A layer that
     parts at a break is spaced by the break's own rule-derived width, so a
