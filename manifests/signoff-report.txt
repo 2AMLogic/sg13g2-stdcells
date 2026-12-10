@@ -48,7 +48,7 @@ T1: 19/22 items met, 1 not_applicable
         input: re-hashed the artifact this envelope names -- matches
 [MET  ] T1 #4 [digital] LVS clean
         cite: flow/records/20261210-a2ba5ec/lvs.json (kind=lvs, status=match, content_hash=sha256:a8eedac6ece34023fc103f36f32ef62be5d671c862c6952982809bac24022bf5, exit_status=0)
-        input: not re-hashed (content_hash compared against this envelope's own claim only -- the artifact itself was not read)
+        input: re-hashed the artifact this envelope names -- matches
 [MET  ] T1 #5 [analog] Full corner verification vs a ratified spec
         input CHANGED (member 3 of 8): sim/item5/records/20261121-135717-f5cb68a/sg13g2_inv_2.function.report.json -- recorded hash no longer matches
         input CHANGED (member 4 of 8): sim/item5/records/20261121-135717-f5cb68a/sg13g2_inv_2.timing.report.json -- recorded hash no longer matches
@@ -112,7 +112,7 @@ T1: 19/22 items met, 1 not_applicable
         well side rested on the caller's word (asserted region, or a box-selected class): 1 (erc.missing_tie:["substrate_tap"])
 [MET  ] T1 #11 [digital] Power delivery (structural)
         cite: flow/records/20261210-a2ba5ec/erc.json (kind=erc, status=not_checked, content_hash=sha256:3a3336d6ce0bf0383fad65c3ad885f68a3cbbd83fde0971721a5daea61f2f1fd, exit_status=0)
-        input: not re-hashed (content_hash compared against this envelope's own claim only -- the artifact itself was not read)
+        input: re-hashed the artifact this envelope names -- matches
         also: flow/records/20261210-a2ba5ec/lvs.json (kind=lvs, status=match)
         also: flow/records/20261210-a2ba5ec/place-and-route.json (kind=place-and-route, status=ok)
         power delivery: supplies=VDD, VSS, pdn=yes, power_connectivity=match
