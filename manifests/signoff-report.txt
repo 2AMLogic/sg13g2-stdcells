@@ -44,11 +44,11 @@ T1: 19/22 items met, 1 not_applicable
         input: re-hashed the artifact this envelope names -- matches
         coverage: layers_in_stream_without_rules=9 (8/2, 8/25, 10/2, 10/25, +5 more), rules_skipped=8 (metal5.enclosing.mim.1, mim.enclosing.topvia1.1, nwell.enclosing.nactiv.1, nwell.enclosing.nactiv.dig.1, +4 more), deck_scope=25 (Act, Cnt, Cont upper-landing containment (curated), Gat, +21 more)
 [MET  ] T1 #4 [analog] LVS clean
-        cite: layout/lvs/sg13g2_inv_1.json (kind=lvs, status=match, content_hash=sha256:e5942af435743be27558fe427f8990c28d376d20ae7b86f13263e701e805f217, exit_status=0)
+        cite: layout/lvs/records/20261210-414bbb4/sg13g2_inv_1.json (kind=lvs, status=match, content_hash=sha256:e5942af435743be27558fe427f8990c28d376d20ae7b86f13263e701e805f217, exit_status=0)
         input: re-hashed the artifact this envelope names -- matches
 [MET  ] T1 #4 [digital] LVS clean
-        cite: flow/records/20261104-df96543/lvs.json (kind=lvs, status=match, content_hash=sha256:a8eedac6ece34023fc103f36f32ef62be5d671c862c6952982809bac24022bf5, exit_status=0)
-        input: not re-hashed (content_hash compared against this envelope's own claim only -- the artifact itself was not read)
+        cite: flow/records/20261210-a2ba5ec/lvs.json (kind=lvs, status=match, content_hash=sha256:a8eedac6ece34023fc103f36f32ef62be5d671c862c6952982809bac24022bf5, exit_status=0)
+        input: re-hashed the artifact this envelope names -- matches
 [MET  ] T1 #5 [analog] Full corner verification vs a ratified spec
         input CHANGED (member 3 of 8): sim/item5/records/20261121-135717-f5cb68a/sg13g2_inv_2.function.report.json -- recorded hash no longer matches
         input CHANGED (member 4 of 8): sim/item5/records/20261121-135717-f5cb68a/sg13g2_inv_2.timing.report.json -- recorded hash no longer matches
@@ -105,16 +105,16 @@ T1: 19/22 items met, 1 not_applicable
         bound: T1 item #10 -> manifests/inventories/item10.json (content_hash=sha256:b020ce76cc150d23a5c54d33bc25df18e66756c4ee714266edcda215fa67cf4e)
 [MET  ] T1 #11 [analog] Power delivery (structural)
         groups: 4/4 cited groups graded met
-        cite: layout/erc/sg13g2_inv_1.json (kind=erc, status=not_checked, content_hash=sha256:e5942af435743be27558fe427f8990c28d376d20ae7b86f13263e701e805f217, exit_status=0)
+        cite: layout/erc/records/20261210-414bbb4/sg13g2_inv_1.json (kind=erc, status=not_checked, content_hash=sha256:e5942af435743be27558fe427f8990c28d376d20ae7b86f13263e701e805f217, exit_status=0)
         input: re-hashed the artifact this envelope names -- matches
-        also: layout/lvs/sg13g2_inv_1.json (kind=lvs, status=match)
+        also: layout/lvs/records/20261210-414bbb4/sg13g2_inv_1.json (kind=lvs, status=match)
         power delivery: supplies=VDD, VSS, pdn=no (no P&R cited), power_connectivity=unchecked
         well side rested on the caller's word (asserted region, or a box-selected class): 1 (erc.missing_tie:["substrate_tap"])
 [MET  ] T1 #11 [digital] Power delivery (structural)
-        cite: flow/records/20261203-9b914d4/erc.json (kind=erc, status=not_checked, content_hash=sha256:3a3336d6ce0bf0383fad65c3ad885f68a3cbbd83fde0971721a5daea61f2f1fd, exit_status=0)
-        input: not re-hashed (content_hash compared against this envelope's own claim only -- the artifact itself was not read)
-        also: flow/records/20261203-9b914d4/lvs.json (kind=lvs, status=match)
-        also: flow/records/20261203-9b914d4/place-and-route.json (kind=place-and-route, status=ok)
+        cite: flow/records/20261210-a2ba5ec/erc.json (kind=erc, status=not_checked, content_hash=sha256:3a3336d6ce0bf0383fad65c3ad885f68a3cbbd83fde0971721a5daea61f2f1fd, exit_status=0)
+        input: re-hashed the artifact this envelope names -- matches
+        also: flow/records/20261210-a2ba5ec/lvs.json (kind=lvs, status=match)
+        also: flow/records/20261210-a2ba5ec/place-and-route.json (kind=place-and-route, status=ok)
         power delivery: supplies=VDD, VSS, pdn=yes, power_connectivity=match
         well side rested on the caller's word (asserted region, or a box-selected class): 1 (erc.missing_tie:["substrate_tap"])
 [UNMET] T2 #- T2 — signoff-validated

@@ -882,6 +882,16 @@ config; `4` reports written but a cell is not `match`.
 
 #### Re-verifying the committed reports (issue #198)
 
+**Which reports (issue #393).** `layout/lvs/current-record` and
+`layout/erc/current-record` each name the dated directory under `records/` that
+the block manifest cites for T1 items 4 and 11 (today `records/20261210-414bbb4`,
+klt `0.10.1.dev1514`, deck `sha256:715dfae1...`). `--check` without `--out`
+verifies that record. The in-place `layout/{lvs,erc}/<cell>.json` reports are the
+superseded set (deck `sha256:b2634caf...`): kept unedited, still `drifted` on the
+deck row under a current build. A new re-run is a new record directory plus a new
+`current-record` and manifest re-point, never an edit; the record's `RECORD.md`
+says why it supersedes.
+
 `--check` re-hashes, through whatever `klt` is first on `PATH`, the layout,
 the reference netlist and the bundled `sg13g2` deck each report pins -- so
 whether the committed evidence re-verifies is a property of the install, not

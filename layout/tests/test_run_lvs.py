@@ -1,6 +1,7 @@
 """Tests for layout/run_lvs.py and layout/toolchain_pin.py pure helpers, plus
 the shape of the LVS evidence committed under layout/lvs/."""
 import contextlib
+import hashlib
 import io
 import json
 import pathlib
@@ -11,11 +12,30 @@ import unittest
 from unittest import mock
 
 LAYOUT = pathlib.Path(__file__).resolve().parents[1]
+ROOT = LAYOUT.parent
 sys.path.insert(0, str(LAYOUT))
 import run_lvs  # noqa: E402
 import toolchain_pin  # noqa: E402
 
 CONFIG = LAYOUT / "example_config.json"
+MANIFEST = ROOT / "manifests" / "sg13g2-stdcells.json"
+SHIPPED_DECK_RECORD = LAYOUT / "drc" / "sg13g2_inv_1.20261210-8def458.json"
+
+
+def committed_sha(path):
+    return hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
+
+
+def pinned_klt():
+    """The klt build the item 9 inventory pins (`pins.tools.klt`)."""
+    inventory = ROOT / "manifests" / "inventories" / "item9.analog.json"
+    return json.loads(inventory.read_text())["pins"]["tools"]["klt"]
+
+
+def shipped_deck():
+    """The deck that build ships, as the DRC re-run record of issue #392
+    wrote it down: one deck hash for items 3, 4 and 11."""
+    return json.loads(SHIPPED_DECK_RECORD.read_text())["provenance"]["deck"]["content_hash"]
 
 HELP = """usage: klt
 positional arguments:
@@ -137,9 +157,100 @@ class SharedRunner(unittest.TestCase):
         self.assertEqual(err.getvalue(), "first\nsecond\n")
 
 
+class CurrentRecord(unittest.TestCase):
+    """`current_record`: the directory `<root>/current-record` names, and the
+    refusals that keep a pointer from naming anything but a directory under
+    its own root (issue #393)."""
+
+    RECORD = pathlib.Path("records") / "20261210-414bbb4"
+
+    def root(self, pointer=None):
+        root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()), "lvs")
+        (root / self.RECORD).mkdir(parents=True)
+        if pointer is not None:
+            (root / toolchain_pin.CURRENT_RECORD).write_text(pointer, encoding="utf-8")
+        return root
+
+    def test_it_is_the_directory_the_pointer_names(self):
+        root = self.root("records/20261210-414bbb4\n")
+        self.assertEqual(toolchain_pin.current_record(root), root / self.RECORD)
+
+    def test_without_a_pointer_it_is_a_config_error(self):
+        root = self.root()
+        with self.assertRaises(toolchain_pin.RecordError) as bad:
+            toolchain_pin.current_record(root)
+        self.assertIsInstance(bad.exception, ValueError)
+        pointer = toolchain_pin.relpath(root / toolchain_pin.CURRENT_RECORD)
+        self.assertIn(f"{pointer} is missing", str(bad.exception))
+
+    def test_a_pointer_to_nothing_is_a_config_error(self):
+        root = self.root("records/19990101-deadbee\n")
+        with self.assertRaises(toolchain_pin.RecordError) as bad:
+            toolchain_pin.current_record(root)
+        self.assertIn("records/19990101-deadbee", str(bad.exception))
+        self.assertIn("not a directory", str(bad.exception))
+
+    def test_a_pointer_may_not_name_anything_outside_its_root(self):
+        for pointer in ("", "  \n", ".\n", "../erc\n", "/tmp\n", "records/../../erc\n"):
+            with self.subTest(pointer=pointer), self.assertRaises(toolchain_pin.RecordError):
+                toolchain_pin.current_record(self.root(pointer))
+
+
+class ReportDir(unittest.TestCase):
+    """`report_dir`: an explicit --out names the report directory; without
+    one, --check reads the record the root cites and a run rewrites the
+    in-place set, as it always has."""
+
+    RECORD = CurrentRecord.RECORD
+
+    def argv(self, pointer=None):
+        cfgdir = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()), "layout")
+        (cfgdir / "lvs" / self.RECORD).mkdir(parents=True)
+        if pointer is not None:
+            (cfgdir / "lvs" / toolchain_pin.CURRENT_RECORD).write_text(pointer, encoding="utf-8")
+        return ["--config", str(cfgdir / "example_config.json")]
+
+    def report_dir(self, argv):
+        a, cfgdir, _, _ = toolchain_pin.parse_runner_args("Doc.\n", "lvs", argv)
+        return toolchain_pin.report_dir(a, cfgdir, "lvs")
+
+    def test_an_explicit_out_names_the_directory_in_either_mode(self):
+        for extra in ([], ["--check"]):
+            argv = self.argv() + ["--out", "elsewhere"] + extra
+            with self.subTest(extra=extra):
+                self.assertEqual(self.report_dir(argv), pathlib.Path("elsewhere"))
+
+    def test_check_without_out_reads_the_current_record(self):
+        argv = self.argv("records/20261210-414bbb4\n") + ["--check"]
+        self.assertEqual(self.report_dir(argv), pathlib.Path(argv[1]).parent / "lvs" / self.RECORD)
+
+    def test_a_run_without_out_rewrites_the_in_place_set(self):
+        argv = self.argv("records/20261210-414bbb4\n")
+        self.assertEqual(self.report_dir(argv), pathlib.Path(argv[1]).parent / "lvs")
+
+    def test_check_without_a_current_record_is_a_config_error(self):
+        with self.assertRaises(toolchain_pin.RecordError):
+            self.report_dir(self.argv() + ["--check"])
+
+
 class RunnerCli(unittest.TestCase):
     """run_lvs.main with klt stubbed: the flags it takes, and the exit code
     and stderr of its capability preflight."""
+
+    def preflight(self, **behaviour):
+        err = io.StringIO()
+        with mock.patch.object(run_lvs.toolchain_pin, "check_commands", **behaviour), \
+                contextlib.redirect_stderr(err):
+            rc = run_lvs.main(["--config", str(CONFIG), "--check"])
+        return rc, err.getvalue()
+
+    def test_a_missing_current_record_exits_2_naming_the_pointer(self):
+        with mock.patch.object(run_lvs.toolchain_pin, "current_record",
+                               side_effect=toolchain_pin.RecordError("layout/lvs/current-record is missing")), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            rc = run_lvs.main(["--config", str(CONFIG), "--check"])
+        self.assertEqual(rc, 2)
+        self.assertIn("layout/lvs/current-record is missing", err.getvalue())
 
     def preflight(self, **behaviour):
         err = io.StringIO()
@@ -192,31 +303,86 @@ class Request(unittest.TestCase):
 
 
 class RecordedEvidence(unittest.TestCase):
-    """The committed reports are the claim; assert what they actually say."""
+    """The committed reports are the claim; assert what they actually say.
+    Two sets are committed (issue #393): the in-place reports under
+    layout/lvs/, superseded and kept, and the dated record
+    layout/lvs/current-record cites. Both are read."""
 
     def reports(self):
-        for cell in run_lvs.cell_names(LAYOUT / "example_config.json"):
-            yield cell, json.loads((LAYOUT / "lvs" / f"{cell}.json").read_text())
+        cells = run_lvs.cell_names(LAYOUT / "example_config.json")
+        for d in (LAYOUT / "lvs", toolchain_pin.current_record(LAYOUT / "lvs")):
+            for cell in cells:
+                name = f"{d.relative_to(LAYOUT)}/{cell}"
+                yield name, json.loads((d / f"{cell}.json").read_text())
 
     def test_every_cell_matches_with_its_bodies_verified(self):
         seen = 0
-        for cell, rep in self.reports():
-            self.assertEqual(rep["status"], "match", cell)
-            self.assertEqual(rep["error_count"], 0, cell)
+        for name, rep in self.reports():
+            self.assertEqual(rep["status"], "match", name)
+            self.assertEqual(rep["error_count"], 0, name)
             # the discriminating evidence that the taps are real -- a tapless
             # layout DRCs clean too, but grades body_verification 'unverified'
-            self.assertEqual(rep["body_verification"]["status"], "verified", cell)
-            self.assertNotIn("device.body_unverified", rep.get("category_counts", {}), cell)
-            self.assertIs(rep["options"]["combine_devices"], True, cell)
+            self.assertEqual(rep["body_verification"]["status"], "verified", name)
+            self.assertNotIn("device.body_unverified", rep.get("category_counts", {}), name)
+            self.assertIs(rep["options"]["combine_devices"], True, name)
             seen += 1
-        self.assertEqual(seen, 4)
+        self.assertEqual(seen, 8)
 
     def test_device_and_net_counts_pair_up(self):
-        for cell, rep in self.reports():
+        for name, rep in self.reports():
             for what in ("devices", "nets"):
                 c = rep["counts"][what]
-                self.assertEqual(c["layout"], c["reference"], f"{cell} {what}")
-                self.assertEqual(c["matched"], c["reference"], f"{cell} {what}")
+                self.assertEqual(c["layout"], c["reference"], f"{name} {what}")
+                self.assertEqual(c["matched"], c["reference"], f"{name} {what}")
+
+
+class CitedRecord(unittest.TestCase):
+    """The record layout/lvs/current-record cites is the T1 item 4 analog
+    claim since issue #393: re-run on the deck the pinned klt build ships,
+    because `klt lvs --check` drifts on the deck row of every in-place
+    report under that build."""
+
+    def setUp(self):
+        self.record = toolchain_pin.current_record(LAYOUT / "lvs")
+        self.cells = run_lvs.cell_names(CONFIG)
+
+    def reports(self):
+        for cell in self.cells:
+            yield cell, json.loads((self.record / f"{cell}.json").read_text())
+
+    def cited(self, cell):
+        return (self.record.relative_to(ROOT) / f"{cell}.json").as_posix()
+
+    def test_the_record_holds_the_four_cell_reports_and_their_record(self):
+        self.assertEqual(toolchain_pin.stray_reports(self.record, self.cells), [])
+        self.assertEqual(sorted(p.stem for p in self.record.glob("*.json")), sorted(self.cells))
+        self.assertTrue((self.record / "RECORD.md").is_file())
+
+    def test_every_report_is_the_pinned_build_on_the_deck_it_ships(self):
+        in_place = json.loads((LAYOUT / "lvs" / "sg13g2_inv_1.json").read_text())
+        superseded_deck = in_place["provenance"]["deck"]["content_hash"]
+        for cell, rep in self.reports():
+            self.assertEqual(rep["provenance"]["klt_version"], pinned_klt(), cell)
+            self.assertEqual(rep["provenance"]["deck"]["content_hash"], shipped_deck(), cell)
+            self.assertNotEqual(shipped_deck(), superseded_deck)
+
+    def test_every_report_names_the_committed_layout_and_reference_netlist(self):
+        for cell, rep in self.reports():
+            self.assertEqual(rep["layout"], {"path": f"layout/gds/{cell}.gds", "scope": "repo"}, cell)
+            self.assertEqual(rep["reference"],
+                             {"path": f"layout/lvs/netlists/{cell}.spice", "scope": "repo"}, cell)
+            self.assertEqual(rep["environment"]["layout_sha256"],
+                             committed_sha(f"layout/gds/{cell}.gds"), cell)
+            self.assertEqual(rep["environment"]["reference_sha256"],
+                             committed_sha(f"layout/lvs/netlists/{cell}.spice"), cell)
+
+    def test_the_manifest_cites_this_record_for_items_4_and_11(self):
+        evidence = json.loads(MANIFEST.read_text())["evidence"]
+        self.assertEqual(evidence["4.analog"], [self.cited(cell) for cell in self.cells])
+        self.assertEqual(len(evidence["11.analog"]), len(self.cells))
+        for group in evidence["11.analog"]:
+            cell = pathlib.Path(group[0]["file"]).stem
+            self.assertEqual(group[1], self.cited(cell))
 
 
 class DoCheckTest(unittest.TestCase):
