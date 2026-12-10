@@ -113,8 +113,12 @@
     "to the committed report's `klt_reinstall_spec` -- the pin-to-report",
     "check klt_install never had. db1e2f17146d advertises all four",
     "klt_required_commands. Still an install hint, not a check: nothing",
-    "compares an installed klt to it."
+    "compares an installed klt to it.",
+    "Issue #393: klt_install moves from db1e2f17146d to 361873286a7c (klt 0.10.1.dev1514), the build",
+    "that produced the cited records layout/lvs/records/20261210-414bbb4/ and",
+    "layout/erc/records/20261210-414bbb4/ (and pins.tools.klt). The superseded in-place reports",
+    "under layout/lvs/ and layout/erc/ stay, unedited, as db1e2f17146d-era evidence."
   ],
-  "klt_install": "git+https://github.com/2AMLogic/klayout-tools@db1e2f17146dc834ec4aab351ef9ffd8c716d36c",
+  "klt_install": "git+https://github.com/2AMLogic/klayout-tools@361873286a7c5a8ec7183f1d12c1d4889cc74969",
   "klt_required_commands": ["drc", "erc", "extract", "lvs"]
 }
