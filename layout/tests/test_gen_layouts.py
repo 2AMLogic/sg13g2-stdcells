@@ -771,7 +771,8 @@ class DiffusionBreaks(unittest.TestCase):
     def test_demo_census_reports_no_diffusion_break(self):
         """AC of issue #169: every demo cell either places or names a different
         limit. demo_xor2_1 / demo_mux2_1 / demo_a21oi_1 land on their measured
-        next limits (a contact floor, a 550 nm nwell opening, a contact floor)."""
+        next limits (a contact floor each; demo_mux2_1's 550 nm nwell opening is
+        bridged since issue #387, so it now reaches the contact floor)."""
         limits = {}  # cell name -> the limit it refuses naming; absent: it places
         for cell in DESIGN_CELLS:
             try:
@@ -782,7 +783,7 @@ class DiffusionBreaks(unittest.TestCase):
         self.assertEqual({c["name"] for c in DESIGN_CELLS} - limits.keys(),
                          {"demo_inv_1", "demo_inv_2", "demo_nand2_1", "demo_buf_2", "demo_and2_1"})
         for name, fragment in (("demo_xor2_1", "too short for a contact"),
-                               ("demo_mux2_1", "an opening of 550 nm in nwell"),
+                               ("demo_mux2_1", "too short for a contact"),
                                ("demo_a21oi_1", "too short for a contact")):
             self.assertIn(name, limits, f"{name} places instead of naming its limit")
             self.assertIn(fragment, limits[name], name)
@@ -1405,6 +1406,37 @@ class ForcedNotch(unittest.TestCase):
                          [pitch + 2 * hang, pitch + 2 * hang, 2 * pitch + 2 * hang])  # the tall side is two columns
         self.assertIsNone(gl._notch_violation([800, 500, 800, 800], 600, notch_layers()["p"]))
 
+    def test_pmos_nwell_notch_is_bridged_not_refused(self):
+        """issue #387: at pitch 1000 the valley [800, 500, 800] leaves 80 nm in
+        the n-well (1000 - 2 * 460), inside the 620 nm forbidden band, while
+        activ (700) and psd (340) clear their minimums. The well is deepened
+        over the valley to the taller neighbours, so it draws as one rectangle
+        per run of the *bridged* profile, with no opening left; the notch
+        predicate itself still reports the raw valley."""
+        cfg = wide_cfg(pitch=1000)
+        self.force("p", [800, 500, 800])
+        self.assertEqual(gl._notch_violation([800, 500, 800], 1000, notch_layers()["p"])[0], "nwell")
+        S, W, H = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
+        R = cfg["layout"]["rules"]
+        nwell = [b for b in S.boxes if b[0] == "nwell"]
+        self.assertEqual(len(nwell), 1)          # one merged well, no valley left
+        self.assertEqual(len({b[2] for b in nwell}), 1)
+        # the diffusion still draws the real valley: only the well is bridged
+        runs = strip_runs(S, cfg["layout"], "p")
+        self.assertEqual(sorted(b[4] - b[2] for b in runs), [500, 800, 800])
+        self.assertLessEqual(nwell[0][2], min(b[2] for b in runs if b[4] - b[2] == 800) - R["nwell_enc_pactiv_nm"])
+
+    def test_bridged_nwell_profile_fills_to_the_shorter_neighbour(self):
+        lay = notch_layers()["p"]["nwell"]
+        hang, thr = lay
+        self.assertEqual(gl._bridged_nwell_profile([1000, 500, 800], 1000, hang, thr), [1000, 800, 800])
+        self.assertEqual(gl._bridged_nwell_profile([1000, 800, 500], 1000, hang, thr), [1000, 800, 500])  # monotone step
+        self.assertEqual(gl._bridged_nwell_profile([1000, 500, 1000, 600, 800], 1000, hang, thr),
+                         [1000, 1000, 1000, 800, 800])
+        # an opening that clears the minimum, or merges, is left alone
+        self.assertEqual(gl._bridged_nwell_profile([800, 500, 800], 1600, hang, thr), [800, 500, 800])
+        self.assertEqual(gl._bridged_nwell_profile([800, 500, 800], 840, hang, thr), [800, 500, 800])
+
 
 class Failures(unittest.TestCase):
     def test_unplaceable_cell_named_and_nothing_written(self):
@@ -1569,14 +1601,27 @@ class T1Fixture(unittest.TestCase):
         cfg["process"].update(unit_n_nm=540, unit_p_nm=720)
         cfg["layout"].update(gate_pitch_nm=600, row_height_nm=3600)
 
-        # The first two pairings notch the well. The next two exhaust their
-        # dedicated tracks and still fail with sharing. Keep the first error.
-        with patch.object(gl, "MAX_LAYOUT_ATTEMPTS", 4):
+        # The first two pairings used to notch the well; the n-well is bridged
+        # now (#387), so refuse them synthetically to keep this retry premise.
+        # The next two exhaust their dedicated tracks and still fail with
+        # sharing. Keep the first error.
+        real = gl._layout_pairing
+        seen = []
+
+        def refuse_first_two(*a, **k):
+            if not k.get("allow_shared") and len(seen) < 2:
+                seen.append(a[-1])
+                raise gl.PlaceError("cell 'mixed': synthetic opening of 280 nm in nwell")
+            return real(*a, **k)
+
+        with patch.object(gl, "MAX_LAYOUT_ATTEMPTS", 4), \
+                patch.object(gl, "_layout_pairing", side_effect=refuse_first_two):
             assert_place_error(self, cfg, "opening of 280 nm in nwell")
 
         # The fifth pairing fits with sharing. Retry only the track-fit
         # refusals, in their original order, after exhausting dedicated tracks.
-        with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw, run_config(cfg) as (r, gds):
+        seen.clear()
+        with patch.object(gl, "_layout_pairing", side_effect=refuse_first_two) as draw, run_config(cfg) as (r, gds):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertTrue(read_gds_boxes((gds / "mixed.gds").read_bytes()))
         calls = draw.call_args_list
