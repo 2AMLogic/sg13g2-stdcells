@@ -414,7 +414,8 @@ shapes are the committed fixture `layout/tests/fixtures/t1_row3360.json`
 With the #349 pairing retry and #347 shared track heights, **5 of the 9
 cells place** at one channel track (`fx_buf_1`, `fx_buf_2`, `fx_buf_4`,
 `demo_buf_2`, `demo_and2_1`). The other four exit 3 with their original
-diagnostic and zero partial GDS, each owned by #348.
+diagnostic and zero partial GDS, each waiting on ratification of
+`spec/0004-second-intra-cell-routing-layer.md` (decided in #348, closed).
 `fx_buf_1` places at `channel_tracks` 1, 2 and 3 (byte-identical across all
 three and across two independent CLI runs: 3834 bytes,
 `sha256:51363191ac173da205a2d5b74b0009548b78c6e6ca48e8636f897e96192bb9d1`),
@@ -444,8 +445,8 @@ under `--check`.
 | `demo_buf_2` | **places**, 8 pitches | places, 8 pitches | attempt 3, one gap (#349) |
 | `demo_and2_1` | **places**, 8 pitches | identical GDS | attempt 9, one gap (#349) |
 | `fx_buf_4` | **places** (DRC clean, LVS match) | **places** (identical GDS) | placed (#347): shared horizontal track height (`y = 1230..1390`, `X_i` on `x = 180..2660`, `X` on `x = 2860..3860`, 200 nm gap vs 180 nm minimum) over a 1-break strip pairing (4620 × 3360 nm) |
-| `fx_nand2_1`, `fx_nand2_2` | `nets ['Y', 'n1'] need 2 channel tracks, config allows 1` | `Metal1 of Y overlaps n1` | planarity of a folded series stack (below); tracked in #348 |
-| `fx_nor2_1`, `fx_nor2_2` | `nets ['Y', 'n1'] need 2 channel tracks, config allows 1` | `no Metal1-clean spot for the gate contact of A on a grid point` | planarity of a folded series stack (below); tracked in #348 |
+| `fx_nand2_1`, `fx_nand2_2` | `nets ['Y', 'n1'] need 2 channel tracks, config allows 1` | `Metal1 of Y overlaps n1` | planarity of a folded series stack (below); decided in #348 (closed), next step is ratifying spec/0004 |
+| `fx_nor2_1`, `fx_nor2_2` | `nets ['Y', 'n1'] need 2 channel tracks, config allows 1` | `no Metal1-clean spot for the gate contact of A on a grid point` | planarity of a folded series stack (below); decided in #348 (closed), next step is ratifying spec/0004 |
 
 The three new routes each have three finger columns, two pitches for the cell
 edges, and a 1260 nm break gap. At 420 nm pitch this gives 3360 nm total.
@@ -570,9 +571,9 @@ Findings, in the order the issue asked for:
   `fx_nor2_1`); it would also need a gate-join route
   and gate contacts outside the channel. Not measured: `klt lvs`/`klt drc`
   (nothing placed to check), and the `_2` drive strengths `fx_nand2_2`,
-  `fx_nor2_2` (no conclusion is drawn for them). #348 stays open for
-  the choice between that model change and a second routing layer (a `spec/`
-  decision record).
+  `fx_nor2_2` (no conclusion is drawn for them). #348 chose between that
+  model change and a second routing layer (`second-layer`, 2026-12-10) and
+  is closed by the decision record (a `spec/` record, below).
 * **What would place them** (each is a change to the model, not a tuning):
   interleaved fingers with a net-aware LVS reference, gate contacts outside
   the channel (for the folded series stack, measured: at the 1260 nm pitch
@@ -586,9 +587,11 @@ Findings, in the order the issue asked for:
   device. Closed #171 prerequisites: #256 (placed `fx_buf_1` via PR #341),
   #257 (folded series-stack re-measurement via PR #265), #349 (bounded
   pairing retry) and #347 (placed `fx_buf_4` via shared horizontal track
-  height over that retry). Open follow-up issue owning the remaining
-  unplaced cells: #348 (`fx_nand2_1`, `fx_nand2_2`,
-  `fx_nor2_1`, `fx_nor2_2`).
+  height over that retry) and #348 (the second-layer decision, closed by
+  `spec/0004`). No open issue owns the remaining unplaced cells
+  (`fx_nand2_1`, `fx_nand2_2`, `fx_nor2_1`, `fx_nor2_2`): their next step
+  is ratification of `spec/0004-second-intra-cell-routing-layer.md`, and the
+  implementing issue is filed after ratification.
 
 ### Pin placement on the routing grid (issue #225)
 
