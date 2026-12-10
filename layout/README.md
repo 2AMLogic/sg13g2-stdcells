@@ -343,6 +343,13 @@ record and are not rewritten.
 No cell that placed before changes (`test_committed_gds_fresh` and the whole
 `test_gen_layouts.py` suite pass), and no rule value is touched.
 
+*Superseded row, after merging #386 (side-by-side same-gate pairings drawn
+first):* re-measured on the merged tree, `demo_xor2_1`, `demo_xnor2_1` and
+`demo_mux2i_1` no longer stop at the one-track gate-net limit in the table
+above; they stop at a 550 nm nwell opening between taller PMOS runs (under
+the 620 nm `nwell.space`). The `demo_nor2_1`, `demo_a21o_2` and
+`demo_a21oi_1` rows are unchanged.
+
 **The five 4-finger SG13CMOS5L cells (`and4_1`, `nand4_1`, `mux4_1`, `nor4_1`,
 `or4_1`) are not yet shown to place.** A synthetic stand-in (unit widths 740 /
 1120 nm on the committed rules, `test_shared_fold_is_not_taken_below_the_contact_floor`)
