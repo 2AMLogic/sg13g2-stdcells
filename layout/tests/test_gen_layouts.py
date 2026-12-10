@@ -665,7 +665,7 @@ class DiffusionBreaks(unittest.TestCase):
     n-well bridges every break (one well, one tap), and a net the break splits
     must be re-joined in Metal1 like any multi-node net -- the channel-track
     budget is the named limit it is, and some census break cells hit it next
-    (others hit the contact floor or the n-well notch). The geometry tests
+    (others hit the contact floor; the n-well notch is bridged since #387). The geometry tests
     force the same single break as the recorded `break-pmos-p420` control,
     whose DRC report and LVS match are committed in layout/drc/controls/."""
 

@@ -169,7 +169,7 @@ each item's own done-criterion, not against whether its issue closed.
   #169 landed; the census cells that used to fail with `needs a diffusion
   break` now name their next limit — for several of them a channel-track
   count: `nand4_1`/`a22oi_1` need 4, `nand3_1`/`o21ai_1` 3, `and2_1`/`buf_1`
-  2; the rest hit the contact floor or the n-well notch — see the placement
+  2; the rest hit the contact floor (the n-well notch is bridged since #387) — see the placement
   table above). Overlaps the Now cell additions, which edit the same file.
   Done when those cells are generated, DRC-clean and LVS-matched.
 - **`nor2` placement.** Done when `nor2_1` and `nor2_2` generate without

@@ -76,7 +76,7 @@ The two rules the notch predicate added (issue #86):
   there is deliberately no `nsd_space_nm`: the NMOS strip's implant has
   nothing to violate, which is what makes the notch check strip-asymmetric.
 * `nwell_space_nm` -- n-well space-or-notch (`nwell.space.1`, 0.62 um), the
-  widest notch minimum the generator enforces; on the PMOS strip it binds
+  widest notch minimum the generator bridges (it never emits an n-well notch under it); on the PMOS strip it binds
   wherever `k * gate_pitch_nm` sits between the psd band and 1540 nm.
   Both are required keys: the notch predicate refuses a config that omits one
   (exit `2` naming the key) rather than silently skipping a check.
@@ -249,8 +249,8 @@ The break splits whatever net its two sides carried, and every diffusion node
 is its own island anyway (the channels separate them), so each net with more
 than one attachment needs its Metal1 join on a channel track as before. That
 is the named next limit for some of the census cells that used to fail with
-`needs a diffusion break` (the others hit the contact floor or the n-well
-notch, per the table below): `nand4_1` reports `nets ['Y', 'n1', 'n2', 'n3'] need
+`needs a diffusion break` (the others hit the contact floor, per the
+table below; the n-well notch `mux2_1` formerly hit is bridged since #387): `nand4_1` reports `nets ['Y', 'n1', 'n2', 'n3'] need
 4 channel tracks, config allows 1`. The channel-routing gap is tracked
 separately from this issue.
 
@@ -275,8 +275,11 @@ Outside that model the generator exits `3` naming the cell and the reason:
   adjacent in the gate order`: Metal1 cannot join it across the other nets'
   stubs on one layer (measured: a track for the shared net crossed the
   PMOS stubs of every tracked net). The demo xor2/xnor2/mux2i reach this
-  point and stop on the limits below (the nwell notch of their mixed device
-  widths, the channel-track budget) instead;
+  point and stop on the contact floor instead (measured on
+  `layout/example_config.json`: `diffusion 250 nm tall is too short for a
+  contact`, on the NMOS of gate A / B / S respectively; before #387 they
+  stopped on the n-well notch, an opening of 550 nm under the 620 nm
+  `nwell.space.1` minimum);
 * more nets to join than `channel_tracks` -- every extra finger boundary
   re-attaches its net, so a series stack that is folded (`nand2_2`: `Y` and
   `n1`) needs two tracks where the config allows one (a second track does not

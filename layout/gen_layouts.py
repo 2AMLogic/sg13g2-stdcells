@@ -584,7 +584,7 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     for kind, order, devs_, prof, brkc in (
             ("N", nord, ndevs, nprof, nbrk_c), ("P", pord, pdevs, pprof, pbrk_c)):
         hit = _notch_violation(prof, P, notch_layers[kind.lower()], brk=brkc,
-                               edge=strip_edges(brkc), bridging=frozenset(("nwell",)))
+                               edge=strip_edges(brkc))
         if hit:
             layer, opening, thr, (c0, c1) = hit
             raise PlaceError(
