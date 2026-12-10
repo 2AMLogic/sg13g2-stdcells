@@ -210,8 +210,25 @@ draws the second layer, filed after this record is ratified.
    model, `M2.c`, `M2.c1`, `M2.d`, `M2.e`, `M2.f`, `V1.b1` and `V1.c1` on the
    pinned build's report (`layout/drc/sg13g2_inv_1.20261210-8def458.json`,
    `coverage.unmodeled_rules`), beside the `M1.*`, `LU.*` and `Pad.*` rules
-   already unmodeled. The result recorded for a two-layer cell carries that
-   list beside its verdict.
+   already unmodeled. Record that list beside the verdict. For each omitted
+   condition the new shapes exercise, record a measurement or rule-check
+   result on the merged geometry that shows it passes. For a conditional
+   rule, a geometric bound that excludes its trigger also suffices.
+
+   - Measure the area of each merged Metal2 polygon, including its connected
+     landing pads. Each polygon must meet the `M2.d` minimum of 0.144 µm².
+   - At both ends of each bridge, check every Via1 cut against the merged
+     metal on both layers. Metal2 must enclose the cut by at least 5 nm
+     (`M2.c`) and Metal1 by at least 10 nm (`V1.c`). Both layers require
+     at least 50 nm at line ends (`M2.c1` and `V1.c1`, respectively). At a
+     corner on either layer, at least one side must meet that layer's endcap rule
+     and the other sides must meet its enclosure rule.
+   - Check the Via1 array dimensions. For more than three rows **and** more
+     than three columns, require at least 290 nm cut spacing in one direction
+     (`V1.b1`) and at least 220 nm in the other (`V1.b`).
+
+   The area, enclosure, corner and array rules are in the
+   [IHP SG13G2 layout rules, §§5.17 and 5.19][ihp-layout-rules].
 3. **LVS.** `layout/run_lvs.py` reports `status: match`, `error_count: 0` and
    `body_verification.status: verified` for each such cell, against the
    reference netlist `design/gen_netlists.py` generates from the same config.
@@ -239,22 +256,24 @@ draws the second layer, filed after this record is ratified.
    Verify the bounds and resulting gaps on merged geometry at the limiting
    legal pairs and orientations, including an abutment of two cells that
    use 0004-R1. Require a clean curated-deck DRC result on those abutments.
-   For each spacing condition the deck omits, such as `M2.e` and `M2.f`
-   on the build cited in requirement 2, record the bounds that rule out the
-   condition or the measured gaps that satisfy it. Any condition left open
-   by that evidence requires a rule check that evaluates it.
+   Apply requirement 2 to any omitted condition the abutment exercises,
+   including `M2.e` and `M2.f` for facing metal and `V1.b1` if Via1 cuts
+   form an array across the boundary. Record the limiting gaps or the
+   bounds that exclude the trigger. Any condition left open by that
+   evidence requires a passing check that evaluates it.
 6. **Router-visible Metal2.** A block net can cross a cell's interior and
    short to its internal Metal2 even when per-cell DRC and LVS pass.
-   Before a two-layer cell is used in place-and-route
-   (`flow/request-par.json` routes on Metal2), publish the occupied Metal2
-   as obstruction geometry in the cell's LEF abstract
+   The recorded place-and-route run applied the signal-routing range
+   `Metal2-TopMetal2` ([`applied.signal_layers`][par-record]).
+   Before a two-layer cell is used in place-and-route, publish the
+   occupied Metal2 as obstruction geometry in the cell's LEF abstract
    (the `views/` abstracts are future work, `ROADMAP.md`, `views/README.md`),
    so the router cannot route over it. On a merged routed layout, including
    one with an abutting instance, the implementing change checks pin access
    (every pin still reachable on Metal1 or via a legal Via1 landing) and
    connectivity and spacing of the merged shapes with `klt drc` and
-   `klt lvs`. Apply the spacing coverage in requirement 5 to interactions
-   between cell Metal2 and block routes as well. Release to place-and-route
+   `klt lvs`. Apply requirements 2 and 5 wherever the block routes interact
+   with the cell's Metal2 or Via1 geometry. Release to place-and-route
    requires the published abstract and passing merged-layout checks. For
    the routing-access comparison, report each cell's Metal2 obstruction
    footprint, usable through tracks and legal access points per pin. Use
@@ -302,3 +321,5 @@ draws the second layer, filed after this record is ratified.
 
 [ihp-metal-rules]: https://github.com/IHP-GmbH/IHP-Open-PDK/blob/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/beol/5_17_metaln.drc
 [ihp-rule-values]: https://github.com/IHP-GmbH/IHP-Open-PDK/blob/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_tech_default.json
+[ihp-layout-rules]: https://github.com/IHP-GmbH/IHP-Open-PDK/blob/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.doc/doc/SG13G2_os_layout_rules.pdf
+[par-record]: ../flow/records/20261210-a2ba5ec/place-and-route.json
