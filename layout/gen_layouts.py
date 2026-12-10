@@ -451,7 +451,7 @@ def _notch_violation(prof, pitch, layers, brk=(), edge=None, bridging=frozenset(
 
 def layout_cell(cell, proc, lay):
     """Return (Shapes, width_nm, height_nm) for one config cell, or raise PlaceError."""
-    c = gn.build(cell, proc)
+    c = gn.build(cell, proc, gn.contact_floor_nm(lay))
     ndevs = [d for d in c.devices if d[0] == "n"]
     pdevs = [d for d in c.devices if d[0] == "p"]
     first_error = None

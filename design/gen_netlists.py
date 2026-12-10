@@ -35,6 +35,9 @@ Sizing rule (numbers injected):
   * devices on one gate net share its largest `ng` if every width divides
     into that many fingers on the grid. Otherwise they keep their own legal
     counts. The layout uses these same counts for the drawn devices.
+    A device whose shared fold would be shorter than the diffusion-contact
+    height (`layout.rules` cont_nm + 2 * activ_enc_cont_nm, when the config
+    has one) keeps its own count instead (issue #385).
 """
 import argparse
 import difflib
@@ -166,9 +169,10 @@ def depth_for(t, kind):
 
 
 class Cell:
-    def __init__(self, name, proc):
+    def __init__(self, name, proc, min_finger_nm=0):
         self.name = name
         self.proc = proc
+        self.min_finger_nm = min_finger_nm
         self.devices = []  # (kind, drain, gate, source, w_nm, ng)
         self.counter = 0
 
@@ -187,13 +191,19 @@ class Cell:
         self.devices.append((kind, d, g, s, w_nm, ng))
 
     def reconcile_gate_fingers(self):
-        """Share the largest count on a gate if every width admits that fold."""
+        """Share the largest count on a gate if every width admits that fold.
+
+        A device whose share would fold it below `min_finger_nm` (the height a
+        diffusion contact needs, supplied by the layout rules) keeps its own
+        count instead: fewer, taller fingers, so the drawing can contact it."""
         grid = grid_nm(self.proc)
         top = {}
         for d in self.devices:
             top[d[2]] = max(top.get(d[2], 1), d[5])
         unequal = {gate for _, _, gate, _, w_nm, _ in self.devices if w_nm % (top[gate] * grid)}
-        self.devices = [(kind, drn, gate, src, w_nm, ng if gate in unequal else top[gate])
+        floor = self.min_finger_nm
+        self.devices = [(kind, drn, gate, src, w_nm,
+                         ng if gate in unequal or (floor and w_nm // top[gate] < floor) else top[gate])
                         for kind, drn, gate, src, w_nm, ng in self.devices]
 
     def network(self, tree, kind, top, bot, signal, unit, scale, outside=0):
@@ -224,8 +234,17 @@ class Cell:
         self.add("p", y, a, p["vdd_net"], p["unit_p_nm"] * scale)
 
 
-def build(cell, proc):
-    c = Cell(cell["name"], proc)
+def contact_floor_nm(layout):
+    """Shortest finger a diffusion contact fits in, from a config's layout
+    block (0 when there is none, e.g. a netlist-only config)."""
+    rules = (layout or {}).get("rules") or {}
+    if "cont_nm" in rules and "activ_enc_cont_nm" in rules:
+        return rules["cont_nm"] + 2 * rules["activ_enc_cont_nm"]
+    return 0
+
+
+def build(cell, proc, min_finger_nm=0):
+    c = Cell(cell["name"], proc, min_finger_nm)
     drive = cell["drive"]
     inverted = {}  # input pin -> inverted-literal node (shared per cell)
 
@@ -335,8 +354,8 @@ def _collect(e, acc):
 
 
 # ---------------------------------------------------------------- emission
-def render(cell, proc, config_name):
-    c = build(cell, proc)
+def render(cell, proc, config_name, min_finger_nm=0):
+    c = build(cell, proc, min_finger_nm)
     ins = cell["inputs"]
     outs = sorted(cell["outputs"])
     out = [
@@ -360,7 +379,7 @@ def render(cell, proc, config_name):
 
 def generate(config, config_name="config"):
     validate(config)
-    return {f"{c['name']}.spice": render(c, config["process"], config_name) for c in config["cells"]}
+    return {f"{c['name']}.spice": render(c, config["process"], config_name, contact_floor_nm(config.get("layout"))) for c in config["cells"]}
 
 
 def describe_text_diff(name, path, text):
