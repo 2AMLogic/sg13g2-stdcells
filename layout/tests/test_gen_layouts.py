@@ -1585,7 +1585,7 @@ class T1Fixture(unittest.TestCase):
     channel track via disjoint horizontal spans sharing one track height over
     the same bounded retry (#347). The remaining four fixture shapes still
     exit 3 with their *measured* named limits and write no partial GDS, each
-    owned by open follow-up issue #348 (`fx_nand2_1`, `fx_nand2_2`,
+    tracked by issue #348 (`fx_nand2_1`, `fx_nand2_2`,
     `fx_nor2_1`, `fx_nor2_2`).
     If a generator change places one of them, the matching row fails here and
     the README table ("What blocks buf, folded nand2 and folded nor2") must be
