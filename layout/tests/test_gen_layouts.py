@@ -1785,6 +1785,73 @@ class FoldedSeriesInterleave(unittest.TestCase):
                                   "An": {"Metal1 of An overlaps Y": 32}})
 
 
+class FoldedSeriesFingerInterleave(unittest.TestCase):
+    """Issue #348 (operator ruling: test interleaved fingers inside the
+    Metal1-only rule). Interleaving is modelled by splitting every folded
+    device into single-finger devices, so the pairing search may order the
+    fingers of the two series devices freely, with `layout_cell` as the
+    oracle. Two measurements: (1) as the generator stands, every pairing is
+    refused because a gate net drives the columns of two different devices;
+    (2) as an optimistic bound, each finger gets its own gate net (a gate
+    join that costs nothing), and still no pairing places. If a generator
+    change places one of these cells, these tests failing are the signal
+    to re-measure the README entry "Interleaved fingers (#348)"."""
+
+    CELLS = [c for c in T1_FIXTURE["cells"] if c["name"] in ("fx_nand2_1", "fx_nor2_1")]
+
+    @staticmethod
+    def split_build(rename_gates):
+        build = gl.gn.build
+
+        def patched(cell, proc):
+            c = build(cell, proc)
+            out = []
+            for k, d, g, s, w, ng in c.devices:
+                for i in range(ng):
+                    out.append((k, d, f"{g}{i}" if rename_gates and i else g, s, w // ng, 1))
+            c.devices = out
+            return c
+
+        return patched
+
+    def verdicts(self, cell, rename_gates, budget):
+        lay = copy.deepcopy(T1_FIXTURE["layout"])
+        lay["channel_tracks"] = 2
+        proc = T1_FIXTURE["process"]
+        counts = Counter()
+        with patch.object(gl.gn, "build", self.split_build(rename_gates)):
+            c = gl.gn.build(cell, proc)
+            nd = [d for d in c.devices if d[0] == "n"]
+            pd = [d for d in c.devices if d[0] == "p"]
+            cand = gl._pairings(nd, pd, budget, cap=300_000)
+            self.assertIsNotNone(cand)
+            for pairing in cand:
+                with patch.object(gl, "order_strips", return_value=[pairing]):
+                    try:
+                        gl.layout_cell(cell, proc, lay)
+                        counts["placed"] += 1
+                    except gl.PlaceError as e:
+                        v = str(e).partition(" (")[0]
+                        if v.startswith("no Metal1-clean spot for the gate contact of "):
+                            v = "gate-contact spot"
+                        elif v.startswith("gate net "):
+                            v = "gate net drives two devices"
+                        counts[v] += 1
+        return counts
+
+    def test_split_fingers_are_refused_for_a_shared_gate_net(self):
+        for cell in self.CELLS:
+            with self.subTest(cell=cell["name"]):
+                self.assertEqual(set(self.verdicts(cell, False, 3)), {"gate net drives two devices"})
+
+    def test_free_gate_joins_still_place_nothing(self):
+        for cell in self.CELLS:
+            with self.subTest(cell=cell["name"]):
+                counts = self.verdicts(cell, True, 1)
+                self.assertNotIn("placed", counts)
+                self.assertLessEqual(set(counts), {"gate-contact spot", "Metal1 of Y overlaps n1"})
+
+
 class FakeProcess(unittest.TestCase):
     """A second process (different names, layers, geometry) needs no code change."""
 

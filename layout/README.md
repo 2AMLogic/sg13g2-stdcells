@@ -455,6 +455,26 @@ Findings, in the order the issue asked for:
   300 nm gate pads fit beside the stripes, and all 32 pairings in each
   order reach the Metal1 crossing for all four cells. Taller rows
   (4200 and 4620 nm) also leave all four cells unplaced.
+* **Interleaved fingers (#348), measured 2026-12-10 on the 3360 nm / 420 nm
+  fixture, `fx_nand2_1` and `fx_nor2_1`, `channel_tracks` 2.** Operator ruling
+  r27 chose to test interleaved fingers inside the Metal1-only rule. The
+  experiment splits each folded device into single-finger devices, so the
+  pairing search orders the fingers of the two series devices freely, with
+  `layout_cell` as the oracle (`FoldedSeriesFingerInterleave`). (1) Every
+  pairing (24576 per cell) is refused: `gate net A drives the columns of two
+  different devices`. The `n1`/`Y` crossing is not reached, because
+  interleaving puts one gate net on non-adjacent columns and the model has no
+  gate join (poly cannot cross the other net's poly; Metal1 needs tracks the
+  channel does not have). (2) As an optimistic bound, each finger gets its
+  own gate net (a free gate join), searched at 0 and 1 diffusion breaks
+  (416 pairings per cell): none place. nand2 dies at the gate contact or on
+  `Metal1 of Y overlaps n1`; nor2 dies at the gate contact. At 2 breaks (2656
+  pairings, run once outside the tests) nothing places either. So interleaving
+  alone does not place these four cells; it would also need a gate-join route
+  and gate contacts outside the channel. Not measured: `klt lvs`/`klt drc`
+  (nothing placed to check), `fx_nand2_2`, `fx_nor2_2`. #348 stays open for
+  the choice between that model change and a second routing layer (a `spec/`
+  decision record).
 * **What would place them** (each is a change to the model, not a tuning):
   interleaved fingers with a net-aware LVS reference, gate contacts outside
   the channel (for the folded series stack, measured: at the 1260 nm pitch
