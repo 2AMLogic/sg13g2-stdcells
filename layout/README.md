@@ -194,6 +194,12 @@ Two limits the step brings with it:
   (300 nm as shipped), per device.** A device folded below it is refused even
   when the strip's tallest run is far above it, because the contact has to fit
   inside that device's own run.
+  Since issue #385 the netlist fold is floor-aware: when sharing a gate's
+  largest finger count would fold a device below this height, that device
+  keeps its own (taller-finger) count instead, and `gen_netlists.py` and
+  `gen_layouts.py` both derive the floor from the config's
+  `layout.rules` (`cont_nm + 2 * activ_enc_cont_nm`), so netlist and drawing
+  still agree. A config without those rules folds exactly as before.
 
 ### Diffusion breaks (issue #169)
 
@@ -311,6 +317,34 @@ recorded `break-pmos-p420` control above.
 `test_gen_layouts.py::MixedFingerWidths` measures the stepped NMOS strip on a
 wider synthetic AND2 row. The following table includes the normal-generator
 AND2 result at the committed pitch.
+
+#### Contact-floor census after the floor-aware fold (issue #385)
+
+Measured on the committed demo config (`design/example_config.json` cells under
+the committed layout block) by generating each cell with and without the
+floor-aware fold. Rows below are *appended*; the tables above are the earlier
+record and are not rewritten.
+
+| cell | before (shared fold) | after (floor-aware fold) |
+|---|---|---|
+| `demo_nor2_1` | 250 nm fingers too short for a contact | needs 2 channel tracks, config allows 1 |
+| `demo_a21o_2`, `demo_a21oi_1` | 250 nm fingers too short for a contact | needs 3 channel tracks, config allows 1 |
+| `demo_xor2_1`, `demo_xnor2_1`, `demo_mux2i_1` | 250 nm fingers too short for a contact | gate net drives two different devices (one track model) |
+
+No cell that placed before changes (`test_committed_gds_fresh` and the whole
+`test_gen_layouts.py` suite pass), and no rule value is touched.
+
+**The five 4-finger SG13CMOS5L cells (`and4_1`, `nand4_1`, `mux4_1`, `nor4_1`,
+`or4_1`) are not yet shown to place.** A synthetic stand-in (unit widths 740 /
+1120 nm on the committed rules, `test_shared_fold_is_not_taken_below_the_contact_floor`)
+reproduces the exact `diffusion 280 nm tall is too short for a contact: PMOS on
+gate A (4 fingers of 280 nm)` message for `nand4`, and with the fold the cell no
+longer stops there. It then stops at the next limit -- 4 channel tracks needed
+(config allows 1), or, with 4 tracks, a Metal1 overlap of `Y` and `n1` / no
+Metal1-clean gate-contact spot -- across rows of 3360-8000 nm and 1-6 tracks
+(none placed). The sibling's own config and census (`b1773cd`) were not
+available here, so the sibling census was not re-run; those routing limits are
+the remaining work for the five cells.
 
 #### What blocks buf, folded nand2 and folded nor2 on a 3360 nm row (issues #171, #256, #257, #347)
 

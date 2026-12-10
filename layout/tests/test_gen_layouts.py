@@ -89,6 +89,15 @@ def fake_process_cfg():
     return cfg
 
 
+@contextlib.contextmanager
+def shared_fold_forced():
+    """Draw the netlist's shared fold even where it is below the contact floor
+    (issue #385 keeps such a device at its own count): the layout's own floor
+    check then still has something to refuse."""
+    with patch.object(gl.gn, "contact_floor_nm", return_value=0):
+        yield
+
+
 def assert_bad_config(tc, mutate):
     """A committed config mutated by `mutate` is refused by validate() as a
     ValueError; the message is returned."""
@@ -633,7 +642,16 @@ class MixedFingerWidths(unittest.TestCase):
         """nor2's NMOS folds to 250 nm fingers, under the 300 nm a contact needs
         (2 * activ_enc_cont + cont). The floor is per device, so it fires even
         though the strip's tallest run is 800 nm."""
-        assert_place_error(self, wide_cfg(NOR2), "x_nor2_1", "too short for a contact", "250", cli=True)
+        with shared_fold_forced():
+            assert_place_error(self, wide_cfg(NOR2), "x_nor2_1", "too short for a contact", "250", cli=True)
+
+    def test_floor_aware_fold_keeps_the_device_contactable(self):
+        """Issue #385: with the floor known, nor2's NMOS keeps one 500 nm finger
+        instead of sharing the PMOS's 2 x 250 nm, so the contact floor is not
+        what stops the cell any more."""
+        with self.assertRaises(gl.PlaceError) as cm:
+            gl.generate(wide_cfg(NOR2))
+        self.assertNotIn("too short for a contact", str(cm.exception))
 
     def test_failure_message_names_one_fingered_geometry(self):
         """The netlist generator states the fold itself (its `build` folds
@@ -641,8 +659,30 @@ class MixedFingerWidths(unittest.TestCase):
         drawing cannot disagree on fingering and the message names one
         geometry -- nor2's NMOS is 2 fingers of 250 nm in both (issue #272
         dropped the layout-side fold that made the two differ)."""
-        msg = assert_place_error(self, wide_cfg(NOR2), "2 fingers of 250 nm")
+        with shared_fold_forced():
+            msg = assert_place_error(self, wide_cfg(NOR2), "2 fingers of 250 nm")
         self.assertNotIn("netlist 500 nm", msg)
+
+    def test_shared_fold_is_not_taken_below_the_contact_floor(self):
+        """Issue #385: nand4's NMOS stack folds to 4 fingers, and sharing that
+        count with the 1120 nm PMOS would draw 4 x 280 nm fingers, under the
+        300 nm a contact needs. The PMOS keeps its own count instead, so the
+        failure is no longer the contact floor (the cell still stops at a
+        routing limit, named separately)."""
+        cfg = one_cell_cfg({"name": "x_nand4_1", "family": "nand4", "drive": 1,
+                            "inputs": list("ABCD"), "outputs": {"Y": "!(A*B*C*D)"}})
+        cfg["process"].update(unit_n_nm=740, unit_p_nm=1120)
+        floor = gl.gn.contact_floor_nm(cfg["layout"])
+        self.assertEqual(floor, 300)
+        built = gl.gn.build(cfg["cells"][0], cfg["process"], floor)
+        self.assertTrue(all(w // ng >= floor for _, _, _, _, w, ng in built.devices))
+        self.assertEqual({ng for k, _, g, _, _, ng in built.devices if k == "p" and g == "A"}, {1})
+        # Without the floor the shared fold is still taken (byte-identical default).
+        plain = gl.gn.build(cfg["cells"][0], cfg["process"])
+        self.assertEqual({ng for k, _, g, _, _, ng in plain.devices if k == "p" and g == "A"}, {4})
+        with self.assertRaises(gl.PlaceError) as cm:
+            gl.generate(cfg)
+        self.assertNotIn("too short for a contact", str(cm.exception))
 
     def test_unequal_nor4_split_reaches_the_track_limit(self):
         cell = {"name": "x_nor4_1", "family": "nor4", "drive": 1,
@@ -771,7 +811,9 @@ class DiffusionBreaks(unittest.TestCase):
     def test_demo_census_reports_no_diffusion_break(self):
         """AC of issue #169: every demo cell either places or names a different
         limit. demo_xor2_1 / demo_mux2_1 / demo_a21oi_1 land on their measured
-        next limits (a contact floor, a 550 nm nwell opening, a contact floor)."""
+        next limits. Issue #385 moved demo_xor2_1 and demo_a21oi_1 off the
+        contact floor (a floor-aware fold) onto the repeated-gate and the
+        channel-track limits; demo_mux2_1 stays at its 550 nm nwell opening."""
         limits = {}  # cell name -> the limit it refuses naming; absent: it places
         for cell in DESIGN_CELLS:
             try:
@@ -781,9 +823,9 @@ class DiffusionBreaks(unittest.TestCase):
                 self.assertNotIn("diffusion break", str(e), cell["name"])
         self.assertEqual({c["name"] for c in DESIGN_CELLS} - limits.keys(),
                          {"demo_inv_1", "demo_inv_2", "demo_nand2_1", "demo_buf_2", "demo_and2_1"})
-        for name, fragment in (("demo_xor2_1", "too short for a contact"),
+        for name, fragment in (("demo_xor2_1", "drives the columns of two different devices"),
                                ("demo_mux2_1", "an opening of 550 nm in nwell"),
-                               ("demo_a21oi_1", "too short for a contact")):
+                               ("demo_a21oi_1", "need 3 channel tracks")):
             self.assertIn(name, limits, f"{name} places instead of naming its limit")
             self.assertIn(fragment, limits[name], name)
 
@@ -937,7 +979,8 @@ class UnequalFingerCounts(unittest.TestCase):
         cfg = self.cfg5(350, 1440, cell)
         # Gates A, B, B_b, A_b need 2, 2, 3, 3 columns. Indexing both
         # device lists by the NMOS order truncates the final PMOS bridge.
-        with self.assertRaisesRegex(gl.PlaceError, r"diffusion 175 nm tall is too short for a contact: NMOS on gate A "):
+        with shared_fold_forced(), \
+                self.assertRaisesRegex(gl.PlaceError, r"diffusion 175 nm tall is too short for a contact: NMOS on gate A "):
             gl.generate(cfg)
 
     def test_poly_stop_clears_adjacent_diffusion_on_both_strips(self):
@@ -1715,10 +1758,10 @@ class FoldedSeriesInterleave(unittest.TestCase):
         order is the only thing the rename changes."""
         build = gl.gn.build
 
-        def patched(cell, proc):
-            c = gl.gn.Cell(cell["name"], proc)
+        def patched(cell, proc, *floor):
+            c = gl.gn.Cell(cell["name"], proc, *floor)
             c.devices = [(k, "An" if d == "n1" else d, g, "An" if s == "n1" else s, w, ng)
-                         for (k, d, g, s, w, ng) in build(cell, proc).devices]
+                         for (k, d, g, s, w, ng) in build(cell, proc, *floor).devices]
             return c
 
         return patched
