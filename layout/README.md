@@ -578,7 +578,10 @@ Findings, in the order the issue asked for:
   the channel (for the folded series stack, measured: at the 1260 nm pitch
   above the pads fit and the crossing still fires, so this alone no longer
   places nand2/nor2), or a second routing layer (outside the ratified
-  Metal1-only rows; a spec decision record). The diffusion break (#169,
+  Metal1-only rows; a spec decision record), drafted as
+  `spec/0004-second-intra-cell-routing-layer.md` (row 0004-R1,
+  `Status: proposed`: not ratified, and no cell is drawn on a second layer).
+  The diffusion break (#169,
   merged) is measured off this list for nand2/nor2: it cannot land inside a
   device. Closed #171 prerequisites: #256 (placed `fx_buf_1` via PR #341),
   #257 (folded series-stack re-measurement via PR #265), #349 (bounded
