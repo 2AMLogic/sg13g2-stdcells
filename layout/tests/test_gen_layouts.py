@@ -705,7 +705,7 @@ class DiffusionBreaks(unittest.TestCase):
     n-well bridges every break (one well, one tap), and a net the break splits
     must be re-joined in Metal1 like any multi-node net -- the channel-track
     budget is the named limit it is, and some census break cells hit it next
-    (others hit the contact floor or the n-well notch). The geometry tests
+    (others hit the contact floor; the n-well notch is bridged since #387). The geometry tests
     force the same single break as the recorded `break-pmos-p420` control,
     whose DRC report and LVS match are committed in layout/drc/controls/."""
 
@@ -812,9 +812,11 @@ class DiffusionBreaks(unittest.TestCase):
         """AC of issue #169: every demo cell either places or names a different
         limit. demo_xor2_1 / demo_mux2_1 / demo_a21oi_1 land on their measured
         next limits. Issue #385 moved demo_a21oi_1 off the contact floor (a
-        floor-aware fold) onto the channel-track limit; demo_xor2_1 moved off
-        the contact floor when issue #386 made side-by-side same-gate pairings
-        the first drawn; demo_mux2_1 stays at its 550 nm nwell opening."""
+        floor-aware fold) onto the channel-track limit. demo_xor2_1 and
+        demo_mux2_1 met a 550 nm nwell opening once issue #386 made
+        side-by-side same-gate pairings the first drawn; the opening is
+        bridged since issue #387, and with #385's fold they now stop at the
+        poly bridge's equal-finger-count limit instead."""
         limits = {}  # cell name -> the limit it refuses naming; absent: it places
         for cell in DESIGN_CELLS:
             try:
@@ -824,8 +826,8 @@ class DiffusionBreaks(unittest.TestCase):
                 self.assertNotIn("diffusion break", str(e), cell["name"])
         self.assertEqual({c["name"] for c in DESIGN_CELLS} - limits.keys(),
                          {"demo_inv_1", "demo_inv_2", "demo_nand2_1", "demo_buf_2", "demo_and2_1"})
-        for name, fragment in (("demo_xor2_1", "an opening of 550 nm in nwell"),
-                               ("demo_mux2_1", "an opening of 550 nm in nwell"),
+        for name, fragment in (("demo_xor2_1", "poly bridge needs full-height stripes"),
+                               ("demo_mux2_1", "poly bridge needs full-height stripes"),
                                ("demo_a21oi_1", "need 3 channel tracks")):
             self.assertIn(name, limits, f"{name} places instead of naming its limit")
             self.assertIn(fragment, limits[name], name)
@@ -1449,6 +1451,40 @@ class ForcedNotch(unittest.TestCase):
                          [pitch + 2 * hang, pitch + 2 * hang, 2 * pitch + 2 * hang])  # the tall side is two columns
         self.assertIsNone(gl._notch_violation([800, 500, 800, 800], 600, notch_layers()["p"]))
 
+    def test_pmos_nwell_notch_is_bridged_not_refused(self):
+        """issue #387: at pitch 1000 the valley [800, 500, 800] leaves 80 nm in
+        the n-well (1000 - 2 * 460), inside the 620 nm forbidden band, while
+        activ (700) and psd (340) clear their minimums. The well is deepened
+        over the valley to the taller neighbours, so it draws as one rectangle
+        per run of the *bridged* profile, with no opening left; the notch
+        predicate itself still reports the raw valley."""
+        cfg = wide_cfg(pitch=1000)
+        self.force("p", [800, 500, 800])
+        self.assertEqual(gl._notch_violation([800, 500, 800], 1000, notch_layers()["p"])[0], "nwell")
+        S, W, H = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
+        R = cfg["layout"]["rules"]
+        nwell = [b for b in S.boxes if b[0] == "nwell"]
+        self.assertEqual(len(nwell), 1)          # one merged well, no valley left
+        self.assertEqual(len({b[2] for b in nwell}), 1)
+        # the diffusion still draws the real valley: only the well is bridged
+        runs = strip_runs(S, cfg["layout"], "p")
+        self.assertEqual(sorted(b[4] - b[2] for b in runs), [500, 800, 800])
+        self.assertLessEqual(nwell[0][2], min(b[2] for b in runs if b[4] - b[2] == 800) - R["nwell_enc_pactiv_nm"])
+
+    def test_bridged_nwell_profile_fills_to_the_shorter_neighbour(self):
+        lay = notch_layers()["p"]["nwell"]
+        hang, thr = lay
+        self.assertEqual(gl._bridged_nwell_profile([1000, 500, 800], 1000, hang, thr), [1000, 800, 800])
+        self.assertEqual(gl._bridged_nwell_profile([1000, 800, 500], 1000, hang, thr), [1000, 800, 500])  # monotone step
+        self.assertEqual(gl._bridged_nwell_profile([1000, 500, 1000, 600, 800], 1000, hang, thr),
+                         [1000, 1000, 1000, 800, 800])
+        # the consumer's s5l_mux2_1 PMOS profile (issue #387 AC1) fills flat
+        self.assertEqual(gl._bridged_nwell_profile([1120] * 6 + [560, 560] + [1120] * 3, 500, hang, thr),
+                         [1120] * 11)
+        # an opening that clears the minimum, or merges, is left alone
+        self.assertEqual(gl._bridged_nwell_profile([800, 500, 800], 1600, hang, thr), [800, 500, 800])
+        self.assertEqual(gl._bridged_nwell_profile([800, 500, 800], 840, hang, thr), [800, 500, 800])
+
 
 SHARED_A = {"name": "x_shared_1", "family": "nand2", "drive": 1, "inputs": ["A", "B", "C"],
             "outputs": {"Y": "!(A*B)", "Z": "!(A*C)"}}  # gate net A drives two devices
@@ -1520,14 +1556,14 @@ class SharedGateNet(unittest.TestCase):
         with self.assertRaises(gl.PlaceError) as cm:
             gl.generate({**cfg, "cells": [xor]})
         self.assertNotIn("drives the columns of two different devices", str(cm.exception))
-        self.assertIn("nwell", str(cm.exception))  # the issue #169 notch limit
+        self.assertIn("channel tracks", str(cm.exception))  # the n-well notch (#169) is bridged since #387
 
 
 class Failures(unittest.TestCase):
     def test_unplaceable_cell_named_and_nothing_written(self):
         cfg = copy.deepcopy(CFG)
         cfg["cells"].append({"name": "x_xor2_1", "family": "xor2", "drive": 1, "inputs": ["A", "B"], "outputs": {"X": "(A^B)"}})
-        assert_place_error(self, cfg, "x_xor2_1", "nwell", cli=True)
+        assert_place_error(self, cfg, "x_xor2_1", "poly bridge needs full-height stripes", cli=True)  # the n-well notch is bridged since #387; #385 fold stops xor2 at the bridge limit
 
     def test_row_too_short(self):
         cfg = copy.deepcopy(CFG)
@@ -1686,14 +1722,27 @@ class T1Fixture(unittest.TestCase):
         cfg["process"].update(unit_n_nm=540, unit_p_nm=720)
         cfg["layout"].update(gate_pitch_nm=600, row_height_nm=3600)
 
-        # The first two pairings notch the well. The next two exhaust their
-        # dedicated tracks and still fail with sharing. Keep the first error.
-        with patch.object(gl, "MAX_LAYOUT_ATTEMPTS", 4):
+        # The first two pairings used to notch the well; the n-well is bridged
+        # now (#387), so refuse them synthetically to keep this retry premise.
+        # The next two exhaust their dedicated tracks and still fail with
+        # sharing. Keep the first error.
+        real = gl._layout_pairing
+        seen = []
+
+        def refuse_first_two(*a, **k):
+            if not k.get("allow_shared") and len(seen) < 2:
+                seen.append(a[-1])
+                raise gl.PlaceError("cell 'mixed': synthetic opening of 280 nm in nwell")
+            return real(*a, **k)
+
+        with patch.object(gl, "MAX_LAYOUT_ATTEMPTS", 4), \
+                patch.object(gl, "_layout_pairing", side_effect=refuse_first_two):
             assert_place_error(self, cfg, "opening of 280 nm in nwell")
 
         # The fifth pairing fits with sharing. Retry only the track-fit
         # refusals, in their original order, after exhausting dedicated tracks.
-        with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw, run_config(cfg) as (r, gds):
+        seen.clear()
+        with patch.object(gl, "_layout_pairing", side_effect=refuse_first_two) as draw, run_config(cfg) as (r, gds):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertTrue(read_gds_boxes((gds / "mixed.gds").read_bytes()))
         calls = draw.call_args_list
@@ -1922,8 +1971,8 @@ class FoldedSeriesFingerInterleave(unittest.TestCase):
     def split_build(rename_gates):
         build = gl.gn.build
 
-        def patched(cell, proc):
-            c = build(cell, proc)
+        def patched(cell, proc, min_finger_nm=0):
+            c = build(cell, proc, min_finger_nm)
             out = []
             for k, d, g, s, w, ng in c.devices:
                 assert w % ng == 0, f"width {w} does not split into {ng} equal fingers"

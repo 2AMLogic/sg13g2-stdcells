@@ -121,7 +121,7 @@ Probed with diffusion breaks (#169) and unequal finger counts (#170) by running
 | fails | `buf_1`, `and2_1` | needs 2 channel tracks (`X` and the inverter net `X_i`), config allows 1 |
 | fails | `nand3_1`, `o21ai_1` | needs 3 channel tracks, config allows 1 |
 | fails | `nand4_1`, `a22oi_1`, `nor4_1` | needs 4 channel tracks (the break splits the series middles), config allows 1 |
-| fails | `mux2_1` | PMOS height profile notches over columns 8..9, a 550 nm `nwell` opening under the 620 nm minimum |
+| fails | `mux2_1` | `gate net S drives adjacent devices whose NMOS and PMOS finger counts differ; the shared poly bridge needs full-height stripes`; the 550 nm `nwell` opening over columns 8..9 is bridged since issue #387 |
 
 No cell reports `needs a diffusion break` any more: the break model (#169)
 moved each of those cells to its next named limit, dominated by the one-track
@@ -169,7 +169,7 @@ each item's own done-criterion, not against whether its issue closed.
   #169 landed; the census cells that used to fail with `needs a diffusion
   break` now name their next limit — for several of them a channel-track
   count: `nand4_1`/`a22oi_1` need 4, `nand3_1`/`o21ai_1` 3, `and2_1`/`buf_1`
-  2; the rest hit the contact floor or the n-well notch — see the placement
+  2; the rest need 2 or 3 channel tracks or stop on the poly bridge limit (the n-well notch is bridged since #387) — see the placement
   table above). Overlaps the Now cell additions, which edit the same file.
   Done when those cells are generated, DRC-clean and LVS-matched.
 - **`nor2` placement.** Done when `nor2_1` and `nor2_2` generate without
