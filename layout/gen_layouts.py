@@ -271,9 +271,19 @@ def _break_count(pairing):
     return len(set(pairing[1]).union(pairing[3]))
 
 
-def _pairing_key(pairing):
+def _split_gates(pairing, ndevs):
+    """Gate nets whose devices are not all side by side in the gate order: the
+    split nets a poly bridge cannot join (issue #386). 0 for any cell without
+    a repeated gate net, so the preference leaves every such cell's pick alone."""
+    seq = [ndevs[i][2] for i, _, _ in pairing[0]]
+    runs = [g for k, g in enumerate(seq) if k == 0 or seq[k - 1] != g]
+    return len(runs) - len(set(runs))
+
+
+def _pairing_key(pairing, ndevs=None):
     a, abrk, b, bbrk = pairing
-    return (len(abrk) + len(bbrk),
+    return ((_split_gates(pairing, ndevs) if ndevs else 0),
+            len(abrk) + len(bbrk),
             tuple(i for i, _, _ in a), tuple(i for i, _, _ in b),
             tuple(l for _, l, _ in a), tuple(l for _, l, _ in b),
             abrk, bbrk)
@@ -301,7 +311,7 @@ def order_strips(ndevs, pdevs):
             return
         # _pairings admits smaller break counts too. Those draws already failed.
         level = (pairing for pairing in cand if _break_count(pairing) == budget)
-        best = heapq.nsmallest(remaining, level, key=_pairing_key)
+        best = heapq.nsmallest(remaining, level, key=lambda p: _pairing_key(p, ndevs))
         yield from best
         remaining -= len(best)
         if not remaining:
@@ -605,7 +615,30 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     tbridge_y0 = p_y1 + R["poly_to_activ_nm"]
     tbridge_y1 = tbridge_y0 + pw
     top_bridge = [pos for pos, (n, p) in enumerate(zip(nfing, pfing)) if p > n]
-    multi = any(n > 1 for n in nfing)
+    # Devices that share a gate net and sit side by side in the gate order are
+    # one gate: a poly bridge joins them like the fingers of one device and
+    # they get one pad (issue #386). A gate net split across non-adjacent
+    # positions would need a Metal1 join across other nets' stubs.
+    gates = [ndevs[i][2] for i, _, _ in nord]
+    gate_groups = []  # consecutive positions sharing one gate net
+    for pos, g in enumerate(gates):
+        if gate_groups and gates[gate_groups[-1][-1]] == g:
+            gate_groups[-1].append(pos)
+        else:
+            gate_groups.append([pos])
+    for g in sorted({gates[grp[0]] for grp in gate_groups}):
+        if sum(gates[grp[0]] == g for grp in gate_groups) > 1:
+            raise PlaceError(f"gate net {g} drives the columns of devices that are not adjacent in the gate order; "
+                             "only side-by-side devices are joined (by a poly bridge), a Metal1 join would "
+                             "cross other nets' stubs")
+    bridged = set()  # positions whose stripes join a bridge shared with a neighbouring device
+    for grp in gate_groups:
+        if len(grp) > 1:
+            if any(nfing[pos] != pfing[pos] for pos in grp):
+                raise PlaceError(f"gate net {gates[grp[0]]} drives adjacent devices whose NMOS and PMOS finger counts "
+                                 "differ; the shared poly bridge needs full-height stripes")
+            bridged.update(grp)
+    multi = any(n > 1 for n in nfing) or bool(bridged)
     poly_y0 = min(n_y0 - ext, bridge_y0) if multi else n_y0 - ext
     poly_y1 = p_y1 + (max(ext, R["poly_to_activ_nm"] + pw) if top_bridge else ext)
 
@@ -672,7 +705,7 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
 
     for c, pos in enumerate(cols):
         offset = c - blocks[pos].start
-        y0 = min(n_y0 - ext, bridge_y0) if nfing[pos] > 1 else n_y0 - ext
+        y0 = min(n_y0 - ext, bridge_y0) if nfing[pos] > 1 or pos in bridged else n_y0 - ext
         y1 = poly_y1
         if offset >= min(nfing[pos], pfing[pos]):
             pmos_only = offset >= nfing[pos]
@@ -692,6 +725,10 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     for block, n in zip(blocks, nfing):
         if n > 1:
             S.box("gatpoly", gate_x[block.start] - pw // 2, bridge_y0, gate_x[block[n - 1]] + pw // 2, bridge_y1)
+    for grp in gate_groups:
+        if len(grp) > 1:
+            S.box("gatpoly", gate_x[blocks[grp[0]].start] - pw // 2, bridge_y0,
+                  gate_x[blocks[grp[-1]][-1]] + pw // 2, bridge_y1)
     for pos in top_bridge:
         block = blocks[pos]
         S.box("gatpoly", gate_x[block.start] - pw // 2, tbridge_y0, gate_x[block[-1]] + pw // 2, tbridge_y1)
@@ -769,16 +806,10 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
             net_m1.setdefault(net, []).append((rect, side))
 
     # Gate contacts: a poly pad in the channel, on the column's poly.
-    gates = [ndevs[i][2] for i, _, _ in nord]
     pad_h = R["cont_nm"] + 2 * R["poly_enc_cont_nm"]
     gate_pad_y = p_y0 - R["poly_to_activ_nm"] - R["poly_enc_cont_nm"] - R["cont_nm"]
     if gate_pad_y - R["poly_enc_cont_nm"] < n_y1 + R["poly_to_activ_nm"]:
         raise PlaceError("channel too short for a gate contact pad")
-    seen_gate = set()
-    for g in gates:
-        if g in seen_gate:
-            raise PlaceError(f"gate net {g} drives the columns of two different devices; joining them needs more routing than one track model")
-        seen_gate.add(g)
 
     # A gate pad whose net is also driven from diffusion (a multi-stage cell's
     # internal net, e.g. buf's Y_i) must land on that net's route: a labelled
@@ -884,7 +915,8 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     ch_lo, ch_hi = n_y1, p_y0
     grid_ys = sorted((y for y in range((ch_lo // P + 1) * P, ch_hi, P)),
                      key=lambda y: abs(y - (gate_pad_y + half_c)))
-    gate_order = sorted(enumerate(gates), key=lambda t: (t[1] not in driven, t[0]))
+    gate_order = sorted(((grp[0], gates[grp[0]]) for grp in gate_groups), key=lambda t: (t[1] not in driven, t[0]))
+    group_cols = {grp[0]: range(blocks[grp[0]].start, blocks[grp[-1]].stop) for grp in gate_groups}
     pad_half = R["poly_enc_cont_nm"] + half_c
     existing_conts = [b[1:] for b in S.boxes if b[0] == "cont"]
 
@@ -986,7 +1018,7 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
             return xs
 
         for pos, g in gate_order:
-            mine = blocks[pos]
+            mine = group_cols[pos]
             py = driven_pad_y if g in driven else gate_pad_y
             if extended:
                 unshifted_m1 = base_m1 + placed_gate_m1
