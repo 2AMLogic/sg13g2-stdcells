@@ -376,6 +376,31 @@ Metal1-clean gate-contact spot -- across rows of 3360-8000 nm and 1-6 tracks
 available here, so the sibling census was not re-run; those routing limits are
 the remaining work for the five cells.
 
+**Routing-limit measurement for the five cells (issue #385, appended).** Same
+synthetic stand-in as above (unit widths 740 / 1120 nm, committed rules), each of
+`nand4`, `nor4`, `and4`, `or4` drawn at 1, 2, 4 and 6 channel tracks on rows of
+3360, 5000 and 8000 nm. None places. `mux4` was not drawn (no stand-in
+was written for it). Per limit:
+
+| tracks | row | stops at |
+|---|---|---|
+| 1, 2 | any | 4 nets need 4 tracks (`Y`, `n1`, `n2`, `n3`; for `and4`/`or4`: `n1`..`n3`, `X_i`) |
+| 4, 6 | 3360 nm | channel too short for track 1 |
+| 4, 6 | 5000, 8000 nm | `nand4`: Metal1 of `Y` overlaps `n1`; `nor4`: no Metal1-clean gate-contact spot for `A`; `and4`/`or4`: no clean riser from `X_i` to its gate pad |
+
+Why a track-order change does not clear it: on the NMOS strip the series-chain
+nodes interleave in x with the output's nodes (for `nand4`: `n1` at 420, 1260, 2100
+nm, `Y` at 840, 1680 nm, `n2` at 2520, 3360 nm). Each node's stub rises to its
+net's track through every lower track. A prototype that searched every track
+order for one with no stub crossing another net's track (tried, not kept) found
+none for `nand4`, because the interleaving makes some stub cross some track
+whichever net sits lowest. The cheapest limit is therefore not a track-assignment
+tweak: it needs either a different stack/strip ordering that groups each net's
+nodes, or a second routing layer (Metal2 is not in the layout model). Neither is
+done here, and the `channel_tracks` default and every rule value are untouched.
+Not met on #385: the five cells placing, and new `klt drc` evidence (no cell
+placed). The sibling census was not re-run (its config is not available here).
+
 #### What blocks buf, folded nand2 and folded nor2 on a 3360 nm row (issues #171, #256, #257, #347)
 
 Originally measured on `bed801e` with one-cell configs; reconciled on
