@@ -1971,8 +1971,8 @@ class FoldedSeriesFingerInterleave(unittest.TestCase):
     def split_build(rename_gates):
         build = gl.gn.build
 
-        def patched(cell, proc):
-            c = build(cell, proc)
+        def patched(cell, proc, min_finger_nm=0):
+            c = build(cell, proc, min_finger_nm)
             out = []
             for k, d, g, s, w, ng in c.devices:
                 assert w % ng == 0, f"width {w} does not split into {ng} equal fingers"
