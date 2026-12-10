@@ -469,12 +469,15 @@ Findings, in the order the issue asked for:
   r27 chose to test interleaved fingers inside the Metal1-only rule. The
   experiment splits each folded device into single-finger devices, so the
   pairing search orders the fingers of the two series devices freely, with
-  `layout_cell` as the oracle (`FoldedSeriesFingerInterleave`). (1) Every
-  pairing (24576 per cell) is refused: `gate net A drives the columns of two
-  different devices`. The `n1`/`Y` crossing is not reached, because
-  interleaving puts one gate net on non-adjacent columns and the model has no
-  gate join (poly cannot cross the other net's poly; Metal1 needs tracks the
-  channel does not have). (2) As an optimistic bound, each finger gets its
+  `layout_cell` as the oracle (`FoldedSeriesFingerInterleave`). (1) As the generator stands
+  (re-measured after #386's poly bridge for side-by-side same-gate devices),
+  of 24576 pairings per cell 16384 are refused: `gate net A drives the
+  columns of two different devices` (interleaving puts one gate net on
+  non-adjacent columns; poly cannot cross the other net's poly and Metal1
+  needs tracks the channel does not have). The other 8192 keep a gate's
+  fingers adjacent, are bridged, and none place: nand2 1632 at the gate
+  contact, 6560 on `Metal1 of Y overlaps n1`; nor2 6080 at the gate contact,
+  2112 on the crossing. (2) As an optimistic bound, each finger gets its
   own gate net (a free gate join), searched exhaustively (up to 3 diffusion
   breaks, the generator's whole space: 6144 pairings per cell): none place.
   nand2: 1488 die at the gate contact, 4656 on `Metal1 of Y overlaps n1`;

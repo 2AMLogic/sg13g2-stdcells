@@ -1915,11 +1915,19 @@ class FoldedSeriesFingerInterleave(unittest.TestCase):
                         counts[v] += 1
         return counts
 
-    def test_split_fingers_are_refused_for_a_shared_gate_net(self):
+    def test_split_fingers_still_place_nothing_with_a_shared_gate_net(self):
+        # Since #386 the generator bridges side-by-side same-gate devices, so
+        # the pairings that keep a gate's fingers adjacent get past the
+        # shared-gate refusal; the rest (16384 of 24576) are still refused.
+        expected = {
+            "fx_nand2_1": {"gate net drives two devices": 16384,
+                           "gate-contact spot": 1632, "Metal1 of Y overlaps n1": 6560},
+            "fx_nor2_1": {"gate net drives two devices": 16384,
+                          "gate-contact spot": 6080, "Metal1 of Y overlaps n1": 2112},
+        }
         for cell in self.CELLS:
             with self.subTest(cell=cell["name"]):
-                self.assertEqual(dict(self.verdicts(cell, False, 3)),
-                                 {"gate net drives two devices": 24576})
+                self.assertEqual(dict(self.verdicts(cell, False, 3)), expected[cell["name"]])
 
     def test_free_gate_joins_still_place_nothing(self):
         for cell in self.CELLS:
