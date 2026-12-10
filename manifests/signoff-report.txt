@@ -36,13 +36,13 @@ T1: 19/22 items met, 1 not_applicable
         bound: T1 item #2 -> flow/records/20261107-a1a4ec6/add8.routed.gds (content_hash=sha256:3a3336d6ce0bf0383fad65c3ad885f68a3cbbd83fde0971721a5daea61f2f1fd)
         regeneration: sha256:3a3336d6ce0bf0383fad65c3ad885f68a3cbbd83fde0971721a5daea61f2f1fd matches the bound artifact; generator `PDK_ROOT=<pdk> RECORD_ID=<id> flow/run.sh` was attested, not run by klt (generator correctness and topical relevance not checked)
 [MET  ] T1 #3 [analog] DRC clean
-        cite: layout/drc/sg13g2_inv_1.json (kind=drc, status=clean, content_hash=sha256:e5942af435743be27558fe427f8990c28d376d20ae7b86f13263e701e805f217, exit_status=0)
+        cite: layout/drc/sg13g2_inv_1.20261210-8def458.json (kind=drc, status=clean, content_hash=sha256:e5942af435743be27558fe427f8990c28d376d20ae7b86f13263e701e805f217, exit_status=0)
         input: re-hashed the artifact this envelope names -- matches
         coverage: layers_in_stream_without_rules=1 (8/25), rules_skipped=38 (metal1.enclosing.via1.1, metal2.enclosing.via1.1, metal2.enclosing.via2.1, metal2.space.1, +34 more), deck_scope=25 (Act, Cnt, Cont upper-landing containment (curated), Gat, +21 more)
 [MET  ] T1 #3 [digital] DRC clean
-        cite: flow/records/20261107-a1a4ec6/drc.json (kind=drc, status=clean, content_hash=sha256:3a3336d6ce0bf0383fad65c3ad885f68a3cbbd83fde0971721a5daea61f2f1fd, exit_status=0)
-        input: not re-hashed (content_hash compared against this envelope's own claim only -- the artifact itself was not read)
-        coverage: layers_in_stream_without_rules=9 (8/2, 8/25, 10/2, 10/25, +5 more), rules_skipped=8 (metal5.enclosing.mim.1, mim.enclosing.topvia1.1, nwell.enclosing.nactiv.1, nwell.enclosing.nactiv.dig.1, +4 more), deck_scope=19 (Act, Cnt, Gat, M1, +15 more)
+        cite: flow/records/20261210-8def458/drc.json (kind=drc, status=clean, content_hash=sha256:3a3336d6ce0bf0383fad65c3ad885f68a3cbbd83fde0971721a5daea61f2f1fd, exit_status=0)
+        input: re-hashed the artifact this envelope names -- matches
+        coverage: layers_in_stream_without_rules=9 (8/2, 8/25, 10/2, 10/25, +5 more), rules_skipped=8 (metal5.enclosing.mim.1, mim.enclosing.topvia1.1, nwell.enclosing.nactiv.1, nwell.enclosing.nactiv.dig.1, +4 more), deck_scope=25 (Act, Cnt, Cont upper-landing containment (curated), Gat, +21 more)
 [MET  ] T1 #4 [analog] LVS clean
         cite: layout/lvs/sg13g2_inv_1.json (kind=lvs, status=match, content_hash=sha256:e5942af435743be27558fe427f8990c28d376d20ae7b86f13263e701e805f217, exit_status=0)
         input: re-hashed the artifact this envelope names -- matches
@@ -887,5 +887,5 @@ spec rows (1):
         from: sim/item5/records/20261121-135717-f5cb68a/sg13g2_nand2_1.timing.report.json (B_s0p4_l0p1_in_slew_rise)
         from: sim/item5/records/20261121-135717-f5cb68a/sg13g2_nand2_1.timing.report.json (B_s0p4_l0p1_in_slew_fall)
 
-source: docs/design-evidence-tiers.md (content_hash=sha256:0c275f234d1b382dcaa90a6cb205e9cadf9fc3a00c0f0a6536c90c18042fe9a8)
-build: klt 0.10.1.dev692+g460e0d96fbae
+source: docs/design-evidence-tiers.md (content_hash=sha256:ac9a88856243cac0ee170e57d6268f102060c1f4f3511cec71353d4ae3eb67c7)
+build: klt 0.10.1.dev1514+g361873286a7c
