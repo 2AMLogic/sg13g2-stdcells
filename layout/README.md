@@ -472,14 +472,17 @@ Findings, in the order the issue asked for:
   `layout_cell` as the oracle (`FoldedSeriesFingerInterleave`). (1) As the generator stands
   (re-measured after #386's poly bridge for side-by-side same-gate devices),
   of 24576 pairings per cell 16384 are refused: `gate net A drives the
-  columns of two different devices` (interleaving puts one gate net on
-  non-adjacent columns; poly cannot cross the other net's poly and Metal1
-  needs tracks the channel does not have). The other 8192 keep a gate's
+  columns of devices that are not adjacent in the gate order` (interleaving
+  puts one gate net on non-adjacent columns; poly cannot cross the other
+  net's poly and Metal1 needs tracks the channel does not have). The other 8192 keep a gate's
   fingers adjacent, are bridged, and none place: nand2 1632 at the gate
   contact, 6560 on `Metal1 of Y overlaps n1`; nor2 6080 at the gate contact,
   2112 on the crossing. (2) As an optimistic bound, each finger gets its
   own gate net (a free gate join), searched exhaustively (up to 3 diffusion
-  breaks, the generator's whole space: 6144 pairings per cell): none place.
+  breaks, the generator's whole space: 6144 pairings per cell, fewer than
+  (1)'s 24576 because one gate net per finger removes the factor of 4 in
+  which physical finger takes which column, while admitting more column
+  orderings, 24 instead of 6): none place.
   nand2: 1488 die at the gate contact, 4656 on `Metal1 of Y overlaps n1`;
   nor2: 6072 at the gate contact, 72 on `Metal1 of Y overlaps n1`. So
   interleaving alone does not place the two cells measured (`fx_nand2_1`,

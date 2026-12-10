@@ -1865,8 +1865,10 @@ class FoldedSeriesFingerInterleave(unittest.TestCase):
     Metal1-only rule). Interleaving is modelled by splitting every folded
     device into single-finger devices, so the pairing search may order the
     fingers of the two series devices freely, with `layout_cell` as the
-    oracle. Two measurements: (1) as the generator stands, every pairing is
-    refused because a gate net drives the columns of two different devices;
+    oracle. Two measurements: (1) as the generator stands, most pairings are
+    refused because a gate net drives the columns of devices that are not
+    adjacent in the gate order, and the bridged remainder is refused at the
+    gate contact or by a Metal1 crossing;
     (2) as an optimistic bound, each finger gets its own gate net (a gate
     join that costs nothing), and still no pairing places. If a generator
     change places one of these cells, these tests failing are the signal
@@ -1910,8 +1912,8 @@ class FoldedSeriesFingerInterleave(unittest.TestCase):
                         v = str(e).partition(" (")[0]
                         if v.startswith("no Metal1-clean spot for the gate contact of "):
                             v = "gate-contact spot"
-                        elif v.startswith("gate net "):
-                            v = "gate net drives two devices"
+                        elif v.startswith("gate net ") and "not adjacent in the gate order" in v:
+                            v = "gate net not adjacent"
                         counts[v] += 1
         return counts
 
@@ -1920,9 +1922,9 @@ class FoldedSeriesFingerInterleave(unittest.TestCase):
         # the pairings that keep a gate's fingers adjacent get past the
         # shared-gate refusal; the rest (16384 of 24576) are still refused.
         expected = {
-            "fx_nand2_1": {"gate net drives two devices": 16384,
+            "fx_nand2_1": {"gate net not adjacent": 16384,
                            "gate-contact spot": 1632, "Metal1 of Y overlaps n1": 6560},
-            "fx_nor2_1": {"gate net drives two devices": 16384,
+            "fx_nor2_1": {"gate net not adjacent": 16384,
                           "gate-contact spot": 6080, "Metal1 of Y overlaps n1": 2112},
         }
         for cell in self.CELLS:
