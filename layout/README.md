@@ -401,6 +401,39 @@ done here, and the `channel_tracks` default and every rule value are untouched.
 Not met on #385: the five cells placing, and new `klt drc` evidence (no cell
 placed). The sibling census was not re-run (its config is not available here).
 
+#### Folded series stacks on the SG13CMOS5L row (issue #385)
+
+Four of the five cells now place on the 3360 nm row with one channel track.
+This run used the five catalog expressions, process values and layout rules
+from the sibling at `fe3d784`. [Catalog](https://github.com/2AMLogic/sg13cmos5l-stdcells/blob/fe3d784daed80be7886c5341475aaf45efc9e4e0/design/cells.json) · [Configuration](https://github.com/2AMLogic/sg13cmos5l-stdcells/blob/fe3d784daed80be7886c5341475aaf45efc9e4e0/layout/sg13cmos5l-cells.config.json)
+
+| Cell | Width | Placement and verification |
+|---|---:|---|
+| `s5l_nand4_1`, `s5l_nor4_1` | 11,340 nm | Placed. Zero DRC violations and matching LVS for each. |
+| `s5l_and4_1`, `s5l_or4_1` | 13,020 nm | Placed with the output inverter. Zero DRC violations and matching LVS for each. |
+| `s5l_mux4_1` | — | The selected pairing stops at `S0`. Adjacent devices in this gate group have unequal finger counts across the two strips. Their shared poly bridge requires full-height stripes. |
+
+After ordinary placement fails, the generator lays the four folded devices
+out in electrical order with a diffusion break between blocks. Each series
+junction uses one row of contacts and a horizontal Metal1 strap over its
+two devices. Successive junctions alternate between the two edges of the
+diffusion. The stage output meets the opposite strip in one column. If the
+cell has an output inverter, it sits beside that column.
+
+For MUX4, a separate placement probe sorted both strips by gate name, finger
+count and original device index, then chose the first legal orientation at
+each step. This matched all 15 gate blocks by finger count and cleared the
+`S0` bridge. The existing router then requested 15 channel tracks on the
+one-track row, including with track sharing enabled. This count applies to
+that ordering.
+
+The test regenerates the recorded NAND4 GDS from the local T1 fixture.
+`klt drc --check layout/drc/folded-stack/s5l_nand4_1.json --rerun` replays
+the curated SG13CMOS5L deck (21 applicable rules). LVS compared each layout
+to its generated SPICE netlist with parallel fingers combined. The deck
+reports device body verification as `unverified` for both transistor types.
+[NAND4 DRC report](drc/folded-stack/s5l_nand4_1.json)
+
 #### What blocks buf, folded nand2 and folded nor2 on a 3360 nm row (issues #171, #256, #257, #347)
 
 Originally measured on `bed801e` with one-cell configs; reconciled on
