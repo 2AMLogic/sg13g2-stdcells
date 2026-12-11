@@ -449,9 +449,12 @@ itself and stops directly at the channel-track budget:
 | `3360 nm`, `15` tracks | `channel too short for track 2 of net n1` (only 1 track fits between NMOS contact top and `gate_pad_y`) |
 | `20,000 nm`, `15` tracks | `no Metal1-clean riser from the track of internal net S0_b up to its gate pad` |
 
-Three independent measurements (`test_gen_layouts.py::Mux4Metal1Limit`) show
-that no Metal1-only strip or stack ordering places `s5l_mux4_1` on the 3360 nm,
-one-track row without changing the netlist, rules or metal stack:
+Three measurements (`test_gen_layouts.py::Mux4Metal1Limit`) bound what the
+generator's current Metal1 routing policy (one global channel track per net,
+one gate pad per contiguous gate group, strip/stack orderings only) can place
+on the 3360 nm, one-track row. They are **graph bounds under the stated
+modeled assumptions**, not a proof of physical impossibility for every
+routing strategy:
 
 1. **Single-device 555 nm NMOS planar Metal1 height limit.** Eight of the 12
    main-stage NMOS devices have `w = 2220 nm` folded to four `555 nm` fingers
@@ -463,32 +466,45 @@ one-track row without changing the netlist, rules or metal stack:
    underpass needs `>= 620 nm` finger height, vs `740 nm` in `s5l_nand4_1`).
    Because a 4-finger device alternates `a, b, a, b, a` above the continuous
    VSS rail, PR #405's alternating-edge strip straps cannot draw it in planar
-   Metal1.
-2. **Contiguous-gate-group channel lower bound.** Exact `2^9` subset DP over
-   all `9! = 362,880` orderings of the nine gate groups (`A0..A3`, `S0`,
-   `S0_b`, `S1`, `S1_b`, `X_i`) shows that every ordering has at least **6**
-   simultaneous multi-device diffusion nets (`X_i`, `n1..n11`) — and **8**
-   when driven gate nets (`S0_b`, `S1_b`) are included — crossing a single
-   inter-group cut (driven by the `K_{2,2}` 4-cycle on `{S0, S0_b, S1, S1_b}`
-   through `n2, n4, n6, n8` plus `X_i` and `n9..n11`), vs `channel_tracks = 1`.
-3. **Arbitrary device-ordering global lower bound.** Exact `2^15` subset DP
-   over all 16 finger-matched N/P pairings × all `15!` arbitrary device
-   orderings — even dropping contiguous gate groups (routing split gates in
-   Metal1), allowing poly bridges across adjacent same-gate devices, optimal
-   track sharing, local adjacent-device NMOS straps (ignoring limit 1), and
-   removing all PMOS internal nets `n9..n11` — gives a minimum of **4**
-   simultaneous channel tracks crossing a vertical cut (`> 1`). Counting only
-   nets that strictly pass over an unrelated device block (even on the
-   15-device NMOS subgraph alone with PMOS deleted) gives a minimum of **3**,
-   whereas the `820 nm` channel (`1090..1910`) fits at most **1** pass-through
-   track beside a gate contact pad (and at most **2** across the whole row
-   even adding one free PMOS middle row).
+   Metal1. This is a geometric fact about the single device and holds
+   independently of the two graph bounds below.
+2. **Contiguous-gate-group channel lower bound (modeled).** Exact `2^9` subset
+   DP over all `9! = 362,880` orderings of the nine gate groups (`A0..A3`,
+   `S0`, `S0_b`, `S1`, `S1_b`, `X_i`) shows that every ordering has at least
+   **6** simultaneous multi-device diffusion nets (`X_i`, `n1..n11`) — and
+   **8** when driven gate nets (`S0_b`, `S1_b`) are included — crossing a
+   single inter-group cut, vs `channel_tracks = 1`. This bounds the generator's
+   one-global-track policy, not other routing strategies.
+3. **Arbitrary device-ordering bound (modeled).** Exact `2^15` subset DP over
+   all 16 finger-matched N/P pairings × all `15!` arbitrary device orderings
+   (split gates, poly bridges, optimal track sharing, local adjacent-device
+   NMOS straps and PMOS internal nets `n9..n11` omitted) gives a minimum of
+   **4** simultaneous channel tracks across a vertical cut (`> 1`). The
+   strict-crossing count (nets with terminals on both sides of a device
+   block, NMOS subgraph only) gives a minimum of **3**. The census does *not*
+   model block height or gate-pad location, so the strict-crossing count is
+   not compared against a physical clearance. The `820 nm` channel
+   (`1090..1910`) is the figure at the tallest NMOS device and is not an
+   upper bound at every block: at the fixture's `A0` block, NMOS diffusion
+   ends at `905 nm` and PMOS starts at `1910 nm`, giving `1005 nm` of local
+   channel; with the gate-pad Metal1 at `1610..1770 nm`, two `160 nm` wires
+   at `910..1070` and `1250..1410 nm` leave `180 nm` between them and
+   `200 nm` to the pad (all on the 5 nm grid). Also, the generator places one
+   pad per contiguous gate group, so an unrelated device counted by the
+   test can have its group's pad elsewhere.
 
-`s5l_mux4_1` therefore remains blocked on the Metal1-only one-track row;
-unblocking it requires a Metal2 routing layer (a `spec/` decision record,
-outside issue #385) or a different netlist decomposition. Existing placed
-layouts, the four placed folded-stack cells, committed GDS and all rule values
-stay unchanged.
+**What is established:** the generator refuses `s5l_mux4_1` on the 3360 nm,
+one-track row with the three measured refusals in the table above, and
+bounds 2 and 3 show the one-global-track policy cannot be rescued by
+reordering. **What is not established:** that no Metal1-only routing (for
+example a multi-track local router using the clearance above) could place
+it. Showing that would require demonstrating the available clearance at the
+same blocks where the bound forces crossings. `s5l_mux4_1` therefore stays
+blocked under the current generator policy, as issue #385's fallback accepts;
+unblocking it needs a different routing policy, a Metal2 layer (a `spec/`
+decision record, outside issue #385) or a different netlist decomposition.
+Existing placed layouts, the four placed folded-stack cells, committed GDS and
+all rule values stay unchanged.
 
 #### What blocks buf, folded nand2 and folded nor2 on a 3360 nm row (issues #171, #256, #257, #347)
 

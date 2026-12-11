@@ -2255,6 +2255,8 @@ class Mux4Metal1Limit(unittest.TestCase):
         self.assertLess(highest_cont_bot - lowest_wire_top, r["m1_space_nm"])
 
     def test_contiguous_gate_groups_exhaust_channel_budget(self):
+        # Graph bound under the modeled assumption of contiguous gate groups
+        # and one global track; no block height or gate-pad location is used.
         ndevs, pdevs = self.mux4_devices()
         rails = {T1_FIXTURE["process"]["vdd_net"], T1_FIXTURE["process"]["vss_net"]}
         gate_names = sorted({d[2] for d in ndevs})
@@ -2276,6 +2278,8 @@ class Mux4Metal1Limit(unittest.TestCase):
         self.assertEqual(self.min_max_cut(len(gate_names), all_14), 8)
 
     def test_arbitrary_device_orderings_exhaust_metal1_capacity(self):
+        # Graph bound only: the strict-crossing count carries no block height
+        # or gate-pad location, so it is not a physical clearance proof.
         ndevs, pdevs = self.mux4_devices()
         rails = {T1_FIXTURE["process"]["vdd_net"], T1_FIXTURE["process"]["vss_net"]}
         n_nets = defaultdict(int)
