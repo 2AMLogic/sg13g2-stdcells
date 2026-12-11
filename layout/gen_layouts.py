@@ -230,17 +230,28 @@ def _greedy_pairing(ndevs, pdevs):
     """A deterministic first-fit pairing for strips too large to search: at
     each position the lowest gate net and device indices win, and each strip
     continues its chain where an orientation allows it, breaking otherwise.
-    The caller has checked the two strips share one gate-net multiset, so
-    each round both strips find the same lowest gate with an unused device
-    and can pick from it independently: one first-fit choice per strip."""
+    When a gate's NMOS and PMOS devices share the same mixed finger-count
+    multiset, sub-bucket by finger count so equal-finger devices pair across
+    strips without splitting the gate group."""
     gates = _group_by_gate(ndevs, pdevs)
+    buckets = []
+    for g in sorted(gates):
+        nis, pis = gates[g]
+        nf = sorted(ndevs[i][5] for i in nis)
+        pf = sorted(pdevs[j][5] for j in pis)
+        if nf == pf and len(set(nf)) > 1:
+            for f in sorted(set(nf)):
+                buckets.append(([i for i in nis if ndevs[i][5] == f],
+                                [j for j in pis if pdevs[j][5] == f]))
+        else:
+            buckets.append((nis, pis))
 
     def first_fit(devs, side, tail, used):
-        """The lowest unused device of the lowest gate that has one, in the
+        """The lowest unused device of the lowest bucket that has one, in the
         first orientation that continues the chain, or in the first
         orientation at all when only breaking ones remain."""
-        for g in sorted(gates):
-            live = [i for i in gates[g][side] if i not in used]
+        for pair in buckets:
+            live = [i for i in pair[side] if i not in used]
             if not live:
                 continue
             breaking = None

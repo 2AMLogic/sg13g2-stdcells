@@ -3,13 +3,14 @@ exit codes, named placement failures, and a second (fake) process config."""
 import contextlib
 import copy
 import io
+import itertools
 import json
 import pathlib
 import sys
 import tempfile
 import types
 import unittest
-from collections import Counter
+from collections import Counter, defaultdict
 from unittest.mock import patch
 
 LAYOUT = pathlib.Path(__file__).resolve().parents[1]
@@ -871,6 +872,19 @@ class GreedyFallback(unittest.TestCase):
             [(0, "Y", "Z"), (1, "Y", "X"), (2, "M", "K"), (3, "K", "W")], (2,),
             [(0, "Q", "Z"), (1, "Z", "V"), (2, "V", "T"), (3, "R", "S")], (3,),
         ))
+
+    def test_matching_finger_multisets_pair_equal_fingers_inside_a_gate(self):
+        ndevs = [self.dev("n", "X_i", "A", "n1", fingers=4),
+                 self.dev("n", "S0_b", "S0", "VSS", fingers=1),
+                 self.dev("n", "n3", "S0", "n4", fingers=4),
+                 self.dev("n", "n7", "S0", "n8", fingers=4)]
+        pdevs = [self.dev("p", "n11", "A", "VDD", fingers=4),
+                 self.dev("p", "S0_b", "S0", "VDD", fingers=1),
+                 self.dev("p", "n9", "S0", "n10", fingers=4),
+                 self.dev("p", "n11", "S0", "VDD", fingers=4)]
+        nord, _, pord, _ = gl._greedy_pairing(ndevs, pdevs)
+        self.assertEqual([ndevs[i][2] for i, _, _ in nord], ["A", "S0", "S0", "S0"])
+        self.assertEqual([ndevs[i][5] for i, _, _ in nord], [pdevs[j][5] for j, _, _ in pord])
 
 
 class UnequalFingerCounts(unittest.TestCase):
@@ -2057,6 +2071,233 @@ class FoldedFourInputStack(unittest.TestCase):
                     evidence = LAYOUT / "drc" / "folded-stack" / f"{cell['name']}.gds"
                     self.assertEqual(gl.generate(one_cell_cfg(cell, T1_FIXTURE))[evidence.name],
                                      evidence.read_bytes())
+
+
+class Mux4Metal1Limit(unittest.TestCase):
+    """Issue #385: s5l_mux4_1 on the sibling 3360 nm, one-track, Metal1-only
+    row. Pins the generator's refusal (past the S0 shared-poly-bridge error),
+    the single-device 555 nm NMOS planar Metal1 height limit, and the exact
+    subset-DP channel-track lower bounds across all contiguous gate-group
+    orderings and all finger-matched N/P pairings x 15! device orderings."""
+
+    @staticmethod
+    def mux4_cell():
+        return {
+            "name": "s5l_mux4_1",
+            "family": "mux4",
+            "drive": 1,
+            "inputs": ["A0", "A1", "A2", "A3", "S0", "S1"],
+            "outputs": {"X": "(A0*(!S0*!S1))+(A1*(S0*!S1))+(A2*(!S0*S1))+(A3*(S0*S1))"},
+        }
+
+    @staticmethod
+    def mux4_devices():
+        proc, lay = T1_FIXTURE["process"], T1_FIXTURE["layout"]
+        built = gl.gn.build(Mux4Metal1Limit.mux4_cell(), proc, gl.gn.contact_floor_nm(lay))
+        ndevs = [d for d in built.devices if d[0] == "n"]
+        pdevs = [d for d in built.devices if d[0] == "p"]
+        return ndevs, pdevs
+
+    @staticmethod
+    def min_max_cut(n, net_masks):
+        all_m = (1 << n) - 1
+        dp = [99] * (1 << n)
+        dp[0] = 0
+        for s in range(1, all_m):
+            comp = all_m ^ s
+            cut = sum(1 for m in net_masks if (m & s) and (m & comp))
+            best = 99
+            tmp = s
+            while tmp:
+                lsb = tmp & -tmp
+                best = min(best, dp[s ^ lsb])
+                tmp ^= lsb
+            dp[s] = max(cut, best)
+        return min(dp[all_m ^ (1 << v)] for v in range(n))
+
+    @staticmethod
+    def min_strict_over(n, net_masks):
+        all_m = (1 << n) - 1
+        incident = [0] * n
+        for idx, nm in enumerate(net_masks):
+            for v in range(n):
+                if nm & (1 << v):
+                    incident[v] |= 1 << idx
+        dp = [99] * (1 << n)
+        dp[0] = 0
+        for s in range(1, 1 << n):
+            comp = all_m ^ s
+            active = 0
+            if comp:
+                for idx, nm in enumerate(net_masks):
+                    if (nm & s) and (nm & comp):
+                        active |= 1 << idx
+            best = 99
+            tmp = s
+            while tmp:
+                lsb = tmp & -tmp
+                v = lsb.bit_length() - 1
+                prev = dp[s ^ lsb]
+                if prev < best:
+                    best = min(best, max(prev, (active & ~incident[v]).bit_count()))
+                tmp ^= lsb
+            dp[s] = best
+        return dp[all_m]
+
+    @staticmethod
+    def min_channel_cut_with_local_n_and_poly(ndevs, pdevs, pairs, rails):
+        n = len(pairs)
+        all_m = (1 << n) - 1
+        gates = [ndevs[ni][2] for ni, _ in pairs]
+        diff_n, diff_p, gate_m = defaultdict(int), defaultdict(int), defaultdict(int)
+        for v, (ni, pi) in enumerate(pairs):
+            bit = 1 << v
+            dn, dp = ndevs[ni], pdevs[pi]
+            gate_m[dn[2]] |= bit
+            for net in (dn[1], dn[3]):
+                if net not in rails:
+                    diff_n[net] |= bit
+            for net in (dp[1], dp[3]):
+                if net not in rails:
+                    diff_p[net] |= bit
+        global_masks = [
+            diff_n["X_i"] | diff_p["X_i"] | gate_m["X_i"],
+            diff_n["S0_b"] | diff_p["S0_b"] | gate_m["S0_b"],
+            diff_n["S1_b"] | diff_p["S1_b"] | gate_m["S1_b"],
+            gate_m["S0"],
+            gate_m["S1"],
+        ]
+        n_only = [m for net, m in diff_n.items() if net not in ("X_i", "S0_b", "S1_b", "X")]
+        all_chan = global_masks + n_only
+        n_only_set = set(n_only)
+        save_adj = [0] * n
+        for u in range(n):
+            for v in range(n):
+                if u != v and (
+                    (gates[u] == gates[v] and gates[u] in ("S0", "S1", "S0_b", "S1_b"))
+                    or ((1 << u) | (1 << v)) in n_only_set
+                ):
+                    save_adj[u] |= 1 << v
+        base = [0] * (1 << n)
+        for s in range(1, all_m):
+            comp = all_m ^ s
+            base[s] = sum(1 for m in all_chan if (m & s) and (m & comp))
+        for k in range(1, 10):
+            reach = [0] * (1 << n)
+            for v in range(n):
+                reach[1 << v] = 1 << v
+            for s in range(1, all_m):
+                r = reach[s]
+                if not r:
+                    continue
+                bc = base[s]
+                if bc > k + 1:
+                    continue
+                comp = all_m ^ s
+                if bc <= k:
+                    nxt = comp
+                else:
+                    nxt = 0
+                    tmp = r
+                    while tmp:
+                        lu = tmp & -tmp
+                        nxt |= save_adj[lu.bit_length() - 1]
+                        tmp ^= lu
+                    nxt &= comp
+                while nxt:
+                    lv = nxt & -nxt
+                    reach[s | lv] |= lv
+                    nxt ^= lv
+            if reach[all_m]:
+                return k
+        return 99
+
+    def test_mux4_clears_poly_bridge_and_stops_at_track_budget(self):
+        cfg = one_cell_cfg(self.mux4_cell(), T1_FIXTURE)
+        assert_place_error(self, cfg, "s5l_mux4_1", "need 15 channel tracks, config allows 1")
+        ndevs, pdevs = self.mux4_devices()
+        pairing = gl._greedy_pairing(ndevs, pdevs)
+        with patch.object(gl, "order_strips", return_value=[pairing]):
+            cfg_15 = copy.deepcopy(cfg)
+            cfg_15["layout"]["channel_tracks"] = 15
+            assert_place_error(self, cfg_15, "s5l_mux4_1", "channel too short for track 2 of net n1")
+            cfg_tall = copy.deepcopy(cfg_15)
+            cfg_tall["layout"]["row_height_nm"] = 20000
+            assert_place_error(
+                self, cfg_tall, "s5l_mux4_1",
+                "no Metal1-clean riser from the track of internal net S0_b up to its gate pad",
+            )
+        lay_shared = copy.deepcopy(cfg_tall["layout"])
+        lay_shared["channel_tracks"] = 8
+        with self.assertRaises(gl._TrackFitError):
+            gl._layout_pairing(self.mux4_cell(), T1_FIXTURE["process"], lay_shared, ndevs, pdevs, pairing, allow_shared=True)
+        lay_shared["channel_tracks"] = 9
+        with self.assertRaises(gl.PlaceError) as cm:
+            gl._layout_pairing(self.mux4_cell(), T1_FIXTURE["process"], lay_shared, ndevs, pdevs, pairing, allow_shared=True)
+        self.assertIn("no Metal1-clean riser from the track of internal net S0_b up to its gate pad", str(cm.exception))
+
+    def test_four_finger_555nm_nmos_cannot_fit_two_row_planar_metal1(self):
+        ndevs, _ = self.mux4_devices()
+        lay = T1_FIXTURE["layout"]
+        r = lay["rules"]
+        vss = T1_FIXTURE["process"]["vss_net"]
+        non_rail_4f = [d for d in ndevs if d[5] == 4 and vss not in (d[1], d[3])]
+        self.assertEqual(len(non_rail_4f), 8)
+        heights = {d[4] // d[5] for d in non_rail_4f}
+        self.assertEqual(heights, {555})
+        h = 555
+        n_y0 = lay["n_diff_y0_nm"]
+        n_y1 = n_y0 + h
+        self.assertLess(h, 2 * r["activ_enc_cont_nm"] + 2 * r["cont_nm"] + r["cont_space_nm"])
+        lowest_wire_top = r["rail_width_nm"] // 2 + r["m1_space_nm"] + r["m1_width_nm"]
+        highest_cont_bot = n_y1 - r["activ_enc_cont_nm"] - r["cont_nm"]
+        self.assertEqual(highest_cont_bot - lowest_wire_top, 115)
+        self.assertLess(highest_cont_bot - lowest_wire_top, r["m1_space_nm"])
+
+    def test_contiguous_gate_groups_exhaust_channel_budget(self):
+        ndevs, pdevs = self.mux4_devices()
+        rails = {T1_FIXTURE["process"]["vdd_net"], T1_FIXTURE["process"]["vss_net"]}
+        gate_names = sorted({d[2] for d in ndevs})
+        g2i = {g: i for i, g in enumerate(gate_names)}
+        diff_n, diff_p = defaultdict(int), defaultdict(int)
+        gate_bit = {g: 1 << i for i, g in enumerate(gate_names)}
+        for d in ndevs:
+            for net in (d[1], d[3]):
+                if net not in rails:
+                    diff_n[net] |= 1 << g2i[d[2]]
+        for d in pdevs:
+            for net in (d[1], d[3]):
+                if net not in rails:
+                    diff_p[net] |= 1 << g2i[d[2]]
+        all_nets = set(diff_n) | set(diff_p)
+        diff_12 = [m for net in all_nets if (m := diff_n[net] | diff_p[net]) & (m - 1)]
+        all_14 = [m for net in all_nets if (m := diff_n[net] | diff_p[net] | gate_bit.get(net, 0)) & (m - 1)]
+        self.assertEqual(self.min_max_cut(len(gate_names), diff_12), 6)
+        self.assertEqual(self.min_max_cut(len(gate_names), all_14), 8)
+
+    def test_arbitrary_device_orderings_exhaust_metal1_capacity(self):
+        ndevs, pdevs = self.mux4_devices()
+        rails = {T1_FIXTURE["process"]["vdd_net"], T1_FIXTURE["process"]["vss_net"]}
+        n_nets = defaultdict(int)
+        for v, d in enumerate(ndevs):
+            bit = 1 << v
+            n_nets[d[2]] |= bit
+            for net in (d[1], d[3]):
+                if net not in rails:
+                    n_nets[net] |= bit
+        n_masks = [m for m in n_nets.values() if m & (m - 1)]
+        self.assertEqual(self.min_strict_over(len(ndevs), n_masks), 3)
+
+        ngrp, pgrp = defaultdict(list), defaultdict(list)
+        for i, d in enumerate(ndevs):
+            ngrp[(d[2], d[5])].append(i)
+        for i, d in enumerate(pdevs):
+            pgrp[(d[2], d[5])].append(i)
+        choices = [[list(zip(ngrp[k], pp)) for pp in itertools.permutations(pgrp[k])] for k in sorted(ngrp)]
+        pairings = [[pair for sub in combo for pair in sub] for combo in itertools.product(*choices)]
+        self.assertEqual(len(pairings), 16)
+        min_cuts = {self.min_channel_cut_with_local_n_and_poly(ndevs, pdevs, p, rails) for p in pairings}
+        self.assertEqual(min_cuts, {4})
 
 
 class FakeProcess(unittest.TestCase):
