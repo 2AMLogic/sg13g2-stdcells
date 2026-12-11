@@ -6,3 +6,4 @@ Ratified specification and decision records.
 |---|---|---|
 | [0001-target-specification.md](0001-target-specification.md) | Target specification table | RATIFIED |
 | [0003-cell-delay-mismatch-spread.md](0003-cell-delay-mismatch-spread.md) | Statistical delay row for the transistor-level cells (local mismatch, row 0003-R1) | proposed |
+| [0004-second-intra-cell-routing-layer.md](0004-second-intra-cell-routing-layer.md) | Second intra-cell routing layer for the folded nand2/nor2 cells (row 0004-R1, exception to 0001 row 3) | proposed |
