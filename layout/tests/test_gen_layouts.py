@@ -666,9 +666,8 @@ class MixedFingerWidths(unittest.TestCase):
     def test_shared_fold_is_not_taken_below_the_contact_floor(self):
         """Issue #385: nand4's NMOS stack folds to 4 fingers, and sharing that
         count with the 1120 nm PMOS would draw 4 x 280 nm fingers, under the
-        300 nm a contact needs. The PMOS keeps its own count instead, so the
-        failure is no longer the contact floor (the cell still stops at a
-        routing limit, named separately)."""
+        300 nm a contact needs. The PMOS keeps its own count and the folded
+        series nodes join on alternating edges of the NMOS strip."""
         cfg = one_cell_cfg({"name": "x_nand4_1", "family": "nand4", "drive": 1,
                             "inputs": list("ABCD"), "outputs": {"Y": "!(A*B*C*D)"}})
         cfg["process"].update(unit_n_nm=740, unit_p_nm=1120)
@@ -680,9 +679,7 @@ class MixedFingerWidths(unittest.TestCase):
         # Without the floor the shared fold is still taken (byte-identical default).
         plain = gl.gn.build(cfg["cells"][0], cfg["process"])
         self.assertEqual({ng for k, _, g, _, _, ng in plain.devices if k == "p" and g == "A"}, {4})
-        with self.assertRaises(gl.PlaceError) as cm:
-            gl.generate(cfg)
-        self.assertNotIn("too short for a contact", str(cm.exception))
+        self.assertIn("x_nand4_1.gds", gl.generate(cfg))
 
     def test_unequal_nor4_split_reaches_the_track_limit(self):
         cell = {"name": "x_nor4_1", "family": "nor4", "drive": 1,
@@ -2031,6 +2028,35 @@ class FoldedSeriesFingerInterleave(unittest.TestCase):
                     "fx_nor2_1": {"gate-contact spot": 6072, "Metal1 of Y overlaps n1": 72},
                 }[cell["name"]]
                 self.assertEqual(dict(self.verdicts(cell, True, 3)), expected)
+
+
+class FoldedFourInputStack(unittest.TestCase):
+    def test_sibling_row_places_both_stack_polarities_and_output_inverters(self):
+        for family, pin, expr in (("nand4", "Y", "!(A*B*C*D)"), ("nor4", "Y", "!(A+B+C+D)"),
+                                  ("and4", "X", "(A*B*C*D)"), ("or4", "X", "(A+B+C+D)")):
+            cell = dict(name=f"s5l_{family}_1", family=family, drive=1, inputs=list("ABCD"), outputs={pin: expr})
+            with self.subTest(family=family):
+                shapes, _, h = layout_of(cell, T1_FIXTURE)
+                self.assertEqual(h, 3360)
+                boxes, roots = m1_components(shapes)
+                assert_m1_spacing(self, boxes, roots, T1_FIXTURE["layout"]["rules"]["m1_space_nm"])
+                # Four inputs, two rails, an output and the three series
+                # junctions each form one conductor. A second stage adds
+                # its driven gate as a separate conductor.
+                pins = ["A", "B", "C", "D", "VSS", "VDD", pin]
+                if pin == "X":
+                    pins.append("X_i")
+                    assert_driven_route(self, shapes, "X_i", h)
+                self.assertEqual(len(set(roots)), len(pins) + 3)
+                self.assertEqual(len({m1_label_root(shapes, p)[2] for p in pins}), len(pins))
+                for _, x, y, label in shapes.labels:
+                    if label in cell["inputs"] + [pin]:
+                        pitch = T1_FIXTURE["layout"]["gate_pitch_nm"]
+                        self.assertEqual((x % pitch, y % pitch), (0, 0), label)
+                if family == "nand4":
+                    evidence = LAYOUT / "drc" / "folded-stack" / f"{cell['name']}.gds"
+                    self.assertEqual(gl.generate(one_cell_cfg(cell, T1_FIXTURE))[evidence.name],
+                                     evidence.read_bytes())
 
 
 class FakeProcess(unittest.TestCase):
