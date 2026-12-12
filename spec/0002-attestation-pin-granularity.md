@@ -1,6 +1,6 @@
 # 0002 — Attestation pin granularity
 
-Status: proposed
+Status: RATIFIED
 
 Issue: #110. This record is ratified by its own PR being reviewed and merged with
 both reviewer keys (`ratification/ee-key/`, `ratification/market-key/`), neither
