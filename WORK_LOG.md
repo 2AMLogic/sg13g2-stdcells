@@ -4,8 +4,18 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-11
+
+- **PR #406**: fix(layout): match greedy-pairing fingers and record mux4 M1 limit
+- **PR #405**: feat(layout): join four-input folded stacks with local Metal1 straps
+- **Issue #385** (closed): layout: handle diffusion-contact height floor for folded 4-finger SG13CMOS5L cells (5 cells blocked)
+
 ### 2026-12-10
 
+- **PR #404**: refactor(layout): reuse detected notch neighbors in the n-well bridge
+- **PR #402**: docs(layout): drop the open-issue claim from the T1Fixture docstring
+- **Issue #403** (closed): layout: reuse the detected notch neighbors when bridging the n-well
+- **Issue #401** (closed): layout: test docstring still names #348 an open follow-up issue owning the four folded nand2/nor2 shapes
 - **PR #398**: docs(layout): record routing limits for the five 4-finger cells (Part of #385)
 - **PR #397**: fix(evidence): re-cite T1 items 4/11 LVS/ERC from re-runs on the shipped klt deck
 - **Issue #395** (closed): main is red: FoldedSeriesFingerInterleave patches gn.build with the pre-#385 2-argument signature (4 subtests error)
