@@ -18,17 +18,16 @@ paid on every ordinary edit to a pinned file.
 
 ## Measured state at this PR's head
 
-The measurements in this section were taken at `ee114ac` on 2026-12-07, the merge
-of `main` at `65bb8d3` (which carries the README relocation `4c0a867` and the
-item 10 re-mint `58892d4`). Earlier measurements, at `51026b1` on 2026-12-05
-and `fa674ff` on 2026-12-06, are kept below as dated history. A documentation-only
-commit that follows `ee114ac` may cite it as the measured parent.
-At `ee114ac`, `python3 -I manifests/check_attestations.py` and
-`./check-ci.sh attestations` report 45 recorded hashes across 7 envelopes all
-matching the tree, and `./check-ci.sh manifest-pins` reports 29 evidence pins
-matching.
-The commands below read the committed envelopes, their inputs and the signoff
-report from that tree.
+On 2026-12-12 at `d441a9d`, after the merge of `main` at `49d8f7e`,
+`./check-ci.sh attestations` verified 45 hashes across seven envelopes and
+`./check-ci.sh manifest-pins` verified all 29 evidence pins. The pin table and
+manifest comparison below use this revision.
+
+At the earlier snapshot `ee114ac` (2026-12-07), the same counts passed after
+the README relocation (`4c0a867`) and item 10 re-mint (`58892d4`). Since
+then the generator digest has changed in two envelopes and the report and
+analog item 9 inventory have moved to a newer klt build.
+
 The policy covers five envelopes (items 1, 2, 9 digital, 9 analog and 10).
 Together they contain 33 member pins (6 item 1, 4 item 2, 3 digital item 9,
 16 analog item 9, 4 item 10). The measurement also includes the two
@@ -49,7 +48,7 @@ check_attestations: 45 recorded hashes across 7 envelopes all match the tree
 (exit 0)
 ```
 
-At `ee114ac` the loop below finds 33 matching member pins across the five
+At `d441a9d` the loop below finds 33 matching member pins across the five
 policy envelopes. Item 8 adds six more (two analog and four digital). Six
 inventory-backed envelopes each record one inventory hash. The checker
 deduplicates repeated (path, digest) pairs within each envelope, giving
@@ -60,6 +59,11 @@ policy member pins and three item 8 member pins, and the checker reported
 
 ### Committed grade vs fresh grade
 
+At `d441a9d`, both `.build.version` in `manifests/signoff-report.json`
+and `.pins.tools.klt` in `manifests/inventories/item9.analog.json` record
+`0.10.1.dev1514+g361873286a7c`. Running that build on 2026-12-12 reproduced
+the committed grade of **19/22 T1 items met** and one `not_applicable`.
+
 ```
 $ klt signoff --manifest manifests/sg13g2-stdcells.json \
       --check manifests/signoff-report.json
@@ -68,31 +72,37 @@ doc_drift: false
 (exit 0)
 ```
 
-The report now records `klt 0.10.1.dev692+g460e0d96fbae`
-(`jq -r .build.version manifests/signoff-report.json`), the same build the item 9
-analog inventory pins (`.pins.tools.klt`). The `--check` output above is dated
-history from `51026b1`, run with `klt 0.10.1.dev15+gc883ff3fa255`. It was not
-repeated at `ee114ac`; it was re-run at `33789d6` (below). The committed and fresh grades agreed at `51026b1` on **19/22 T1 items
-met** and one `not_applicable`; the committed grade at `ee114ac` is still 19/22 with one `not_applicable`. Digital items 7 and 11 are now met. Analog
-item 5 still discloses four `input CHANGED` citations. They are input members
-3-6 of 8: the `klt sim` reports
+Running the same command at `d441a9d` with the comparison build
+(`0.10.1.dev112+g995164d46fa5`) returned `status: drifted` (exit 3).
+The recorded build reports the DRC deck as current for both item 3 partitions.
+The comparison build returned `None` for `items.4.citation.deck_drift`
+(analog) and `items.5.citation.deck_drift` (digital). These differences caused
+the drift verdict even though the T1 counts agreed. The checker reported
+`doc_drift: true` for checklist wording and `build_skew` separately.
+
+Digital items 7 and 11 are met. Analog item 5 still discloses four
+`input CHANGED` citations for input members 3–6 of 8, the `klt sim` reports
 `sim/item5/records/20261121-135717-f5cb68a/sg13g2_inv_{2,4}.{function,timing}.report.json`,
 which cite the `inv_2` and `inv_4` netlists. Issue #332 tracks the stale
-netlist closure in those four reports. With `klt 0.10.1.dev112+g995164d46fa5`,
-the same command
-also returned `match` (exit 0) and `doc_drift: false` at `51026b1`, with `build_skew`
-reported separately; at `33789d6` that build reports `doc_drift: true` (above). [Recorded klt source](https://github.com/2AMLogic/klayout-tools/commit/c883ff3fa2554da374c3ea1b35fe1cc9239b4e33) · [Comparison klt source](https://github.com/2AMLogic/klayout-tools/commit/995164d46fa51190438df194d8a75507420982e9)
+netlist closure in those reports.
 
-Fresh grade at `33789d6` (2026-12-07), the same command run with each build:
+**Earlier manifest checks.** At `ee114ac` on 2026-12-07 the report recorded
+`0.10.1.dev692+g460e0d96fbae` and 19/22 with one `not_applicable`. The
+two-build comparison ran at `33789d6` later that day.
 
 | build | `status` | `doc_drift` | `build_skew` | exit |
 |---|---|---|---|---|
 | `460e0d96fbae` (recorded) | `match` | `false` | none | 0 |
 | `995164d46fa5` (comparison) | `match` | **`true`** | yes | 0 |
 
-With the comparison build the doc drift is checklist wording only, excluded
-from the verdict: `items.6.text`, `items.7.text`, `items.20.notes.0`,
-`items.21.notes.0` and `source_doc_content_hash`. Both grades match.
+At `33789d6` the comparison build reported only checklist wording differences
+in `items.6.text`, `items.7.text`, `items.20.notes.0`, `items.21.notes.0`
+and `source_doc_content_hash`, which the checker excludes from the verdict.
+
+At `51026b1` on 2026-12-05, the recorded build (`c883ff3fa255`) and the
+comparison build both returned `match`, `doc_drift: false` and exit 0 for
+19/22 with one `not_applicable`. The comparison build also reported
+`build_skew`. [December 5 recorded klt source](https://github.com/2AMLogic/klayout-tools/commit/c883ff3fa2554da374c3ea1b35fe1cc9239b4e33) · [Comparison klt source](https://github.com/2AMLogic/klayout-tools/commit/995164d46fa51190438df194d8a75507420982e9)
 
 On 2026-12-03 at `24819dc`, the committed grade was **17/22**. Its recorded
 build (`368d3dedaf37`) matched with `doc_drift: false`. The comparison
@@ -132,9 +142,10 @@ Two classes:
 - **predicate-bearing** — the check verifies a property such as a hygiene
   file's presence. A byte pin also detects edits that preserve that property.
 
-All 33 member pins across the five policy envelopes
-(`manifests/envelopes/{item1.analog,item2.analog,item9.digital,item9.analog,item10}.attest.json`),
-re-hashed at `ee114ac` (all 33 match; the loop was first run at `396de0f`) with
+At `d441a9d` on 2026-12-12, all 33 member digests in the five policy envelopes
+(`manifests/envelopes/{item1.analog,item2.analog,item9.digital,item9.analog,item10}.attest.json`)
+matched the file bytes. Only the two pins for `design/gen_netlists.py`
+changed since `ee114ac`, where both had the prefix `3368146511ff0b26d`.
 
 ```bash
 for f in manifests/envelopes/*.json; do python3 -I -c "
@@ -148,13 +159,12 @@ for c in d['attestation']['checks']:
 " "$f"; done
 ```
 
-(the two commands this section and the previous one summarize are #110's own
-implementation guidance, re-run at `ee114ac`; the loop also prints item 8's 6
-member pins (`item8.analog` 2, `item8.digital` 4), which are outside this table).
+The loop also prints item 8's six member pins (two analog and four digital).
+The table covers the five policy envelopes.
 
 | envelope | pinned path | pin (sha256:…) | class | why |
 |---|---|---|---|---|
-| item1.analog | `design/gen_netlists.py` | `3368146511ff0b26d` | content-bearing | the generator also implements the freshness check. Its byte pin identifies the reviewed check even when a change leaves its output identical |
+| item1.analog | `design/gen_netlists.py` | `c71bd4eb760215251` | content-bearing | the generator also implements the freshness check. Its byte pin identifies the reviewed check even when a change leaves its output identical |
 | item1.analog | `layout/example_config.json` | `a9431e088eebbca9b` | content-bearing | the generator checks the netlists derived from this config. Item 9 analog also uses the config as a measurement input, so both envelopes retain its exact bytes |
 | item1.analog | `layout/lvs/netlists/sg13g2_inv_1.spice` | `65aa1e3c6e10bc76c` | content-bearing | the attested design source itself; the check regenerates and compares these bytes |
 | item1.analog | `layout/lvs/netlists/sg13g2_inv_2.spice` | `1eadd5b3f14c1a474` | content-bearing | as above |
@@ -171,7 +181,7 @@ member pins (`item8.analog` 2, `item8.digital` 4), which are outside this table)
 | item10 | `README.md` | `6fa9eff6b9e5b74ca` | predicate-bearing | the inventory checks presence, but item 10 grades the README itself, so its bytes keep their pin (see Policy). A presence-only entry would reduce the graded artifact to "a file exists" |
 | item10 | `LICENSE` | `cfc7749b96f63bd31` | predicate-bearing | the inventory checks presence. The file has zero measured churn, so its byte pin costs nothing and keeps the licence text identity bound (see Policy) |
 | item10 | `check-ci.sh` | `7e1d1855198a8f2a1` | content-bearing | the file's bytes *are* the three audit gates the inventory's `netlists-fresh`, `layouts-fresh` and `flow-evidence-accepts-committed-record` checks run (`./check-ci.sh <stage>`); its own inventory description says it is pinned so that a weakening edit to a stage function stales the attestation. A presence-only entry would let a gutted gate keep a passing attestation, so it keeps its byte pin (`README.md` already states this: editing it "requires re-minting the item 10 envelope") |
-| item9.analog | `design/gen_netlists.py` | `3368146511ff0b26d` | content-bearing | generates the reference cell netlists used for measurements. The item 5 request builder also imports its Boolean parser and evaluator |
+| item9.analog | `design/gen_netlists.py` | `c71bd4eb760215251` | content-bearing | generates the reference cell netlists used for measurements. The item 5 request builder also imports its Boolean parser and evaluator |
 | item9.analog | `layout/example_config.json` | `a9431e088eebbca9b` | content-bearing | defines the measured cells. The characterization tests build requests from it and the freshness checker verifies its hash against the committed provenance |
 | item9.analog | `sim/characterize/__main__.py` | `a60b7526de2d6fca4` | content-bearing | dispatches the full characterization command to the runner. The inventory records this entry point in `documented_argv`. It is a 5-line import shim, byte-identical to `sim/item5/__main__.py` (shared digest), so the digest binds the dispatch bytes only; the two files' roles differ by path, not by bytes |
 | item9.analog | `sim/characterize/check_library.py` | `60c8f790902f7395d` | content-bearing | the cold start runs this checker on the committed Liberty view, sidecar and evidence record. The pin identifies the reviewed checker |
@@ -193,19 +203,20 @@ member pins (`item8.analog` 2, `item8.digital` 4), which are outside this table)
 whose bytes the envelope identifies. The executed command is
 `sh sim/characterize/cold_start.sh`. It runs
 `python3 -m unittest sim.characterize.tests.test_request` (14 tests at
-`ee114ac`) and `python3 -m sim.characterize.check_library` (fresh). The
+`d441a9d`) and `python3 -m sim.characterize.check_library` (fresh). The
 inventory's `documented_argv` records how to run full SPICE characterization
 with the pinned PDK. Item 5 has its own simulation driver and its builder
 tests run separately in CI (`python3 -m pytest -q sim/item5/tests/test_request.py`,
-29 passed at `51026b1`; not re-run at `ee114ac`). The item 9 analog
-inventory now pins klt `0.10.1.dev692+g460e0d96fbae`; the envelope
-`--check` at that pin was not reproduced at `ee114ac` (the host's default klt
-reports a different build), and at `51026b1`, with its then-pinned klt
-(`368d3dedaf37`), it returned `status: match` and `fresh_status: pass`. Full characterization and the item 5
+29 passed at `d441a9d`). At that revision, the item 9 analog envelope
+`--check` with its pinned klt (`0.10.1.dev1514+g361873286a7c`) returned
+`status: match` and `fresh_status: pass` (exit 0). With `995164d46fa5` the
+cold start also passed, but check 35 detected the tool-version mismatch
+(35 of 36 checks passed, exit 3). At `51026b1`, the envelope matched its
+then-pinned klt (`368d3dedaf37`). Full characterization and the item 5
 sweeps require separate runs. Each digest identifies the reviewed bytes even
 where the cold start exercises only part of the implementation.
 
-**Count at `ee114ac`.** Three of the 33 entries are predicate-bearing
+**Count at `d441a9d`.** Three of the 33 entries are predicate-bearing
 (`README.md`, `LICENSE` and `.github/workflows/ci.yml`). The 30 content-bearing
 entries comprise two item 1 sources and four derived netlists, four item 2 GDS
 files, three digital and 16 analog item 9 bench files, and item 10's
@@ -213,7 +224,7 @@ files, three digital and 16 analog item 9 bench files, and item 10's
 Item 1 verifies their relationship to the netlists, and item 9 identifies
 the inputs to the reviewed bench. The stricter requirement governs both pins.
 
-Count at `396de0f` (superseded by the `ee114ac` count above): **5 predicate-bearing, 11 content-bearing**. The content-bearing set is
+Count at `396de0f`: **5 predicate-bearing, 11 content-bearing**. The content-bearing set is
 the generated artifacts (4 LVS netlists, 4 GDS) plus the 3 item 9 bench files,
 which are content-bearing because the digest identifies the reviewed bench
 bytes, a guarantee the cold-start rerun does not give (the rerun checks
@@ -416,7 +427,7 @@ one and exits 3 on drift, "never rewriting it" (`klt signoff --help`).
    `klt signoff --manifest manifests/sg13g2-stdcells.json --repin` rewrites
    eligible pins whose live hashes the grader re-derived. Run **both**
    `./check-ci.sh attestations` and `./check-ci.sh manifest-pins`. At
-   `ee114ac` they passed for 45 hashes across seven envelopes and 29 manifest
+   `d441a9d` they passed for 45 hashes across seven envelopes and 29 manifest
    evidence pins, respectively.
 3. Regenerate both reports and check the JSON report. Using the text
    rendering as the input to `--check` fails JSON parsing.
