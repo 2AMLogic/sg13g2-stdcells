@@ -284,13 +284,17 @@ def _break_count(pairing):
     return len(set(pairing[1]).union(pairing[3]))
 
 
+def _gate_run_starts(gates):
+    return [pos for pos, g in enumerate(gates) if pos == 0 or gates[pos - 1] != g]
+
+
 def _split_gates(pairing, ndevs):
     """Gate nets whose devices are not all side by side in the gate order: the
     split nets a poly bridge cannot join (issue #386). 0 for any cell without
     a repeated gate net, so the preference leaves every such cell's pick alone."""
-    seq = [ndevs[i][2] for i, _, _ in pairing[0]]
-    runs = [g for k, g in enumerate(seq) if k == 0 or seq[k - 1] != g]
-    return len(runs) - len(set(runs))
+    gates = [ndevs[i][2] for i, _, _ in pairing[0]]
+    starts = _gate_run_starts(gates)
+    return len(starts) - len({gates[pos] for pos in starts})
 
 
 def _pairing_key(pairing, ndevs=None):
@@ -709,17 +713,17 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     # they get one pad (issue #386). A gate net split across non-adjacent
     # positions would need a Metal1 join across other nets' stubs.
     gates = [ndevs[i][2] for i, _, _ in nord]
-    gate_groups = []  # consecutive positions sharing one gate net
-    for pos, g in enumerate(gates):
-        if gate_groups and gates[gate_groups[-1][-1]] == g:
-            gate_groups[-1].append(pos)
-        else:
-            gate_groups.append([pos])
-    for g in sorted({gates[grp[0]] for grp in gate_groups}):
-        if sum(gates[grp[0]] == g for grp in gate_groups) > 1:
-            raise PlaceError(f"gate net {g} drives the columns of devices that are not adjacent in the gate order; "
-                             "only side-by-side devices are joined (by a poly bridge), a Metal1 join would "
-                             "cross other nets' stubs")
+    run_starts = _gate_run_starts(gates)
+    run_counts = {}
+    for pos in run_starts:
+        g = gates[pos]
+        run_counts[g] = run_counts.get(g, 0) + 1
+    split = [g for g, count in run_counts.items() if count > 1]
+    if split:
+        raise PlaceError(f"gate net {min(split)} drives the columns of devices that are not adjacent in the gate order; "
+                         "only side-by-side devices are joined (by a poly bridge), a Metal1 join would "
+                         "cross other nets' stubs")
+    gate_groups = [range(start, stop) for start, stop in zip(run_starts, run_starts[1:] + [len(gates)])]
     bridged = set()  # positions whose stripes join a bridge shared with a neighbouring device
     for grp in gate_groups:
         if len(grp) > 1:

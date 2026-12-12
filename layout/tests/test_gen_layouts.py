@@ -1557,6 +1557,46 @@ class SharedGateNet(unittest.TestCase):
         self.assertIn("not adjacent", str(cm.exception))
         self.assertNotIn("one track model", str(cm.exception))
 
+    def test_gate_run_starts_shared_by_pairing_and_drawing(self):
+        self.assertEqual(gl._gate_run_starts([]), [])
+        self.assertEqual(gl._gate_run_starts(["A"]), [0])
+        self.assertEqual(gl._gate_run_starts(["A", "A"]), [0])
+        self.assertEqual(gl._gate_run_starts(["A", "B", "C"]), [0, 1, 2])
+        self.assertEqual(gl._gate_run_starts(["A", "A", "B", "A"]), [0, 2, 3])
+        self.assertEqual(gl._gate_run_starts(["B", "A", "B", "A"]), [0, 1, 2, 3])
+        nd, pd = self.pairings(SHARED_A)
+        adj = next(p for p in gl.order_strips(nd, pd) if [nd[i][2] for i, _, _ in p[0]] == ["B", "A", "A", "C"])
+        with patch.object(gl, "_gate_run_starts", wraps=gl._gate_run_starts) as helper:
+            self.assertEqual(gl._split_gates(adj, nd), 0)
+            gl._layout_pairing(SHARED_A, CFG["process"], CFG["layout"], nd, pd, adj, allow_shared=True)
+        self.assertEqual(helper.call_count, 2)
+        self.assertEqual([c.args for c in helper.call_args_list], [(["B", "A", "A", "C"],), (["B", "A", "A", "C"],)])
+
+    def test_multiple_split_gates_name_alphabetically_first(self):
+        nd = [("n", "VSS", g, f"n{k}", 500, 1) for k, g in enumerate(["B", "A", "B", "A"])]
+        pd = [("p", "VDD", g, f"p{k}", 500, 1) for k, g in enumerate(["B", "A", "B", "A"])]
+        nord = [(k, d[1], d[3]) for k, d in enumerate(nd)]
+        pord = [(k, d[1], d[3]) for k, d in enumerate(pd)]
+        pairing = (nord, (1, 2, 3), pord, (1, 2, 3))
+        self.assertEqual(gl._split_gates(pairing, nd), 2)
+        with self.assertRaises(gl.PlaceError) as cm:
+            gl._layout_pairing(SHARED_A, CFG["process"], CFG["layout"], nd, pd, pairing)
+        self.assertIn("gate net A", str(cm.exception))
+        self.assertIn("not adjacent", str(cm.exception))
+
+    def test_adjacent_finger_mismatch_preserves_position_order(self):
+        nd = [("n", "VSS", g, f"n{k}", 500, 1) for k, g in enumerate(["B", "B", "A", "A"])]
+        pd = [("p", "VDD", g, f"p{k}", 500 * (2 if k in (1, 3) else 1), 2 if k in (1, 3) else 1)
+              for k, g in enumerate(["B", "B", "A", "A"])]
+        nord = [(k, d[1], d[3]) for k, d in enumerate(nd)]
+        pord = [(k, d[1], d[3]) for k, d in enumerate(pd)]
+        pairing = (nord, (1, 2, 3), pord, (1, 2, 3))
+        self.assertEqual(gl._split_gates(pairing, nd), 0)
+        with self.assertRaises(gl.PlaceError) as cm:
+            gl._layout_pairing(SHARED_A, CFG["process"], CFG["layout"], nd, pd, pairing)
+        self.assertIn("gate net B", str(cm.exception))
+        self.assertIn("poly bridge needs full-height stripes", str(cm.exception))
+
     def test_demo_xor2_names_a_different_limit(self):
         """The demo xor2 no longer reaches the old refusal: on a taller-device
         process it stops on a different named limit."""
