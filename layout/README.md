@@ -76,7 +76,7 @@ The two rules the notch predicate added (issue #86):
   there is deliberately no `nsd_space_nm`: the NMOS strip's implant has
   nothing to violate, which is what makes the notch check strip-asymmetric.
 * `nwell_space_nm` -- n-well space-or-notch (`nwell.space.1`, 0.62 um), the
-  widest notch minimum the generator enforces; on the PMOS strip it binds
+  widest notch minimum the generator bridges (it never emits an n-well notch under it); on the PMOS strip it binds
   wherever `k * gate_pitch_nm` sits between the psd band and 1540 nm.
   Both are required keys: the notch predicate refuses a config that omits one
   (exit `2` naming the key) rather than silently skipping a check.
@@ -173,19 +173,28 @@ Two limits the step brings with it:
     or **>= the layer's space minimum**. Strictly between is the forbidden
     band, so legality is *non-monotone* in the pitch: wider can be legal again;
   - the check is **strip-asymmetric**: activ is checked on both strips, psd
-    and the n-well on the PMOS strip only. The sg13g2 deck models no `nsd`
+    on the PMOS strip only, and the n-well (PMOS strip only) is *bridged*
+    rather than refused (below). The sg13g2 deck models no `nsd`
     space rule, so the NMOS strip's implant has nothing to violate -- a notch
     can be legal on NMOS and refused on PMOS at the same geometry. The three
     thresholds live in `layout.rules` as `activ_space_nm`, `psd_space_nm` and
     `nwell_space_nm`; the generator refuses a config that omits one rather
     than silently skipping the check.
 
-  The generator refuses a profile whose valley falls into some layer's
-  forbidden band, naming the cell, the strip, the profile, the offending
-  layer and both numbers -- opening vs. threshold (exit `3`); a valley every
-  layer admits is drawn. The predicate is measured, not just asserted:
+  The generator refuses a profile whose valley falls into the forbidden band
+  of **activ** (either strip) or **psd** (PMOS), naming the cell, the strip,
+  the profile, the offending layer and both numbers -- opening vs. threshold
+  (exit `3`); a valley every layer admits is drawn. **The n-well is the
+  exception (issue #387):** it is one shape per cell with one tap, so a valley
+  whose n-well opening falls in `0 < opening < nwell_space_nm` is not refused;
+  the well is drawn over the valley at the shorter taller neighbour's depth
+  (`_bridged_nwell_profile`, repeated until no n-well valley is left), which
+  merges it there. Activ and psd are still drawn at the real profile, and
+  `nwell_space_nm` is unchanged. The predicate is measured, not just asserted:
   `layout/drc/controls/` holds a stub-forced NMOS notch at `gate_pitch_nm`
-  840 (admitted: `clean`) and refused controls at 840 (PMOS, one
+  840 (admitted: `clean`), a PMOS valley whose only forbidden-band layer is
+  the n-well, at 1000 (`notch-pmos-p1000-bridged`: n-well bridged, `clean`),
+  and refused controls at 840 (PMOS, one
   `psd.space.1`) and at the shipped 420 (NMOS, one `activ.space.1`). A
   monotone step is a single concave corner and is fine. Each candidate
   pairing gets its own profile and notch check. The recorded notch controls
@@ -194,6 +203,12 @@ Two limits the step brings with it:
   (300 nm as shipped), per device.** A device folded below it is refused even
   when the strip's tallest run is far above it, because the contact has to fit
   inside that device's own run.
+  Since issue #385 the netlist fold is floor-aware: when sharing a gate's
+  largest finger count would fold a device below this height, that device
+  keeps its own (taller-finger) count instead, and `gen_netlists.py` and
+  `gen_layouts.py` both derive the floor from the config's
+  `layout.rules` (`cont_nm + 2 * activ_enc_cont_nm`), so netlist and drawing
+  still agree. A config without those rules folds exactly as before.
 
 ### Diffusion breaks (issue #169)
 
@@ -240,8 +255,8 @@ The break splits whatever net its two sides carried, and every diffusion node
 is its own island anyway (the channels separate them), so each net with more
 than one attachment needs its Metal1 join on a channel track as before. That
 is the named next limit for some of the census cells that used to fail with
-`needs a diffusion break` (the others hit the contact floor or the n-well
-notch, per the table below): `nand4_1` reports `nets ['Y', 'n1', 'n2', 'n3'] need
+`needs a diffusion break` (the others need 2 or 3 channel tracks or stop on the
+poly bridge limit; the n-well notch `mux2_1` formerly hit is bridged since #387): `nand4_1` reports `nets ['Y', 'n1', 'n2', 'n3'] need
 4 channel tracks, config allows 1`. The channel-routing gap is tracked
 separately from this issue.
 
@@ -257,8 +272,21 @@ verification passing on the one bridged well. Recorded on klt
 `0.9.3.dev4263+g473bcdb00d05` / klayout `0.30.12`.
 
 Outside that model the generator exits `3` naming the cell and the reason:
-* a gate net driving the columns of two different devices (XOR, mux: the
-  inverter and the driven device share the input net);
+* a gate net driving the columns of two devices that are not side by side in
+  the gate order (issue #386). Devices that share a gate net and sit adjacent
+  are one gate -- a poly bridge below the NMOS strip joins their stripes and
+  they get one pad -- and the pairing search tries those orderings first, so
+  `{"Y": "!(A*B)", "Z": "!(A*C)"}` places (DRC `clean`, LVS `match`). A split
+  net is refused as `gate net X drives the columns of devices that are not
+  adjacent in the gate order`: Metal1 cannot join it across the other nets'
+  stubs on one layer (measured: a track for the shared net crossed the
+  PMOS stubs of every tracked net). The demo xor2/xnor2/mux2i reach this
+  point and stop on the poly bridge limit instead (measured on
+  `layout/example_config.json`: `gate net X drives adjacent devices whose NMOS
+  and PMOS finger counts differ; the shared poly bridge needs full-height
+  stripes`, with X = A / B / S respectively; before #387 they
+  stopped on the n-well notch, an opening of 550 nm under the 620 nm
+  `nwell.space.1` minimum);
 * more nets to join than `channel_tracks` -- every extra finger boundary
   re-attaches its net, so a series stack that is folded (`nand2_2`: `Y` and
   `n1`) needs two tracks where the config allows one (a second track does not
@@ -294,7 +322,7 @@ The AND2 result below includes the #349 pairing retry.
 | `xor2_1` | `[250, 500]` / `[400, 800]` | 250 nm fingers are too short for a contact |
 | `a22oi_1` | `[500]` / `[800]` | needs 4 channel tracks (`X`, `n1`, `n2`, `n3`), config allows 1 |
 | `nand4_1` | `[500]` / `[400]` | needs 4 channel tracks (`Y`, `n1`, `n2`, `n3`), config allows 1 |
-| `mux2_1` | `[500]` / `[400, 800]` | PMOS height profile notches over columns 8..9, a 550 nm `nwell` opening under the 620 nm minimum |
+| `mux2_1` | `[500]` / `[400, 800]` | the 550 nm `nwell` opening over columns 8..9 is bridged since issue #387; the cell then refuses on the poly bridge limit (measured on this row's config: `gate net S drives adjacent devices whose NMOS and PMOS finger counts differ; the shared poly bridge needs full-height stripes`) |
 
 No cell fails with `needs a diffusion break` any more: the break model moved
 every one of them to its next named limit, dominated by the one-track channel
@@ -304,13 +332,179 @@ layout/process blocks (`test_gen_layouts.py::DiffusionBreaks` asserts it) and
 for the 40-cell `2AMLogic/sg13cmos5l-stdcells` census (`d91a3a3`): there 3 of
 40 place (the three inverters, unchanged), and of the 21 former break rows 12
 now name their channel-track count, 5 the contact floor (`and4_1`, `mux4_1`,
-`nand4_1`, `nor4_1`, `or4_1`), 1 an n-well notch (`mux2_1`) and 3 the
+`nand4_1`, `nor4_1`, `or4_1`), 1 formerly an n-well notch (`mux2_1`, bridged since issue #387; the census
+row above is from the earlier run) and 3 the
 repeated-gate limit (`mux2_2`, `xnor2_1`, `xor2_1`). The break geometry itself places and measures clean on the
 recorded `break-pmos-p420` control above.
 
 `test_gen_layouts.py::MixedFingerWidths` measures the stepped NMOS strip on a
 wider synthetic AND2 row. The following table includes the normal-generator
 AND2 result at the committed pitch.
+
+#### Contact-floor census after the floor-aware fold (issue #385)
+
+Measured on the committed demo config (`design/example_config.json` cells under
+the committed layout block) by generating each cell with and without the
+floor-aware fold. Rows below are *appended*; the tables above are the earlier
+record and are not rewritten.
+
+| cell | before (shared fold) | after (floor-aware fold) |
+|---|---|---|
+| `demo_nor2_1` | 250 nm fingers too short for a contact | needs 2 channel tracks, config allows 1 |
+| `demo_a21o_2`, `demo_a21oi_1` | 250 nm fingers too short for a contact | needs 3 channel tracks, config allows 1 |
+| `demo_xor2_1`, `demo_xnor2_1`, `demo_mux2i_1` | 250 nm fingers too short for a contact | gate net drives two different devices (one track model) |
+
+No cell that placed before changes (`test_committed_gds_fresh` and the whole
+`test_gen_layouts.py` suite pass), and no rule value is touched.
+
+*Superseded row, after merging #386 (side-by-side same-gate pairings drawn
+first):* re-measured on the merged tree, `demo_xor2_1`, `demo_xnor2_1` and
+`demo_mux2i_1` no longer stop at the one-track gate-net limit in the table
+above; they stop at a 550 nm nwell opening between taller PMOS runs (under
+the 620 nm `nwell.space`). The `demo_nor2_1`, `demo_a21o_2` and
+`demo_a21oi_1` rows are unchanged.
+
+**The five 4-finger SG13CMOS5L cells (`and4_1`, `nand4_1`, `mux4_1`, `nor4_1`,
+`or4_1`) are not yet shown to place.** A synthetic stand-in (unit widths 740 /
+1120 nm on the committed rules, `test_shared_fold_is_not_taken_below_the_contact_floor`)
+reproduces the exact `diffusion 280 nm tall is too short for a contact: PMOS on
+gate A (4 fingers of 280 nm)` message for `nand4`, and with the fold the cell no
+longer stops there. It then stops at the next limit -- 4 channel tracks needed
+(config allows 1), or, with 4 tracks, a Metal1 overlap of `Y` and `n1` / no
+Metal1-clean gate-contact spot -- across rows of 3360-8000 nm and 1-6 tracks
+(none placed). The sibling's own config and census (`b1773cd`) were not
+available here, so the sibling census was not re-run; those routing limits are
+the remaining work for the five cells.
+
+**Routing-limit measurement for the five cells (issue #385, appended).** Same
+synthetic stand-in as above (unit widths 740 / 1120 nm, committed rules), each of
+`nand4`, `nor4`, `and4`, `or4` drawn at 1, 2, 4 and 6 channel tracks on rows of
+3360, 5000 and 8000 nm. None places. `mux4` was not drawn (no stand-in
+was written for it). Per limit:
+
+| tracks | row | stops at |
+|---|---|---|
+| 1, 2 | any | 4 nets need 4 tracks (`Y`, `n1`, `n2`, `n3`; for `and4`/`or4`: `n1`..`n3`, `X_i`) |
+| 4, 6 | 3360 nm | channel too short for track 1 |
+| 4, 6 | 5000, 8000 nm | `nand4`: Metal1 of `Y` overlaps `n1`; `nor4`: no Metal1-clean gate-contact spot for `A`; `and4`/`or4`: no clean riser from `X_i` to its gate pad |
+
+Why a track-order change does not clear it: on the NMOS strip the series-chain
+nodes interleave in x with the output's nodes (for `nand4`: `n1` at 420, 1260, 2100
+nm, `Y` at 840, 1680 nm, `n2` at 2520, 3360 nm). Each node's stub rises to its
+net's track through every lower track. A prototype that searched every track
+order for one with no stub crossing another net's track (tried, not kept) found
+none for `nand4`, because the interleaving makes some stub cross some track
+whichever net sits lowest. The cheapest limit is therefore not a track-assignment
+tweak: it needs either a different stack/strip ordering that groups each net's
+nodes, or a second routing layer (Metal2 is not in the layout model). Neither is
+done here, and the `channel_tracks` default and every rule value are untouched.
+Not met on #385: the five cells placing, and new `klt drc` evidence (no cell
+placed). The sibling census was not re-run (its config is not available here).
+
+#### Folded series stacks on the SG13CMOS5L row (issue #385)
+
+Four of the five cells now place on the 3360 nm row with one channel track.
+This run used the five catalog expressions, process values and layout rules
+from the sibling at `fe3d784`. [Catalog](https://github.com/2AMLogic/sg13cmos5l-stdcells/blob/fe3d784daed80be7886c5341475aaf45efc9e4e0/design/cells.json) · [Configuration](https://github.com/2AMLogic/sg13cmos5l-stdcells/blob/fe3d784daed80be7886c5341475aaf45efc9e4e0/layout/sg13cmos5l-cells.config.json)
+
+| Cell | Width | Placement and verification |
+|---|---:|---|
+| `s5l_nand4_1`, `s5l_nor4_1` | 11,340 nm | Placed. Zero DRC violations and matching LVS for each. |
+| `s5l_and4_1`, `s5l_or4_1` | 13,020 nm | Placed with the output inverter. Zero DRC violations and matching LVS for each. |
+| `s5l_mux4_1` | — | The selected pairing stops at `S0`. Adjacent devices in this gate group have unequal finger counts across the two strips. Their shared poly bridge requires full-height stripes. |
+
+After ordinary placement fails, the generator lays the four folded devices
+out in electrical order with a diffusion break between blocks. Each series
+junction uses one row of contacts and a horizontal Metal1 strap over its
+two devices. Successive junctions alternate between the two edges of the
+diffusion. The stage output meets the opposite strip in one column. If the
+cell has an output inverter, it sits beside that column.
+
+For MUX4, a separate placement probe sorted both strips by gate name, finger
+count and original device index, then chose the first legal orientation at
+each step. This matched all 15 gate blocks by finger count and cleared the
+`S0` bridge. The existing router then requested 15 channel tracks on the
+one-track row, including with track sharing enabled. This count applies to
+that ordering.
+
+The test regenerates the recorded NAND4 GDS from the local T1 fixture.
+`klt drc --check layout/drc/folded-stack/s5l_nand4_1.json --rerun` replays
+the curated SG13CMOS5L deck (21 applicable rules). LVS compared each layout
+to its generated SPICE netlist with parallel fingers combined. The deck
+reports device body verification as `unverified` for both transistor types.
+[NAND4 DRC report](drc/folded-stack/s5l_nand4_1.json)
+
+#### Why `s5l_mux4_1` stays blocked on the Metal1-only one-track row (issue #385)
+
+`_greedy_pairing` now sub-buckets a repeated gate by finger count when both
+strips carry the same mixed finger-count multiset (such as `S0` and `S1`
+carrying one 1-finger inverter and two 4-finger stack devices). On the sibling
+3360 nm, one-track row (`T1_FIXTURE`, matching `2AMLogic/sg13cmos5l-stdcells@fe3d784`),
+`s5l_mux4_1` clears the `S0` shared-poly-bridge refusal inside `gen_layouts.py`
+itself and stops directly at the channel-track budget:
+
+| Config override | Result on `s5l_mux4_1` |
+|---|---|
+| default (`3360 nm`, `1` track) | `nets ['X', 'n1', ..., 'X_i'] need 15 channel tracks, config allows 1` (interval packing reduces that ordering to 9 tracks, still above 1) |
+| `3360 nm`, `15` tracks | `channel too short for track 2 of net n1` (only 1 track fits between NMOS contact top and `gate_pad_y`) |
+| `20,000 nm`, `15` tracks | `no Metal1-clean riser from the track of internal net S0_b up to its gate pad` |
+
+Three measurements (`test_gen_layouts.py::Mux4Metal1Limit`) bound what the
+generator's current Metal1 routing policy (one global channel track per net,
+one gate pad per contiguous gate group, strip/stack orderings only) can place
+on the 3360 nm, one-track row. They are **graph bounds under the stated
+modeled assumptions**, not a proof of physical impossibility for every
+routing strategy:
+
+1. **Single-device 555 nm NMOS planar Metal1 height limit.** Eight of the 12
+   main-stage NMOS devices have `w = 2220 nm` folded to four `555 nm` fingers
+   (`y = 350..905`) between two non-VSS nets (`X_i`/`n1`..`n8`). `contact_ys`
+   fits only one contact row (`555 < 2*70 + 2*160 + 180 = 640 nm`). Even
+   pushing contacts to the top of diffusion (`y0 = 675`) leaves `115 nm` above
+   the lowest legal non-VSS Metal1 wire (`y = 400..560`, `180 nm` above the
+   `y <= 220` VSS rail) — `65 nm` below `m1_space_nm = 180 nm` (a planar
+   underpass needs `>= 620 nm` finger height, vs `740 nm` in `s5l_nand4_1`).
+   Because a 4-finger device alternates `a, b, a, b, a` above the continuous
+   VSS rail, PR #405's alternating-edge strip straps cannot draw it in planar
+   Metal1. This is a geometric fact about the single device and holds
+   independently of the two graph bounds below.
+2. **Contiguous-gate-group channel lower bound (modeled).** Exact `2^9` subset
+   DP over all `9! = 362,880` orderings of the nine gate groups (`A0..A3`,
+   `S0`, `S0_b`, `S1`, `S1_b`, `X_i`) shows that every ordering has at least
+   **6** simultaneous multi-device diffusion nets (`X_i`, `n1..n11`) — and
+   **8** when driven gate nets (`S0_b`, `S1_b`) are included — crossing a
+   single inter-group cut, vs `channel_tracks = 1`. This bounds the generator's
+   one-global-track policy, not other routing strategies.
+3. **Arbitrary device-ordering bound (modeled).** Exact `2^15` subset DP over
+   all 16 finger-matched N/P pairings × all `15!` arbitrary device orderings
+   (split gates, poly bridges, optimal track sharing, local adjacent-device
+   NMOS straps and PMOS internal nets `n9..n11` omitted) gives a minimum of
+   **4** simultaneous channel tracks across a vertical cut (`> 1`). The
+   strict-crossing count (nets with terminals on both sides of a device
+   block, NMOS subgraph only) gives a minimum of **3**. The census does *not*
+   model block height or gate-pad location, so the strict-crossing count is
+   not compared against a physical clearance. The `820 nm` channel
+   (`1090..1910`) is the figure at the tallest NMOS device and is not an
+   upper bound at every block: at the fixture's `A0` block, NMOS diffusion
+   ends at `905 nm` and PMOS starts at `1910 nm`, giving `1005 nm` of local
+   channel; with the gate-pad Metal1 at `1610..1770 nm`, two `160 nm` wires
+   at `910..1070` and `1250..1410 nm` leave `180 nm` between them and
+   `200 nm` to the pad (all on the 5 nm grid). Also, the generator places one
+   pad per contiguous gate group, so an unrelated device counted by the
+   test can have its group's pad elsewhere.
+
+**What is established:** the generator refuses `s5l_mux4_1` on the 3360 nm,
+one-track row with the three measured refusals in the table above, and
+bounds 2 and 3 show the one-global-track policy cannot be rescued by
+reordering. **What is not established:** that no Metal1-only routing (for
+example a multi-track local router using the clearance above) could place
+it. Showing that would require demonstrating the available clearance at the
+same blocks where the bound forces crossings. `s5l_mux4_1` therefore stays
+blocked under the current generator policy, as issue #385's fallback accepts;
+unblocking it needs a different routing policy, a Metal2 layer (a `spec/`
+decision record, outside issue #385) or a different netlist decomposition.
+Existing placed layouts, the four placed folded-stack cells, committed GDS and
+all rule values stay unchanged.
 
 #### What blocks buf, folded nand2 and folded nor2 on a 3360 nm row (issues #171, #256, #257, #347)
 
@@ -385,8 +579,9 @@ and timing one `generate(one_cell_cfg(cell))` call per cell after imports.
 `demo_inv_1`, `demo_inv_2` and `demo_nand2_1` kept their baseline bytes.
 Six cells still hit the 250 nm contact floor (`demo_nor2_1`, `demo_a21o_2`,
 `demo_a21oi_1`, `demo_xor2_1`, `demo_xnor2_1`, `demo_mux2i_1`).
-`demo_nand4_1` still needs four tracks and `demo_mux2_1` still reports a
-550 nm n-well opening against the 620 nm minimum.
+`demo_nand4_1` still needs four tracks. `demo_mux2_1` reported a 550 nm
+n-well opening against the 620 nm minimum when this was recorded; the n-well
+is bridged since issue #387 and its next limit is the poly bridge (`gate net S drives adjacent devices whose NMOS and PMOS finger counts differ`).
 
 Findings, in the order the issue asked for:
 
@@ -455,6 +650,34 @@ Findings, in the order the issue asked for:
   300 nm gate pads fit beside the stripes, and all 32 pairings in each
   order reach the Metal1 crossing for all four cells. Taller rows
   (4200 and 4620 nm) also leave all four cells unplaced.
+* **Interleaved fingers (#348), measured 2026-12-10 on the 3360 nm / 420 nm
+  fixture, `fx_nand2_1` and `fx_nor2_1`, `channel_tracks` 2.** Operator ruling
+  r27 chose to test interleaved fingers inside the Metal1-only rule. The
+  experiment splits each folded device into single-finger devices, so the
+  pairing search orders the fingers of the two series devices freely, with
+  `layout_cell` as the oracle (`FoldedSeriesFingerInterleave`). (1) As the generator stands
+  (re-measured after #386's poly bridge for side-by-side same-gate devices),
+  of 24576 pairings per cell 16384 are refused: `gate net A drives the
+  columns of devices that are not adjacent in the gate order` (interleaving
+  puts one gate net on non-adjacent columns; poly cannot cross the other
+  net's poly and Metal1 needs tracks the channel does not have). The other 8192 keep a gate's
+  fingers adjacent, are bridged, and none place: nand2 1632 at the gate
+  contact, 6560 on `Metal1 of Y overlaps n1`; nor2 6080 at the gate contact,
+  2112 on the crossing. (2) As an optimistic bound, each finger gets its
+  own gate net (a free gate join), searched exhaustively (up to 3 diffusion
+  breaks, the generator's whole space: 6144 pairings per cell, fewer than
+  (1)'s 24576 because one gate net per finger removes the factor of 4 in
+  which physical finger takes which column, while admitting more column
+  orderings, 24 instead of 6): none place.
+  nand2: 1488 die at the gate contact, 4656 on `Metal1 of Y overlaps n1`;
+  nor2: 6072 at the gate contact, 72 on `Metal1 of Y overlaps n1`. So
+  interleaving alone does not place the two cells measured (`fx_nand2_1`,
+  `fx_nor2_1`); it would also need a gate-join route
+  and gate contacts outside the channel. Not measured: `klt lvs`/`klt drc`
+  (nothing placed to check), and the `_2` drive strengths `fx_nand2_2`,
+  `fx_nor2_2` (no conclusion is drawn for them). #348 stays open for
+  the choice between that model change and a second routing layer (a `spec/`
+  decision record).
 * **What would place them** (each is a change to the model, not a tuning):
   interleaved fingers with a net-aware LVS reference, gate contacts outside
   the channel (for the folded series stack, measured: at the 1260 nm pitch
@@ -619,6 +842,50 @@ Multi-input cells with fingers (`nand2_2`, `buf_2`, ...) are not in the config: 
 `channel_tracks: 1` they exit `3` (see above), so the second multi-finger cell
 is the 4-finger inverter, not a multi-input cell.
 
+**`sg13g2_inv_1` was re-run on 2026-12-10 against the deck klt `0.10.1.dev1514`
+ships (issue #392), as a new report beside the four above, which are not
+edited.** `layout/drc/sg13g2_inv_1.20261210-8def458.json` supersedes
+`layout/drc/sg13g2_inv_1.json` as the T1 #3 analog citation. The GDS is the
+same bytes (sha256 `e5942af4...`, both reports' `provenance.input.content_hash`);
+what moved is the deck. Measured on `8def458` under klt
+`0.10.1.dev1514+g361873286a7c` (git `361873286a7c5a8ec7183f1d12c1d4889cc74969`,
+the build `pins.tools.klt` has named since PR #388 landed, run from a
+throwaway `uvx` environment): `klt drc --check layout/drc/sg13g2_inv_1.json`
+exits `3` on the deck row alone -- recorded `sha256:e5459fe9...`, running
+`sha256:715dfae1...` -- and `klt signoff --manifest` rendered the item `[MET]`
+with a `deck_drift: stale` line under it. The drift predates the pin roll: the
+four reports above were taken on klt `0.9.3.dev4174`, and the sign-off report
+committed on `8def458` was rendered by klt `0.10.1.dev692`, a build that
+performs no deck-drift check.
+
+The re-run is the `klt drc` command at the top of this file, on the unmodified
+committed GDS, KLayout `0.30.14` (`klayout_version_mismatch: false`): `clean`,
+0 violations, exit 0. `klt drc --check` passes on the new report in cheap mode
+and in full mode (`--rerun`, `drift: []`). No rule was selected with `--rules`
+and no waiver was applied.
+
+`klt deck diff` between the two decks (a `klt deck rules --deck sg13g2` report
+saved from each build) reports the enforced rule table unchanged -- 68 rules,
+none added, removed or re-thresholded -- plus 32 unmodeled rules newly declared
+(`M1` .. `M5`, `V1` .. `V4`), which is why the deck hash moved. The coverage
+block agrees: `rules_checked` 30 and `rules_skipped` 38 are the same ids as the
+superseded report's and `deck_scope` is 25 on both; `unmodeled_rules` grew
+14 -> 46 and `unchecked_rules` 1 -> 5 (`NW.b1`, plus `pSD.c`, `pSD.c1`,
+`pSD.d`, `pSD.d1`). So this is the same verdict under the same enforced rules,
+now on the deck the current build ships, with the deck's fuller disclosure of
+what it does not check. It is still the curated deck and still not a released
+one (`provenance.deck.released: false`), so the two paragraphs above on what a
+clean verdict here does and does not mean apply unchanged.
+
+`manifests/signoff-report.{json,txt}` were regenerated with the same build:
+the T1 #3 analog citation reads `deck_drift.state: "current"` and
+`input_verified: true`, the text report prints no `deck_drift` line for it, and
+the tally is unchanged at **T1 19/22**. No new report was recorded for
+`inv_2`, `inv_4` or `nand2_1`: their reports keep deck `sha256:e5459fe9...`,
+none of them is cited for T1 item 3 (the citation names `sg13g2_inv_1` only),
+and `klt drc --check` on each exits `3` on the deck row alone under klt
+`0.10.1.dev1514`.
+
 ### Recorded notch and break controls (issues #86, #169)
 
 `layout/drc/controls/` holds the measured counterpart of the height-profile
@@ -654,6 +921,18 @@ passing against the committed GDS):
   shipped-cell geometry at a placeable pitch, so no control covers it. The
   deck agrees the merged rows are clean: `clean`, 0 violations, with all
   three space-or-notch rules in `rules_checked`.
+* `notch-pmos-p1000-bridged` -- the same `and2`-shaped row at
+  `gate_pitch_nm` 1000, PMOS strip forced to `[800, 500, 800]`, drawn with
+  `_notch_violation` live (issue #387). activ (`1000 - 300 = 700 >= 210`) and
+  psd (`1000 - 660 = 340 >= 310`) admit the valley; the n-well opening
+  `1000 - 920 = 80` is in its forbidden band, so the well is drawn bridged
+  over the valley instead of refusing. The deck agrees: `clean`, 0
+  violations, with `activ.space.1`, `psd.space.1` and `nwell.space.1` in
+  `rules_checked`. Recorded on klt `0.10.1.dev1514+g361873286a7c` / klayout
+  `0.30.14` (local, single cell). It exercises the bridge on the PMOS profile
+  class of `s5l_mux2_1`; the consumer cell itself was not run here (its config
+  is in `2AMLogic/sg13cmos5l-stdcells`, not this repo, and after bridging it
+  meets the poly bridge limit on this repo's `demo_mux2_1`).
 * `break-pmos-p420` -- the shipped `nand2_1` with one diffusion break forced
   into the PMOS pairing `order_strips` picks (issue #169; the forcing
   `layout/tests/test_gen_layouts.py::DiffusionBreaks` exercises). The PMOS
@@ -732,6 +1011,16 @@ codes: `0` all `match`; `1` tooling error or `--check` drift; `2` invalid
 config; `4` reports written but a cell is not `match`.
 
 #### Re-verifying the committed reports (issue #198)
+
+**Which reports (issue #393).** `layout/lvs/current-record` and
+`layout/erc/current-record` each name the dated directory under `records/` that
+the block manifest cites for T1 items 4 and 11 (today `records/20261210-414bbb4`,
+klt `0.10.1.dev1514`, deck `sha256:715dfae1...`). `--check` without `--out`
+verifies that record. The in-place `layout/{lvs,erc}/<cell>.json` reports are the
+superseded set (deck `sha256:b2634caf...`): kept unedited, still `drifted` on the
+deck row under a current build. A new re-run is a new record directory plus a new
+`current-record` and manifest re-point, never an edit; the record's `RECORD.md`
+says why it supersedes.
 
 `--check` re-hashes, through whatever `klt` is first on `PATH`, the layout,
 the reference netlist and the bundled `sg13g2` deck each report pins -- so
@@ -994,6 +1283,19 @@ attested), on its final tree:
 
 This file itself is not hash-pinned by any envelope, so editing this
 paragraph needs no re-mint.
+
+**Re-attested for the #385 contact-floor change (PR #388).** The PR edits
+`design/gen_netlists.py`, an attested path of items 1 and 9, which turned the
+attestations gate red (both envelopes recorded
+`sha256:33681465…`, the tree has `sha256:c71bd4eb…`). Measured on the
+committed config: `design/gen_netlists.py --config layout/example_config.json
+--check --out layout/lvs/netlists` reports all 4 netlists fresh, so the
+generator's output for the committed configs is byte-unchanged and the
+envelopes' derived-netlist hashes did not move. Items 1, 9 and 8 were re-minted
+through `klt signoff --attest` per the sequence above (item 9's `pins.tools.klt`
+bumped to the running build, item 8 re-minted because it byte-pins item 9's
+envelope) and the manifest pins and `signoff-report.*` regenerated; no recorded
+`content_hash` was hand-patched.
 
 ### Characterization records and their supersession chain (issues #82, #134)
 

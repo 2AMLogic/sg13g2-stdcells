@@ -12,8 +12,25 @@ import unittest
 from unittest import mock
 
 LAYOUT = pathlib.Path(__file__).resolve().parents[1]
+ROOT = LAYOUT.parent
 sys.path.insert(0, str(LAYOUT))
 import run_erc  # noqa: E402
+import toolchain_pin  # noqa: E402
+
+MANIFEST = ROOT / "manifests" / "sg13g2-stdcells.json"
+
+
+def pinned_klt():
+    """The klt build the item 9 inventory pins (`pins.tools.klt`)."""
+    inventory = ROOT / "manifests" / "inventories" / "item9.analog.json"
+    return json.loads(inventory.read_text())["pins"]["tools"]["klt"]
+
+
+def cited_lvs_deck():
+    """The deck the cited LVS record ran on: an item 11 group pairs an ERC
+    report with an LVS report, and both must have seen one deck."""
+    lvs = toolchain_pin.current_record(LAYOUT / "lvs") / "sg13g2_inv_1.json"
+    return json.loads(lvs.read_text())["provenance"]["deck"]["content_hash"]
 
 
 class Command(unittest.TestCase):
@@ -92,26 +109,31 @@ class Spec(unittest.TestCase):
 
 
 class RecordedEvidence(unittest.TestCase):
-    """The committed reports are the claim; assert what they actually say."""
+    """The committed reports are the claim; assert what they actually say.
+    Two sets are committed (issue #393): the in-place reports under
+    layout/erc/, superseded and kept, and the dated record
+    layout/erc/current-record cites. Both are read."""
 
     def reports(self):
-        for cell in run_erc.cell_names(LAYOUT / "example_config.json"):
-            yield cell, json.loads((LAYOUT / "erc" / f"{cell}.json").read_text())
+        for d in (LAYOUT / "erc", toolchain_pin.current_record(LAYOUT / "erc")):
+            for cell in run_erc.cell_names(LAYOUT / "example_config.json"):
+                name = f"{d.relative_to(LAYOUT)}/{cell}"
+                yield name, json.loads((d / f"{cell}.json").read_text())
 
     def test_every_cell_clean_one_island_per_supply_no_skipped_tie(self):
         # the spec committed beside the reports is the one they ran with
         spec_sha = run_erc.sha(LAYOUT / "erc-spec.json")
         seen = 0
-        for cell, rep in self.reports():
-            self.assertTrue(run_erc.cell_ok(rep), cell)
-            self.assertEqual(rep["erc_status"], "clean", cell)
+        for name, rep in self.reports():
+            self.assertTrue(run_erc.cell_ok(rep), name)
+            self.assertEqual(rep["erc_status"], "clean", name)
             self.assertEqual(run_erc.supply_islands(rep),
-                             [("VDD", 1, 1), ("VSS", 1, 1)], cell)
-            self.assertEqual(run_erc.missing_ties(rep), [], cell)
-            self.assertEqual(run_erc.degenerate_ties(rep), [], cell)
-            self.assertEqual(rep["provenance"]["spec"]["content_hash"], spec_sha, cell)
+                             [("VDD", 1, 1), ("VSS", 1, 1)], name)
+            self.assertEqual(run_erc.missing_ties(rep), [], name)
+            self.assertEqual(run_erc.degenerate_ties(rep), [], name)
+            self.assertEqual(rep["provenance"]["spec"]["content_hash"], spec_sha, name)
             seen += 1
-        self.assertEqual(seen, 4)
+        self.assertEqual(seen, 8)
 
     def test_negative_control_shows_missing_tie(self):
         rep = json.loads((LAYOUT / "erc" / "controls" / "missing-tie-nwell-inv1.json").read_text())
@@ -138,10 +160,79 @@ class RecordedEvidence(unittest.TestCase):
                          [r["stem"] for r in gc.ERC_TABLE])
 
 
+class CitedRecord(unittest.TestCase):
+    """The record layout/erc/current-record cites is the ERC half of the T1
+    item 11 analog claim since issue #393: re-run on the deck the pinned klt
+    build ships, because `klt erc --check` drifts on the deck row of every
+    in-place report, controls included, under that build."""
+
+    MISSING_TIE = {"missing-tie-nwell-inv1": ("VDD", "nwell_tap"),
+                   "missing-tie-substrate-inv1": ("VSS", "substrate_tap")}
+
+    def setUp(self):
+        self.record = toolchain_pin.current_record(LAYOUT / "erc")
+        self.spec = json.loads((LAYOUT / "erc-spec.json").read_text())
+
+    def report(self, *parts):
+        return json.loads((self.record.joinpath(*parts).read_text()))
+
+    def test_the_record_holds_the_four_cell_two_control_reports_and_their_record(self):
+        cells = run_erc.cell_names(LAYOUT / "example_config.json")
+        stems = list(self.MISSING_TIE)
+        self.assertEqual(toolchain_pin.stray_reports(self.record, cells), [])
+        self.assertEqual(sorted(p.stem for p in self.record.glob("*.json")), sorted(cells))
+        self.assertEqual(toolchain_pin.stray_reports(self.record / "controls", stems,
+                                                     "stray control report"), [])
+        self.assertEqual(sorted(p.stem for p in (self.record / "controls").glob("*.json")), sorted(stems))
+        self.assertTrue((self.record / "RECORD.md").is_file())
+
+    def test_every_cell_report_is_clean_on_the_deck_the_pinned_build_ships(self):
+        for cell in run_erc.cell_names(LAYOUT / "example_config.json"):
+            rep = self.report(f"{cell}.json")
+            self.assertTrue(run_erc.cell_ok(rep, ["VDD", "VSS"], self.spec), cell)
+            self.assertEqual(rep["provenance"]["spec"]["content_hash"],
+                             run_erc.sha(LAYOUT / "erc-spec.json"), cell)
+            self.assertEqual(rep["provenance"]["klt_version"], pinned_klt(), cell)
+            self.assertEqual(rep["provenance"]["deck"]["content_hash"], cited_lvs_deck(), cell)
+
+    def test_every_report_names_the_committed_stream_and_spec(self):
+        for cell in run_erc.cell_names(LAYOUT / "example_config.json"):
+            rep = self.report(f"{cell}.json")
+            self.assertEqual(rep["file"], {"path": f"layout/gds/{cell}.gds", "scope": "repo"}, cell)
+            self.assertEqual(rep["spec"], "layout/erc-spec.json", cell)
+            self.assertEqual(rep["provenance"]["input"]["content_hash"],
+                             run_erc.sha(LAYOUT / "gds" / f"{cell}.gds"), cell)
+
+    def test_each_control_still_shows_its_missing_tie(self):
+        for stem, (net, layer) in self.MISSING_TIE.items():
+            rep = self.report("controls", f"{stem}.json")
+            self.assertEqual(rep["file"], {"path": f"layout/erc/controls/{stem}.gds", "scope": "repo"}, stem)
+            self.assertEqual(rep["provenance"]["input"]["content_hash"],
+                             run_erc.sha(LAYOUT / "erc" / "controls" / f"{stem}.gds"), stem)
+            self.assertEqual(rep["provenance"]["deck"]["content_hash"], cited_lvs_deck(), stem)
+            self.assertEqual(rep["erc_status"], "violations", stem)
+            self.assertEqual([(f["net"], f["layer"]) for f in run_erc.missing_ties(rep)],
+                             [(net, layer)], stem)
+            self.assertEqual(rep["erc_finding_count"], 1, stem)
+
+    def test_the_manifest_cites_this_record_beside_the_cited_lvs_report(self):
+        groups = json.loads(MANIFEST.read_text())["evidence"]["11.analog"]
+        self.assertEqual(len(groups), 4)
+        for erc_pin, lvs in groups:
+            cell = pathlib.Path(erc_pin["file"]).stem
+            self.assertEqual(erc_pin["file"],
+                             (self.record.relative_to(ROOT) / f"{cell}.json").as_posix())
+            self.assertEqual(erc_pin["content_hash"], self.report(f"{cell}.json")["provenance"]["input"]["content_hash"])
+            self.assertEqual(lvs, (toolchain_pin.current_record(LAYOUT / "lvs").relative_to(ROOT)
+                                   / f"{cell}.json").as_posix())
+
+
 class CheckMode(unittest.TestCase):
     """Runner-level `--check` regressions: `klt erc --check` is stubbed to
     pass (it only rehashes what each report embeds), so every failure below is
-    the runner's own binding/grading of the requested inputs."""
+    the runner's own binding/grading of the requested inputs. The reports
+    under test are the cited record's (layout/erc/current-record), which the
+    scratch tree carries along with its pointer."""
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -153,6 +244,7 @@ class CheckMode(unittest.TestCase):
         self.old = os.getcwd()
         os.chdir(self.tmp)
         self.addCleanup(os.chdir, self.old)
+        self.record = toolchain_pin.current_record(pathlib.Path("layout/erc"))
 
     def run_check(self, *extra):
         argv = ["--config", "layout/example_config.json", "--check", *extra]
@@ -188,7 +280,7 @@ class CheckMode(unittest.TestCase):
         self.assertEqual(reads.count("erc-spec.json"), 1)
 
     def test_report_copied_over_another_cell_fails(self):
-        shutil.copy("layout/erc/sg13g2_inv_2.json", "layout/erc/sg13g2_inv_1.json")
+        shutil.copy(self.record / "sg13g2_inv_2.json", self.record / "sg13g2_inv_1.json")
         rc, err = self.run_check()
         self.assertEqual(rc, 1)
         self.assertIn("sg13g2_inv_1: report names layout", err)
@@ -212,8 +304,8 @@ class CheckMode(unittest.TestCase):
         self.assertIn("layout hash does not match", err)
 
     def test_stray_control_report_fails(self):
-        shutil.copy("layout/erc/controls/missing-tie-nwell-inv1.json",
-                    "layout/erc/controls/retired.json")
+        shutil.copy(self.record / "controls" / "missing-tie-nwell-inv1.json",
+                    self.record / "controls" / "retired.json")
         rc, err = self.run_check()
         self.assertEqual(rc, 1)
         self.assertIn("stray control report retired.json", err)
@@ -223,7 +315,7 @@ class CheckMode(unittest.TestCase):
             d["erc_status"] = "violations"
             d["erc_finding_count"] = 1
             d["erc_findings"] = [Grading.MISSING_TIE]
-        self.edit("layout/erc/sg13g2_inv_1.json", breakit)
+        self.edit(self.record / "sg13g2_inv_1.json", breakit)
         rc, err = self.run_check()
         self.assertEqual(rc, 1)
         self.assertIn("not a clean supply/tie verdict", err)
@@ -238,7 +330,7 @@ class CheckMode(unittest.TestCase):
         self.assertIn("invalid spec", err)
 
     def test_report_missing_a_tie_or_rail_fails(self):
-        self.edit("layout/erc/sg13g2_inv_1.json", lambda d: d["nets"].pop())
+        self.edit(self.record / "sg13g2_inv_1.json", lambda d: d["nets"].pop())
         rc, err = self.run_check()
         self.assertEqual(rc, 1)
 
@@ -287,10 +379,19 @@ class RunnerCli(unittest.TestCase):
         expected = f"run_erc: klt lacks ['erc']; install: {run_erc.toolchain_pin.install_hint()}\n"
         self.assertEqual((rc, err.getvalue()), (1, expected))
 
+    def test_a_missing_current_record_exits_2_naming_the_pointer(self):
+        err = io.StringIO()
+        missing = run_erc.toolchain_pin.RecordError("layout/erc/current-record is missing")
+        with mock.patch.object(run_erc.toolchain_pin, "current_record", side_effect=missing), \
+                contextlib.redirect_stderr(err):
+            rc = run_erc.main(["--config", str(LAYOUT / "example_config.json"), "--check"])
+        self.assertEqual(rc, 2)
+        self.assertIn("layout/erc/current-record is missing", err.getvalue())
+
 
 class Install(unittest.TestCase):
     def test_install_hint_is_the_report_producing_build(self):
-        rep = json.loads((LAYOUT / "erc" / "sg13g2_inv_1.json").read_text())
+        rep = json.loads((toolchain_pin.current_record(LAYOUT / "erc") / "sg13g2_inv_1.json").read_text())
         self.assertEqual(rep["provenance"]["klt_reinstall_spec"],
                          "klayout-tools @ " + run_erc.toolchain_pin.install_hint())
         self.assertIn("well_complement_of", run_erc.SCHEMA_HINT)

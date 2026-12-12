@@ -3,13 +3,14 @@ exit codes, named placement failures, and a second (fake) process config."""
 import contextlib
 import copy
 import io
+import itertools
 import json
 import pathlib
 import sys
 import tempfile
 import types
 import unittest
-from collections import Counter
+from collections import Counter, defaultdict
 from unittest.mock import patch
 
 LAYOUT = pathlib.Path(__file__).resolve().parents[1]
@@ -87,6 +88,15 @@ def fake_process_cfg():
     lay["gate_pitch_nm"] = 600
     lay["rules"].update(m1_width_nm=200, m1_space_nm=220, rail_width_nm=200, poly_width_nm=200)
     return cfg
+
+
+@contextlib.contextmanager
+def shared_fold_forced():
+    """Draw the netlist's shared fold even where it is below the contact floor
+    (issue #385 keeps such a device at its own count): the layout's own floor
+    check then still has something to refuse."""
+    with patch.object(gl.gn, "contact_floor_nm", return_value=0):
+        yield
 
 
 def assert_bad_config(tc, mutate):
@@ -633,7 +643,16 @@ class MixedFingerWidths(unittest.TestCase):
         """nor2's NMOS folds to 250 nm fingers, under the 300 nm a contact needs
         (2 * activ_enc_cont + cont). The floor is per device, so it fires even
         though the strip's tallest run is 800 nm."""
-        assert_place_error(self, wide_cfg(NOR2), "x_nor2_1", "too short for a contact", "250", cli=True)
+        with shared_fold_forced():
+            assert_place_error(self, wide_cfg(NOR2), "x_nor2_1", "too short for a contact", "250", cli=True)
+
+    def test_floor_aware_fold_keeps_the_device_contactable(self):
+        """Issue #385: with the floor known, nor2's NMOS keeps one 500 nm finger
+        instead of sharing the PMOS's 2 x 250 nm, so the contact floor is not
+        what stops the cell any more."""
+        with self.assertRaises(gl.PlaceError) as cm:
+            gl.generate(wide_cfg(NOR2))
+        self.assertNotIn("too short for a contact", str(cm.exception))
 
     def test_failure_message_names_one_fingered_geometry(self):
         """The netlist generator states the fold itself (its `build` folds
@@ -641,8 +660,27 @@ class MixedFingerWidths(unittest.TestCase):
         drawing cannot disagree on fingering and the message names one
         geometry -- nor2's NMOS is 2 fingers of 250 nm in both (issue #272
         dropped the layout-side fold that made the two differ)."""
-        msg = assert_place_error(self, wide_cfg(NOR2), "2 fingers of 250 nm")
+        with shared_fold_forced():
+            msg = assert_place_error(self, wide_cfg(NOR2), "2 fingers of 250 nm")
         self.assertNotIn("netlist 500 nm", msg)
+
+    def test_shared_fold_is_not_taken_below_the_contact_floor(self):
+        """Issue #385: nand4's NMOS stack folds to 4 fingers, and sharing that
+        count with the 1120 nm PMOS would draw 4 x 280 nm fingers, under the
+        300 nm a contact needs. The PMOS keeps its own count and the folded
+        series nodes join on alternating edges of the NMOS strip."""
+        cfg = one_cell_cfg({"name": "x_nand4_1", "family": "nand4", "drive": 1,
+                            "inputs": list("ABCD"), "outputs": {"Y": "!(A*B*C*D)"}})
+        cfg["process"].update(unit_n_nm=740, unit_p_nm=1120)
+        floor = gl.gn.contact_floor_nm(cfg["layout"])
+        self.assertEqual(floor, 300)
+        built = gl.gn.build(cfg["cells"][0], cfg["process"], floor)
+        self.assertTrue(all(w // ng >= floor for _, _, _, _, w, ng in built.devices))
+        self.assertEqual({ng for k, _, g, _, _, ng in built.devices if k == "p" and g == "A"}, {1})
+        # Without the floor the shared fold is still taken (byte-identical default).
+        plain = gl.gn.build(cfg["cells"][0], cfg["process"])
+        self.assertEqual({ng for k, _, g, _, _, ng in plain.devices if k == "p" and g == "A"}, {4})
+        self.assertIn("x_nand4_1.gds", gl.generate(cfg))
 
     def test_unequal_nor4_split_reaches_the_track_limit(self):
         cell = {"name": "x_nor4_1", "family": "nor4", "drive": 1,
@@ -665,7 +703,7 @@ class DiffusionBreaks(unittest.TestCase):
     n-well bridges every break (one well, one tap), and a net the break splits
     must be re-joined in Metal1 like any multi-node net -- the channel-track
     budget is the named limit it is, and some census break cells hit it next
-    (others hit the contact floor or the n-well notch). The geometry tests
+    (others hit the contact floor; the n-well notch is bridged since #387). The geometry tests
     force the same single break as the recorded `break-pmos-p420` control,
     whose DRC report and LVS match are committed in layout/drc/controls/."""
 
@@ -771,7 +809,12 @@ class DiffusionBreaks(unittest.TestCase):
     def test_demo_census_reports_no_diffusion_break(self):
         """AC of issue #169: every demo cell either places or names a different
         limit. demo_xor2_1 / demo_mux2_1 / demo_a21oi_1 land on their measured
-        next limits (a contact floor, a 550 nm nwell opening, a contact floor)."""
+        next limits. Issue #385 moved demo_a21oi_1 off the contact floor (a
+        floor-aware fold) onto the channel-track limit. demo_xor2_1 and
+        demo_mux2_1 met a 550 nm nwell opening once issue #386 made
+        side-by-side same-gate pairings the first drawn; the opening is
+        bridged since issue #387, and with #385's fold they now stop at the
+        poly bridge's equal-finger-count limit instead."""
         limits = {}  # cell name -> the limit it refuses naming; absent: it places
         for cell in DESIGN_CELLS:
             try:
@@ -781,9 +824,9 @@ class DiffusionBreaks(unittest.TestCase):
                 self.assertNotIn("diffusion break", str(e), cell["name"])
         self.assertEqual({c["name"] for c in DESIGN_CELLS} - limits.keys(),
                          {"demo_inv_1", "demo_inv_2", "demo_nand2_1", "demo_buf_2", "demo_and2_1"})
-        for name, fragment in (("demo_xor2_1", "too short for a contact"),
-                               ("demo_mux2_1", "an opening of 550 nm in nwell"),
-                               ("demo_a21oi_1", "too short for a contact")):
+        for name, fragment in (("demo_xor2_1", "poly bridge needs full-height stripes"),
+                               ("demo_mux2_1", "poly bridge needs full-height stripes"),
+                               ("demo_a21oi_1", "need 3 channel tracks")):
             self.assertIn(name, limits, f"{name} places instead of naming its limit")
             self.assertIn(fragment, limits[name], name)
 
@@ -829,6 +872,19 @@ class GreedyFallback(unittest.TestCase):
             [(0, "Y", "Z"), (1, "Y", "X"), (2, "M", "K"), (3, "K", "W")], (2,),
             [(0, "Q", "Z"), (1, "Z", "V"), (2, "V", "T"), (3, "R", "S")], (3,),
         ))
+
+    def test_matching_finger_multisets_pair_equal_fingers_inside_a_gate(self):
+        ndevs = [self.dev("n", "X_i", "A", "n1", fingers=4),
+                 self.dev("n", "S0_b", "S0", "VSS", fingers=1),
+                 self.dev("n", "n3", "S0", "n4", fingers=4),
+                 self.dev("n", "n7", "S0", "n8", fingers=4)]
+        pdevs = [self.dev("p", "n11", "A", "VDD", fingers=4),
+                 self.dev("p", "S0_b", "S0", "VDD", fingers=1),
+                 self.dev("p", "n9", "S0", "n10", fingers=4),
+                 self.dev("p", "n11", "S0", "VDD", fingers=4)]
+        nord, _, pord, _ = gl._greedy_pairing(ndevs, pdevs)
+        self.assertEqual([ndevs[i][2] for i, _, _ in nord], ["A", "S0", "S0", "S0"])
+        self.assertEqual([ndevs[i][5] for i, _, _ in nord], [pdevs[j][5] for j, _, _ in pord])
 
 
 class UnequalFingerCounts(unittest.TestCase):
@@ -937,7 +993,8 @@ class UnequalFingerCounts(unittest.TestCase):
         cfg = self.cfg5(350, 1440, cell)
         # Gates A, B, B_b, A_b need 2, 2, 3, 3 columns. Indexing both
         # device lists by the NMOS order truncates the final PMOS bridge.
-        with self.assertRaisesRegex(gl.PlaceError, r"diffusion 175 nm tall is too short for a contact: NMOS on gate A "):
+        with shared_fold_forced(), \
+                self.assertRaisesRegex(gl.PlaceError, r"diffusion 175 nm tall is too short for a contact: NMOS on gate A "):
             gl.generate(cfg)
 
     def test_poly_stop_clears_adjacent_diffusion_on_both_strips(self):
@@ -1405,12 +1462,119 @@ class ForcedNotch(unittest.TestCase):
                          [pitch + 2 * hang, pitch + 2 * hang, 2 * pitch + 2 * hang])  # the tall side is two columns
         self.assertIsNone(gl._notch_violation([800, 500, 800, 800], 600, notch_layers()["p"]))
 
+    def test_pmos_nwell_notch_is_bridged_not_refused(self):
+        """issue #387: at pitch 1000 the valley [800, 500, 800] leaves 80 nm in
+        the n-well (1000 - 2 * 460), inside the 620 nm forbidden band, while
+        activ (700) and psd (340) clear their minimums. The well is deepened
+        over the valley to the taller neighbours, so it draws as one rectangle
+        per run of the *bridged* profile, with no opening left; the notch
+        predicate itself still reports the raw valley."""
+        cfg = wide_cfg(pitch=1000)
+        self.force("p", [800, 500, 800])
+        self.assertEqual(gl._notch_violation([800, 500, 800], 1000, notch_layers()["p"])[0], "nwell")
+        S, W, H = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
+        R = cfg["layout"]["rules"]
+        nwell = [b for b in S.boxes if b[0] == "nwell"]
+        self.assertEqual(len(nwell), 1)          # one merged well, no valley left
+        self.assertEqual(len({b[2] for b in nwell}), 1)
+        # the diffusion still draws the real valley: only the well is bridged
+        runs = strip_runs(S, cfg["layout"], "p")
+        self.assertEqual(sorted(b[4] - b[2] for b in runs), [500, 800, 800])
+        self.assertLessEqual(nwell[0][2], min(b[2] for b in runs if b[4] - b[2] == 800) - R["nwell_enc_pactiv_nm"])
+
+    def test_bridged_nwell_profile_fills_to_the_shorter_neighbour(self):
+        lay = notch_layers()["p"]["nwell"]
+        hang, thr = lay
+        self.assertEqual(gl._bridged_nwell_profile([1000, 500, 800], 1000, hang, thr), [1000, 800, 800])
+        self.assertEqual(gl._bridged_nwell_profile([1000, 800, 500], 1000, hang, thr), [1000, 800, 500])  # monotone step
+        self.assertEqual(gl._bridged_nwell_profile([1000, 500, 1000, 600, 800], 1000, hang, thr),
+                         [1000, 1000, 1000, 800, 800])
+        # the consumer's s5l_mux2_1 PMOS profile (issue #387 AC1) fills flat
+        self.assertEqual(gl._bridged_nwell_profile([1120] * 6 + [560, 560] + [1120] * 3, 500, hang, thr),
+                         [1120] * 11)
+        # an opening that clears the minimum, or merges, is left alone
+        self.assertEqual(gl._bridged_nwell_profile([800, 500, 800], 1600, hang, thr), [800, 500, 800])
+        self.assertEqual(gl._bridged_nwell_profile([800, 500, 800], 840, hang, thr), [800, 500, 800])
+
+
+SHARED_A = {"name": "x_shared_1", "family": "nand2", "drive": 1, "inputs": ["A", "B", "C"],
+            "outputs": {"Y": "!(A*B)", "Z": "!(A*C)"}}  # gate net A drives two devices
+TWO_OUT = {"name": "x_twoout_1", "family": "inv", "drive": 1, "inputs": ["A"],
+           "outputs": {"Y1": "!A", "Y2": "!A"}}
+
+
+class SharedGateNet(unittest.TestCase):
+    """Issue #386: one gate net feeding the columns of two different devices.
+
+    Devices that sit side by side in the gate order are one gate: a poly bridge
+    joins their stripes and they get a single pad. A split net that is not
+    side by side is refused under its own name (the old message is gone)."""
+
+    def pairings(self, cell):
+        c = gl.gn.build(cell, CFG["process"])
+        nd = [d for d in c.devices if d[0] == "n"]
+        pd = [d for d in c.devices if d[0] == "p"]
+        return nd, pd
+
+    def test_shared_gate_cells_place(self):
+        for cell in (SHARED_A, TWO_OUT):
+            with self.subTest(cell=cell["name"]):
+                S, W, H = layout_of(cell, one_cell_cfg(cell))
+                self.assertEqual([t for _, _, _, t in S.labels if t == "A"], ["A"])  # one pad, one label
+                self.assertGreater(W, 0)
+
+    def test_bridge_joins_the_adjacent_columns(self):
+        """The poly bridge runs under the NMOS strip across every column of the
+        two devices that share A, so extraction sees one gate net."""
+        cfg = one_cell_cfg(SHARED_A)
+        S, _, _ = layout_of(SHARED_A, cfg)
+        R, pw = cfg["layout"]["rules"], cfg["layout"]["rules"]["poly_width_nm"]
+        n_y0 = cfg["layout"]["n_diff_y0_nm"]
+        bridges = [b for b in S.boxes if b[0] == "gatpoly" and b[4] - b[2] == pw and b[4] < n_y0]
+        wide = max(bridges, key=lambda b: b[3] - b[1])
+        stripes = sorted(b for b in S.boxes if b[0] == "gatpoly" and b[3] - b[1] == pw and b[4] - b[2] > 1000)
+        self.assertGreater(wide[3] - wide[1], 2 * cfg["layout"]["gate_pitch_nm"])
+        self.assertEqual(sum(wide[1] <= b[1] and b[3] <= wide[3] for b in stripes), 2)  # the two A stripes, not B or C
+
+    def test_adjacent_pairing_is_tried_within_the_attempt_budget(self):
+        """Within a break budget the side-by-side pairings sort first, so one
+        is among the MAX_LAYOUT_ATTEMPTS drawn; a cell with no repeated gate
+        net has nothing split, so its pick is left alone."""
+        nd, pd = self.pairings(SHARED_A)
+        self.assertIn(0, [gl._split_gates(p, nd) for p in gl.order_strips(nd, pd)])
+        inv = gl.gn.build(CFG["cells"][0], CFG["process"])
+        nd1 = [d for d in inv.devices if d[0] == "n"]
+        pd1 = [d for d in inv.devices if d[0] == "p"]
+        for p in gl.order_strips(nd1, pd1):
+            self.assertEqual(gl._split_gates(p, nd1), 0)
+
+    def test_split_gate_net_named(self):
+        nd, pd = self.pairings(SHARED_A)
+        split = next(p for p in gl._pairings(nd, pd, 1, cap=300_000) if gl._split_gates(p, nd))
+        with self.assertRaises(gl.PlaceError) as cm:
+            gl._layout_pairing(SHARED_A, CFG["process"], CFG["layout"], nd, pd, split)
+        self.assertIn("gate net A", str(cm.exception))
+        self.assertIn("not adjacent", str(cm.exception))
+        self.assertNotIn("one track model", str(cm.exception))
+
+    def test_demo_xor2_names_a_different_limit(self):
+        """The demo xor2 no longer reaches the old refusal: on a taller-device
+        process it stops on a different named limit."""
+        cfg = copy.deepcopy(CFG)
+        cfg["process"].update(unit_n_nm=1000, unit_p_nm=1600, finger_max_n=1000, finger_max_p=1600)
+        cfg["layout"]["row_height_nm"] = 5000
+        xor = next(c for c in DESIGN_CELLS if c["name"] == "demo_xor2_1")
+        with self.assertRaises(gl.PlaceError) as cm:
+            gl.generate({**cfg, "cells": [xor]})
+        self.assertNotIn("drives the columns of two different devices", str(cm.exception))
+        self.assertIn("channel tracks", str(cm.exception))  # the n-well notch (#169) is bridged since #387
+
 
 class Failures(unittest.TestCase):
     def test_unplaceable_cell_named_and_nothing_written(self):
         cfg = copy.deepcopy(CFG)
         cfg["cells"].append({"name": "x_xor2_1", "family": "xor2", "drive": 1, "inputs": ["A", "B"], "outputs": {"X": "(A^B)"}})
-        assert_place_error(self, cfg, "x_xor2_1", cli=True)
+        assert_place_error(self, cfg, "x_xor2_1", "poly bridge needs full-height stripes", cli=True)  # the n-well notch is bridged since #387; #385 fold stops xor2 at the bridge limit
 
     def test_row_too_short(self):
         cfg = copy.deepcopy(CFG)
@@ -1432,7 +1596,7 @@ class T1Fixture(unittest.TestCase):
     channel track via disjoint horizontal spans sharing one track height over
     the same bounded retry (#347). The remaining four fixture shapes still
     exit 3 with their *measured* named limits and write no partial GDS, each
-    owned by open follow-up issue #348 (`fx_nand2_1`, `fx_nand2_2`,
+    tracked by issue #348 (`fx_nand2_1`, `fx_nand2_2`,
     `fx_nor2_1`, `fx_nor2_2`).
     If a generator change places one of them, the matching row fails here and
     the README table ("What blocks buf, folded nand2 and folded nor2") must be
@@ -1569,14 +1733,27 @@ class T1Fixture(unittest.TestCase):
         cfg["process"].update(unit_n_nm=540, unit_p_nm=720)
         cfg["layout"].update(gate_pitch_nm=600, row_height_nm=3600)
 
-        # The first two pairings notch the well. The next two exhaust their
-        # dedicated tracks and still fail with sharing. Keep the first error.
-        with patch.object(gl, "MAX_LAYOUT_ATTEMPTS", 4):
+        # The first two pairings used to notch the well; the n-well is bridged
+        # now (#387), so refuse them synthetically to keep this retry premise.
+        # The next two exhaust their dedicated tracks and still fail with
+        # sharing. Keep the first error.
+        real = gl._layout_pairing
+        seen = []
+
+        def refuse_first_two(*a, **k):
+            if not k.get("allow_shared") and len(seen) < 2:
+                seen.append(a[-1])
+                raise gl.PlaceError("cell 'mixed': synthetic opening of 280 nm in nwell")
+            return real(*a, **k)
+
+        with patch.object(gl, "MAX_LAYOUT_ATTEMPTS", 4), \
+                patch.object(gl, "_layout_pairing", side_effect=refuse_first_two):
             assert_place_error(self, cfg, "opening of 280 nm in nwell")
 
         # The fifth pairing fits with sharing. Retry only the track-fit
         # refusals, in their original order, after exhausting dedicated tracks.
-        with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw, run_config(cfg) as (r, gds):
+        seen.clear()
+        with patch.object(gl, "_layout_pairing", side_effect=refuse_first_two) as draw, run_config(cfg) as (r, gds):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertTrue(read_gds_boxes((gds / "mixed.gds").read_bytes()))
         calls = draw.call_args_list
@@ -1715,10 +1892,10 @@ class FoldedSeriesInterleave(unittest.TestCase):
         order is the only thing the rename changes."""
         build = gl.gn.build
 
-        def patched(cell, proc):
-            c = gl.gn.Cell(cell["name"], proc)
+        def patched(cell, proc, *floor):
+            c = gl.gn.Cell(cell["name"], proc, *floor)
             c.devices = [(k, "An" if d == "n1" else d, g, "An" if s == "n1" else s, w, ng)
-                         for (k, d, g, s, w, ng) in build(cell, proc).devices]
+                         for (k, d, g, s, w, ng) in build(cell, proc, *floor).devices]
             return c
 
         return patched
@@ -1783,6 +1960,348 @@ class FoldedSeriesInterleave(unittest.TestCase):
                 self.assertEqual(self.outcomes(cell, 2, pitch=1260),
                                  {"n1": {"Metal1 of Y overlaps n1": 32},
                                   "An": {"Metal1 of An overlaps Y": 32}})
+
+
+class FoldedSeriesFingerInterleave(unittest.TestCase):
+    """Issue #348 (operator ruling: test interleaved fingers inside the
+    Metal1-only rule). Interleaving is modelled by splitting every folded
+    device into single-finger devices, so the pairing search may order the
+    fingers of the two series devices freely, with `layout_cell` as the
+    oracle. Two measurements: (1) as the generator stands, most pairings are
+    refused because a gate net drives the columns of devices that are not
+    adjacent in the gate order, and the bridged remainder is refused at the
+    gate contact or by a Metal1 crossing;
+    (2) as an optimistic bound, each finger gets its own gate net (a gate
+    join that costs nothing), and still no pairing places. If a generator
+    change places one of these cells, these tests failing are the signal
+    to re-measure the README entry "Interleaved fingers (#348)"."""
+
+    CELLS = [c for c in T1_FIXTURE["cells"] if c["name"] in ("fx_nand2_1", "fx_nor2_1")]
+
+    @staticmethod
+    def split_build(rename_gates):
+        build = gl.gn.build
+
+        def patched(cell, proc, min_finger_nm=0):
+            c = build(cell, proc, min_finger_nm)
+            out = []
+            for k, d, g, s, w, ng in c.devices:
+                assert w % ng == 0, f"width {w} does not split into {ng} equal fingers"
+                for i in range(ng):
+                    out.append((k, d, f"{g}{i}" if rename_gates and i else g, s, w // ng, 1))
+            c.devices = out
+            return c
+
+        return patched
+
+    def verdicts(self, cell, rename_gates, budget):
+        lay = copy.deepcopy(T1_FIXTURE["layout"])
+        lay["channel_tracks"] = 2
+        proc = T1_FIXTURE["process"]
+        counts = Counter()
+        with patch.object(gl.gn, "build", self.split_build(rename_gates)):
+            c = gl.gn.build(cell, proc)
+            nd = [d for d in c.devices if d[0] == "n"]
+            pd = [d for d in c.devices if d[0] == "p"]
+            cand = gl._pairings(nd, pd, budget, cap=300_000)
+            self.assertTrue(cand)
+            for pairing in cand:
+                with patch.object(gl, "order_strips", return_value=[pairing]):
+                    try:
+                        gl.layout_cell(cell, proc, lay)
+                        counts["placed"] += 1
+                    except gl.PlaceError as e:
+                        v = str(e).partition(" (")[0]
+                        if v.startswith("no Metal1-clean spot for the gate contact of "):
+                            v = "gate-contact spot"
+                        elif v.startswith("gate net ") and "not adjacent in the gate order" in v:
+                            v = "gate net not adjacent"
+                        counts[v] += 1
+        return counts
+
+    def test_split_fingers_still_place_nothing_with_a_shared_gate_net(self):
+        # Since #386 the generator bridges side-by-side same-gate devices, so
+        # the pairings that keep a gate's fingers adjacent get past the
+        # shared-gate refusal; the rest (16384 of 24576) are still refused.
+        expected = {
+            "fx_nand2_1": {"gate net not adjacent": 16384,
+                           "gate-contact spot": 1632, "Metal1 of Y overlaps n1": 6560},
+            "fx_nor2_1": {"gate net not adjacent": 16384,
+                          "gate-contact spot": 6080, "Metal1 of Y overlaps n1": 2112},
+        }
+        for cell in self.CELLS:
+            with self.subTest(cell=cell["name"]):
+                self.assertEqual(dict(self.verdicts(cell, False, 3)), expected[cell["name"]])
+
+    def test_free_gate_joins_still_place_nothing(self):
+        for cell in self.CELLS:
+            with self.subTest(cell=cell["name"]):
+                # budget 3 is the generator's whole space for 4 split devices
+                expected = {
+                    "fx_nand2_1": {"gate-contact spot": 1488, "Metal1 of Y overlaps n1": 4656},
+                    "fx_nor2_1": {"gate-contact spot": 6072, "Metal1 of Y overlaps n1": 72},
+                }[cell["name"]]
+                self.assertEqual(dict(self.verdicts(cell, True, 3)), expected)
+
+
+class FoldedFourInputStack(unittest.TestCase):
+    def test_sibling_row_places_both_stack_polarities_and_output_inverters(self):
+        for family, pin, expr in (("nand4", "Y", "!(A*B*C*D)"), ("nor4", "Y", "!(A+B+C+D)"),
+                                  ("and4", "X", "(A*B*C*D)"), ("or4", "X", "(A+B+C+D)")):
+            cell = dict(name=f"s5l_{family}_1", family=family, drive=1, inputs=list("ABCD"), outputs={pin: expr})
+            with self.subTest(family=family):
+                shapes, _, h = layout_of(cell, T1_FIXTURE)
+                self.assertEqual(h, 3360)
+                boxes, roots = m1_components(shapes)
+                assert_m1_spacing(self, boxes, roots, T1_FIXTURE["layout"]["rules"]["m1_space_nm"])
+                # Four inputs, two rails, an output and the three series
+                # junctions each form one conductor. A second stage adds
+                # its driven gate as a separate conductor.
+                pins = ["A", "B", "C", "D", "VSS", "VDD", pin]
+                if pin == "X":
+                    pins.append("X_i")
+                    assert_driven_route(self, shapes, "X_i", h)
+                self.assertEqual(len(set(roots)), len(pins) + 3)
+                self.assertEqual(len({m1_label_root(shapes, p)[2] for p in pins}), len(pins))
+                for _, x, y, label in shapes.labels:
+                    if label in cell["inputs"] + [pin]:
+                        pitch = T1_FIXTURE["layout"]["gate_pitch_nm"]
+                        self.assertEqual((x % pitch, y % pitch), (0, 0), label)
+                if family == "nand4":
+                    evidence = LAYOUT / "drc" / "folded-stack" / f"{cell['name']}.gds"
+                    self.assertEqual(gl.generate(one_cell_cfg(cell, T1_FIXTURE))[evidence.name],
+                                     evidence.read_bytes())
+
+
+class Mux4Metal1Limit(unittest.TestCase):
+    """Issue #385: s5l_mux4_1 on the sibling 3360 nm, one-track, Metal1-only
+    row. Pins the generator's refusal (past the S0 shared-poly-bridge error),
+    the single-device 555 nm NMOS planar Metal1 height limit, and the exact
+    subset-DP channel-track lower bounds across all contiguous gate-group
+    orderings and all finger-matched N/P pairings x 15! device orderings."""
+
+    @staticmethod
+    def mux4_cell():
+        return {
+            "name": "s5l_mux4_1",
+            "family": "mux4",
+            "drive": 1,
+            "inputs": ["A0", "A1", "A2", "A3", "S0", "S1"],
+            "outputs": {"X": "(A0*(!S0*!S1))+(A1*(S0*!S1))+(A2*(!S0*S1))+(A3*(S0*S1))"},
+        }
+
+    @staticmethod
+    def mux4_devices():
+        proc, lay = T1_FIXTURE["process"], T1_FIXTURE["layout"]
+        built = gl.gn.build(Mux4Metal1Limit.mux4_cell(), proc, gl.gn.contact_floor_nm(lay))
+        ndevs = [d for d in built.devices if d[0] == "n"]
+        pdevs = [d for d in built.devices if d[0] == "p"]
+        return ndevs, pdevs
+
+    @staticmethod
+    def min_max_cut(n, net_masks):
+        all_m = (1 << n) - 1
+        dp = [99] * (1 << n)
+        dp[0] = 0
+        for s in range(1, all_m):
+            comp = all_m ^ s
+            cut = sum(1 for m in net_masks if (m & s) and (m & comp))
+            best = 99
+            tmp = s
+            while tmp:
+                lsb = tmp & -tmp
+                best = min(best, dp[s ^ lsb])
+                tmp ^= lsb
+            dp[s] = max(cut, best)
+        return min(dp[all_m ^ (1 << v)] for v in range(n))
+
+    @staticmethod
+    def min_strict_over(n, net_masks):
+        all_m = (1 << n) - 1
+        incident = [0] * n
+        for idx, nm in enumerate(net_masks):
+            for v in range(n):
+                if nm & (1 << v):
+                    incident[v] |= 1 << idx
+        dp = [99] * (1 << n)
+        dp[0] = 0
+        for s in range(1, 1 << n):
+            comp = all_m ^ s
+            active = 0
+            if comp:
+                for idx, nm in enumerate(net_masks):
+                    if (nm & s) and (nm & comp):
+                        active |= 1 << idx
+            best = 99
+            tmp = s
+            while tmp:
+                lsb = tmp & -tmp
+                v = lsb.bit_length() - 1
+                prev = dp[s ^ lsb]
+                if prev < best:
+                    best = min(best, max(prev, (active & ~incident[v]).bit_count()))
+                tmp ^= lsb
+            dp[s] = best
+        return dp[all_m]
+
+    @staticmethod
+    def min_channel_cut_with_local_n_and_poly(ndevs, pdevs, pairs, rails):
+        n = len(pairs)
+        all_m = (1 << n) - 1
+        gates = [ndevs[ni][2] for ni, _ in pairs]
+        diff_n, diff_p, gate_m = defaultdict(int), defaultdict(int), defaultdict(int)
+        for v, (ni, pi) in enumerate(pairs):
+            bit = 1 << v
+            dn, dp = ndevs[ni], pdevs[pi]
+            gate_m[dn[2]] |= bit
+            for net in (dn[1], dn[3]):
+                if net not in rails:
+                    diff_n[net] |= bit
+            for net in (dp[1], dp[3]):
+                if net not in rails:
+                    diff_p[net] |= bit
+        global_masks = [
+            diff_n["X_i"] | diff_p["X_i"] | gate_m["X_i"],
+            diff_n["S0_b"] | diff_p["S0_b"] | gate_m["S0_b"],
+            diff_n["S1_b"] | diff_p["S1_b"] | gate_m["S1_b"],
+            gate_m["S0"],
+            gate_m["S1"],
+        ]
+        n_only = [m for net, m in diff_n.items() if net not in ("X_i", "S0_b", "S1_b", "X")]
+        all_chan = global_masks + n_only
+        n_only_set = set(n_only)
+        save_adj = [0] * n
+        for u in range(n):
+            for v in range(n):
+                if u != v and (
+                    (gates[u] == gates[v] and gates[u] in ("S0", "S1", "S0_b", "S1_b"))
+                    or ((1 << u) | (1 << v)) in n_only_set
+                ):
+                    save_adj[u] |= 1 << v
+        base = [0] * (1 << n)
+        for s in range(1, all_m):
+            comp = all_m ^ s
+            base[s] = sum(1 for m in all_chan if (m & s) and (m & comp))
+        for k in range(1, 10):
+            reach = [0] * (1 << n)
+            for v in range(n):
+                reach[1 << v] = 1 << v
+            for s in range(1, all_m):
+                r = reach[s]
+                if not r:
+                    continue
+                bc = base[s]
+                if bc > k + 1:
+                    continue
+                comp = all_m ^ s
+                if bc <= k:
+                    nxt = comp
+                else:
+                    nxt = 0
+                    tmp = r
+                    while tmp:
+                        lu = tmp & -tmp
+                        nxt |= save_adj[lu.bit_length() - 1]
+                        tmp ^= lu
+                    nxt &= comp
+                while nxt:
+                    lv = nxt & -nxt
+                    reach[s | lv] |= lv
+                    nxt ^= lv
+            if reach[all_m]:
+                return k
+        return 99
+
+    def test_mux4_clears_poly_bridge_and_stops_at_track_budget(self):
+        cfg = one_cell_cfg(self.mux4_cell(), T1_FIXTURE)
+        assert_place_error(self, cfg, "s5l_mux4_1", "need 15 channel tracks, config allows 1")
+        ndevs, pdevs = self.mux4_devices()
+        pairing = gl._greedy_pairing(ndevs, pdevs)
+        with patch.object(gl, "order_strips", return_value=[pairing]):
+            cfg_15 = copy.deepcopy(cfg)
+            cfg_15["layout"]["channel_tracks"] = 15
+            assert_place_error(self, cfg_15, "s5l_mux4_1", "channel too short for track 2 of net n1")
+            cfg_tall = copy.deepcopy(cfg_15)
+            cfg_tall["layout"]["row_height_nm"] = 20000
+            assert_place_error(
+                self, cfg_tall, "s5l_mux4_1",
+                "no Metal1-clean riser from the track of internal net S0_b up to its gate pad",
+            )
+        lay_shared = copy.deepcopy(cfg_tall["layout"])
+        lay_shared["channel_tracks"] = 8
+        with self.assertRaises(gl._TrackFitError):
+            gl._layout_pairing(self.mux4_cell(), T1_FIXTURE["process"], lay_shared, ndevs, pdevs, pairing, allow_shared=True)
+        lay_shared["channel_tracks"] = 9
+        with self.assertRaises(gl.PlaceError) as cm:
+            gl._layout_pairing(self.mux4_cell(), T1_FIXTURE["process"], lay_shared, ndevs, pdevs, pairing, allow_shared=True)
+        self.assertIn("no Metal1-clean riser from the track of internal net S0_b up to its gate pad", str(cm.exception))
+
+    def test_four_finger_555nm_nmos_cannot_fit_two_row_planar_metal1(self):
+        ndevs, _ = self.mux4_devices()
+        lay = T1_FIXTURE["layout"]
+        r = lay["rules"]
+        vss = T1_FIXTURE["process"]["vss_net"]
+        non_rail_4f = [d for d in ndevs if d[5] == 4 and vss not in (d[1], d[3])]
+        self.assertEqual(len(non_rail_4f), 8)
+        heights = {d[4] // d[5] for d in non_rail_4f}
+        self.assertEqual(heights, {555})
+        h = 555
+        n_y0 = lay["n_diff_y0_nm"]
+        n_y1 = n_y0 + h
+        self.assertLess(h, 2 * r["activ_enc_cont_nm"] + 2 * r["cont_nm"] + r["cont_space_nm"])
+        lowest_wire_top = r["rail_width_nm"] // 2 + r["m1_space_nm"] + r["m1_width_nm"]
+        highest_cont_bot = n_y1 - r["activ_enc_cont_nm"] - r["cont_nm"]
+        self.assertEqual(highest_cont_bot - lowest_wire_top, 115)
+        self.assertLess(highest_cont_bot - lowest_wire_top, r["m1_space_nm"])
+
+    def test_contiguous_gate_groups_exhaust_channel_budget(self):
+        # Graph bound under the modeled assumption of contiguous gate groups
+        # and one global track; no block height or gate-pad location is used.
+        ndevs, pdevs = self.mux4_devices()
+        rails = {T1_FIXTURE["process"]["vdd_net"], T1_FIXTURE["process"]["vss_net"]}
+        gate_names = sorted({d[2] for d in ndevs})
+        g2i = {g: i for i, g in enumerate(gate_names)}
+        diff_n, diff_p = defaultdict(int), defaultdict(int)
+        gate_bit = {g: 1 << i for i, g in enumerate(gate_names)}
+        for d in ndevs:
+            for net in (d[1], d[3]):
+                if net not in rails:
+                    diff_n[net] |= 1 << g2i[d[2]]
+        for d in pdevs:
+            for net in (d[1], d[3]):
+                if net not in rails:
+                    diff_p[net] |= 1 << g2i[d[2]]
+        all_nets = set(diff_n) | set(diff_p)
+        diff_12 = [m for net in all_nets if (m := diff_n[net] | diff_p[net]) & (m - 1)]
+        all_14 = [m for net in all_nets if (m := diff_n[net] | diff_p[net] | gate_bit.get(net, 0)) & (m - 1)]
+        self.assertEqual(self.min_max_cut(len(gate_names), diff_12), 6)
+        self.assertEqual(self.min_max_cut(len(gate_names), all_14), 8)
+
+    def test_arbitrary_device_orderings_exhaust_metal1_capacity(self):
+        # Graph bound only: the strict-crossing count carries no block height
+        # or gate-pad location, so it is not a physical clearance proof.
+        ndevs, pdevs = self.mux4_devices()
+        rails = {T1_FIXTURE["process"]["vdd_net"], T1_FIXTURE["process"]["vss_net"]}
+        n_nets = defaultdict(int)
+        for v, d in enumerate(ndevs):
+            bit = 1 << v
+            n_nets[d[2]] |= bit
+            for net in (d[1], d[3]):
+                if net not in rails:
+                    n_nets[net] |= bit
+        n_masks = [m for m in n_nets.values() if m & (m - 1)]
+        self.assertEqual(self.min_strict_over(len(ndevs), n_masks), 3)
+
+        ngrp, pgrp = defaultdict(list), defaultdict(list)
+        for i, d in enumerate(ndevs):
+            ngrp[(d[2], d[5])].append(i)
+        for i, d in enumerate(pdevs):
+            pgrp[(d[2], d[5])].append(i)
+        choices = [[list(zip(ngrp[k], pp)) for pp in itertools.permutations(pgrp[k])] for k in sorted(ngrp)]
+        pairings = [[pair for sub in combo for pair in sub] for combo in itertools.product(*choices)]
+        self.assertEqual(len(pairings), 16)
+        min_cuts = {self.min_channel_cut_with_local_n_and_poly(ndevs, pdevs, p, rails) for p in pairings}
+        self.assertEqual(min_cuts, {4})
 
 
 class FakeProcess(unittest.TestCase):

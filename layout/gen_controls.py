@@ -72,6 +72,9 @@ TABLE = [
      "force": ("p", [800, 500, 800]), "notch_off": True},
     {"stem": "notch-pmos-p600-merged", "cell": INV4, "layout": {"gate_pitch_nm": 600},
      "force": ("p", [800, 500, 800, 800]), "notch_off": False},
+    {"stem": "notch-pmos-p1000-bridged", "cell": AND2,
+     "layout": {"row_height_nm": 4200, "gate_pitch_nm": 1000, "channel_tracks": 2},
+     "force": ("p", [800, 500, 800]), "notch_off": False},
     {"stem": "break-pmos-p420", "cell": "sg13g2_nand2_1", "layout": {},
      "breaks": ("p", 1)},
 ]

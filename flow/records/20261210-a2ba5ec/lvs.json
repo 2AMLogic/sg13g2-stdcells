@@ -1,0 +1,1534 @@
+{
+  "schema_version": 3,
+  "engine": "klayout",
+  "layout": {
+    "path": "flow/records/20261210-a2ba5ec/add8.gate.spice",
+    "scope": "repo"
+  },
+  "reference": {
+    "path": "flow/records/20261210-a2ba5ec/add8.routed.v",
+    "scope": "repo"
+  },
+  "top": "ADD8",
+  "reference_top": "ADD8",
+  "reference_conversion": {
+    "form": "gate-level-verilog",
+    "library": "sg13g2_stdcell",
+    "pdk": "ihp-sg13g2",
+    "pdk_root": null,
+    "pin_order_files": null
+  },
+  "parameter_tolerance": null,
+  "options": {
+    "combine_devices": false,
+    "combine_devices_per_circuit": null,
+    "combine_devices_max_attempts": 25,
+    "flatten_layout": false,
+    "flatten_reference": false,
+    "netgen_setup": null,
+    "parameter_tolerance": null,
+    "compare_parameters": null,
+    "power_connectivity": null,
+    "anchor_top_level_pins": null,
+    "strict_top_level_pin_count": false,
+    "compare_mos_flavour": false,
+    "ignore_mos_bulk": false,
+    "supply_nets": [
+      "GND",
+      "VCC",
+      "VDD",
+      "VGND",
+      "VPWR",
+      "VSS"
+    ],
+    "finfet_bulk": null,
+    "normalize_stacks": false
+  },
+  "hints_applied": null,
+  "constant_nets_applied": null,
+  "status": "match",
+  "power_connectivity": {
+    "status": "match",
+    "reason": null,
+    "power_pins": [
+      "VDD",
+      "VSS"
+    ],
+    "power_pins_derivation": {
+      "rule": "declared-by-every-instantiated-master",
+      "masters": [
+        "SG13G2_A21OI_1",
+        "SG13G2_A221OI_1",
+        "SG13G2_AND2_1",
+        "SG13G2_NAND2B_1",
+        "SG13G2_NAND2_1",
+        "SG13G2_NOR2B_1",
+        "SG13G2_NOR2_1",
+        "SG13G2_NOR3_1",
+        "SG13G2_O21AI_1",
+        "SG13G2_OR2_1",
+        "SG13G2_XNOR2_1",
+        "SG13G2_XOR2_1"
+      ],
+      "master_count": 12,
+      "corroborated": true,
+      "reason": null
+    },
+    "instance_count": 166,
+    "expected_nets": null,
+    "unchecked_expected_pins": [],
+    "excluded_pins": [],
+    "well_pin_method": null,
+    "findings": [],
+    "finding_count": 0,
+    "substrate_pin_method": null
+  },
+  "body_verification": {
+    "status": "unchecked",
+    "reason": "no request.layout.deck was given (the pre-extracted request.layout.netlist form), so nothing establishes this layout's substrate/well-tap convention and no synthesized body net can be told apart from a real one -- this run verified nothing about the device bodies either way",
+    "device_classes": [],
+    "device_count": 0,
+    "inspected_count": 0,
+    "findings": [],
+    "finding_count": 0
+  },
+  "top_level_pin_anchoring": {
+    "enabled": true,
+    "anchored_pin_count": 27
+  },
+  "device_parameter_coverage": [],
+  "mismatches_omitted": false,
+  "mismatch_count": 2,
+  "error_count": 0,
+  "category_counts": {
+    "topology.power_only_pruned": 1,
+    "topology.top_level_pins_anchored": 1
+  },
+  "category_error_counts": {},
+  "counts": {
+    "nets": {
+      "layout": 59,
+      "reference": 57,
+      "matched": 125
+    },
+    "devices": {
+      "layout": 0,
+      "reference": 0,
+      "matched": 0
+    },
+    "pins": {
+      "layout": 59,
+      "reference": 27,
+      "matched": 125
+    }
+  },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [
+      "VDD",
+      "VSS",
+      "_00_",
+      "_01_",
+      "_02_",
+      "_03_",
+      "_04_",
+      "_05_",
+      "_06_",
+      "_07_",
+      "_08_",
+      "_09_",
+      "_10_",
+      "_11_",
+      "_12_",
+      "_13_",
+      "_14_",
+      "_15_",
+      "_16_",
+      "_17_"
+    ],
+    "layout_only_pins_count": 32,
+    "layout_only_pins_truncated": true,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [],
+  "warnings": [],
+  "device_classes": null,
+  "environment": {
+    "engine": "klayout",
+    "engine_version": "0.30.14",
+    "netgen_binary": null,
+    "layout_sha256": "a8eedac6ece34023fc103f36f32ef62be5d671c862c6952982809bac24022bf5",
+    "layout_netlist_closure": [
+      {
+        "path": "flow/records/20261210-a2ba5ec/add8.gate.spice",
+        "scope": "repo",
+        "sha256": "a8eedac6ece34023fc103f36f32ef62be5d671c862c6952982809bac24022bf5"
+      }
+    ],
+    "reference_sha256": "6da47c0f69e87dc9788a2aef718830ce2895c623c32df122511b91d3e7f52949",
+    "extracted_netlist": null
+  },
+  "provenance": {
+    "klt_version": "0.10.1.dev1514+g361873286a7c",
+    "klt_git_commit": "361873286a7c5a8ec7183f1d12c1d4889cc74969",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@361873286a7c5a8ec7183f1d12c1d4889cc74969",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "ihp-sg13g2",
+      "source": "PDK_ROOT environment variable",
+      "version": "fetched:0.3.0",
+      "install": {
+        "sha256": "b3943b5757f106b62bf54d3477f76e4ea6deed9ff3e9772dab598e03b9f4b863",
+        "version": "0.3.0",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T07:18:05Z"
+      },
+      "store_layout": "flat"
+    },
+    "deck": null,
+    "input": {
+      "content_hash": "sha256:a8eedac6ece34023fc103f36f32ef62be5d671c862c6952982809bac24022bf5",
+      "role": "netlist"
+    },
+    "klayout_version_mismatch": false,
+    "pin_order_sources": [
+      {
+        "library": "sg13g2_stdcell",
+        "path": "$PDK_ROOT/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cells": 84,
+        "sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac"
+      }
+    ]
+  },
+  "mismatches": [
+    {
+      "category": "topology.power_only_pruned",
+      "severity": "warning",
+      "description": "removed layout-side circuit(s) whose every declared pin is a power/ground pin of the reference library (a pin the library declares but the gate-level-Verilog reference never carries), and every instance of them, before comparing -- 2 circuit(s): SG13G2_FILL_1, SG13G2_FILL_2 (see docs/cli/lvs.md, \"topology.power_only_pruned\")",
+      "side": "layout",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology.top_level_pins_anchored",
+      "severity": "warning",
+      "description": "27 top-level pin name(s) declared on both sides were anchored by name before comparing (options.anchor_top_level_pins): each one's layout net is asserted to match the reference net of the same-named pin, which the comparer's own topology-only net pairing does not otherwise require. Without it, two boundary nets with identical topology (e.g. two bits of a black-box macro's bus) are interchangeable and a swap between them compares clean -- see docs/cli/lvs.md, \"Top-level pin anchoring\"",
+      "side": "both",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": {
+        "pins": [
+          "A[0]",
+          "A[1]",
+          "A[2]",
+          "A[3]",
+          "A[4]",
+          "A[5]",
+          "A[6]",
+          "A[7]",
+          "B[0]",
+          "B[1]",
+          "B[2]",
+          "B[3]",
+          "B[4]",
+          "B[5]",
+          "B[6]",
+          "B[7]",
+          "CIN",
+          "CLK",
+          "COUT",
+          "SUM[0]"
+        ],
+        "pin_count": 27,
+        "pins_truncated": true,
+        "layout_only_pins": [
+          "VDD",
+          "VSS",
+          "_00_",
+          "_01_",
+          "_02_",
+          "_03_",
+          "_04_",
+          "_05_",
+          "_06_",
+          "_07_",
+          "_08_",
+          "_09_",
+          "_10_",
+          "_11_",
+          "_12_",
+          "_13_",
+          "_14_",
+          "_15_",
+          "_16_",
+          "_17_"
+        ],
+        "layout_only_pin_count": 32,
+        "layout_only_pins_truncated": true
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    }
+  ],
+  "net_correspondence": [
+    {
+      "layout": "VDD",
+      "layout_id": 3,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 11,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 16,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 21,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 26,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 31,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 36,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 42,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 48,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 53,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 58,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 63,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 66,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 4,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 12,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 17,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 22,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 27,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 32,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 37,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 43,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 49,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 54,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 59,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 64,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 67,
+      "layout_structural_id": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "A",
+      "layout_id": 14,
+      "layout_structural_id": null,
+      "reference": "A",
+      "reference_id": 11,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A",
+      "layout_id": 19,
+      "layout_structural_id": null,
+      "reference": "A",
+      "reference_id": 14,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A",
+      "layout_id": 29,
+      "layout_structural_id": null,
+      "reference": "A",
+      "reference_id": 20,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A",
+      "layout_id": 34,
+      "layout_structural_id": null,
+      "reference": "A",
+      "reference_id": 23,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A",
+      "layout_id": 39,
+      "layout_structural_id": null,
+      "reference": "A",
+      "reference_id": 26,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A",
+      "layout_id": 51,
+      "layout_structural_id": null,
+      "reference": "A",
+      "reference_id": 34,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A",
+      "layout_id": 56,
+      "layout_structural_id": null,
+      "reference": "A",
+      "reference_id": 37,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A",
+      "layout_id": 61,
+      "layout_structural_id": null,
+      "reference": "A",
+      "reference_id": 40,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A1",
+      "layout_id": 0,
+      "layout_structural_id": null,
+      "reference": "A1",
+      "reference_id": 1,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A1",
+      "layout_id": 6,
+      "layout_structural_id": null,
+      "reference": "A1",
+      "reference_id": 5,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A1",
+      "layout_id": 45,
+      "layout_structural_id": null,
+      "reference": "A1",
+      "reference_id": 30,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A2",
+      "layout_id": 1,
+      "layout_structural_id": null,
+      "reference": "A2",
+      "reference_id": 2,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A2",
+      "layout_id": 7,
+      "layout_structural_id": null,
+      "reference": "A2",
+      "reference_id": 6,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A2",
+      "layout_id": 46,
+      "layout_structural_id": null,
+      "reference": "A2",
+      "reference_id": 31,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A[0]",
+      "layout_id": 98,
+      "layout_structural_id": null,
+      "reference": "A[0]",
+      "reference_id": 52,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A[1]",
+      "layout_id": 99,
+      "layout_structural_id": null,
+      "reference": "A[1]",
+      "reference_id": 51,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A[2]",
+      "layout_id": 100,
+      "layout_structural_id": null,
+      "reference": "A[2]",
+      "reference_id": 50,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A[3]",
+      "layout_id": 101,
+      "layout_structural_id": null,
+      "reference": "A[3]",
+      "reference_id": 49,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A[4]",
+      "layout_id": 102,
+      "layout_structural_id": null,
+      "reference": "A[4]",
+      "reference_id": 48,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A[5]",
+      "layout_id": 103,
+      "layout_structural_id": null,
+      "reference": "A[5]",
+      "reference_id": 47,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A[6]",
+      "layout_id": 104,
+      "layout_structural_id": null,
+      "reference": "A[6]",
+      "reference_id": 46,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A[7]",
+      "layout_id": 105,
+      "layout_structural_id": null,
+      "reference": "A[7]",
+      "reference_id": 45,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A_N",
+      "layout_id": 24,
+      "layout_structural_id": null,
+      "reference": "A_N",
+      "reference_id": 17,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "B",
+      "layout_id": 15,
+      "layout_structural_id": null,
+      "reference": "B",
+      "reference_id": 12,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "B",
+      "layout_id": 20,
+      "layout_structural_id": null,
+      "reference": "B",
+      "reference_id": 15,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "B",
+      "layout_id": 25,
+      "layout_structural_id": null,
+      "reference": "B",
+      "reference_id": 18,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "B",
+      "layout_id": 30,
+      "layout_structural_id": null,
+      "reference": "B",
+      "reference_id": 21,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "B",
+      "layout_id": 40,
+      "layout_structural_id": null,
+      "reference": "B",
+      "reference_id": 27,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "B",
+      "layout_id": 52,
+      "layout_structural_id": null,
+      "reference": "B",
+      "reference_id": 35,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "B",
+      "layout_id": 57,
+      "layout_structural_id": null,
+      "reference": "B",
+      "reference_id": 38,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "B",
+      "layout_id": 62,
+      "layout_structural_id": null,
+      "reference": "B",
+      "reference_id": 41,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "B1",
+      "layout_id": 2,
+      "layout_structural_id": null,
+      "reference": "B1",
+      "reference_id": 3,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "B1",
+      "layout_id": 8,
+      "layout_structural_id": null,
+      "reference": "B1",
+      "reference_id": 7,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "B1",
+      "layout_id": 47,
+      "layout_structural_id": null,
+      "reference": "B1",
+      "reference_id": 32,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "B2",
+      "layout_id": 9,
+      "layout_structural_id": null,
+      "reference": "B2",
+      "reference_id": 8,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "B[0]",
+      "layout_id": 106,
+      "layout_structural_id": null,
+      "reference": "B[0]",
+      "reference_id": 60,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "B[1]",
+      "layout_id": 107,
+      "layout_structural_id": null,
+      "reference": "B[1]",
+      "reference_id": 59,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "B[2]",
+      "layout_id": 108,
+      "layout_structural_id": null,
+      "reference": "B[2]",
+      "reference_id": 58,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "B[3]",
+      "layout_id": 109,
+      "layout_structural_id": null,
+      "reference": "B[3]",
+      "reference_id": 57,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "B[4]",
+      "layout_id": 110,
+      "layout_structural_id": null,
+      "reference": "B[4]",
+      "reference_id": 56,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "B[5]",
+      "layout_id": 111,
+      "layout_structural_id": null,
+      "reference": "B[5]",
+      "reference_id": 55,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "B[6]",
+      "layout_id": 112,
+      "layout_structural_id": null,
+      "reference": "B[6]",
+      "reference_id": 54,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "B[7]",
+      "layout_id": 113,
+      "layout_structural_id": null,
+      "reference": "B[7]",
+      "reference_id": 53,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "B_N",
+      "layout_id": 35,
+      "layout_structural_id": null,
+      "reference": "B_N",
+      "reference_id": 24,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "C",
+      "layout_id": 41,
+      "layout_structural_id": null,
+      "reference": "C",
+      "reference_id": 28,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "C1",
+      "layout_id": 10,
+      "layout_structural_id": null,
+      "reference": "C1",
+      "reference_id": 9,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "CIN",
+      "layout_id": 114,
+      "layout_structural_id": null,
+      "reference": "CIN",
+      "reference_id": 42,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "CLK",
+      "layout_id": 124,
+      "layout_structural_id": null,
+      "reference": "CLK",
+      "reference_id": 43,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "COUT",
+      "layout_id": 115,
+      "layout_structural_id": null,
+      "reference": "COUT",
+      "reference_id": 44,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "SUM[0]",
+      "layout_id": 116,
+      "layout_structural_id": null,
+      "reference": "SUM[0]",
+      "reference_id": 68,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "SUM[1]",
+      "layout_id": 117,
+      "layout_structural_id": null,
+      "reference": "SUM[1]",
+      "reference_id": 67,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "SUM[2]",
+      "layout_id": 118,
+      "layout_structural_id": null,
+      "reference": "SUM[2]",
+      "reference_id": 66,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "SUM[3]",
+      "layout_id": 119,
+      "layout_structural_id": null,
+      "reference": "SUM[3]",
+      "reference_id": 65,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "SUM[4]",
+      "layout_id": 120,
+      "layout_structural_id": null,
+      "reference": "SUM[4]",
+      "reference_id": 64,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "SUM[5]",
+      "layout_id": 121,
+      "layout_structural_id": null,
+      "reference": "SUM[5]",
+      "reference_id": 63,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "SUM[6]",
+      "layout_id": 122,
+      "layout_structural_id": null,
+      "reference": "SUM[6]",
+      "reference_id": 62,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "SUM[7]",
+      "layout_id": 123,
+      "layout_structural_id": null,
+      "reference": "SUM[7]",
+      "reference_id": 61,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "X",
+      "layout_id": 18,
+      "layout_structural_id": null,
+      "reference": "X",
+      "reference_id": 10,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "X",
+      "layout_id": 55,
+      "layout_structural_id": null,
+      "reference": "X",
+      "reference_id": 33,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "X",
+      "layout_id": 65,
+      "layout_structural_id": null,
+      "reference": "X",
+      "reference_id": 39,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Y",
+      "layout_id": 5,
+      "layout_structural_id": null,
+      "reference": "Y",
+      "reference_id": 0,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Y",
+      "layout_id": 13,
+      "layout_structural_id": null,
+      "reference": "Y",
+      "reference_id": 4,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Y",
+      "layout_id": 23,
+      "layout_structural_id": null,
+      "reference": "Y",
+      "reference_id": 13,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Y",
+      "layout_id": 28,
+      "layout_structural_id": null,
+      "reference": "Y",
+      "reference_id": 16,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Y",
+      "layout_id": 33,
+      "layout_structural_id": null,
+      "reference": "Y",
+      "reference_id": 19,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Y",
+      "layout_id": 38,
+      "layout_structural_id": null,
+      "reference": "Y",
+      "reference_id": 22,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Y",
+      "layout_id": 44,
+      "layout_structural_id": null,
+      "reference": "Y",
+      "reference_id": 25,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Y",
+      "layout_id": 50,
+      "layout_structural_id": null,
+      "reference": "Y",
+      "reference_id": 29,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Y",
+      "layout_id": 60,
+      "layout_structural_id": null,
+      "reference": "Y",
+      "reference_id": 36,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_00_",
+      "layout_id": 68,
+      "layout_structural_id": null,
+      "reference": "_00_",
+      "reference_id": 69,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_01_",
+      "layout_id": 69,
+      "layout_structural_id": null,
+      "reference": "_01_",
+      "reference_id": 70,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_02_",
+      "layout_id": 70,
+      "layout_structural_id": null,
+      "reference": "_02_",
+      "reference_id": 71,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_03_",
+      "layout_id": 71,
+      "layout_structural_id": null,
+      "reference": "_03_",
+      "reference_id": 72,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_04_",
+      "layout_id": 72,
+      "layout_structural_id": null,
+      "reference": "_04_",
+      "reference_id": 73,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_05_",
+      "layout_id": 73,
+      "layout_structural_id": null,
+      "reference": "_05_",
+      "reference_id": 74,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_06_",
+      "layout_id": 74,
+      "layout_structural_id": null,
+      "reference": "_06_",
+      "reference_id": 75,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_07_",
+      "layout_id": 75,
+      "layout_structural_id": null,
+      "reference": "_07_",
+      "reference_id": 76,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_08_",
+      "layout_id": 76,
+      "layout_structural_id": null,
+      "reference": "_08_",
+      "reference_id": 77,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_09_",
+      "layout_id": 77,
+      "layout_structural_id": null,
+      "reference": "_09_",
+      "reference_id": 78,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_10_",
+      "layout_id": 78,
+      "layout_structural_id": null,
+      "reference": "_10_",
+      "reference_id": 79,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_11_",
+      "layout_id": 79,
+      "layout_structural_id": null,
+      "reference": "_11_",
+      "reference_id": 80,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_12_",
+      "layout_id": 80,
+      "layout_structural_id": null,
+      "reference": "_12_",
+      "reference_id": 81,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_13_",
+      "layout_id": 81,
+      "layout_structural_id": null,
+      "reference": "_13_",
+      "reference_id": 82,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_14_",
+      "layout_id": 82,
+      "layout_structural_id": null,
+      "reference": "_14_",
+      "reference_id": 83,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_15_",
+      "layout_id": 83,
+      "layout_structural_id": null,
+      "reference": "_15_",
+      "reference_id": 84,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_16_",
+      "layout_id": 84,
+      "layout_structural_id": null,
+      "reference": "_16_",
+      "reference_id": 85,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_17_",
+      "layout_id": 85,
+      "layout_structural_id": null,
+      "reference": "_17_",
+      "reference_id": 86,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_18_",
+      "layout_id": 86,
+      "layout_structural_id": null,
+      "reference": "_18_",
+      "reference_id": 87,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_19_",
+      "layout_id": 87,
+      "layout_structural_id": null,
+      "reference": "_19_",
+      "reference_id": 88,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_20_",
+      "layout_id": 88,
+      "layout_structural_id": null,
+      "reference": "_20_",
+      "reference_id": 89,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_21_",
+      "layout_id": 89,
+      "layout_structural_id": null,
+      "reference": "_21_",
+      "reference_id": 90,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_22_",
+      "layout_id": 90,
+      "layout_structural_id": null,
+      "reference": "_22_",
+      "reference_id": 91,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_23_",
+      "layout_id": 91,
+      "layout_structural_id": null,
+      "reference": "_23_",
+      "reference_id": 92,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_24_",
+      "layout_id": 92,
+      "layout_structural_id": null,
+      "reference": "_24_",
+      "reference_id": 93,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_25_",
+      "layout_id": 93,
+      "layout_structural_id": null,
+      "reference": "_25_",
+      "reference_id": 94,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_26_",
+      "layout_id": 94,
+      "layout_structural_id": null,
+      "reference": "_26_",
+      "reference_id": 95,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_27_",
+      "layout_id": 95,
+      "layout_structural_id": null,
+      "reference": "_27_",
+      "reference_id": 96,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_28_",
+      "layout_id": 96,
+      "layout_structural_id": null,
+      "reference": "_28_",
+      "reference_id": 97,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "_29_",
+      "layout_id": 97,
+      "layout_structural_id": null,
+      "reference": "_29_",
+      "reference_id": 98,
+      "reference_structural_id": null,
+      "pin": true,
+      "heuristic": false
+    }
+  ]
+}

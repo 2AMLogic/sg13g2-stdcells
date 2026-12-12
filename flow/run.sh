@@ -39,12 +39,29 @@ gds="$(jq -r .gds_path "$rec/place-and-route.json")"; vlog="$(jq -r .verilog_pat
 # never be re-hashed, so the file is copied into the record next to the netlist.
 sdf="$(jq -r '.spef_sta.sdf_path // empty' "$rec/place-and-route.json")"
 [ -n "$sdf" ] && [ -s "$sdf" ] || { echo "place-and-route reported no SDF (post_route_sdf / spef_sta.sdf_path)" >&2; exit 1; }
-klt extract "$gds" --deck sg13g2 --top add8 --abstract-cells 'sg13g2_*' --def-net-names \
-    -o build/add8.gate.spice --format json > "$rec/extract.json"
-jq --arg l add8.gate.spice --arg v "$vlog" '.layout.netlist=$l | .reference.netlist=$v' \
-    request-lvs.json > build/lvs.json
+# Preserve the routed GDS and netlist in the record first (rm -rf .klt above
+# discards the originals next run), then extract / LVS / ERC / DRC the COPIES:
+# a report that names gitignored .klt/ scratch can never be re-hashed, so
+# `klt lvs --check` reads unverifiable and `klt erc --check` drifts on its
+# input (issue #393). Small GDS is committed; set GDS_HASH_ONLY=1 to keep only
+# sha256+size in git (the LVS/ERC/DRC citations then name scratch again).
+if [ "${GDS_HASH_ONLY:-0}" = 1 ]; then
+    { sha256sum "$gds" | cut -d' ' -f1; stat -c %s "$gds"; } > "$rec/add8.routed.gds.sha256"
+    rgds="$gds"
+else
+    cp "$gds" "$rec/add8.routed.gds"; rgds="$rec/add8.routed.gds"
+fi
+cp "$vlog" "$rec/add8.routed.v"
+# Run from the repository root with repo-relative paths, so each report names its
+# inputs by a path `klt <verb> --check` resolves from the root.
+frec="flow/$rec"; frgds="flow/$rgds"
+[ "$rgds" = "$gds" ] && frgds="flow/$gds"
+(cd .. && klt extract "$frgds" --deck sg13g2 --top add8 --abstract-cells 'sg13g2_*' --def-net-names \
+    -o "$frec/add8.gate.spice" --format json) > "$rec/extract.json"
+jq --arg l "../$rec/add8.gate.spice" --arg v "../$rec/add8.routed.v" \
+    '.layout.netlist=$l | .reference.netlist=$v' request-lvs.json > build/lvs.json
 # klt exits non-zero on a mismatch/violation; keep the envelope and gate on it below.
-klt lvs build/lvs.json --format json > "$rec/lvs.json" || true
+(cd .. && klt lvs flow/build/lvs.json --format json) > "$rec/lvs.json" || true
 # klt signoff resolves the envelope's spec path ('erc-spec.json', relative to
 # this directory) against the ERC report's own directory first and then the
 # grading process's cwd, which is the repository root -- so a record without
@@ -52,17 +69,10 @@ klt lvs build/lvs.json --format json > "$rec/lvs.json" || true
 # the ties were declared and checked (issue #173). The copy is the exact
 # document klt erc read: the envelope's provenance.spec.content_hash pins it.
 cp erc-spec.json "$rec/erc-spec.json"
-klt erc "$gds" erc-spec.json --top add8 --deck sg13g2 --format json > "$rec/erc.json" || true
-# Preserve the routed GDS (rm -rf .klt above discards it next run) and DRC it.
-# Small GDS is committed; set GDS_HASH_ONLY=1 to keep only sha256+size in git.
-if [ "${GDS_HASH_ONLY:-0}" = 1 ]; then
-    { sha256sum "$gds" | cut -d' ' -f1; stat -c %s "$gds"; } > "$rec/add8.routed.gds.sha256"
-else
-    cp "$gds" "$rec/add8.routed.gds"
-fi
+(cd .. && klt erc "$frgds" "$frec/erc-spec.json" --top add8 --deck sg13g2 --format json) > "$rec/erc.json" || true
 # Non-clean DRC exits non-zero: keep the envelope, record as is (like lvs/erc).
-klt drc "$gds" --deck sg13g2 --top add8 "${PDK_ARGS[@]}" --format json > "$rec/drc.json" || true
-cp build/add8_synth.v "$rec/add8_synth.v"; cp "$vlog" "$rec/add8.routed.v"; cp "$sdf" "$rec/add8.routed.sdf"
+(cd .. && klt drc "$frgds" --deck sg13g2 --top add8 "${PDK_ARGS[@]}" --format json) > "$rec/drc.json" || true
+cp build/add8_synth.v "$rec/add8_synth.v"; cp "$sdf" "$rec/add8.routed.sdf"
 # Standalone multi-corner STA on this run's routed DEF (issue #175): the P&R
 # envelope's own timing fields stay unconstrained (clk drives nothing and no
 # I/O delays are set there), so the same geometry is timed explicitly at the

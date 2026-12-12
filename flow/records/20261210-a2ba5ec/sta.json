@@ -1,0 +1,863 @@
+{
+  "schema_version": 2,
+  "engine": "openroad",
+  "engine_version": "26Q3-1510-g6cb3f2b704",
+  "hdl_toplevel": "add8",
+  "status": "ok",
+  "def_path": {
+    "path": "flow/records/20261210-a2ba5ec/add8.routed.def",
+    "scope": "repo"
+  },
+  "verilog_path": null,
+  "geometry_source": "routed",
+  "wire_load_model": null,
+  "wire_load_mode": null,
+  "macros": [],
+  "blackboxed_cells": [],
+  "clock_mode": "ideal",
+  "clock_targets": {
+    "clocks": [
+      {
+        "port": "clk",
+        "period_ns": 10.0
+      }
+    ],
+    "clock_groups": []
+  },
+  "clock_uncertainty": {
+    "applied": false
+  },
+  "clock_transition": {
+    "applied": false
+  },
+  "timing_derate": {
+    "applied": false
+  },
+  "spef_path": null,
+  "provenance": {
+    "klt_version": "0.10.1.dev1514+g361873286a7c",
+    "klt_git_commit": "361873286a7c5a8ec7183f1d12c1d4889cc74969",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@361873286a7c5a8ec7183f1d12c1d4889cc74969",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "ihp-sg13g2",
+      "source": "PDK_ROOT environment variable",
+      "version": "fetched:0.3.0",
+      "install": {
+        "sha256": "b3943b5757f106b62bf54d3477f76e4ea6deed9ff3e9772dab598e03b9f4b863",
+        "version": "0.3.0",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T07:18:05Z"
+      },
+      "store_layout": "flat"
+    },
+    "deck": null,
+    "input": {
+      "content_hash": "sha256:3c692108ddda21013a3e4c69cc219b41516a7367c000a79601f2825de7d7aa68",
+      "role": "layout"
+    }
+  },
+  "corners": [
+    {
+      "corner": "typ_1p20V_25C",
+      "engine_log": {
+        "invocation_id": "881e67fd8c6e4b0f9dd3e22d7d48862a",
+        "script_name": "sta_add8.routed__typ_1p20V_25C.tcl",
+        "script_path": {
+          "path": null,
+          "scope": "external"
+        },
+        "script_sha256": "2e8610a8a759d4cf282c98f2c2a73b46b510a0a431a53791b9c9fb83314e890d",
+        "metrics_path": {
+          "path": null,
+          "scope": "external"
+        },
+        "outcome": "exited",
+        "returncode": 0,
+        "container_id": null,
+        "directory": {
+          "path": null,
+          "scope": "external"
+        },
+        "stdout_path": {
+          "path": null,
+          "scope": "external"
+        },
+        "stderr_path": {
+          "path": null,
+          "scope": "external"
+        },
+        "metadata_path": {
+          "path": null,
+          "scope": "external"
+        },
+        "retention_errors": []
+      },
+      "worst_slack_ns": 4.91372,
+      "total_negative_slack_ns": 0,
+      "worst_hold_slack_ns": 4.03743,
+      "total_negative_hold_slack_ns": 0,
+      "fmax_mhz": 196.607,
+      "timing_status": "constrained",
+      "constraint_completeness": {
+        "status": "complete",
+        "unconstrained_endpoints": {
+          "status": "ok",
+          "count": 0,
+          "sample": [],
+          "truncated": false,
+          "reason": null
+        },
+        "unclocked_registers": {
+          "status": "ok",
+          "count": 0,
+          "sample": [],
+          "truncated": false,
+          "reason": null
+        },
+        "sample_limit": 20
+      },
+      "liberty_warnings": {
+        "count": 0,
+        "by_code": {
+          "STA-1253": 0,
+          "STA-1311": 0
+        },
+        "sample": [],
+        "sample_limit": 5,
+        "truncated": false
+      },
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "worst_setup_path": {
+        "status": "ok",
+        "check_type": "output_setup",
+        "engine_check_role": "output setup",
+        "startpoint": "a[0]",
+        "endpoint": "sum[7]",
+        "slack_ns": 4.91372,
+        "consistent_with_aggregate": true,
+        "reason": null,
+        "stages": {
+          "status": "ok",
+          "reason": null,
+          "stages": [
+            {
+              "pin": "a[0]",
+              "cell": "in",
+              "incr_ns": 0.0,
+              "path_ns": 2.0
+            },
+            {
+              "pin": "_33_/X",
+              "cell": "sg13g2_or2_1",
+              "incr_ns": 0.101794,
+              "path_ns": 2.101794
+            },
+            {
+              "pin": "_35_/Y",
+              "cell": "sg13g2_a21oi_1",
+              "incr_ns": 0.118936,
+              "path_ns": 2.220729
+            },
+            {
+              "pin": "_38_/Y",
+              "cell": "sg13g2_o21ai_1",
+              "incr_ns": 0.11965,
+              "path_ns": 2.340379
+            },
+            {
+              "pin": "_41_/Y",
+              "cell": "sg13g2_a21oi_1",
+              "incr_ns": 0.127937,
+              "path_ns": 2.468317
+            },
+            {
+              "pin": "_44_/Y",
+              "cell": "sg13g2_o21ai_1",
+              "incr_ns": 0.135469,
+              "path_ns": 2.603786
+            },
+            {
+              "pin": "_47_/Y",
+              "cell": "sg13g2_a221oi_1",
+              "incr_ns": 0.183741,
+              "path_ns": 2.787527
+            },
+            {
+              "pin": "_48_/Y",
+              "cell": "sg13g2_nor3_1",
+              "incr_ns": 0.079694,
+              "path_ns": 2.86722
+            },
+            {
+              "pin": "_49_/Y",
+              "cell": "sg13g2_a21oi_1",
+              "incr_ns": 0.113361,
+              "path_ns": 2.980582
+            },
+            {
+              "pin": "_53_/Y",
+              "cell": "sg13g2_xnor2_1",
+              "incr_ns": 0.105703,
+              "path_ns": 3.086284
+            },
+            {
+              "pin": "sum[7]",
+              "cell": "out",
+              "incr_ns": 0.0,
+              "path_ns": 3.086284
+            }
+          ]
+        }
+      },
+      "worst_hold_path": {
+        "status": "ok",
+        "check_type": "output_hold",
+        "engine_check_role": "output hold",
+        "startpoint": "cin",
+        "endpoint": "sum[0]",
+        "slack_ns": 4.03743,
+        "consistent_with_aggregate": true,
+        "reason": null,
+        "stages": {
+          "status": "ok",
+          "reason": null,
+          "stages": [
+            {
+              "pin": "cin",
+              "cell": "in",
+              "incr_ns": 0.0,
+              "path_ns": 2.0
+            },
+            {
+              "pin": "_68_/Y",
+              "cell": "sg13g2_xnor2_1",
+              "incr_ns": 0.037432,
+              "path_ns": 2.037432
+            },
+            {
+              "pin": "sum[0]",
+              "cell": "out",
+              "incr_ns": 0.0,
+              "path_ns": 2.037432
+            }
+          ]
+        }
+      },
+      "worst_paths_by_group": {
+        "status": "ok",
+        "reason": null,
+        "setup": [
+          {
+            "check_type": "output_setup",
+            "engine_check_role": "output setup",
+            "startpoint": "a[0]",
+            "endpoint": "sum[7]",
+            "slack_ns": 4.91372
+          }
+        ],
+        "hold": [
+          {
+            "check_type": "output_hold",
+            "engine_check_role": "output hold",
+            "startpoint": "cin",
+            "endpoint": "sum[0]",
+            "slack_ns": 4.03743
+          }
+        ]
+      },
+      "clock_skew_ns": 0,
+      "estimated_power_mw": 0.0063,
+      "power_basis": {
+        "activity_source": "engine_default",
+        "activity": null,
+        "duty": null,
+        "parasitics": "estimate_only"
+      },
+      "spef_annotation": null,
+      "electrical_checks": {
+        "parasitics_source": "none",
+        "max_transition": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "ns",
+          "violation_count": 0,
+          "net_count": 0,
+          "worst_excess": null,
+          "worst_pin": null
+        },
+        "max_capacitance": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "pF",
+          "violation_count": 0,
+          "net_count": 0,
+          "worst_excess": null,
+          "worst_pin": null
+        },
+        "min_pulse_width": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "ns",
+          "violation_count": 0,
+          "worst_slack_ns": null,
+          "worst_pin": null
+        },
+        "min_period": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "ns",
+          "violation_count": 0,
+          "worst_slack_ns": null,
+          "worst_pin": null
+        }
+      },
+      "clock_propagation": null,
+      "sdf": null,
+      "deck": {
+        "name": "sg13g2_stdcell__typ_1p20V_25C",
+        "content_hash": "sha256:7677a8918689f452e80405ad16a83e744709342574f2aedcc507c2758986b396",
+        "released": false,
+        "path": {
+          "path": null,
+          "scope": "external"
+        }
+      }
+    },
+    {
+      "corner": "fast_1p32V_m40C",
+      "engine_log": {
+        "invocation_id": "eb34ffab99314a03b16f367d02e4fa82",
+        "script_name": "sta_add8.routed__fast_1p32V_m40C.tcl",
+        "script_path": {
+          "path": null,
+          "scope": "external"
+        },
+        "script_sha256": "6a297b3f1cbf1a14d4b552f3096bbb00a584479bdd950086c938ccc04825a87a",
+        "metrics_path": {
+          "path": null,
+          "scope": "external"
+        },
+        "outcome": "exited",
+        "returncode": 0,
+        "container_id": null,
+        "directory": {
+          "path": null,
+          "scope": "external"
+        },
+        "stdout_path": {
+          "path": null,
+          "scope": "external"
+        },
+        "stderr_path": {
+          "path": null,
+          "scope": "external"
+        },
+        "metadata_path": {
+          "path": null,
+          "scope": "external"
+        },
+        "retention_errors": []
+      },
+      "worst_slack_ns": 5.28513,
+      "total_negative_slack_ns": 0,
+      "worst_hold_slack_ns": 4.02772,
+      "total_negative_hold_slack_ns": 0,
+      "fmax_mhz": 212.095,
+      "timing_status": "constrained",
+      "constraint_completeness": {
+        "status": "complete",
+        "unconstrained_endpoints": {
+          "status": "ok",
+          "count": 0,
+          "sample": [],
+          "truncated": false,
+          "reason": null
+        },
+        "unclocked_registers": {
+          "status": "ok",
+          "count": 0,
+          "sample": [],
+          "truncated": false,
+          "reason": null
+        },
+        "sample_limit": 20
+      },
+      "liberty_warnings": {
+        "count": 0,
+        "by_code": {
+          "STA-1253": 0,
+          "STA-1311": 0
+        },
+        "sample": [],
+        "sample_limit": 5,
+        "truncated": false
+      },
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "worst_setup_path": {
+        "status": "ok",
+        "check_type": "output_setup",
+        "engine_check_role": "output setup",
+        "startpoint": "a[0]",
+        "endpoint": "sum[7]",
+        "slack_ns": 5.28513,
+        "consistent_with_aggregate": true,
+        "reason": null,
+        "stages": {
+          "status": "ok",
+          "reason": null,
+          "stages": [
+            {
+              "pin": "a[0]",
+              "cell": "in",
+              "incr_ns": 0.0,
+              "path_ns": 2.0
+            },
+            {
+              "pin": "_33_/X",
+              "cell": "sg13g2_or2_1",
+              "incr_ns": 0.06839,
+              "path_ns": 2.068389
+            },
+            {
+              "pin": "_35_/Y",
+              "cell": "sg13g2_a21oi_1",
+              "incr_ns": 0.078377,
+              "path_ns": 2.146767
+            },
+            {
+              "pin": "_38_/Y",
+              "cell": "sg13g2_o21ai_1",
+              "incr_ns": 0.079536,
+              "path_ns": 2.226303
+            },
+            {
+              "pin": "_41_/Y",
+              "cell": "sg13g2_a21oi_1",
+              "incr_ns": 0.082881,
+              "path_ns": 2.309184
+            },
+            {
+              "pin": "_44_/Y",
+              "cell": "sg13g2_o21ai_1",
+              "incr_ns": 0.091221,
+              "path_ns": 2.400404
+            },
+            {
+              "pin": "_47_/Y",
+              "cell": "sg13g2_a221oi_1",
+              "incr_ns": 0.121874,
+              "path_ns": 2.522279
+            },
+            {
+              "pin": "_48_/Y",
+              "cell": "sg13g2_nor3_1",
+              "incr_ns": 0.051586,
+              "path_ns": 2.573864
+            },
+            {
+              "pin": "_49_/Y",
+              "cell": "sg13g2_a21oi_1",
+              "incr_ns": 0.07461,
+              "path_ns": 2.648474
+            },
+            {
+              "pin": "_53_/Y",
+              "cell": "sg13g2_xnor2_1",
+              "incr_ns": 0.066392,
+              "path_ns": 2.714867
+            },
+            {
+              "pin": "sum[7]",
+              "cell": "out",
+              "incr_ns": 0.0,
+              "path_ns": 2.714867
+            }
+          ]
+        }
+      },
+      "worst_hold_path": {
+        "status": "ok",
+        "check_type": "output_hold",
+        "engine_check_role": "output hold",
+        "startpoint": "cin",
+        "endpoint": "sum[0]",
+        "slack_ns": 4.02772,
+        "consistent_with_aggregate": true,
+        "reason": null,
+        "stages": {
+          "status": "ok",
+          "reason": null,
+          "stages": [
+            {
+              "pin": "cin",
+              "cell": "in",
+              "incr_ns": 0.0,
+              "path_ns": 2.0
+            },
+            {
+              "pin": "_68_/Y",
+              "cell": "sg13g2_xnor2_1",
+              "incr_ns": 0.027722,
+              "path_ns": 2.027722
+            },
+            {
+              "pin": "sum[0]",
+              "cell": "out",
+              "incr_ns": 0.0,
+              "path_ns": 2.027722
+            }
+          ]
+        }
+      },
+      "worst_paths_by_group": {
+        "status": "ok",
+        "reason": null,
+        "setup": [
+          {
+            "check_type": "output_setup",
+            "engine_check_role": "output setup",
+            "startpoint": "a[0]",
+            "endpoint": "sum[7]",
+            "slack_ns": 5.28513
+          }
+        ],
+        "hold": [
+          {
+            "check_type": "output_hold",
+            "engine_check_role": "output hold",
+            "startpoint": "cin",
+            "endpoint": "sum[0]",
+            "slack_ns": 4.02772
+          }
+        ]
+      },
+      "clock_skew_ns": 0,
+      "estimated_power_mw": 0.008,
+      "power_basis": {
+        "activity_source": "engine_default",
+        "activity": null,
+        "duty": null,
+        "parasitics": "estimate_only"
+      },
+      "spef_annotation": null,
+      "electrical_checks": {
+        "parasitics_source": "none",
+        "max_transition": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "ns",
+          "violation_count": 0,
+          "net_count": 0,
+          "worst_excess": null,
+          "worst_pin": null
+        },
+        "max_capacitance": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "pF",
+          "violation_count": 0,
+          "net_count": 0,
+          "worst_excess": null,
+          "worst_pin": null
+        },
+        "min_pulse_width": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "ns",
+          "violation_count": 0,
+          "worst_slack_ns": null,
+          "worst_pin": null
+        },
+        "min_period": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "ns",
+          "violation_count": 0,
+          "worst_slack_ns": null,
+          "worst_pin": null
+        }
+      },
+      "clock_propagation": null,
+      "sdf": null,
+      "deck": {
+        "name": "sg13g2_stdcell__fast_1p32V_m40C",
+        "content_hash": "sha256:f191a3132d0f2f59ca2721884cdb1d8360c8fbf3e0012056af62583dd69ae701",
+        "released": false,
+        "path": {
+          "path": null,
+          "scope": "external"
+        }
+      }
+    },
+    {
+      "corner": "slow_1p08V_125C",
+      "engine_log": {
+        "invocation_id": "f977a9262ee44ee3a1a65979044a1c07",
+        "script_name": "sta_add8.routed__slow_1p08V_125C.tcl",
+        "script_path": {
+          "path": null,
+          "scope": "external"
+        },
+        "script_sha256": "ee2ac9d3ec5041f21951f0d5c373e3f88333e2d5e3fb83963755b72533ec1db5",
+        "metrics_path": {
+          "path": null,
+          "scope": "external"
+        },
+        "outcome": "exited",
+        "returncode": 0,
+        "container_id": null,
+        "directory": {
+          "path": null,
+          "scope": "external"
+        },
+        "stdout_path": {
+          "path": null,
+          "scope": "external"
+        },
+        "stderr_path": {
+          "path": null,
+          "scope": "external"
+        },
+        "metadata_path": {
+          "path": null,
+          "scope": "external"
+        },
+        "retention_errors": []
+      },
+      "worst_slack_ns": 4.3047,
+      "total_negative_slack_ns": 0,
+      "worst_hold_slack_ns": 4.05772,
+      "total_negative_hold_slack_ns": 0,
+      "fmax_mhz": 175.583,
+      "timing_status": "constrained",
+      "constraint_completeness": {
+        "status": "complete",
+        "unconstrained_endpoints": {
+          "status": "ok",
+          "count": 0,
+          "sample": [],
+          "truncated": false,
+          "reason": null
+        },
+        "unclocked_registers": {
+          "status": "ok",
+          "count": 0,
+          "sample": [],
+          "truncated": false,
+          "reason": null
+        },
+        "sample_limit": 20
+      },
+      "liberty_warnings": {
+        "count": 0,
+        "by_code": {
+          "STA-1253": 0,
+          "STA-1311": 0
+        },
+        "sample": [],
+        "sample_limit": 5,
+        "truncated": false
+      },
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "worst_setup_path": {
+        "status": "ok",
+        "check_type": "output_setup",
+        "engine_check_role": "output setup",
+        "startpoint": "a[0]",
+        "endpoint": "sum[7]",
+        "slack_ns": 4.3047,
+        "consistent_with_aggregate": true,
+        "reason": null,
+        "stages": {
+          "status": "ok",
+          "reason": null,
+          "stages": [
+            {
+              "pin": "a[0]",
+              "cell": "in",
+              "incr_ns": 0.0,
+              "path_ns": 2.0
+            },
+            {
+              "pin": "_33_/X",
+              "cell": "sg13g2_or2_1",
+              "incr_ns": 0.156716,
+              "path_ns": 2.156716
+            },
+            {
+              "pin": "_35_/Y",
+              "cell": "sg13g2_a21oi_1",
+              "incr_ns": 0.181494,
+              "path_ns": 2.338209
+            },
+            {
+              "pin": "_38_/Y",
+              "cell": "sg13g2_o21ai_1",
+              "incr_ns": 0.191056,
+              "path_ns": 2.529265
+            },
+            {
+              "pin": "_41_/Y",
+              "cell": "sg13g2_a21oi_1",
+              "incr_ns": 0.198111,
+              "path_ns": 2.727376
+            },
+            {
+              "pin": "_44_/Y",
+              "cell": "sg13g2_o21ai_1",
+              "incr_ns": 0.215024,
+              "path_ns": 2.9424
+            },
+            {
+              "pin": "_47_/Y",
+              "cell": "sg13g2_a221oi_1",
+              "incr_ns": 0.282016,
+              "path_ns": 3.224416
+            },
+            {
+              "pin": "_48_/Y",
+              "cell": "sg13g2_nor3_1",
+              "incr_ns": 0.12643,
+              "path_ns": 3.350846
+            },
+            {
+              "pin": "_49_/Y",
+              "cell": "sg13g2_a21oi_1",
+              "incr_ns": 0.172819,
+              "path_ns": 3.523666
+            },
+            {
+              "pin": "_53_/Y",
+              "cell": "sg13g2_xnor2_1",
+              "incr_ns": 0.171638,
+              "path_ns": 3.695303
+            },
+            {
+              "pin": "sum[7]",
+              "cell": "out",
+              "incr_ns": 0.0,
+              "path_ns": 3.695303
+            }
+          ]
+        }
+      },
+      "worst_hold_path": {
+        "status": "ok",
+        "check_type": "output_hold",
+        "engine_check_role": "output hold",
+        "startpoint": "cin",
+        "endpoint": "sum[0]",
+        "slack_ns": 4.05772,
+        "consistent_with_aggregate": true,
+        "reason": null,
+        "stages": {
+          "status": "ok",
+          "reason": null,
+          "stages": [
+            {
+              "pin": "cin",
+              "cell": "in",
+              "incr_ns": 0.0,
+              "path_ns": 2.0
+            },
+            {
+              "pin": "_68_/Y",
+              "cell": "sg13g2_xnor2_1",
+              "incr_ns": 0.057723,
+              "path_ns": 2.057723
+            },
+            {
+              "pin": "sum[0]",
+              "cell": "out",
+              "incr_ns": 0.0,
+              "path_ns": 2.057723
+            }
+          ]
+        }
+      },
+      "worst_paths_by_group": {
+        "status": "ok",
+        "reason": null,
+        "setup": [
+          {
+            "check_type": "output_setup",
+            "engine_check_role": "output setup",
+            "startpoint": "a[0]",
+            "endpoint": "sum[7]",
+            "slack_ns": 4.3047
+          }
+        ],
+        "hold": [
+          {
+            "check_type": "output_hold",
+            "engine_check_role": "output hold",
+            "startpoint": "cin",
+            "endpoint": "sum[0]",
+            "slack_ns": 4.05772
+          }
+        ]
+      },
+      "clock_skew_ns": 0,
+      "estimated_power_mw": 0.005,
+      "power_basis": {
+        "activity_source": "engine_default",
+        "activity": null,
+        "duty": null,
+        "parasitics": "estimate_only"
+      },
+      "spef_annotation": null,
+      "electrical_checks": {
+        "parasitics_source": "none",
+        "max_transition": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "ns",
+          "violation_count": 0,
+          "net_count": 0,
+          "worst_excess": null,
+          "worst_pin": null
+        },
+        "max_capacitance": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "pF",
+          "violation_count": 0,
+          "net_count": 0,
+          "worst_excess": null,
+          "worst_pin": null
+        },
+        "min_pulse_width": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "ns",
+          "violation_count": 0,
+          "worst_slack_ns": null,
+          "worst_pin": null
+        },
+        "min_period": {
+          "coverage": "checked",
+          "limit_source": "liberty",
+          "unit": "ns",
+          "violation_count": 0,
+          "worst_slack_ns": null,
+          "worst_pin": null
+        }
+      },
+      "clock_propagation": null,
+      "sdf": null,
+      "deck": {
+        "name": "sg13g2_stdcell__slow_1p08V_125C",
+        "content_hash": "sha256:1ac6a0301184b3a8aa1a4a01910967f624c8e869517777f529985f11f04588c3",
+        "released": false,
+        "path": {
+          "path": null,
+          "scope": "external"
+        }
+      }
+    }
+  ]
+}

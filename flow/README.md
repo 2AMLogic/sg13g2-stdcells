@@ -65,7 +65,10 @@ on the oldest, absent): their zero finding count says nothing about ties.
 (That record's note that `klt drc` was not run
 is superseded: `flow/run.sh` now copies the routed GDS into the record and
 runs `klt drc`; see `records/20261107-a1a4ec6/RECORD.md`, which quotes the
-deck's coverage limits. `GDS_HASH_ONLY=1` keeps only a sha256 and size.)
+deck's coverage limits. `GDS_HASH_ONLY=1` keeps only a sha256 and size. T1
+item 3's DRC citation is now `records/20261210-8def458/RECORD.md`: the same
+routed GDS, re-checked on the deck klt `0.10.1.dev1514` ships (issue #392);
+the 20261107 `drc.json` is superseded for that item and kept unchanged.)
 
 ## Post-route verification (T1 item 7, issue #176)
 

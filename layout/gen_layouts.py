@@ -53,6 +53,8 @@ Placement model (deliberately small; anything outside it is a named failure):
     terminal of that route, not a standalone pad: its pad grows into a riser
     down to the net's track, the track grows out to meet it, and nets that
     need a riser take the topmost tracks so a riser crosses no other track;
+    a four-device folded series stack can instead group its internal nets on
+    alternating edges of the active strip, with one Metal1 strap per net;
   * one well tap (n-well tie to VDD, under the VDD rail) and one substrate tap
     (p-substrate tie to VSS, under the VSS rail) per cell, so the extracted
     device bodies land on VDD/VSS instead of a synthesized well/substrate net.
@@ -228,17 +230,28 @@ def _greedy_pairing(ndevs, pdevs):
     """A deterministic first-fit pairing for strips too large to search: at
     each position the lowest gate net and device indices win, and each strip
     continues its chain where an orientation allows it, breaking otherwise.
-    The caller has checked the two strips share one gate-net multiset, so
-    each round both strips find the same lowest gate with an unused device
-    and can pick from it independently: one first-fit choice per strip."""
+    When a gate's NMOS and PMOS devices share the same mixed finger-count
+    multiset, sub-bucket by finger count so equal-finger devices pair across
+    strips without splitting the gate group."""
     gates = _group_by_gate(ndevs, pdevs)
+    buckets = []
+    for g in sorted(gates):
+        nis, pis = gates[g]
+        nf = sorted(ndevs[i][5] for i in nis)
+        pf = sorted(pdevs[j][5] for j in pis)
+        if nf == pf and len(set(nf)) > 1:
+            for f in sorted(set(nf)):
+                buckets.append(([i for i in nis if ndevs[i][5] == f],
+                                [j for j in pis if pdevs[j][5] == f]))
+        else:
+            buckets.append((nis, pis))
 
     def first_fit(devs, side, tail, used):
-        """The lowest unused device of the lowest gate that has one, in the
+        """The lowest unused device of the lowest bucket that has one, in the
         first orientation that continues the chain, or in the first
         orientation at all when only breaking ones remain."""
-        for g in sorted(gates):
-            live = [i for i in gates[g][side] if i not in used]
+        for pair in buckets:
+            live = [i for i in pair[side] if i not in used]
             if not live:
                 continue
             breaking = None
@@ -271,9 +284,19 @@ def _break_count(pairing):
     return len(set(pairing[1]).union(pairing[3]))
 
 
-def _pairing_key(pairing):
+def _split_gates(pairing, ndevs):
+    """Gate nets whose devices are not all side by side in the gate order: the
+    split nets a poly bridge cannot join (issue #386). 0 for any cell without
+    a repeated gate net, so the preference leaves every such cell's pick alone."""
+    seq = [ndevs[i][2] for i, _, _ in pairing[0]]
+    runs = [g for k, g in enumerate(seq) if k == 0 or seq[k - 1] != g]
+    return len(runs) - len(set(runs))
+
+
+def _pairing_key(pairing, ndevs=None):
     a, abrk, b, bbrk = pairing
-    return (len(abrk) + len(bbrk),
+    return ((_split_gates(pairing, ndevs) if ndevs else 0),
+            len(abrk) + len(bbrk),
             tuple(i for i, _, _ in a), tuple(i for i, _, _ in b),
             tuple(l for _, l, _ in a), tuple(l for _, l, _ in b),
             abrk, bbrk)
@@ -301,7 +324,7 @@ def order_strips(ndevs, pdevs):
             return
         # _pairings admits smaller break counts too. Those draws already failed.
         level = (pairing for pairing in cand if _break_count(pairing) == budget)
-        best = heapq.nsmallest(remaining, level, key=_pairing_key)
+        best = heapq.nsmallest(remaining, level, key=lambda p: _pairing_key(p, ndevs))
         yield from best
         remaining -= len(best)
         if not remaining:
@@ -406,8 +429,10 @@ def _notch_violation(prof, pitch, layers, brk=(), edge=None, bridging=frozenset(
     >= threshold; strictly between is the layer's forbidden band. Legality is
     therefore non-monotone in the pitch. Per strip the caller passes exactly
     the layers drawn there that have a space-or-notch rule: activ on both
-    strips, psd and the n-well on the PMOS strip only (the sg13g2 deck models
-    no nsd space rule, so the NMOS strip's implant has nothing to violate).
+    strips, psd on the PMOS strip only (the sg13g2 deck models no nsd space
+    rule, so the NMOS strip's implant has nothing to violate). The n-well is
+    not passed by the refusal caller: `_bridged_nwell_profile` is its only
+    user, because the well is bridged rather than refused.
 
     `brk` names this strip's own diffusion-break boundaries. A layer that
     parts at a break is spaced by the break's own rule-derived width, so a
@@ -417,8 +442,10 @@ def _notch_violation(prof, pitch, layers, brk=(), edge=None, bridging=frozenset(
     function of (boundary, hang, right-edge?, layer) -- supplying the real
     gap geometry in place of the k * pitch term. Without `brk` (a strip that
     does not break) the verdict is the original contiguous one.
-    Returns (layer, opening, threshold, (first column, last column)) for the
-    first valley and layer in the forbidden band, else None."""
+    Returns (layer, opening, threshold, (first column, last column), fill) for
+    the first valley and layer in the forbidden band, else None; `fill` is the
+    shorter of the valley's two taller neighbours' heights, the height the
+    n-well bridge fills the valley to."""
     runs = _runs(prof, brk)
     for i, (c0, c1, h) in enumerate(runs):
         left = [r for r in runs[:i] if r[2] > h]
@@ -435,13 +462,72 @@ def _notch_violation(prof, pitch, layers, brk=(), edge=None, bridging=frozenset(
                 opening = (edge(right[0][0], hang, False, layer)
                            - edge(left[-1][1] + 1, hang, True, layer))
             if 0 < opening < thr:
-                return layer, opening, thr, (c0, c1)
+                return layer, opening, thr, (c0, c1), min(left[-1][2], right[0][2])
     return None
+
+
+def _bridged_nwell_profile(prof, pitch, hang, thr, brk=(), edge=None):
+    """The PMOS strip's profile as the n-well draws it: every valley whose
+    n-well opening falls in the forbidden band (0 < opening < thr) is filled up
+    to its shorter taller neighbour, so the well merges there instead of
+    leaving a notch under nwell.space. The well is one shape per cell (one tap),
+    so deepening it over a valley only adds well, never a new net. Repeats until
+    stable: filling one valley can turn its neighbour into the next valley."""
+    prof = list(prof)
+    while True:
+        hit = _notch_violation(prof, pitch, {"nwell": (hang, thr)}, brk=brk, edge=edge,
+                               bridging=frozenset(("nwell",)))
+        if not hit:
+            return prof
+        c0, c1 = hit[3]
+        for c in range(c0, c1 + 1):
+            prof[c] = hit[4]
+
+
+def _folded_stack(ndevs, pdevs, proc):
+    """Group a four-device series chain in electrical order, with its optional
+    output inverter first. Across the stack, successive nets alternate
+    between the rail-facing and channel-facing edges of the diffusion. Each
+    internal net then spans just its two incident devices on one edge.
+    """
+    for stack, parallel, rail, other_rail in (
+            (ndevs, pdevs, proc["vss_net"], proc["vdd_net"]),
+            (pdevs, ndevs, proc["vdd_net"], proc["vss_net"])):
+        if len(stack) not in (4, 5):
+            continue
+        # build() emits the series stage from output to rail. Check its
+        # actual terminals and its complement before using this topology.
+        signal = stack[0][1]
+        links = [signal] + [d[3] for d in stack[:4]]
+        if links[-1] != rail or len(set(links)) != len(links):
+            continue
+        if any(d[1] != links[i] or d[5] != 4 for i, d in enumerate(stack[:4])):
+            continue
+        if any(p[2] != s[2] or (p[1], p[3], p[5]) != (signal, other_rail, 1)
+               for s, p in zip(stack[:4], parallel[:4])):
+            continue
+        if len(stack) == 5:
+            s, p = stack[4], parallel[4]
+            if (s[1] != p[1] or s[2:4] != (signal, rail) or p[2:4] != (signal, other_rail)
+                    or s[5] != 1 or p[5] != 1):
+                continue
+
+        indices = ([4] if len(stack) == 5 else []) + list(range(4))
+        # Orient both strips from the same stage-output column. Every
+        # boundary needs a break: an even fold ends back on its first net,
+        # and each parallel single-finger device ends on its supply.
+        breaks = tuple(range(1, len(stack)))
+        nord = [(i, ndevs[i][1], ndevs[i][3]) for i in indices]
+        pord = [(i, pdevs[i][1], pdevs[i][3]) for i in indices]
+        # True selects the contacts on the channel side of each strip.
+        edges = {stack[0][0]: {net: bool(i % 2) for i, net in enumerate(links)},
+                 parallel[0][0]: {signal: True, other_rail: False}}
+        return (nord, breaks, pord, breaks), edges, signal
 
 
 def layout_cell(cell, proc, lay):
     """Return (Shapes, width_nm, height_nm) for one config cell, or raise PlaceError."""
-    c = gn.build(cell, proc)
+    c = gn.build(cell, proc, gn.contact_floor_nm(lay))
     ndevs = [d for d in c.devices if d[0] == "n"]
     pdevs = [d for d in c.devices if d[0] == "p"]
     first_error = None
@@ -460,10 +546,19 @@ def layout_cell(cell, proc, lay):
             return _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, allow_shared=True)
         except PlaceError:
             continue
+    folded = _folded_stack(ndevs, pdevs, proc)
+    if folded:
+        pairing, edges, signal = folded
+        try:
+            return _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, strip_edges_by_net=edges,
+                                   stack_signal=signal)
+        except PlaceError:
+            pass  # keep the preferred pairing's diagnostic when every draw fails
     raise first_error
 
 
-def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=False):
+def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=False,
+                    strip_edges_by_net=None, stack_signal=None):
     """Draw one candidate with fresh geometry and routing state."""
     R, P = lay["rules"], lay["gate_pitch_nm"]
     H = lay["row_height_nm"]
@@ -539,15 +634,19 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     notch_layers = {
         "n": {"activ": (act_hang, R["activ_space_nm"])},
         "p": {"activ": (act_hang, R["activ_space_nm"]),
-              "psd": (act_hang + sd, R["psd_space_nm"]),
-              "nwell": (act_hang + R["nwell_enc_pactiv_nm"], R["nwell_space_nm"])},
+              "psd": (act_hang + sd, R["psd_space_nm"])},
     }
+    # The n-well is not refused: a valley in its forbidden band is bridged
+    # (issue #387), the well deepened over it to the shorter taller neighbour.
+    nwell_prof = _bridged_nwell_profile(
+        pprof, P, act_hang + R["nwell_enc_pactiv_nm"], R["nwell_space_nm"],
+        brk=pbrk_c, edge=strip_edges(pbrk_c))
     for kind, order, devs_, prof, brkc in (
             ("N", nord, ndevs, nprof, nbrk_c), ("P", pord, pdevs, pprof, pbrk_c)):
         hit = _notch_violation(prof, P, notch_layers[kind.lower()], brk=brkc,
-                               edge=strip_edges(brkc), bridging=frozenset(("nwell",)))
+                               edge=strip_edges(brkc))
         if hit:
-            layer, opening, thr, (c0, c1) = hit
+            layer, opening, thr, (c0, c1), _ = hit
             raise PlaceError(
                 f"{kind}MOS strip height profile {prof} nm notches over columns {c0}..{c1}, leaving an "
                 f"opening of {opening} nm in {layer} between the taller runs, under the {thr} nm {layer}.space "
@@ -605,7 +704,30 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     tbridge_y0 = p_y1 + R["poly_to_activ_nm"]
     tbridge_y1 = tbridge_y0 + pw
     top_bridge = [pos for pos, (n, p) in enumerate(zip(nfing, pfing)) if p > n]
-    multi = any(n > 1 for n in nfing)
+    # Devices that share a gate net and sit side by side in the gate order are
+    # one gate: a poly bridge joins them like the fingers of one device and
+    # they get one pad (issue #386). A gate net split across non-adjacent
+    # positions would need a Metal1 join across other nets' stubs.
+    gates = [ndevs[i][2] for i, _, _ in nord]
+    gate_groups = []  # consecutive positions sharing one gate net
+    for pos, g in enumerate(gates):
+        if gate_groups and gates[gate_groups[-1][-1]] == g:
+            gate_groups[-1].append(pos)
+        else:
+            gate_groups.append([pos])
+    for g in sorted({gates[grp[0]] for grp in gate_groups}):
+        if sum(gates[grp[0]] == g for grp in gate_groups) > 1:
+            raise PlaceError(f"gate net {g} drives the columns of devices that are not adjacent in the gate order; "
+                             "only side-by-side devices are joined (by a poly bridge), a Metal1 join would "
+                             "cross other nets' stubs")
+    bridged = set()  # positions whose stripes join a bridge shared with a neighbouring device
+    for grp in gate_groups:
+        if len(grp) > 1:
+            if any(nfing[pos] != pfing[pos] for pos in grp):
+                raise PlaceError(f"gate net {gates[grp[0]]} drives adjacent devices whose NMOS and PMOS finger counts "
+                                 "differ; the shared poly bridge needs full-height stripes")
+            bridged.update(grp)
+    multi = any(n > 1 for n in nfing) or bool(bridged)
     poly_y0 = min(n_y0 - ext, bridge_y0) if multi else n_y0 - ext
     poly_y1 = p_y1 + (max(ext, R["poly_to_activ_nm"] + pw) if top_bridge else ext)
 
@@ -656,6 +778,8 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
             else:
                 S.box("activ", left, p_y1 - h, right, p_y1)
                 S.box("psd", edge(c0, act_hang + sd, False), p_y1 - h - sd, edge(c1 + 1, act_hang + sd, True), p_y1 + sd)
+        if strip == "p":
+            for c0, c1, h in _runs(nwell_prof, brkc):
                 S.box("nwell", edge(c0, act_hang + nwe, False, "nwell"), p_y1 - h - nwe,
                       edge(c1 + 1, act_hang + nwe, True, "nwell"), well_y1 + R["nwell_enc_nactiv_nm"])
 
@@ -672,7 +796,7 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
 
     for c, pos in enumerate(cols):
         offset = c - blocks[pos].start
-        y0 = min(n_y0 - ext, bridge_y0) if nfing[pos] > 1 else n_y0 - ext
+        y0 = min(n_y0 - ext, bridge_y0) if nfing[pos] > 1 or pos in bridged else n_y0 - ext
         y1 = poly_y1
         if offset >= min(nfing[pos], pfing[pos]):
             pmos_only = offset >= nfing[pos]
@@ -692,6 +816,10 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     for block, n in zip(blocks, nfing):
         if n > 1:
             S.box("gatpoly", gate_x[block.start] - pw // 2, bridge_y0, gate_x[block[n - 1]] + pw // 2, bridge_y1)
+    for grp in gate_groups:
+        if len(grp) > 1:
+            S.box("gatpoly", gate_x[blocks[grp[0]].start] - pw // 2, bridge_y0,
+                  gate_x[blocks[grp[-1]][-1]] + pw // 2, bridge_y1)
     for pos in top_bridge:
         block = blocks[pos]
         S.box("gatpoly", gate_x[block.start] - pw // 2, tbridge_y0, gate_x[block[-1]] + pw // 2, tbridge_y1)
@@ -740,9 +868,11 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
         return [(base + t * pitch_steps) * grid for t in range(intervals + 1)]
 
     net_m1 = {}  # net -> list of (rect, side): one per diffusion node
+    strip_m1 = []  # local straps across the folded stack's alternating contact rows
     for strip, nodes_, order, devs_, prof, side in (
             ("n", nnodes, nord, ndevs, nprof, "below"),
             ("p", pnodes, pord, pdevs, pprof, "above")):
+        local = {}
         for net, x, b, bside in nodes_:
             # The node's contact stack has to fit inside every neighbouring
             # column of its own chain, so the contact floor is a per-device
@@ -755,6 +885,10 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
             h = prof[c]
             y0, y1 = (n_y0, n_y0 + h) if strip == "n" else (p_y1 - h, p_y1)
             cys = contact_ys(y0, y1, _dev_desc(_dev_at(order, devs_, cols, c)))
+            channel_side = strip_edges_by_net[strip].get(net) if strip_edges_by_net else None
+            if channel_side is not None:
+                take_upper = channel_side if strip == "n" else not channel_side
+                cys = [cys[-1] if take_upper else cys[0]]
             for cy in cys:
                 S.box("cont", x - half_c, cy, x + half_c, cy + R["cont_nm"])
             lo, hi = cys[0], cys[-1] + R["cont_nm"]
@@ -766,19 +900,26 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
                 raise PlaceError(f"{strip.upper()}MOS diffusion node on rail {net} of the wrong polarity")
             left = x - landing_w // 2
             rect = (left, lo, left + landing_w, hi)
-            net_m1.setdefault(net, []).append((rect, side))
+            if channel_side is not None and net not in (vss, vdd):
+                local.setdefault(net, []).append(rect)
+            else:
+                net_m1.setdefault(net, []).append((rect, side))
+        for net, rects in local.items():
+            # All contacts of this net lie on one edge, including across
+            # breaks. The leftmost stage-output contact also faces the
+            # output contact in the opposite strip.
+            left, lo, _, hi = rects[0]
+            if any(y0 != lo or y1 != hi for _, y0, _, y1 in rects):
+                raise PlaceError(f"folded stack contacts of {net} do not share a row")
+            strip_m1.append((net, (left, lo, rects[-1][2], max(hi, lo + mw))))
+            if net == stack_signal:
+                net_m1.setdefault(net, []).append((rects[0], side))
 
     # Gate contacts: a poly pad in the channel, on the column's poly.
-    gates = [ndevs[i][2] for i, _, _ in nord]
     pad_h = R["cont_nm"] + 2 * R["poly_enc_cont_nm"]
     gate_pad_y = p_y0 - R["poly_to_activ_nm"] - R["poly_enc_cont_nm"] - R["cont_nm"]
     if gate_pad_y - R["poly_enc_cont_nm"] < n_y1 + R["poly_to_activ_nm"]:
         raise PlaceError("channel too short for a gate contact pad")
-    seen_gate = set()
-    for g in gates:
-        if g in seen_gate:
-            raise PlaceError(f"gate net {g} drives the columns of two different devices; joining them needs more routing than one track model")
-        seen_gate.add(g)
 
     # A gate pad whose net is also driven from diffusion (a multi-stage cell's
     # internal net, e.g. buf's Y_i) must land on that net's route: a labelled
@@ -803,9 +944,15 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     direct = set()
     tracks_tight = (len(need) > lay["channel_tracks"]
                     or (len(need) > 1 and track_base + (len(need) - 1) * (mw + R["m1_space_nm"]) + mw + R["m1_space_nm"] > gate_pad_y))
-    if tracks_tight:
+    if tracks_tight or strip_m1:
         direct = {n for n in need if n not in driven and len({(r[0] + r[2]) // 2 for r, _ in net_m1[n]}) == 1}
         need = [n for n in need if n not in direct]
+    # The stack's two stage-output terminals face each other. When an
+    # inverter precedes them, the sole horizontal run goes straight to its
+    # gate at pad height. place_gates checks it against every other net.
+    if strip_m1 and need == [stack_signal] and stack_signal in driven:
+        tracks[stack_signal] = (gate_pad_y, gate_pad_y + mw)
+        need = []
     fit_err = None
     if len(need) > lay["channel_tracks"]:
         fit_err = f"nets {need} need {len(need)} channel tracks, config allows {lay['channel_tracks']}"
@@ -831,7 +978,7 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
                          "no channel track to land the gate pad on")
 
     def build_base_m1(track_map, outer_shift):
-        out = []
+        out = list(strip_m1)
         for net, att in sorted(net_m1.items()):
             if net in track_map:
                 ty0, ty1 = track_map[net]
@@ -884,7 +1031,8 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     ch_lo, ch_hi = n_y1, p_y0
     grid_ys = sorted((y for y in range((ch_lo // P + 1) * P, ch_hi, P)),
                      key=lambda y: abs(y - (gate_pad_y + half_c)))
-    gate_order = sorted(enumerate(gates), key=lambda t: (t[1] not in driven, t[0]))
+    gate_order = sorted(((grp[0], gates[grp[0]]) for grp in gate_groups), key=lambda t: (t[1] not in driven, t[0]))
+    group_cols = {grp[0]: range(blocks[grp[0]].start, blocks[grp[-1]].stop) for grp in gate_groups}
     pad_half = R["poly_enc_cont_nm"] + half_c
     existing_conts = [b[1:] for b in S.boxes if b[0] == "cont"]
 
@@ -955,7 +1103,9 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
         driven pads when channel height permits, contact-spacing checks, and
         outward-shifted channel bars on the outer node columns (bx[0], bx[N]).
         """
-        outer_cols = shiftable_outer(track_map) if extended else {}
+        # A grouped stack reserves its aligned stage-output column as a pin
+        # access point. Its folded gates have other columns for their pads.
+        outer_cols = shiftable_outer(track_map) if extended and not strip_m1 else {}
         outer_shift = {}
         base_m1 = build_base_m1(track_map, {})
         if not extended and shared_tracks and not m1_clean(base_m1):
@@ -986,7 +1136,7 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
             return xs
 
         for pos, g in gate_order:
-            mine = blocks[pos]
+            mine = group_cols[pos]
             py = driven_pad_y if g in driven else gate_pad_y
             if extended:
                 unshifted_m1 = base_m1 + placed_gate_m1
@@ -1090,8 +1240,8 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
             placements.append((g, cx, py, ppad, lx, ly))
         return (base_m1 + placed_gate_m1, placements), None
 
-    result, failed_gate = place_gates(tracks, gate_pad_y)
-    if result is None and driven:
+    result, failed_gate = place_gates(tracks, gate_pad_y, extended=bool(strip_m1))
+    if result is None and driven and not strip_m1:
         low_pad_y = -(-(n_y1 + R["poly_to_activ_nm"] + R["poly_enc_cont_nm"]) // grid) * grid
         attempts = []
         if need and need[-1] in driven:
