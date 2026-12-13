@@ -1,6 +1,6 @@
 # 0004 — Second intra-cell routing layer for the folded nand2/nor2 cells
 
-Status: proposed
+Status: RATIFIED
 
 Issue: #348. Like 0001, this record is ratified by its own PR being reviewed
 and merged with both reviewer keys (`ratification/ee-key/` and
