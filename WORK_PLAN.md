@@ -3,12 +3,13 @@
 This backlog snapshot comes from GitHub labels. The [project roadmap](ROADMAP.md) describes the milestones and their rationale.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-10T07:11:52Z (snapshot; compare against live labels)_
+_Generated: 2026-12-12T00:28:09Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#121**: docs(spec): add decision record on attestation pin granularity (0002) *(held: champion merge-risk hold)*
+- **#400**: docs(spec): draft second intra-cell routing layer decision record *(held: champion: market key escalate at head; operator comment scoped to a Doctor pass; spec Status still proposed)*
 
 ## Very Important
 
@@ -39,7 +40,6 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#348**: layout: decide the model change that places folded nand2/nor2 on a 3360 nm row (n1 and Y interleave inside the series device)
-- **#385**: layout: handle diffusion-contact height floor for folded 4-finger SG13CMOS5L cells (5 cells blocked)
 
 ## PRs Awaiting Review
 
@@ -51,7 +51,8 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#121**: docs(spec): add decision record on attestation pin granularity (0002) — closes #110
+- **#121**: docs(spec): add decision record on attestation pin granularity (0002) — closes #110 *(held: champion merge-risk hold)*
+- **#400**: docs(spec): draft second intra-cell routing layer decision record — closes #348 *(held: champion: market key escalate at head; operator comment scoped to a Doctor pass; spec Status still proposed)*
 
 ## Proposed
 
@@ -63,7 +64,6 @@ Issues carrying `loom:curated`.
 - **#275**: T1 item 7 analog: decide how to clear the check_failed pex delta (re-characterize Liberty vs re-finger) *(curated)* *(held)*
 - **#332**: Item 5 analog grades MET on four sim records whose netlist closure is stale (surfaced by the klt pin roll in PR #330) *(curated)* *(held)*
 - **#348**: layout: decide the model change that places folded nand2/nor2 on a 3360 nm row (n1 and Y interleave inside the series device) *(curated)*
-- **#385**: layout: handle diffusion-contact height floor for folded 4-finger SG13CMOS5L cells (5 cells blocked) *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -77,15 +77,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 2 |
 | Very important | 1 |
 | Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
+| In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 4 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 1 |
-| Curated | 7 |
+| Approved PRs awaiting merge | 2 |
+| Curated | 6 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
