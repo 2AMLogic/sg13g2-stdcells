@@ -4,6 +4,12 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-14
+
+- **PR #411**: chore(views): re-characterize TT Liberty view from reconciled netlists and re-run pex
+- **Issue #332** (closed): Item 5 analog grades MET on four sim records whose netlist closure is stale (surfaced by the klt pin roll in PR #330)
+- **Issue #275** (closed): T1 item 7 analog: decide how to clear the check_failed pex delta (re-characterize Liberty vs re-finger)
+
 ### 2026-12-13
 
 - **PR #409**: refactor(layout): share gate-run helper between pairing and drawing
