@@ -3,13 +3,12 @@
 This backlog snapshot comes from GitHub labels. The [project roadmap](ROADMAP.md) describes the milestones and their rationale.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-12T00:28:09Z (snapshot; compare against live labels)_
+_Generated: 2026-12-14T00:00:34Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#121**: docs(spec): add decision record on attestation pin granularity (0002) *(held: champion merge-risk hold)*
-- **#400**: docs(spec): draft second intra-cell routing layer decision record *(held: champion: market key escalate at head; operator comment scoped to a Doctor pass; spec Status still proposed)*
+- **#121**: docs(spec): add decision record on attestation pin granularity (0002) *(held: champion merge hold: market key missing at 377fbbe)*
 
 ## Very Important
 
@@ -51,8 +50,7 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#121**: docs(spec): add decision record on attestation pin granularity (0002) — closes #110 *(held: champion merge-risk hold)*
-- **#400**: docs(spec): draft second intra-cell routing layer decision record — closes #348 *(held: champion: market key escalate at head; operator comment scoped to a Doctor pass; spec Status still proposed)*
+- **#121**: docs(spec): add decision record on attestation pin granularity (0002) — closes #110 *(held: champion merge hold: market key missing at 377fbbe)*
 
 ## Proposed
 
@@ -77,14 +75,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 2 |
+| Operator merge-risk holds | 1 |
 | Very important | 1 |
 | Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 1 |
-| Held, no other bucket | 4 |
+| Held, no other bucket | 5 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 2 |
+| Approved PRs awaiting merge | 1 |
 | Curated | 6 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
