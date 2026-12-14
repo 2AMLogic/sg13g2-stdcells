@@ -36,7 +36,7 @@ CONFIG = REPO_ROOT / "layout" / "example_config.json"
 VIEW = REPO_ROOT / "views" / "sg13g2_stdcells_tt_1p20v_25c.lib"
 NETLISTS = REPO_ROOT / "layout" / "lvs" / "netlists"
 VIEW_TEXT = VIEW.read_text()
-RECORD = REPO_ROOT / "sim" / "item5" / "records" / "20261121-135717-f5cb68a"
+RECORD = REPO_ROOT / "sim" / "item5" / "records" / "20261214-054632-512b1b4"
 RECORD_PDK_DIR = "/home/ubuntu/share/pdk/ihp-sg13g2"
 OFF_CORNER_RAIL_V = 1.0
 

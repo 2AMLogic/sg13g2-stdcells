@@ -16,6 +16,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -46,6 +47,69 @@ class CharacterizeFailed(RuntimeError):
 PDK_NAME = "IHP-Open-PDK"
 _PDK_ORIGIN_MARKER = "ihp-open-pdk"
 _HEX_SHA_RE = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+
+
+#: Worker-image PDK install version that corresponds to a pinned IHP-Open-PDK
+#: revision (tag ``v0.3.0``). A batch run simulates the *worker's* models, so the
+#: submitter's checkout SHA may only be stamped when the worker reports the
+#: install version mapped here; an unmapped revision refuses batch publication.
+WORKER_PDK_VERSIONS = {"5cccb161f7492697cfa52eb14dc03beb00bdca9e": "0.3.0"}
+
+
+def _install_version(block) -> str | None:
+    install = (block.get("pdk") or {}).get("install") if isinstance(block, dict) else None
+    return install.get("version") if isinstance(install, dict) else None
+
+
+def _worker_pdk_versions(report: dict) -> list:
+    """One observed install version per worker the report lists.
+
+    A listed fleet member with no ``worker_environment`` contributes ``None``
+    (missing evidence), so it fails the comparison instead of being skipped.
+    """
+    remote = (report.get("environment") or {}).get("remote") or {}
+    versions = []
+    if remote.get("worker_environment") is not None:
+        versions.append(_install_version(remote["worker_environment"]))
+    for member in remote.get("fleet") or []:
+        env = member.get("worker_environment") if isinstance(member, dict) else None
+        versions.append(_install_version(env))
+    return versions
+
+
+def expected_worker_version(pdk: dict) -> str:
+    """Worker install version for ``pdk["revision"]``; refuses an unmapped revision."""
+    expected = WORKER_PDK_VERSIONS.get(pdk["revision"])
+    if expected is None:
+        raise CharacterizeFailed(
+            f"PDK revision {pdk['revision'][:12]} has no known worker install version; "
+            f"cannot verify the batch worker's models match it -- refusing to publish")
+    return expected
+
+
+def verify_worker_pdk(response: dict, pdk: dict, base: Path) -> None:
+    """Refuse a batch run whose worker PDK is not the revision about to be stamped.
+
+    Reads each cell's sim report (``simulation.report``) for the worker-observed
+    ``pdk.install.version`` and requires it to equal :data:`WORKER_PDK_VERSIONS`
+    for ``pdk["revision"]``. Missing evidence fails closed.
+    """
+    expected = expected_worker_version(pdk)
+    seen = []
+    for entry in response.get("cells") or []:
+        rpt = (entry.get("simulation") or {}).get("report")
+        if not rpt:
+            raise CharacterizeFailed("batch response carries no sim report; cannot verify worker PDK")
+        path = Path(rpt) if Path(rpt).is_absolute() else base / rpt
+        try:
+            versions = _worker_pdk_versions(json.loads(path.read_text()))
+        except (OSError, ValueError) as exc:
+            raise CharacterizeFailed(f"cannot read sim report {path} to verify worker PDK: {exc}") from exc
+        seen += versions or [None]
+    if not seen or any(v != expected for v in seen):
+        raise CharacterizeFailed(
+            f"batch worker PDK install version {sorted(map(str, set(seen)))} does not match "
+            f"{expected!r} expected for {pdk['name']} @ {pdk['revision']}; nothing published")
 
 
 def pdk_provenance(pdk_dir) -> dict:
@@ -264,6 +328,8 @@ def render(record_id: str, git: dict, data: dict, exts: list[CharacterizationExt
     pdk = data.get("pdk")
     if pdk:
         lines.insert(3, f"**PDK**: {pdk['name']} @ {pdk['revision']}")
+    if data.get("supersedes"):
+        lines.insert(-1, f"**Supersedes**: {data['supersedes']}")
     klt_ver = str(data['klt']['version']).removeprefix("klt ")
     lines += [f"**Notes**: klt {klt_ver}, backend {data['backend']}, "
               f"simulator {simulator_str(data)}; "
@@ -339,7 +405,8 @@ def provenance_for(config: Path, corner: dict, data: dict, git: dict | None = No
 
 
 def characterize_library(config: Path, corner: str, pdk_dir, lib_path: Path | None = None,
-                         backend: str = "local", records_dir: Path = RECORDS_DIR) -> Path:
+                         backend: str = "local", records_dir: Path = RECORDS_DIR,
+                         supersedes: str | None = None) -> Path:
     """Characterize every cell of ``config`` into one committed ``.lib`` + sidecar + record.
 
     The view defaults to the corner-named path under ``views/``
@@ -351,6 +418,8 @@ def characterize_library(config: Path, corner: str, pdk_dir, lib_path: Path | No
     not a git checkout at all refuses the run before anything is written.
     """
     pdk = pdk_provenance(pdk_dir)
+    if backend == "batch":
+        expected_worker_version(pdk)  # refuse before any paid fleet submission
     lib_path = lib_path or default_lib_path(corner)
     git = git_provenance(REPO_ROOT)
     with tempfile.TemporaryDirectory(prefix="sg13g2-lib-") as tmp:
@@ -358,11 +427,20 @@ def characterize_library(config: Path, corner: str, pdk_dir, lib_path: Path | No
         generate_netlists(config, tmp / "netlists")
         cells = cells_from_config(config, tmp / "netlists")
         request = build_library_request(cells, corner, pdk_dir,
-                                        library_name=library_view_name(corner))
-        response = run_klt(request, backend=backend, workdir=tmp / "work", lib_path=lib_path)
+                                        library_name=library_view_name(corner),
+                                        backend=backend)
+        staged_lib = tmp / "staged.lib"  # klt writes here; published only after verification
+        response = run_klt(request, backend=backend, workdir=tmp / "work", lib_path=staged_lib)
+        if backend == "batch":
+            verify_worker_pdk(response, pdk, tmp / "work")
+        if staged_lib.exists():
+            lib_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(staged_lib, lib_path)
     data = {**build_run_data(response, backend), "pdk": pdk,
             "netlist_provenance": f"design/gen_netlists.py --config {os.path.relpath(config, REPO_ROOT)}",
             "cells": [build_cell_data(response, c) for c in cells]}
+    if supersedes:
+        data["supersedes"] = supersedes
     path = record(data, records_dir=records_dir, git=git)
     data["record_id"] = path.stem
     prov = provenance_for(config, response["corner"], data, git=git)
@@ -384,8 +462,12 @@ def main(argv=None) -> int:
     ap.add_argument("--lib", type=Path, default=None,
                     help="Liberty output path (default: the corner-named view path "
                          "under views/)")
+    ap.add_argument("--supersedes", default=None,
+                    help="optional supersession reason recorded in the record header")
     args = ap.parse_args(argv)
     lib = args.lib or default_lib_path(args.corner)
-    print(characterize_library(args.config.resolve(), args.corner, args.pdk_dir,
-                               lib_path=lib.resolve(), backend=args.backend))
+    kwargs = {"lib_path": lib.resolve(), "backend": args.backend}
+    if args.supersedes:
+        kwargs["supersedes"] = args.supersedes
+    print(characterize_library(args.config.resolve(), args.corner, args.pdk_dir, **kwargs))
     return 0

@@ -15,16 +15,16 @@
       {
         "check": "present",
         "role": "report",
-        "path": "sim/characterize/records/20261121-045231-9214168.md",
+        "path": "sim/characterize/records/20261214-054421-c0c15e3.md",
         "passed": true,
-        "content_hash": "sha256:a100b62d2714f47a8114274c28de498b424a5b61c9ed34a936eb8af2f4d0da51"
+        "content_hash": "sha256:ea6dbccf74538cfb6a5a56be3b217f016560659dbfda46e64719759aca7cefbd"
       },
       {
         "check": "present",
         "role": "evidence",
         "path": "manifests/envelopes/item9.analog.attest.json",
         "passed": true,
-        "content_hash": "sha256:3da22a42368e3d8f6c21f08a289e868a757d7b3dd1ff60fd4482567f80ce8bd6"
+        "content_hash": "sha256:9713b8c5ccc262c589c12dc7ddba8eb5de6ab4f509e65ae69ad7ff8a6a1cf2b2"
       },
       {
         "check": "envelope",
@@ -70,7 +70,7 @@
         "path": "manifests/inventories/item8.analog.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:191c3c82a8bb01e2491602b530ac0b2b9f62a13f7ccef7027ff3a1cd47b0aecb"
+      "content_hash": "sha256:77913ec01bcbee872f38c2838f2885331532e6301b6f72d183e8d02315630535"
     }
   }
 }

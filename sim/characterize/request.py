@@ -17,6 +17,7 @@ DEFAULT_LOADS_PF: tuple[float, ...] = (0.001, 0.003, 0.01, 0.03, 0.1)
 #: `.model ... psp103va` cards need (psp103_nqs.osdi registers a different module
 #: name, so it leaves them "unknown model type"). Paths are relative to the PDK
 #: variant directory.
+PDK_VARIANT = "ihp-sg13g2"
 MODEL_LIB = "libs.tech/ngspice/models/cornerMOSlv.lib"
 OSDI_PRELOAD = ("libs.tech/ngspice/osdi/psp103.osdi",)
 
@@ -146,6 +147,7 @@ def build_library_request(
     library_name: str | None = None,
     slews_ns=DEFAULT_SLEWS_NS,
     loads_pf=DEFAULT_LOADS_PF,
+    backend: str = "local",
 ) -> dict:
     """Return a multi-cell, single-corner ``klt characterize`` request (``cells`` form).
 
@@ -160,15 +162,21 @@ def build_library_request(
         raise RequestError("duplicate cell names in library request")
     library_name = library_name or library_view_name(corner)
     pdk = Path(pdk_dir)
+    if backend == "batch":
+        models = {"pdk": PDK_VARIANT, "lib": MODEL_LIB}
+        osdi_preload = [f"$PDK_ROOT/{PDK_VARIANT}/{p}" for p in OSDI_PRELOAD]
+    else:
+        models = {"lib": str(pdk / MODEL_LIB)}
+        osdi_preload = [str(pdk / p) for p in OSDI_PRELOAD]
     return {
         "corner": corner_block(corner),
         "grid": {
             "input_transition_ns": _axis(slews_ns, "slew"),
             "output_load_pf": _axis(loads_pf, "load"),
         },
-        "models": {"lib": str(pdk / MODEL_LIB)},
+        "models": models,
         "options": {
-            "osdi_preload": [str(pdk / p) for p in OSDI_PRELOAD],
+            "osdi_preload": osdi_preload,
             "keep_artifacts": False,
         },
         "library": {"name": library_name},

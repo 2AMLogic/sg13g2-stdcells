@@ -363,3 +363,78 @@ def test_characterize_library_failure_cleans_scratch_and_reports(tmp_path, monke
 
     assert "boom: missing cell arc" in str(excinfo.value)
     assert scratch_names() == before
+
+
+# --- batch worker PDK binding (PR #411 review) ---------------------------------
+
+
+def _batch_run(tmp_path, monkeypatch, worker_version, revision, remote=None, calls=None):
+    config = write_config(tmp_path)
+    lib = tmp_path / "out.lib"
+    lib.write_text("PREVIOUS\n")
+
+    def fake_run(request, *, workdir, backend="local", lib_path=None):
+        workdir.mkdir(parents=True, exist_ok=True)
+        rpt = workdir / "report.json"
+        if calls is not None:
+            calls.append(request)
+        env = {"pdk": {"install": {"version": worker_version}}}
+        rpt.write_text(json.dumps({"environment": {"remote": remote or {
+            "worker_environment": env}}}))
+        lib_path.write_text("NEW\n")
+        resp = library_response()
+        resp["cells"][0]["simulation"]["report"] = str(rpt)
+        return resp
+
+    monkeypatch.setattr(runner, "git_provenance", lambda root: GIT)
+    monkeypatch.setattr(runner, "pdk_provenance",
+                        lambda d: {"name": runner.PDK_NAME, "revision": revision})
+    monkeypatch.setattr(runner, "generate_netlists", lambda config, out: None)
+    monkeypatch.setattr(runner, "run_klt", fake_run)
+    return config, lib
+
+
+def test_batch_worker_pdk_mismatch_refuses_and_keeps_published_view(tmp_path, monkeypatch):
+    import pytest
+    rev = next(iter(runner.WORKER_PDK_VERSIONS))
+    config, lib = _batch_run(tmp_path, monkeypatch, "0.2.0", rev)
+    with pytest.raises(runner.CharacterizeFailed, match="does not match"):
+        runner.characterize_library(config, "tt", tmp_path / "pdk", lib_path=lib,
+                                    backend="batch", records_dir=tmp_path / "records")
+    assert lib.read_text() == "PREVIOUS\n"
+    assert not (tmp_path / "out.lib.provenance").exists()
+    assert not (tmp_path / "records").exists()
+
+
+def test_batch_unmapped_local_revision_refuses(tmp_path, monkeypatch):
+    import pytest
+    calls = []
+    config, lib = _batch_run(tmp_path, monkeypatch, "0.3.0", "d" * 40, calls=calls)
+    with pytest.raises(runner.CharacterizeFailed, match="no known worker install"):
+        runner.characterize_library(config, "tt", tmp_path / "pdk", lib_path=lib,
+                                    backend="batch", records_dir=tmp_path / "records")
+    assert calls == []  # refused before any batch submission
+    assert lib.read_text() == "PREVIOUS\n"
+
+
+def test_batch_fleet_member_without_evidence_refuses_and_keeps_published_view(
+        tmp_path, monkeypatch):
+    import pytest
+    rev = next(iter(runner.WORKER_PDK_VERSIONS))
+    good = {"pdk": {"install": {"version": "0.3.0"}}}
+    remote = {"fleet": [{"job_id": "a", "worker_environment": good}, {"job_id": "b"}]}
+    config, lib = _batch_run(tmp_path, monkeypatch, "0.3.0", rev, remote=remote)
+    with pytest.raises(runner.CharacterizeFailed, match="does not match"):
+        runner.characterize_library(config, "tt", tmp_path / "pdk", lib_path=lib,
+                                    backend="batch", records_dir=tmp_path / "records")
+    assert lib.read_text() == "PREVIOUS\n"
+    assert not (tmp_path / "out.lib.provenance").exists()
+    assert not (tmp_path / "records").exists()
+
+
+def test_batch_matching_worker_pdk_publishes(tmp_path, monkeypatch):
+    rev = next(iter(runner.WORKER_PDK_VERSIONS))
+    config, lib = _batch_run(tmp_path, monkeypatch, "0.3.0", rev)
+    runner.characterize_library(config, "tt", tmp_path / "pdk", lib_path=lib,
+                                backend="batch", records_dir=tmp_path / "records")
+    assert lib.read_text() == "NEW\n"

@@ -59,6 +59,14 @@ class RecordTests(unittest.TestCase):
             self.assertEqual(len(list(Path(d).glob("*.md"))), 2)
             self.assertIn("0.1", a.read_text())
 
+    def test_supersedes_renders_in_header_when_set(self):
+        data = {**record_payload(fake_response()), "supersedes": "20261121-045231-9214168 (reason)"}
+        with tempfile.TemporaryDirectory() as d:
+            p = runner.record(data, Path(d))
+            text = p.read_text()
+            self.assertIn("**Supersedes**: 20261121-045231-9214168 (reason)\n", text)
+            self.assertLess(text.index("**Supersedes**:"), text.index("**Notes**:"))
+
 
 if __name__ == "__main__":
     unittest.main()
@@ -130,6 +138,16 @@ class LibraryRequestTests(unittest.TestCase):
         self.assertEqual(self.req["options"]["osdi_preload"],
                          ["/pdk/libs.tech/ngspice/osdi/psp103.osdi"])
         self.assertIs(self.req["options"]["keep_artifacts"], False)
+
+    def test_batch_backend_uses_runner_relative_models_and_osdi(self):
+        req = build_library_request(self.cells, DEFAULT_CORNER, "/pdk", backend="batch")
+        self.assertEqual(req["models"], {
+            "pdk": "ihp-sg13g2",
+            "lib": "libs.tech/ngspice/models/cornerMOSlv.lib",
+        })
+        self.assertEqual(req["options"]["osdi_preload"],
+                         ["$PDK_ROOT/ihp-sg13g2/libs.tech/ngspice/osdi/psp103.osdi"])
+        self.assertIs(req["options"]["keep_artifacts"], False)
 
     def test_relative_netlist_resolves_against_pdk(self):
         rel = CellSpec("c", inputs=("A",), outputs={"Y": "!A"}, netlist="libs.ref/c.spice")
