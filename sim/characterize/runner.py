@@ -16,6 +16,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -46,6 +47,55 @@ class CharacterizeFailed(RuntimeError):
 PDK_NAME = "IHP-Open-PDK"
 _PDK_ORIGIN_MARKER = "ihp-open-pdk"
 _HEX_SHA_RE = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+
+
+#: Worker-image PDK install version that corresponds to a pinned IHP-Open-PDK
+#: revision (tag ``v0.3.0``). A batch run simulates the *worker's* models, so the
+#: submitter's checkout SHA may only be stamped when the worker reports the
+#: install version mapped here; an unmapped revision refuses batch publication.
+WORKER_PDK_VERSIONS = {"5cccb161f7492697cfa52eb14dc03beb00bdca9e": "0.3.0"}
+
+
+def _worker_pdk_versions(report: dict) -> list:
+    remote = (report.get("environment") or {}).get("remote") or {}
+    blocks = [remote.get("worker_environment")]
+    blocks += [m.get("worker_environment") for m in remote.get("fleet") or []
+               if isinstance(m, dict)]
+    versions = []
+    for block in blocks:
+        if isinstance(block, dict):
+            install = (block.get("pdk") or {}).get("install")
+            versions.append(install.get("version") if isinstance(install, dict) else None)
+    return versions
+
+
+def verify_worker_pdk(response: dict, pdk: dict, base: Path) -> None:
+    """Refuse a batch run whose worker PDK is not the revision about to be stamped.
+
+    Reads each cell's sim report (``simulation.report``) for the worker-observed
+    ``pdk.install.version`` and requires it to equal :data:`WORKER_PDK_VERSIONS`
+    for ``pdk["revision"]``. Missing evidence fails closed.
+    """
+    expected = WORKER_PDK_VERSIONS.get(pdk["revision"])
+    if expected is None:
+        raise CharacterizeFailed(
+            f"PDK revision {pdk['revision'][:12]} has no known worker install version; "
+            f"cannot verify the batch worker's models match it -- refusing to publish")
+    seen = []
+    for entry in response.get("cells") or []:
+        rpt = (entry.get("simulation") or {}).get("report")
+        if not rpt:
+            raise CharacterizeFailed("batch response carries no sim report; cannot verify worker PDK")
+        path = Path(rpt) if Path(rpt).is_absolute() else base / rpt
+        try:
+            versions = _worker_pdk_versions(json.loads(path.read_text()))
+        except (OSError, ValueError) as exc:
+            raise CharacterizeFailed(f"cannot read sim report {path} to verify worker PDK: {exc}") from exc
+        seen += versions or [None]
+    if not seen or any(v != expected for v in seen):
+        raise CharacterizeFailed(
+            f"batch worker PDK install version {sorted(map(str, set(seen)))} does not match "
+            f"{expected!r} expected for {pdk['name']} @ {pdk['revision']}; nothing published")
 
 
 def pdk_provenance(pdk_dir) -> dict:
@@ -363,7 +413,13 @@ def characterize_library(config: Path, corner: str, pdk_dir, lib_path: Path | No
         request = build_library_request(cells, corner, pdk_dir,
                                         library_name=library_view_name(corner),
                                         backend=backend)
-        response = run_klt(request, backend=backend, workdir=tmp / "work", lib_path=lib_path)
+        staged_lib = tmp / "staged.lib"  # klt writes here; published only after verification
+        response = run_klt(request, backend=backend, workdir=tmp / "work", lib_path=staged_lib)
+        if backend == "batch":
+            verify_worker_pdk(response, pdk, tmp / "work")
+        if staged_lib.exists():
+            lib_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(staged_lib, lib_path)
     data = {**build_run_data(response, backend), "pdk": pdk,
             "netlist_provenance": f"design/gen_netlists.py --config {os.path.relpath(config, REPO_ROOT)}",
             "cells": [build_cell_data(response, c) for c in cells]}
