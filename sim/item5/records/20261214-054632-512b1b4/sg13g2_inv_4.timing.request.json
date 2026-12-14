@@ -1,0 +1,1530 @@
+{
+  "netlist": "sg13g2_inv_4.timing.spice",
+  "corners": {
+    "process": [
+      "mos_tt"
+    ],
+    "supply_v": {
+      "Vdd": [
+        1.2
+      ]
+    },
+    "temperature_c": [
+      25.0
+    ]
+  },
+  "models": {
+    "lib": "/home/ubuntu/share/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+  },
+  "options": {
+    "osdi_preload": [
+      "/home/ubuntu/share/pdk/ihp-sg13g2/libs.tech/ngspice/osdi/psp103.osdi"
+    ]
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "1e-12 8e-09 0 1e-12"
+  },
+  "measurements": [
+    {
+      "name": "A_s0p02_l0p001_cell_rise",
+      "spice": ".meas tran A_s0p02_l0p001_cell_rise TRIG v(in_A_s0p02_l0p001) VAL=0.6 FALL=1 TARG v(y_A_s0p02_l0p001) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 1.549625e-11,
+        "max": 1.612875e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p001_cell_fall",
+      "spice": ".meas tran A_s0p02_l0p001_cell_fall TRIG v(in_A_s0p02_l0p001) VAL=0.6 RISE=1 TARG v(y_A_s0p02_l0p001) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 1.5179024e-11,
+        "max": 1.5798576000000002e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p001_rise_transition",
+      "spice": ".meas tran A_s0p02_l0p001_rise_transition TRIG v(y_A_s0p02_l0p001) VAL=0.24 RISE=1 TARG v(y_A_s0p02_l0p001) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 7.751721600000001e-12,
+        "max": 8.0681184e-12
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p001_fall_transition",
+      "spice": ".meas tran A_s0p02_l0p001_fall_transition TRIG v(y_A_s0p02_l0p001) VAL=0.96 FALL=1 TARG v(y_A_s0p02_l0p001) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 6.332809000000001e-12,
+        "max": 6.591291000000001e-12
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p001_in_slew_rise",
+      "spice": ".meas tran A_s0p02_l0p001_in_slew_rise TRIG v(in_A_s0p02_l0p001) VAL=0.24 RISE=1 TARG v(in_A_s0p02_l0p001) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 1.9600000000000002e-11,
+        "max": 2.0400000000000002e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p001_in_slew_fall",
+      "spice": ".meas tran A_s0p02_l0p001_in_slew_fall TRIG v(in_A_s0p02_l0p001) VAL=0.96 FALL=1 TARG v(in_A_s0p02_l0p001) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 1.9600000000000002e-11,
+        "max": 2.0400000000000002e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p003_cell_rise",
+      "spice": ".meas tran A_s0p02_l0p003_cell_rise TRIG v(in_A_s0p02_l0p003) VAL=0.6 FALL=1 TARG v(y_A_s0p02_l0p003) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 1.7722908e-11,
+        "max": 1.8446292e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p003_cell_fall",
+      "spice": ".meas tran A_s0p02_l0p003_cell_fall TRIG v(in_A_s0p02_l0p003) VAL=0.6 RISE=1 TARG v(y_A_s0p02_l0p003) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 1.726025e-11,
+        "max": 1.796475e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p003_rise_transition",
+      "spice": ".meas tran A_s0p02_l0p003_rise_transition TRIG v(y_A_s0p02_l0p003) VAL=0.24 RISE=1 TARG v(y_A_s0p02_l0p003) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 9.64908e-12,
+        "max": 1.0042920000000002e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p003_fall_transition",
+      "spice": ".meas tran A_s0p02_l0p003_fall_transition TRIG v(y_A_s0p02_l0p003) VAL=0.96 FALL=1 TARG v(y_A_s0p02_l0p003) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 7.8587866e-12,
+        "max": 8.179553400000002e-12
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p003_in_slew_rise",
+      "spice": ".meas tran A_s0p02_l0p003_in_slew_rise TRIG v(in_A_s0p02_l0p003) VAL=0.24 RISE=1 TARG v(in_A_s0p02_l0p003) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 1.9600000000000002e-11,
+        "max": 2.0400000000000002e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p003_in_slew_fall",
+      "spice": ".meas tran A_s0p02_l0p003_in_slew_fall TRIG v(in_A_s0p02_l0p003) VAL=0.96 FALL=1 TARG v(in_A_s0p02_l0p003) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 1.9600000000000002e-11,
+        "max": 2.0400000000000002e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p01_cell_rise",
+      "spice": ".meas tran A_s0p02_l0p01_cell_rise TRIG v(in_A_s0p02_l0p01) VAL=0.6 FALL=1 TARG v(y_A_s0p02_l0p01) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 2.4742550000000002e-11,
+        "max": 2.575245e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p01_cell_fall",
+      "spice": ".meas tran A_s0p02_l0p01_cell_fall TRIG v(in_A_s0p02_l0p01) VAL=0.6 RISE=1 TARG v(y_A_s0p02_l0p01) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 2.3472273999999998e-11,
+        "max": 2.4430326e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p01_rise_transition",
+      "spice": ".meas tran A_s0p02_l0p01_rise_transition TRIG v(y_A_s0p02_l0p01) VAL=0.24 RISE=1 TARG v(y_A_s0p02_l0p01) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 1.8232116000000005e-11,
+        "max": 1.8976284000000002e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p01_fall_transition",
+      "spice": ".meas tran A_s0p02_l0p01_fall_transition TRIG v(y_A_s0p02_l0p01) VAL=0.96 FALL=1 TARG v(y_A_s0p02_l0p01) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 1.4770462e-11,
+        "max": 1.5373338000000002e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p01_in_slew_rise",
+      "spice": ".meas tran A_s0p02_l0p01_in_slew_rise TRIG v(in_A_s0p02_l0p01) VAL=0.24 RISE=1 TARG v(in_A_s0p02_l0p01) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 1.9600000000000002e-11,
+        "max": 2.0400000000000002e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p01_in_slew_fall",
+      "spice": ".meas tran A_s0p02_l0p01_in_slew_fall TRIG v(in_A_s0p02_l0p01) VAL=0.96 FALL=1 TARG v(in_A_s0p02_l0p01) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 1.9600000000000002e-11,
+        "max": 2.0400000000000002e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p03_cell_rise",
+      "spice": ".meas tran A_s0p02_l0p03_cell_rise TRIG v(in_A_s0p02_l0p03) VAL=0.6 FALL=1 TARG v(y_A_s0p02_l0p03) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 4.4066875999999996e-11,
+        "max": 4.5865524e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p03_cell_fall",
+      "spice": ".meas tran A_s0p02_l0p03_cell_fall TRIG v(in_A_s0p02_l0p03) VAL=0.6 RISE=1 TARG v(y_A_s0p02_l0p03) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 4.0331116e-11,
+        "max": 4.1977284e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p03_rise_transition",
+      "spice": ".meas tran A_s0p02_l0p03_rise_transition TRIG v(y_A_s0p02_l0p03) VAL=0.24 RISE=1 TARG v(y_A_s0p02_l0p03) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 4.5409378000000004e-11,
+        "max": 4.7262822e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p03_fall_transition",
+      "spice": ".meas tran A_s0p02_l0p03_fall_transition TRIG v(y_A_s0p02_l0p03) VAL=0.96 FALL=1 TARG v(y_A_s0p02_l0p03) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 3.699745e-11,
+        "max": 3.850755e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p03_in_slew_rise",
+      "spice": ".meas tran A_s0p02_l0p03_in_slew_rise TRIG v(in_A_s0p02_l0p03) VAL=0.24 RISE=1 TARG v(in_A_s0p02_l0p03) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 1.9600000000000002e-11,
+        "max": 2.0400000000000002e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p03_in_slew_fall",
+      "spice": ".meas tran A_s0p02_l0p03_in_slew_fall TRIG v(in_A_s0p02_l0p03) VAL=0.96 FALL=1 TARG v(in_A_s0p02_l0p03) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 1.9600000000000002e-11,
+        "max": 2.0400000000000002e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p1_cell_rise",
+      "spice": ".meas tran A_s0p02_l0p1_cell_rise TRIG v(in_A_s0p02_l0p1) VAL=0.6 FALL=1 TARG v(y_A_s0p02_l0p1) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 1.1016474000000001e-10,
+        "max": 1.1466126e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p1_cell_fall",
+      "spice": ".meas tran A_s0p02_l0p1_cell_fall TRIG v(in_A_s0p02_l0p1) VAL=0.6 RISE=1 TARG v(y_A_s0p02_l0p1) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 9.7800766e-11,
+        "max": 1.01792634e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p1_rise_transition",
+      "spice": ".meas tran A_s0p02_l0p1_rise_transition TRIG v(y_A_s0p02_l0p1) VAL=0.24 RISE=1 TARG v(y_A_s0p02_l0p1) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 1.4054669999999998e-10,
+        "max": 1.462833e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p1_fall_transition",
+      "spice": ".meas tran A_s0p02_l0p1_fall_transition TRIG v(y_A_s0p02_l0p1) VAL=0.96 FALL=1 TARG v(y_A_s0p02_l0p1) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 1.1479328e-10,
+        "max": 1.1947872000000002e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p1_in_slew_rise",
+      "spice": ".meas tran A_s0p02_l0p1_in_slew_rise TRIG v(in_A_s0p02_l0p1) VAL=0.24 RISE=1 TARG v(in_A_s0p02_l0p1) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 1.9600000000000002e-11,
+        "max": 2.0400000000000002e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p02_l0p1_in_slew_fall",
+      "spice": ".meas tran A_s0p02_l0p1_in_slew_fall TRIG v(in_A_s0p02_l0p1) VAL=0.96 FALL=1 TARG v(in_A_s0p02_l0p1) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 1.9600000000000002e-11,
+        "max": 2.0400000000000002e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p001_cell_rise",
+      "spice": ".meas tran A_s0p05_l0p001_cell_rise TRIG v(in_A_s0p05_l0p001) VAL=0.6 FALL=1 TARG v(y_A_s0p05_l0p001) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 2.2346548e-11,
+        "max": 2.3258652e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p001_cell_fall",
+      "spice": ".meas tran A_s0p05_l0p001_cell_fall TRIG v(in_A_s0p05_l0p001) VAL=0.6 RISE=1 TARG v(y_A_s0p05_l0p001) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 2.2859088e-11,
+        "max": 2.3792111999999997e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p001_rise_transition",
+      "spice": ".meas tran A_s0p05_l0p001_rise_transition TRIG v(y_A_s0p05_l0p001) VAL=0.24 RISE=1 TARG v(y_A_s0p05_l0p001) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 1.4477638e-11,
+        "max": 1.5068562e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p001_fall_transition",
+      "spice": ".meas tran A_s0p05_l0p001_fall_transition TRIG v(y_A_s0p05_l0p001) VAL=0.96 FALL=1 TARG v(y_A_s0p05_l0p001) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 1.2300862e-11,
+        "max": 1.2802938000000002e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p001_in_slew_rise",
+      "spice": ".meas tran A_s0p05_l0p001_in_slew_rise TRIG v(in_A_s0p05_l0p001) VAL=0.24 RISE=1 TARG v(in_A_s0p05_l0p001) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 4.9000000000000005e-11,
+        "max": 5.100000000000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p001_in_slew_fall",
+      "spice": ".meas tran A_s0p05_l0p001_in_slew_fall TRIG v(in_A_s0p05_l0p001) VAL=0.96 FALL=1 TARG v(in_A_s0p05_l0p001) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 4.9000000000000005e-11,
+        "max": 5.100000000000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p003_cell_rise",
+      "spice": ".meas tran A_s0p05_l0p003_cell_rise TRIG v(in_A_s0p05_l0p003) VAL=0.6 FALL=1 TARG v(y_A_s0p05_l0p003) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 2.6541536000000004e-11,
+        "max": 2.7624864000000004e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p003_cell_fall",
+      "spice": ".meas tran A_s0p05_l0p003_cell_fall TRIG v(in_A_s0p05_l0p003) VAL=0.6 RISE=1 TARG v(y_A_s0p05_l0p003) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 2.6638164e-11,
+        "max": 2.7725436000000003e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p003_rise_transition",
+      "spice": ".meas tran A_s0p05_l0p003_rise_transition TRIG v(y_A_s0p05_l0p003) VAL=0.24 RISE=1 TARG v(y_A_s0p05_l0p003) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 1.6931264e-11,
+        "max": 1.7622335999999998e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p003_fall_transition",
+      "spice": ".meas tran A_s0p05_l0p003_fall_transition TRIG v(y_A_s0p05_l0p003) VAL=0.96 FALL=1 TARG v(y_A_s0p05_l0p003) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 1.4377286e-11,
+        "max": 1.4964114e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p003_in_slew_rise",
+      "spice": ".meas tran A_s0p05_l0p003_in_slew_rise TRIG v(in_A_s0p05_l0p003) VAL=0.24 RISE=1 TARG v(in_A_s0p05_l0p003) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 4.9000000000000005e-11,
+        "max": 5.100000000000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p003_in_slew_fall",
+      "spice": ".meas tran A_s0p05_l0p003_in_slew_fall TRIG v(in_A_s0p05_l0p003) VAL=0.96 FALL=1 TARG v(in_A_s0p05_l0p003) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 4.9000000000000005e-11,
+        "max": 5.100000000000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p01_cell_rise",
+      "spice": ".meas tran A_s0p05_l0p01_cell_rise TRIG v(in_A_s0p05_l0p01) VAL=0.6 FALL=1 TARG v(y_A_s0p05_l0p01) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 3.6843688e-11,
+        "max": 3.834751200000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p01_cell_fall",
+      "spice": ".meas tran A_s0p05_l0p01_cell_fall TRIG v(in_A_s0p05_l0p01) VAL=0.6 RISE=1 TARG v(y_A_s0p05_l0p01) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 3.5944342e-11,
+        "max": 3.7411458e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p01_rise_transition",
+      "spice": ".meas tran A_s0p05_l0p01_rise_transition TRIG v(y_A_s0p05_l0p01) VAL=0.24 RISE=1 TARG v(y_A_s0p05_l0p01) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 2.3208458e-11,
+        "max": 2.4155742000000005e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p01_fall_transition",
+      "spice": ".meas tran A_s0p05_l0p01_fall_transition TRIG v(y_A_s0p05_l0p01) VAL=0.96 FALL=1 TARG v(y_A_s0p05_l0p01) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 1.9581870000000002e-11,
+        "max": 2.038113e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p01_in_slew_rise",
+      "spice": ".meas tran A_s0p05_l0p01_in_slew_rise TRIG v(in_A_s0p05_l0p01) VAL=0.24 RISE=1 TARG v(in_A_s0p05_l0p01) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 4.9000000000000005e-11,
+        "max": 5.100000000000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p01_in_slew_fall",
+      "spice": ".meas tran A_s0p05_l0p01_in_slew_fall TRIG v(in_A_s0p05_l0p01) VAL=0.96 FALL=1 TARG v(in_A_s0p05_l0p01) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 4.9000000000000005e-11,
+        "max": 5.100000000000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p03_cell_rise",
+      "spice": ".meas tran A_s0p05_l0p03_cell_rise TRIG v(in_A_s0p05_l0p03) VAL=0.6 FALL=1 TARG v(y_A_s0p05_l0p03) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 5.660235e-11,
+        "max": 5.891265000000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p03_cell_fall",
+      "spice": ".meas tran A_s0p05_l0p03_cell_fall TRIG v(in_A_s0p05_l0p03) VAL=0.6 RISE=1 TARG v(y_A_s0p05_l0p03) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 5.3429894e-11,
+        "max": 5.5610706e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p03_rise_transition",
+      "spice": ".meas tran A_s0p05_l0p03_rise_transition TRIG v(y_A_s0p05_l0p03) VAL=0.24 RISE=1 TARG v(y_A_s0p05_l0p03) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 4.595318000000001e-11,
+        "max": 4.782882000000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p03_fall_transition",
+      "spice": ".meas tran A_s0p05_l0p03_fall_transition TRIG v(y_A_s0p05_l0p03) VAL=0.96 FALL=1 TARG v(y_A_s0p05_l0p03) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 3.7649738e-11,
+        "max": 3.9186461999999996e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p03_in_slew_rise",
+      "spice": ".meas tran A_s0p05_l0p03_in_slew_rise TRIG v(in_A_s0p05_l0p03) VAL=0.24 RISE=1 TARG v(in_A_s0p05_l0p03) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 4.9000000000000005e-11,
+        "max": 5.100000000000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p03_in_slew_fall",
+      "spice": ".meas tran A_s0p05_l0p03_in_slew_fall TRIG v(in_A_s0p05_l0p03) VAL=0.96 FALL=1 TARG v(in_A_s0p05_l0p03) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 4.9000000000000005e-11,
+        "max": 5.100000000000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p1_cell_rise",
+      "spice": ".meas tran A_s0p05_l0p1_cell_rise TRIG v(in_A_s0p05_l0p1) VAL=0.6 FALL=1 TARG v(y_A_s0p05_l0p1) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 1.2286456000000002e-10,
+        "max": 1.2787944000000001e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p1_cell_fall",
+      "spice": ".meas tran A_s0p05_l0p1_cell_fall TRIG v(in_A_s0p05_l0p1) VAL=0.6 RISE=1 TARG v(y_A_s0p05_l0p1) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 1.1107908e-10,
+        "max": 1.1561292000000001e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p1_rise_transition",
+      "spice": ".meas tran A_s0p05_l0p1_rise_transition TRIG v(y_A_s0p05_l0p1) VAL=0.24 RISE=1 TARG v(y_A_s0p05_l0p1) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 1.4054669999999998e-10,
+        "max": 1.462833e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p1_fall_transition",
+      "spice": ".meas tran A_s0p05_l0p1_fall_transition TRIG v(y_A_s0p05_l0p1) VAL=0.96 FALL=1 TARG v(y_A_s0p05_l0p1) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 1.1479230000000001e-10,
+        "max": 1.194777e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p1_in_slew_rise",
+      "spice": ".meas tran A_s0p05_l0p1_in_slew_rise TRIG v(in_A_s0p05_l0p1) VAL=0.24 RISE=1 TARG v(in_A_s0p05_l0p1) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 4.9000000000000005e-11,
+        "max": 5.100000000000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p05_l0p1_in_slew_fall",
+      "spice": ".meas tran A_s0p05_l0p1_in_slew_fall TRIG v(in_A_s0p05_l0p1) VAL=0.96 FALL=1 TARG v(in_A_s0p05_l0p1) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 4.9000000000000005e-11,
+        "max": 5.100000000000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p001_cell_rise",
+      "spice": ".meas tran A_s0p1_l0p001_cell_rise TRIG v(in_A_s0p1_l0p001) VAL=0.6 FALL=1 TARG v(y_A_s0p1_l0p001) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 2.8845221999999997e-11,
+        "max": 3.0022578e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p001_cell_fall",
+      "spice": ".meas tran A_s0p1_l0p001_cell_fall TRIG v(in_A_s0p1_l0p001) VAL=0.6 RISE=1 TARG v(y_A_s0p1_l0p001) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 3.0917334e-11,
+        "max": 3.217926600000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p001_rise_transition",
+      "spice": ".meas tran A_s0p1_l0p001_rise_transition TRIG v(y_A_s0p1_l0p001) VAL=0.24 RISE=1 TARG v(y_A_s0p1_l0p001) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 2.2402898e-11,
+        "max": 2.3317302000000003e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p001_fall_transition",
+      "spice": ".meas tran A_s0p1_l0p001_fall_transition TRIG v(y_A_s0p1_l0p001) VAL=0.96 FALL=1 TARG v(y_A_s0p1_l0p001) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 1.9886258000000003e-11,
+        "max": 2.0697942e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p001_in_slew_rise",
+      "spice": ".meas tran A_s0p1_l0p001_in_slew_rise TRIG v(in_A_s0p1_l0p001) VAL=0.24 RISE=1 TARG v(in_A_s0p1_l0p001) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 9.800000000000001e-11,
+        "max": 1.0200000000000002e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p001_in_slew_fall",
+      "spice": ".meas tran A_s0p1_l0p001_in_slew_fall TRIG v(in_A_s0p1_l0p001) VAL=0.96 FALL=1 TARG v(in_A_s0p1_l0p001) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 9.800000000000001e-11,
+        "max": 1.0200000000000002e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p003_cell_rise",
+      "spice": ".meas tran A_s0p1_l0p003_cell_rise TRIG v(in_A_s0p1_l0p003) VAL=0.6 FALL=1 TARG v(y_A_s0p1_l0p003) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 3.511536000000001e-11,
+        "max": 3.654864e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p003_cell_fall",
+      "spice": ".meas tran A_s0p1_l0p003_cell_fall TRIG v(in_A_s0p1_l0p003) VAL=0.6 RISE=1 TARG v(y_A_s0p1_l0p003) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 3.6634262e-11,
+        "max": 3.8129538000000006e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p003_rise_transition",
+      "spice": ".meas tran A_s0p1_l0p003_rise_transition TRIG v(y_A_s0p1_l0p003) VAL=0.24 RISE=1 TARG v(y_A_s0p1_l0p003) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 2.6154926e-11,
+        "max": 2.7222474e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p003_fall_transition",
+      "spice": ".meas tran A_s0p1_l0p003_fall_transition TRIG v(y_A_s0p1_l0p003) VAL=0.96 FALL=1 TARG v(y_A_s0p1_l0p003) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 2.3104774000000003e-11,
+        "max": 2.4047826000000005e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p003_in_slew_rise",
+      "spice": ".meas tran A_s0p1_l0p003_in_slew_rise TRIG v(in_A_s0p1_l0p003) VAL=0.24 RISE=1 TARG v(in_A_s0p1_l0p003) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 9.800000000000001e-11,
+        "max": 1.0200000000000002e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p003_in_slew_fall",
+      "spice": ".meas tran A_s0p1_l0p003_in_slew_fall TRIG v(in_A_s0p1_l0p003) VAL=0.96 FALL=1 TARG v(in_A_s0p1_l0p003) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 9.800000000000001e-11,
+        "max": 1.0200000000000002e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p01_cell_rise",
+      "spice": ".meas tran A_s0p1_l0p01_cell_rise TRIG v(in_A_s0p1_l0p01) VAL=0.6 FALL=1 TARG v(y_A_s0p1_l0p01) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 5.0736168e-11,
+        "max": 5.280703200000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p01_cell_fall",
+      "spice": ".meas tran A_s0p1_l0p01_cell_fall TRIG v(in_A_s0p1_l0p01) VAL=0.6 RISE=1 TARG v(y_A_s0p1_l0p01) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 5.0828092000000004e-11,
+        "max": 5.2902708000000005e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p01_rise_transition",
+      "spice": ".meas tran A_s0p1_l0p01_rise_transition TRIG v(y_A_s0p1_l0p01) VAL=0.24 RISE=1 TARG v(y_A_s0p1_l0p01) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 3.5404264e-11,
+        "max": 3.6849336000000005e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p01_fall_transition",
+      "spice": ".meas tran A_s0p1_l0p01_fall_transition TRIG v(y_A_s0p1_l0p01) VAL=0.96 FALL=1 TARG v(y_A_s0p1_l0p01) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 3.0870686e-11,
+        "max": 3.213071400000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p01_in_slew_rise",
+      "spice": ".meas tran A_s0p1_l0p01_in_slew_rise TRIG v(in_A_s0p1_l0p01) VAL=0.24 RISE=1 TARG v(in_A_s0p1_l0p01) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 9.800000000000001e-11,
+        "max": 1.0200000000000002e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p01_in_slew_fall",
+      "spice": ".meas tran A_s0p1_l0p01_in_slew_fall TRIG v(in_A_s0p1_l0p01) VAL=0.96 FALL=1 TARG v(in_A_s0p1_l0p01) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 9.800000000000001e-11,
+        "max": 1.0200000000000002e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p03_cell_rise",
+      "spice": ".meas tran A_s0p1_l0p03_cell_rise TRIG v(in_A_s0p1_l0p03) VAL=0.6 FALL=1 TARG v(y_A_s0p1_l0p03) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 7.765431800000001e-11,
+        "max": 8.082388200000002e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p03_cell_fall",
+      "spice": ".meas tran A_s0p1_l0p03_cell_fall TRIG v(in_A_s0p1_l0p03) VAL=0.6 RISE=1 TARG v(y_A_s0p1_l0p03) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 7.522254600000001e-11,
+        "max": 7.8292854e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p03_rise_transition",
+      "spice": ".meas tran A_s0p1_l0p03_rise_transition TRIG v(y_A_s0p1_l0p03) VAL=0.24 RISE=1 TARG v(y_A_s0p1_l0p03) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 5.3935476e-11,
+        "max": 5.6136924e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p03_fall_transition",
+      "spice": ".meas tran A_s0p1_l0p03_fall_transition TRIG v(y_A_s0p1_l0p03) VAL=0.96 FALL=1 TARG v(y_A_s0p1_l0p03) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 4.5587248e-11,
+        "max": 4.7447952e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p03_in_slew_rise",
+      "spice": ".meas tran A_s0p1_l0p03_in_slew_rise TRIG v(in_A_s0p1_l0p03) VAL=0.24 RISE=1 TARG v(in_A_s0p1_l0p03) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 9.800000000000001e-11,
+        "max": 1.0200000000000002e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p03_in_slew_fall",
+      "spice": ".meas tran A_s0p1_l0p03_in_slew_fall TRIG v(in_A_s0p1_l0p03) VAL=0.96 FALL=1 TARG v(in_A_s0p1_l0p03) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 9.800000000000001e-11,
+        "max": 1.0200000000000002e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p1_cell_rise",
+      "spice": ".meas tran A_s0p1_l0p1_cell_rise TRIG v(in_A_s0p1_l0p1) VAL=0.6 FALL=1 TARG v(y_A_s0p1_l0p1) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 1.4417858000000002e-10,
+        "max": 1.5006342e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p1_cell_fall",
+      "spice": ".meas tran A_s0p1_l0p1_cell_fall TRIG v(in_A_s0p1_l0p1) VAL=0.6 RISE=1 TARG v(y_A_s0p1_l0p1) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 1.3334566e-10,
+        "max": 1.3878834e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p1_rise_transition",
+      "spice": ".meas tran A_s0p1_l0p1_rise_transition TRIG v(y_A_s0p1_l0p1) VAL=0.24 RISE=1 TARG v(y_A_s0p1_l0p1) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 1.4054669999999998e-10,
+        "max": 1.462833e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p1_fall_transition",
+      "spice": ".meas tran A_s0p1_l0p1_fall_transition TRIG v(y_A_s0p1_l0p1) VAL=0.96 FALL=1 TARG v(y_A_s0p1_l0p1) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 1.1480602000000002e-10,
+        "max": 1.1949198000000002e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p1_in_slew_rise",
+      "spice": ".meas tran A_s0p1_l0p1_in_slew_rise TRIG v(in_A_s0p1_l0p1) VAL=0.24 RISE=1 TARG v(in_A_s0p1_l0p1) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 9.800000000000001e-11,
+        "max": 1.0200000000000002e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p1_l0p1_in_slew_fall",
+      "spice": ".meas tran A_s0p1_l0p1_in_slew_fall TRIG v(in_A_s0p1_l0p1) VAL=0.96 FALL=1 TARG v(in_A_s0p1_l0p1) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 9.800000000000001e-11,
+        "max": 1.0200000000000002e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p001_cell_rise",
+      "spice": ".meas tran A_s0p2_l0p001_cell_rise TRIG v(in_A_s0p2_l0p001) VAL=0.6 FALL=1 TARG v(y_A_s0p2_l0p001) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 3.6264997999999996e-11,
+        "max": 3.7745202e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p001_cell_fall",
+      "spice": ".meas tran A_s0p2_l0p001_cell_fall TRIG v(in_A_s0p2_l0p001) VAL=0.6 RISE=1 TARG v(y_A_s0p2_l0p001) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 4.141989600000001e-11,
+        "max": 4.311050400000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p001_rise_transition",
+      "spice": ".meas tran A_s0p2_l0p001_rise_transition TRIG v(y_A_s0p2_l0p001) VAL=0.24 RISE=1 TARG v(y_A_s0p2_l0p001) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 3.446601200000001e-11,
+        "max": 3.587278800000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p001_fall_transition",
+      "spice": ".meas tran A_s0p2_l0p001_fall_transition TRIG v(y_A_s0p2_l0p001) VAL=0.96 FALL=1 TARG v(y_A_s0p2_l0p001) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 3.1698688e-11,
+        "max": 3.2992512e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p001_in_slew_rise",
+      "spice": ".meas tran A_s0p2_l0p001_in_slew_rise TRIG v(in_A_s0p2_l0p001) VAL=0.24 RISE=1 TARG v(in_A_s0p2_l0p001) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 1.9600000000000002e-10,
+        "max": 2.0400000000000005e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p001_in_slew_fall",
+      "spice": ".meas tran A_s0p2_l0p001_in_slew_fall TRIG v(in_A_s0p2_l0p001) VAL=0.96 FALL=1 TARG v(in_A_s0p2_l0p001) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 1.9600000000000002e-10,
+        "max": 2.0400000000000005e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p003_cell_rise",
+      "spice": ".meas tran A_s0p2_l0p003_cell_rise TRIG v(in_A_s0p2_l0p003) VAL=0.6 FALL=1 TARG v(y_A_s0p2_l0p003) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 4.5298344e-11,
+        "max": 4.7147256000000006e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p003_cell_fall",
+      "spice": ".meas tran A_s0p2_l0p003_cell_fall TRIG v(in_A_s0p2_l0p003) VAL=0.6 RISE=1 TARG v(y_A_s0p2_l0p003) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 4.9825454000000003e-11,
+        "max": 5.185914600000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p003_rise_transition",
+      "spice": ".meas tran A_s0p2_l0p003_rise_transition TRIG v(y_A_s0p2_l0p003) VAL=0.24 RISE=1 TARG v(y_A_s0p2_l0p003) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 4.018245e-11,
+        "max": 4.182255e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p003_fall_transition",
+      "spice": ".meas tran A_s0p2_l0p003_fall_transition TRIG v(y_A_s0p2_l0p003) VAL=0.96 FALL=1 TARG v(y_A_s0p2_l0p003) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 3.6749999999999996e-11,
+        "max": 3.8250000000000004e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p003_in_slew_rise",
+      "spice": ".meas tran A_s0p2_l0p003_in_slew_rise TRIG v(in_A_s0p2_l0p003) VAL=0.24 RISE=1 TARG v(in_A_s0p2_l0p003) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 1.9600000000000002e-10,
+        "max": 2.0400000000000005e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p003_in_slew_fall",
+      "spice": ".meas tran A_s0p2_l0p003_in_slew_fall TRIG v(in_A_s0p2_l0p003) VAL=0.96 FALL=1 TARG v(in_A_s0p2_l0p003) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 1.9600000000000002e-10,
+        "max": 2.0400000000000005e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p01_cell_rise",
+      "spice": ".meas tran A_s0p2_l0p01_cell_rise TRIG v(in_A_s0p2_l0p01) VAL=0.6 FALL=1 TARG v(y_A_s0p2_l0p01) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 6.841889599999999e-11,
+        "max": 7.1211504e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p01_cell_fall",
+      "spice": ".meas tran A_s0p2_l0p01_cell_fall TRIG v(in_A_s0p2_l0p01) VAL=0.6 RISE=1 TARG v(y_A_s0p2_l0p01) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 7.114016e-11,
+        "max": 7.404384000000002e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p01_rise_transition",
+      "spice": ".meas tran A_s0p2_l0p01_rise_transition TRIG v(y_A_s0p2_l0p01) VAL=0.24 RISE=1 TARG v(y_A_s0p2_l0p01) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 5.4298174e-11,
+        "max": 5.6514426e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p01_fall_transition",
+      "spice": ".meas tran A_s0p2_l0p01_fall_transition TRIG v(y_A_s0p2_l0p01) VAL=0.96 FALL=1 TARG v(y_A_s0p2_l0p01) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 4.8865348000000004e-11,
+        "max": 5.0859852000000004e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p01_in_slew_rise",
+      "spice": ".meas tran A_s0p2_l0p01_in_slew_rise TRIG v(in_A_s0p2_l0p01) VAL=0.24 RISE=1 TARG v(in_A_s0p2_l0p01) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 1.9600000000000002e-10,
+        "max": 2.0400000000000005e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p01_in_slew_fall",
+      "spice": ".meas tran A_s0p2_l0p01_in_slew_fall TRIG v(in_A_s0p2_l0p01) VAL=0.96 FALL=1 TARG v(in_A_s0p2_l0p01) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 1.9600000000000002e-10,
+        "max": 2.0400000000000005e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p03_cell_rise",
+      "spice": ".meas tran A_s0p2_l0p03_cell_rise TRIG v(in_A_s0p2_l0p03) VAL=0.6 FALL=1 TARG v(y_A_s0p2_l0p03) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 1.091671e-10,
+        "max": 1.1362290000000001e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p03_cell_fall",
+      "spice": ".meas tran A_s0p2_l0p03_cell_fall TRIG v(in_A_s0p2_l0p03) VAL=0.6 RISE=1 TARG v(y_A_s0p2_l0p03) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 1.0831253999999999e-10,
+        "max": 1.1273346e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p03_rise_transition",
+      "spice": ".meas tran A_s0p2_l0p03_rise_transition TRIG v(y_A_s0p2_l0p03) VAL=0.24 RISE=1 TARG v(y_A_s0p2_l0p03) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 7.861952e-11,
+        "max": 8.182848e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p03_fall_transition",
+      "spice": ".meas tran A_s0p2_l0p03_fall_transition TRIG v(y_A_s0p2_l0p03) VAL=0.96 FALL=1 TARG v(y_A_s0p2_l0p03) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 6.9111462e-11,
+        "max": 7.193233800000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p03_in_slew_rise",
+      "spice": ".meas tran A_s0p2_l0p03_in_slew_rise TRIG v(in_A_s0p2_l0p03) VAL=0.24 RISE=1 TARG v(in_A_s0p2_l0p03) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 1.9600000000000002e-10,
+        "max": 2.0400000000000005e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p03_in_slew_fall",
+      "spice": ".meas tran A_s0p2_l0p03_in_slew_fall TRIG v(in_A_s0p2_l0p03) VAL=0.96 FALL=1 TARG v(in_A_s0p2_l0p03) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 1.9600000000000002e-10,
+        "max": 2.0400000000000005e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p1_cell_rise",
+      "spice": ".meas tran A_s0p2_l0p1_cell_rise TRIG v(in_A_s0p2_l0p1) VAL=0.6 FALL=1 TARG v(y_A_s0p2_l0p1) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 1.871163e-10,
+        "max": 1.947537e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p1_cell_fall",
+      "spice": ".meas tran A_s0p2_l0p1_cell_fall TRIG v(in_A_s0p2_l0p1) VAL=0.6 RISE=1 TARG v(y_A_s0p2_l0p1) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 1.7826690000000002e-10,
+        "max": 1.8554310000000004e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p1_rise_transition",
+      "spice": ".meas tran A_s0p2_l0p1_rise_transition TRIG v(y_A_s0p2_l0p1) VAL=0.24 RISE=1 TARG v(y_A_s0p2_l0p1) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 1.4892178e-10,
+        "max": 1.5500022000000003e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p1_fall_transition",
+      "spice": ".meas tran A_s0p2_l0p1_fall_transition TRIG v(y_A_s0p2_l0p1) VAL=0.96 FALL=1 TARG v(y_A_s0p2_l0p1) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 1.2392394000000002e-10,
+        "max": 1.2898206e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p1_in_slew_rise",
+      "spice": ".meas tran A_s0p2_l0p1_in_slew_rise TRIG v(in_A_s0p2_l0p1) VAL=0.24 RISE=1 TARG v(in_A_s0p2_l0p1) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 1.9600000000000002e-10,
+        "max": 2.0400000000000005e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p2_l0p1_in_slew_fall",
+      "spice": ".meas tran A_s0p2_l0p1_in_slew_fall TRIG v(in_A_s0p2_l0p1) VAL=0.96 FALL=1 TARG v(in_A_s0p2_l0p1) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 1.9600000000000002e-10,
+        "max": 2.0400000000000005e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p001_cell_rise",
+      "spice": ".meas tran A_s0p4_l0p001_cell_rise TRIG v(in_A_s0p4_l0p001) VAL=0.6 FALL=1 TARG v(y_A_s0p4_l0p001) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 4.4060800000000004e-11,
+        "max": 4.585920000000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p001_cell_fall",
+      "spice": ".meas tran A_s0p4_l0p001_cell_fall TRIG v(in_A_s0p4_l0p001) VAL=0.6 RISE=1 TARG v(y_A_s0p4_l0p001) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 5.5222216000000004e-11,
+        "max": 5.747618400000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p001_rise_transition",
+      "spice": ".meas tran A_s0p4_l0p001_rise_transition TRIG v(y_A_s0p4_l0p001) VAL=0.24 RISE=1 TARG v(y_A_s0p4_l0p001) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 5.3317292000000004e-11,
+        "max": 5.5493508e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p001_fall_transition",
+      "spice": ".meas tran A_s0p4_l0p001_fall_transition TRIG v(y_A_s0p4_l0p001) VAL=0.96 FALL=1 TARG v(y_A_s0p4_l0p001) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 5.035534e-11,
+        "max": 5.241066e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p001_in_slew_rise",
+      "spice": ".meas tran A_s0p4_l0p001_in_slew_rise TRIG v(in_A_s0p4_l0p001) VAL=0.24 RISE=1 TARG v(in_A_s0p4_l0p001) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 3.9200000000000004e-10,
+        "max": 4.080000000000001e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p001_in_slew_fall",
+      "spice": ".meas tran A_s0p4_l0p001_in_slew_fall TRIG v(in_A_s0p4_l0p001) VAL=0.96 FALL=1 TARG v(in_A_s0p4_l0p001) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 3.9200000000000004e-10,
+        "max": 4.080000000000001e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p003_cell_rise",
+      "spice": ".meas tran A_s0p4_l0p003_cell_rise TRIG v(in_A_s0p4_l0p003) VAL=0.6 FALL=1 TARG v(y_A_s0p4_l0p003) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 5.6684768000000004e-11,
+        "max": 5.8998432e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p003_cell_fall",
+      "spice": ".meas tran A_s0p4_l0p003_cell_fall TRIG v(in_A_s0p4_l0p003) VAL=0.6 RISE=1 TARG v(y_A_s0p4_l0p003) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 6.7193798e-11,
+        "max": 6.993640200000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p003_rise_transition",
+      "spice": ".meas tran A_s0p4_l0p003_rise_transition TRIG v(y_A_s0p4_l0p003) VAL=0.24 RISE=1 TARG v(y_A_s0p4_l0p003) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 6.168267e-11,
+        "max": 6.420033e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p003_fall_transition",
+      "spice": ".meas tran A_s0p4_l0p003_fall_transition TRIG v(y_A_s0p4_l0p003) VAL=0.96 FALL=1 TARG v(y_A_s0p4_l0p003) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 5.799679200000001e-11,
+        "max": 6.036400800000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p003_in_slew_rise",
+      "spice": ".meas tran A_s0p4_l0p003_in_slew_rise TRIG v(in_A_s0p4_l0p003) VAL=0.24 RISE=1 TARG v(in_A_s0p4_l0p003) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 3.9200000000000004e-10,
+        "max": 4.080000000000001e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p003_in_slew_fall",
+      "spice": ".meas tran A_s0p4_l0p003_in_slew_fall TRIG v(in_A_s0p4_l0p003) VAL=0.96 FALL=1 TARG v(in_A_s0p4_l0p003) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 3.9200000000000004e-10,
+        "max": 4.080000000000001e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p01_cell_rise",
+      "spice": ".meas tran A_s0p4_l0p01_cell_rise TRIG v(in_A_s0p4_l0p01) VAL=0.6 FALL=1 TARG v(y_A_s0p4_l0p01) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 8.971704e-11,
+        "max": 9.337896000000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p01_cell_fall",
+      "spice": ".meas tran A_s0p4_l0p01_cell_fall TRIG v(in_A_s0p4_l0p01) VAL=0.6 RISE=1 TARG v(y_A_s0p4_l0p01) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 9.820188000000001e-11,
+        "max": 1.0221012000000002e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p01_rise_transition",
+      "spice": ".meas tran A_s0p4_l0p01_rise_transition TRIG v(y_A_s0p4_l0p01) VAL=0.24 RISE=1 TARG v(y_A_s0p4_l0p01) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 8.2927012e-11,
+        "max": 8.631178800000001e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p01_fall_transition",
+      "spice": ".meas tran A_s0p4_l0p01_fall_transition TRIG v(y_A_s0p4_l0p01) VAL=0.96 FALL=1 TARG v(y_A_s0p4_l0p01) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 7.6783784e-11,
+        "max": 7.9917816e-11
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p01_in_slew_rise",
+      "spice": ".meas tran A_s0p4_l0p01_in_slew_rise TRIG v(in_A_s0p4_l0p01) VAL=0.24 RISE=1 TARG v(in_A_s0p4_l0p01) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 3.9200000000000004e-10,
+        "max": 4.080000000000001e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p01_in_slew_fall",
+      "spice": ".meas tran A_s0p4_l0p01_in_slew_fall TRIG v(in_A_s0p4_l0p01) VAL=0.96 FALL=1 TARG v(in_A_s0p4_l0p01) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 3.9200000000000004e-10,
+        "max": 4.080000000000001e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p03_cell_rise",
+      "spice": ".meas tran A_s0p4_l0p03_cell_rise TRIG v(in_A_s0p4_l0p03) VAL=0.6 FALL=1 TARG v(y_A_s0p4_l0p03) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 1.5019578000000003e-10,
+        "max": 1.5632622000000003e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p03_cell_fall",
+      "spice": ".meas tran A_s0p4_l0p03_cell_fall TRIG v(in_A_s0p4_l0p03) VAL=0.6 RISE=1 TARG v(y_A_s0p4_l0p03) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 1.5407167999999998e-10,
+        "max": 1.6036032e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p03_rise_transition",
+      "spice": ".meas tran A_s0p4_l0p03_rise_transition TRIG v(y_A_s0p4_l0p03) VAL=0.24 RISE=1 TARG v(y_A_s0p4_l0p03) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 1.197805e-10,
+        "max": 1.2466950000000002e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p03_fall_transition",
+      "spice": ".meas tran A_s0p4_l0p03_fall_transition TRIG v(y_A_s0p4_l0p03) VAL=0.96 FALL=1 TARG v(y_A_s0p4_l0p03) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 1.0814888e-10,
+        "max": 1.1256312e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p03_in_slew_rise",
+      "spice": ".meas tran A_s0p4_l0p03_in_slew_rise TRIG v(in_A_s0p4_l0p03) VAL=0.24 RISE=1 TARG v(in_A_s0p4_l0p03) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 3.9200000000000004e-10,
+        "max": 4.080000000000001e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p03_in_slew_fall",
+      "spice": ".meas tran A_s0p4_l0p03_in_slew_fall TRIG v(in_A_s0p4_l0p03) VAL=0.96 FALL=1 TARG v(in_A_s0p4_l0p03) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 3.9200000000000004e-10,
+        "max": 4.080000000000001e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p1_cell_rise",
+      "spice": ".meas tran A_s0p4_l0p1_cell_rise TRIG v(in_A_s0p4_l0p1) VAL=0.6 FALL=1 TARG v(y_A_s0p4_l0p1) VAL=0.6 RISE=1",
+      "limits": {
+        "min": 2.6573778e-10,
+        "max": 2.7658421999999997e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p1_cell_fall",
+      "spice": ".meas tran A_s0p4_l0p1_cell_fall TRIG v(in_A_s0p4_l0p1) VAL=0.6 RISE=1 TARG v(y_A_s0p4_l0p1) VAL=0.6 FALL=1",
+      "limits": {
+        "min": 2.5936092e-10,
+        "max": 2.6994708e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p1_rise_transition",
+      "spice": ".meas tran A_s0p4_l0p1_rise_transition TRIG v(y_A_s0p4_l0p1) VAL=0.24 RISE=1 TARG v(y_A_s0p4_l0p1) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 1.9068448e-10,
+        "max": 1.9846752e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p1_fall_transition",
+      "spice": ".meas tran A_s0p4_l0p1_fall_transition TRIG v(y_A_s0p4_l0p1) VAL=0.96 FALL=1 TARG v(y_A_s0p4_l0p1) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 1.6594144e-10,
+        "max": 1.7271456e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p1_in_slew_rise",
+      "spice": ".meas tran A_s0p4_l0p1_in_slew_rise TRIG v(in_A_s0p4_l0p1) VAL=0.24 RISE=1 TARG v(in_A_s0p4_l0p1) VAL=0.96 RISE=1",
+      "limits": {
+        "min": 3.9200000000000004e-10,
+        "max": 4.080000000000001e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    },
+    {
+      "name": "A_s0p4_l0p1_in_slew_fall",
+      "spice": ".meas tran A_s0p4_l0p1_in_slew_fall TRIG v(in_A_s0p4_l0p1) VAL=0.96 FALL=1 TARG v(in_A_s0p4_l0p1) VAL=0.24 FALL=1",
+      "limits": {
+        "min": 3.9200000000000004e-10,
+        "max": 4.080000000000001e-10
+      },
+      "unit": "s",
+      "spec_row": "9"
+    }
+  ]
+}
