@@ -264,6 +264,8 @@ def render(record_id: str, git: dict, data: dict, exts: list[CharacterizationExt
     pdk = data.get("pdk")
     if pdk:
         lines.insert(3, f"**PDK**: {pdk['name']} @ {pdk['revision']}")
+    if data.get("supersedes"):
+        lines.insert(-1, f"**Supersedes**: {data['supersedes']}")
     klt_ver = str(data['klt']['version']).removeprefix("klt ")
     lines += [f"**Notes**: klt {klt_ver}, backend {data['backend']}, "
               f"simulator {simulator_str(data)}; "
@@ -339,7 +341,8 @@ def provenance_for(config: Path, corner: dict, data: dict, git: dict | None = No
 
 
 def characterize_library(config: Path, corner: str, pdk_dir, lib_path: Path | None = None,
-                         backend: str = "local", records_dir: Path = RECORDS_DIR) -> Path:
+                         backend: str = "local", records_dir: Path = RECORDS_DIR,
+                         supersedes: str | None = None) -> Path:
     """Characterize every cell of ``config`` into one committed ``.lib`` + sidecar + record.
 
     The view defaults to the corner-named path under ``views/``
@@ -358,11 +361,14 @@ def characterize_library(config: Path, corner: str, pdk_dir, lib_path: Path | No
         generate_netlists(config, tmp / "netlists")
         cells = cells_from_config(config, tmp / "netlists")
         request = build_library_request(cells, corner, pdk_dir,
-                                        library_name=library_view_name(corner))
+                                        library_name=library_view_name(corner),
+                                        backend=backend)
         response = run_klt(request, backend=backend, workdir=tmp / "work", lib_path=lib_path)
     data = {**build_run_data(response, backend), "pdk": pdk,
             "netlist_provenance": f"design/gen_netlists.py --config {os.path.relpath(config, REPO_ROOT)}",
             "cells": [build_cell_data(response, c) for c in cells]}
+    if supersedes:
+        data["supersedes"] = supersedes
     path = record(data, records_dir=records_dir, git=git)
     data["record_id"] = path.stem
     prov = provenance_for(config, response["corner"], data, git=git)
@@ -384,8 +390,12 @@ def main(argv=None) -> int:
     ap.add_argument("--lib", type=Path, default=None,
                     help="Liberty output path (default: the corner-named view path "
                          "under views/)")
+    ap.add_argument("--supersedes", default=None,
+                    help="optional supersession reason recorded in the record header")
     args = ap.parse_args(argv)
     lib = args.lib or default_lib_path(args.corner)
-    print(characterize_library(args.config.resolve(), args.corner, args.pdk_dir,
-                               lib_path=lib.resolve(), backend=args.backend))
+    kwargs = {"lib_path": lib.resolve(), "backend": args.backend}
+    if args.supersedes:
+        kwargs["supersedes"] = args.supersedes
+    print(characterize_library(args.config.resolve(), args.corner, args.pdk_dir, **kwargs))
     return 0
