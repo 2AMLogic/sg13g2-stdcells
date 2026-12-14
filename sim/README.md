@@ -52,8 +52,8 @@ at FF; negative temperatures spell `m` for minus) — so a non-default corner
 never needs an explicit `--lib` to keep the committed TT view safe; pass
 `--lib` only to write somewhere other than the default per-corner path.
 
-**Status**: seven records (one historical bootstrap record; the library view was characterized
-six times — five refreshes); the library-view record is the one the committed
+**Status**: eight records (one historical bootstrap record; the library view was characterized
+seven times — six refreshes); the library-view record is the one the committed
 view cites. `cold_start.sh` is the tool-free T1 item 9 cold start
 (request-construction tests plus the freshness checker; see the root README's
 "Reproducing the characterization" for the full re-measurement invocation).
@@ -101,14 +101,27 @@ view cites. `cold_start.sh` is the tool-free T1 item 9 cold start
   simulator version. Superseded (kept, append-only) by the #178
   re-characterization against a pinned IHP-Open-PDK git checkout; its
   measured tables are byte-identical in the committed `.lib`.
-- **Library view, current**:
+- **Library view, superseded**:
   `sim/characterize/records/20261121-045231-9214168.md` — same four cells,
   corner and grid, local backend, klt 0.9.3.dev2575+g6bd18bbc8637, ngspice-47,
   characterized against IHP-Open-PDK commit
   `5cccb161f7492697cfa52eb14dc03beb00bdca9e` (release v0.3.0) — the first
   record whose PDK revision is pinned in the artifact itself (the `**PDK**`
-  header line here, the `pdk` object in the sidecar), per #178. This is the
-  record id cited by `views/sg13g2_stdcells_tt_1p20v_25c.lib.provenance`.
+  header line here, the `pdk` object in the sidecar), per #178. Superseded
+  (kept, append-only) by the #275 re-characterization below after commit
+  `67f6c15` reconciled the per-gate finger counts (`inv_2` NMOS `ng=2`,
+  `inv_4` NMOS `ng=4`) to match the drawn layouts.
+- **Library view, current**:
+  `sim/characterize/records/20261214-054421-c0c15e3.md` — same four cells,
+  corner and grid, batch backend, klt 0.10.4.dev57+gc10ca4b5f898, ngspice-47,
+  characterized against IHP-Open-PDK commit
+  `5cccb161f7492697cfa52eb14dc03beb00bdca9e` (release v0.3.0) from the
+  reconciled `67f6c15` netlists (operator ruling #275, option a). Controls
+  (`sg13g2_inv_1`, `sg13g2_nand2_1`) are 0.0000 % shifted; `sg13g2_inv_2`
+  timing shifts by mean -2.38 % (`cell_rise`, worst -8.65 %) / +2.33 %
+  (`cell_fall`, worst +4.81 %) and `sg13g2_inv_4` by mean -1.07 %
+  (`cell_rise`, worst -5.35 %) / +3.84 % (`cell_fall`, worst +7.81 %). This
+  is the record id cited by `views/sg13g2_stdcells_tt_1p20v_25c.lib.provenance`.
 
 The local run needs ngspice >= 44 for the OSDI v0.4 PSP103 models. The request
 preloads `psp103.osdi` (the module the PDK's `psp103va` model cards bind to),
