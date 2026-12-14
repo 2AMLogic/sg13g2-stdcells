@@ -56,17 +56,35 @@ _HEX_SHA_RE = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 WORKER_PDK_VERSIONS = {"5cccb161f7492697cfa52eb14dc03beb00bdca9e": "0.3.0"}
 
 
+def _install_version(block) -> str | None:
+    install = (block.get("pdk") or {}).get("install") if isinstance(block, dict) else None
+    return install.get("version") if isinstance(install, dict) else None
+
+
 def _worker_pdk_versions(report: dict) -> list:
+    """One observed install version per worker the report lists.
+
+    A listed fleet member with no ``worker_environment`` contributes ``None``
+    (missing evidence), so it fails the comparison instead of being skipped.
+    """
     remote = (report.get("environment") or {}).get("remote") or {}
-    blocks = [remote.get("worker_environment")]
-    blocks += [m.get("worker_environment") for m in remote.get("fleet") or []
-               if isinstance(m, dict)]
     versions = []
-    for block in blocks:
-        if isinstance(block, dict):
-            install = (block.get("pdk") or {}).get("install")
-            versions.append(install.get("version") if isinstance(install, dict) else None)
+    if remote.get("worker_environment") is not None:
+        versions.append(_install_version(remote["worker_environment"]))
+    for member in remote.get("fleet") or []:
+        env = member.get("worker_environment") if isinstance(member, dict) else None
+        versions.append(_install_version(env))
     return versions
+
+
+def expected_worker_version(pdk: dict) -> str:
+    """Worker install version for ``pdk["revision"]``; refuses an unmapped revision."""
+    expected = WORKER_PDK_VERSIONS.get(pdk["revision"])
+    if expected is None:
+        raise CharacterizeFailed(
+            f"PDK revision {pdk['revision'][:12]} has no known worker install version; "
+            f"cannot verify the batch worker's models match it -- refusing to publish")
+    return expected
 
 
 def verify_worker_pdk(response: dict, pdk: dict, base: Path) -> None:
@@ -76,11 +94,7 @@ def verify_worker_pdk(response: dict, pdk: dict, base: Path) -> None:
     ``pdk.install.version`` and requires it to equal :data:`WORKER_PDK_VERSIONS`
     for ``pdk["revision"]``. Missing evidence fails closed.
     """
-    expected = WORKER_PDK_VERSIONS.get(pdk["revision"])
-    if expected is None:
-        raise CharacterizeFailed(
-            f"PDK revision {pdk['revision'][:12]} has no known worker install version; "
-            f"cannot verify the batch worker's models match it -- refusing to publish")
+    expected = expected_worker_version(pdk)
     seen = []
     for entry in response.get("cells") or []:
         rpt = (entry.get("simulation") or {}).get("report")
@@ -404,6 +418,8 @@ def characterize_library(config: Path, corner: str, pdk_dir, lib_path: Path | No
     not a git checkout at all refuses the run before anything is written.
     """
     pdk = pdk_provenance(pdk_dir)
+    if backend == "batch":
+        expected_worker_version(pdk)  # refuse before any paid fleet submission
     lib_path = lib_path or default_lib_path(corner)
     git = git_provenance(REPO_ROOT)
     with tempfile.TemporaryDirectory(prefix="sg13g2-lib-") as tmp:
