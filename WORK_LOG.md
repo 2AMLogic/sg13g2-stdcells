@@ -4,6 +4,11 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-13
+
+- **PR #409**: refactor(layout): share gate-run helper between pairing and drawing
+- **Issue #408** (closed): layout: share gate-run detection between pairing and drawing
+
 ### 2026-12-11
 
 - **PR #406**: fix(layout): match greedy-pairing fingers and record mux4 M1 limit
