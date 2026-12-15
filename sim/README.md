@@ -130,9 +130,14 @@ not `psp103_nqs.osdi`. FF/SS corners are not yet run (batch only).
 ## yield/
 
 Monte Carlo local-mismatch campaign evidence for proposed spec row 0003-R1
-(`spec/0003-cell-delay-mismatch-spread.md`, issue #182): per-arc delay yield
-of `sg13g2_inv_1` / `sg13g2_nand2_1` under `mos_tt_mismatch` at TT/1.20 V/
-25 C, n=400 seeded, with a deterministic known-bad control, graded by
-`klt yield` against row-12-derived limits. Inputs and reports live together
-under `sim/yield/` (see its README for the replay commands); the campaign
-record is `sim/yield/records/20261122-105858-aeb7c25.md`.
+(`spec/0003-cell-delay-mismatch-spread.md`): per-arc delay yield under
+`mos_tt_mismatch` at TT/1.20 V/25 C, n=400 seeded, with a deterministic
+known-bad control, graded by `klt yield` against row-12-derived limits.
+Inputs and reports live together under `sim/yield/` (see its README for the
+replay commands); two append-only campaigns: the pilot (issue #182,
+`sg13g2_inv_1` / `sg13g2_nand2_1` A→Y, 4/4 pass, record
+`sim/yield/records/20261122-105858-aeb7c25.md`) and the full campaign
+(issue #414, all four cells / 5 arcs / 10 measurements, record
+`sim/yield/records/20261215-192945-84799b9.md`: 9/10 pass, `inv_1_tpdhl`
+misses the proposed bound at n=400 — 1 of 400 draws past 1.10x nominal, 95 %
+lower bound 0.9862 < 0.99).
