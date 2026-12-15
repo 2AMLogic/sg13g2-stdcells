@@ -88,7 +88,11 @@ run, the block router must also avoid the cell's occupied Metal2.
 Every figure in this section is copied from `layout/README.md` on
 `origin/main` at `8e415f4` (2026-12-10) and names where it was measured;
 nothing was re-measured for it. All of it is Metal1-only: it shows what does
-not place, never what a second layer places.
+not place, never what a second layer places. Later results for the
+four-input cells of issue #385 (PRs #405 and #406, merged 2026-12-11) are
+dated where they are used, in [the four-input
+comparison](#the-four-input-strap-construction-compared) and [Which cells the
+row covers](#which-cells-the-row-covers).
 
 1. **The limit as the generator reports it** (issue #171 section of
    `layout/README.md`; pinned by `layout/tests/test_gen_layouts.py::T1Fixture`;
@@ -96,7 +100,10 @@ not place, never what a second layer places.
    partial GDS. At `channel_tracks` 1 each reports `nets ['Y', 'n1'] need 2
    channel tracks, config allows 1`. At 2 and 3 tracks both nand2 report
    `Metal1 of Y overlaps n1` and both nor2 report `no Metal1-clean spot for the
-   gate contact of A on a grid point`.
+   gate contact of A on a grid point`. `T1Fixture` pins the same outcomes at
+   this record's head, which includes PR #405's four-input fallback. That
+   fallback's precondition rejects all four cells, so the generator does not
+   attempt that drawing for them ([below](#the-four-input-strap-construction-compared)).
 2. **Exhaustive pairing search** (#257, PR #265; re-measured 2026-11-24 after
    the diffusion break merged; `test_gen_layouts.py::FoldedSeriesInterleave`).
    The generator's whole pairing space, 32 pairings per track order, crossed
@@ -130,6 +137,70 @@ cross its band. Across measurements 2–4 no candidate places, and in every
 recorded count of them a candidate that cleared its gate contact died on the
 crossing. That is why the proposal is a second layer: it removes the crossing
 instead of competing with the geometry. It is a proposal, not a measurement.
+These searches cover the generator's channel-track routing. None of them
+draws the alternating-edge Metal1 straps of the four-input path, which is
+compared below.
+
+### The four-input strap construction compared
+
+PR #405 (merged 2026-12-11, after the `8e415f4` snapshot above) added a
+Metal1-only fallback for four-input folded series stacks. The fallback is
+`_folded_stack` in `layout/gen_layouts.py`, and
+`test_gen_layouts.py::FoldedFourInputStack` pins it. The fallback lays the
+devices out in electrical order with a diffusion break between blocks.
+Successive series junctions take contacts on alternating edges of the
+diffusion, and each internal net gets one local Metal1 strap across its two
+devices (`layout/README.md`, "Folded series stacks on the SG13CMOS5L row").
+That construction separates the nets that a folded series device otherwise
+interleaves within its own columns. Measurements 2–4 do not test it.
+
+The fallback runs only after every ordinary pairing fails. It accepts a
+strip only under all of these conditions:
+
+- the strip holds a series chain of exactly four devices, from the stage
+  output to the rail;
+- each of those devices is drawn with 4 fingers;
+- the other strip holds four single-finger parallel devices on the same
+  gates, between the output and the other rail;
+- an output inverter, if present, is single-finger on both strips.
+
+Every named cell fails the first and third conditions. The drive-1 cells
+also fail the second, because their series devices have 2 fingers. The
+table gives device counts and fingers as `design/gen_netlists.py` `build()`
+produces them from the committed fixture, with the layout contact floor
+applied as `layout_cell` applies it.
+
+| Cell | Series strip: devices × fingers (width each) | Parallel strip: devices × fingers (width each) |
+|---|---|---|
+| `s5l_nand4_1` (places, for comparison) | NMOS 4 × 4 (2960 nm) | PMOS 4 × 1 (1120 nm) |
+| `s5l_nor4_1` (places, for comparison) | PMOS 4 × 4 (4480 nm) | NMOS 4 × 1 (740 nm) |
+| `fx_nand2_1` | NMOS 2 × 2 (1480 nm) | PMOS 2 × 2 (1120 nm) |
+| `fx_nand2_2` | NMOS 2 × 4 (2960 nm) | PMOS 2 × 4 (2240 nm) |
+| `fx_nor2_1` | PMOS 2 × 2 (2240 nm) | NMOS 2 × 2 (740 nm) |
+| `fx_nor2_2` | PMOS 2 × 4 (4480 nm) | NMOS 2 × 4 (1480 nm) |
+
+The named cells have a two-device chain, and both of their strips are
+folded. The four-input cells fold only the series strip. Both sets were
+generated on the same fixture: `layout/tests/fixtures/t1_row3360.json`,
+3360 nm row, 420 nm pitch. The difference between them is therefore
+topology, not row geometry.
+
+For each drive and polarity, the limit that remains is the refusal from the
+generator's channel-track routing, shown below. No strap drawing is
+attempted for these cells.
+
+| Cell | Series polarity | `channel_tracks` 1 | `channel_tracks` 2 and 3 | Interleaved fingers (PR #391) |
+|---|---|---|---|---|
+| `fx_nand2_1` | NMOS | `nets ['Y', 'n1'] need 2 channel tracks, config allows 1` | `Metal1 of Y overlaps n1`; across all 64 pairings, 16 on the crossing and 48 at the gate contact | Measured; no pairing places (measurements 3 and 4) |
+| `fx_nand2_2` | NMOS | as `fx_nand2_1` | as `fx_nand2_1` (measurement 2) | Not measured |
+| `fx_nor2_1` | PMOS | `nets ['Y', 'n1'] need 2 channel tracks, config allows 1` | `no Metal1-clean spot for the gate contact of A on a grid point`; all 64 pairings at the gate contact | Measured; no pairing places (measurements 3 and 4) |
+| `fx_nor2_2` | PMOS | as `fx_nor2_1` | as `fx_nor2_1` (measurement 2) | Not measured |
+
+Whether a strap construction generalised to a two-device chain with folded
+parallel devices would place any named cell has not been measured. This
+record does not claim that it fails. If such a Metal1 construction places a
+named cell, the definition of named cells and requirement 1 below already
+keep that cell off Metal2.
 
 **Not measured** (unmeasured, and not claimed):
 
@@ -148,6 +219,9 @@ instead of competing with the geometry. It is a proposal, not a measurement.
   (measurements 1–3).
 - Cells outside the fixture: the exhaustive searches ran on its four shapes
   only.
+- The alternating-edge Metal1 straps of the four-input path (PR #405) on any
+  named cell. The generator's precondition excludes all four cells. No
+  generalised form has been drawn.
 
 ## Which cells the row covers
 
@@ -173,14 +247,46 @@ limit before any routing search can be read, as recorded in
 poly bridge (`mux2_1`, `demo_xor2_1`, `demo_xnor2_1`, `demo_mux2i_1`) and the
 channel-track count (`nand4_1` and `a22oi_1` need 4 tracks, `o21ai_1` 3,
 `demo_nor2_1` 2, `demo_a21o_2` and `demo_a21oi_1` 3, where the config allows
-1), plus the five 4-finger cells of issue #385 (`and4_1`, `nand4_1`, `mux4_1`,
-`nor4_1`, `or4_1`). Four synthetic stand-ins (`nand4`, `nor4`, `and4`, `or4`)
-were drawn and none placed (`layout/README.md`, issue #385 measurement);
-`mux4` was not drawn, so no experiment exists for it and nothing is observed
-for it. For these a second layer has not been shown
-necessary and has not been tried; `layout/README.md` names it, beside a
-different stack/strip ordering, as an open way for the #385 cells. They stay
-Metal1-only and unplaced until a later record names them.
+1).
+
+**Outside the row: the five 4-finger cells of issue #385** (`and4_1`,
+`nand4_1`, `mux4_1`, `nor4_1`, `or4_1`). Their record changed after this
+record's evidence snapshot.
+
+- **At `8e415f4` (PR #398, 2026-12-10), superseded.** Four synthetic
+  stand-ins (`nand4`, `nor4`, `and4`, `or4`) were drawn and none placed.
+  `mux4` was not drawn.
+- **Four place on Metal1 alone (PR #405, merged 2026-12-11).**
+  `s5l_nand4_1` and `s5l_nor4_1` are 11,340 nm wide. `s5l_and4_1` and
+  `s5l_or4_1` are 13,020 nm wide and include the output inverter.
+  - *PDK and geometry.* The run used the SG13CMOS5L 3360 nm, one-track row:
+    the T1 fixture with the five catalog expressions, process values and
+    layout rules of `2AMLogic/sg13cmos5l-stdcells@fe3d784`.
+  - *Verification.* `layout/README.md` records zero DRC violations and
+    matching LVS for each cell. DRC used the curated `sg13cmos5l` deck, not
+    `sg13g2`. LVS reports device body verification as `unverified` for both
+    transistor types.
+  - *Committed evidence.* Only NAND4's DRC report is committed:
+    `layout/drc/folded-stack/s5l_nand4_1.json`, deck `sg13cmos5l`, status
+    `clean`. `FoldedFourInputStack` regenerates that cell's GDS byte for byte
+    and checks Metal1 connectivity and spacing for all four cells.
+- **MUX4 was tried and stays blocked (PR #406, merged 2026-12-11).** On the
+  same row, `s5l_mux4_1` clears the `S0` poly-bridge refusal. It then stops
+  at `nets ['X', 'n1', ..., 'X_i'] need 15 channel tracks, config allows 1`.
+  The README records that interval packing reduces that ordering to 9
+  tracks, which still exceeds the one available. With 15 tracks on the
+  3360 nm row it reports `channel too short for track 2 of net n1`. On a 20,000 nm row it reports `no Metal1-clean riser
+  from the track of internal net S0_b up to its gate pad`.
+  `Mux4Metal1Limit` pins these refusals and the modeled lower bounds. These
+  bound the generator's one-global-track policy, not every Metal1 routing
+  strategy (`layout/README.md`, "Why `s5l_mux4_1` stays blocked").
+
+Source: `layout/README.md` at `49d8f7e`, the base this record's branch
+merges. A second layer is neither needed nor tried for these five cells.
+Four place on Metal1 alone. The README offers three ways to unblock MUX4: a
+different routing policy, a Metal2 layer by a separate `spec/` record, or a
+different netlist decomposition. All five stay outside 0004-R1 and stay
+Metal1-only, and MUX4 stays unplaced until a later record names it.
 
 ## What the implementing change must show
 
@@ -291,6 +397,7 @@ draws the second layer, filed after this record is ratified.
 | Alternative | Outcome |
 |---|---|
 | Interleaved fingers of the two series devices, within Metal1 | Measured (PR #391), fails: none of 24576 pairings per cell places as the generator stands, none of 6144 under the free gate join. |
+| Alternating-edge Metal1 straps (the four-input fallback, PR #405) | Not tried on the named cells, so not rejected by measurement. The generator applies the straps only to a four-device chain whose parallel devices are single-finger. See [the comparison](#the-four-input-strap-construction-compared). |
 | Gate contacts outside the channel, alone | Untested at 420 nm pitch. The pad-clearance experiment (#257, PR #265) widened the pitch to 1260 nm. With the pads clear of the stripes, all 32 pairings per order for each cell reached the `Y`/`n1` Metal1 crossing. |
 | Diffusion break (#169) | Cannot land inside a device: a break lands between devices, where neither `n1` nor `Y` is; it drops `n1` to two islands, and the two still cross (#257). |
 | More channel tracks or a taller row | Measured (#257), fails: 2 and 3 tracks and 4200 and 4620 nm rows leave all four cells unplaced. |
