@@ -24,7 +24,7 @@
         "role": "evidence",
         "path": "manifests/envelopes/item9.analog.attest.json",
         "passed": true,
-        "content_hash": "sha256:dca1cc3144c5f22d7ebba4ecefd818e96702d577c189064fd1be67caf33a517f"
+        "content_hash": "sha256:5f425f7ee5b62bc5f8ab4d230913bbae5a7251934587fe44f9a0866a8387c75b"
       },
       {
         "check": "envelope",

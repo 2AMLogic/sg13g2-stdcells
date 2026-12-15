@@ -1397,6 +1397,34 @@ unchanged at `b020ce76…`). Only `evidence["1.analog"].content_hash` moved (to
 `signoff-report.*` were regenerated: still **T1 19/22**; no recorded
 `content_hash` was hand-patched.
 
+**Re-attested for the #430 pilot known-bad fixtures.** The change gives
+`design/gen_netlists.py` a `--cells` subset selector for its fixture-set mode,
+extends `check-ci.sh`'s `netlists` stage to the pilot campaign's two-cell
+fixture set (`sim/yield/dut-knownbad/`), and rewrites the root `README.md`
+line naming that stage — attested paths of items 1 and 9 (the generator) and
+two of item 10's four hygiene files — which turned the attestations gate red
+(items 1 and 9 recorded `sha256:902397e7…` for the generator, the tree has
+`sha256:2d7233fd…`; item 10 recorded `sha256:9046c054…` for `README.md` and
+`sha256:a7cde357…` for `check-ci.sh`, the tree has `sha256:5398eb38…` and
+`sha256:fd2c64ad…`). Measured on the committed config: all three generator
+checks report fresh (4 LVS netlists, 4 full-campaign fixtures, 2 pilot
+fixtures), and both fixture sets regenerated in place are byte-identical to
+the committed files — the pilot pair keeps `sha256:2282d823…` and
+`sha256:8eb00733…`, the two DUT hashes in `sim/yield/reports/mc-knownbad.report.json`
+— so the envelopes' derived-netlist hashes did not move and both control
+campaigns' recorded artifact hashes still describe the tree. Items 1, 9, 8
+and 10 were re-minted through `klt signoff --attest` per the sequence above,
+on the already pinned build `0.10.4.dev57+gc10ca4b5f898` with
+`pins.tools.klt` untouched (item 1: 10/10; item 9: 44/44, cold start
+passing, input digest unchanged at `3ee0ac92…`; item 8: 5/5, re-minted
+because it byte-pins item 9's envelope — that pin moved to `5f425f7e…`
+while item 8's own input digest stays `77913ec0…`; item 10: 7/7, its
+`netlists-fresh` audit now exercising the pilot subset check too, input
+digest unchanged at `b020ce76…`). Only `evidence["1.analog"].content_hash`
+moved (to `cffbf619…`; the generator is an input member of item 1's envelope),
+and `signoff-report.*` were regenerated: still **T1 19/22**; no recorded
+`content_hash` was hand-patched.
+
 ### Characterization records and their supersession chain (issues #82, #134)
 
 `T1 #8 [analog] Characterization report` is **not** cited, and stays

@@ -31,14 +31,14 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:9046c05441c7c5d536f653bd310a415fa01eec6b94081daadb3a3e4b1d8f0a96"
+        "content_hash": "sha256:5398eb387466e353a787c0528e0a877e377dd8209ae0d3f209bac03dbd701351"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "check-ci.sh",
         "passed": true,
-        "content_hash": "sha256:a7cde357ed8ebba1fb0f1f1272e36f4805132a118f840f2f4c93e7b04bbb2922"
+        "content_hash": "sha256:fd2c64ad82d156a6e78192abbca8d54770aace966114d82ba94e73a7a62c8442"
       },
       {
         "check": "command",

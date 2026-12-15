@@ -266,6 +266,33 @@ class ScaledFixtureTest(unittest.TestCase):
             with self.assertRaises(ValueError, msg=bad):
                 gn.generate(CFG, CONFIG.name, bad, FIXTURE_HEADER)
 
+    def test_cells_emits_only_the_named_subset(self):
+        """`cells` is what a fixture directory holding fewer cells than the
+        config holds: exactly the named cells, each the same bytes as its
+        file in the whole set, whichever order they are named in."""
+        full = gn.generate(CFG, CONFIG.name, HALF, FIXTURE_HEADER)
+        names = ["demo_nand2_1", "demo_inv_1"]  # not config order, on purpose
+        sub = gn.generate(CFG, CONFIG.name, HALF, FIXTURE_HEADER, names)
+        self.assertEqual(set(sub), {f"{n}.spice" for n in names})
+        self.assertEqual(sub, {name: full[name] for name in sub})
+        self.assertEqual(sub, gn.generate(CFG, CONFIG.name, HALF, FIXTURE_HEADER, names[::-1]))
+
+    def test_unknown_cell_is_an_error_not_a_skip(self):
+        with self.assertRaises(ValueError) as cm:
+            gn.generate(CFG, CONFIG.name, HALF, FIXTURE_HEADER, ["demo_inv_1", "nope"])
+        self.assertIn("'nope'", str(cm.exception))
+        for cell in CFG["cells"]:  # the message names what is selectable
+            self.assertIn(cell["name"], str(cm.exception))
+        with self.assertRaises(ValueError):  # selecting nothing would prune the directory
+            gn.generate(CFG, CONFIG.name, HALF, FIXTURE_HEADER, [])
+
+    def test_cells_needs_the_fixture_set(self):
+        """A partial directory is a fixture's shape, never the library's: write
+        mode prunes what the selection does not name, which on the library
+        directory would delete netlists."""
+        with self.assertRaises(ValueError):
+            gn.generate(CFG, CONFIG.name, cells=["demo_inv_1"])
+
 
 class DeterminismAndCheckTest(unittest.TestCase):
     def run_cli(self, *args):
@@ -357,6 +384,63 @@ class DeterminismAndCheckTest(unittest.TestCase):
             self.assertIn(f"stale: {victim}", r.stderr)
             self.assertIn("-XMN0 Y A VSS VSS demo_nmos w=240n", r.stderr)
             self.assertIn("+XMN0 Y A VSS VSS demo_nmos w=250n", r.stderr)
+
+    def test_cli_writes_and_checks_a_cell_subset(self):
+        """--cells: the unselected config cells are neither missing nor stray
+        when absent, a stray when present; the selected files are gated exactly
+        like a whole set, and the repair hint repeats the selector."""
+        with tempfile.TemporaryDirectory() as td:
+            out = pathlib.Path(td)
+            header = out / "header.txt"
+            header.write_text("\n".join(FIXTURE_HEADER) + "\n")
+            argv = ("--config", str(CONFIG), "--scale-w", "0.5", "--fixture-header", str(header),
+                    "--cells", "demo_nand2_1,demo_inv_1", "--out", td)
+            r = self.run_cli(*argv, "--check")
+            self.assertEqual((r.returncode, r.stderr.count("missing: ")), (1, 2))
+            for absent in ("demo_inv_2", "demo_inv_4", "stray"):
+                self.assertNotIn(absent, r.stderr)
+            self.assertEqual(self.run_cli(*argv).returncode, 0)
+            want = gn.generate(CFG, CONFIG.name, HALF, FIXTURE_HEADER, ["demo_nand2_1", "demo_inv_1"])
+            got = {p.name: p.read_bytes() for p in out.glob("*.spice")}
+            self.assertEqual(got, {name: text.encode() for name, text in want.items()})
+            r = self.run_cli(*argv, "--check")
+            self.assertEqual((r.returncode, r.stdout.strip()), (0, "gen_netlists: 2 netlists fresh"))
+            stray = out / "demo_inv_2.spice"  # a config cell, but not a selected one
+            stray.write_text("x\n")
+            r = self.run_cli(*argv, "--check")
+            self.assertEqual((r.returncode, r.stderr.count("stray: ")), (1, 1))
+            self.assertIn(f"stray: {stray} is not selected by --cells", r.stderr)
+            stray.unlink()
+            victim = out / "demo_inv_1.spice"
+            victim.write_text(victim.read_text().replace("w=250n", "w=240n"))
+            r = self.run_cli(*argv, "--check")
+            self.assertEqual(r.returncode, 1)
+            self.assertIn(f"stale: {victim}", r.stderr)
+            self.assertIn(f"--cells demo_nand2_1,demo_inv_1 --out {td}", r.stderr)
+            victim.unlink()
+            r = self.run_cli(*argv, "--check")
+            self.assertEqual((r.returncode, r.stderr.count("missing: ")), (1, 1))
+            self.assertIn(f"missing: {victim}", r.stderr)
+
+    def test_cli_rejects_unknown_cell_before_writing(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = pathlib.Path(td)
+            header = out / "header.txt"
+            header.write_text("\n".join(FIXTURE_HEADER) + "\n")
+            kept = out / "demo_inv_1.spice"
+            kept.write_text("committed fixture, must survive a refused run\n")
+            r = self.run_cli("--config", str(CONFIG), "--scale-w", "0.5", "--fixture-header", str(header),
+                             "--cells", "demo_inv_1,nope", "--out", td)
+            self.assertEqual((r.returncode, r.stdout), (2, ""))
+            self.assertIn("gen_netlists: --cells: unknown cell 'nope'", r.stderr)
+            self.assertIn(f"(the config has {', '.join(c['name'] for c in CFG['cells'])})", r.stderr)
+            self.assertEqual(kept.read_text(), "committed fixture, must survive a refused run\n")
+
+    def test_cli_rejects_cells_without_the_fixture_flags(self):
+        """--cells on the library netlists would prune the cells not named."""
+        with self.assertRaises(SystemExit) as cm:
+            gn.main(["--config", str(CONFIG), "--cells", "demo_inv_1", "--out", "unused"])
+        self.assertEqual(cm.exception.code, 2)
 
     def test_cli_rejects_scale_without_header_and_vice_versa(self):
         for flags in (["--scale-w", "0.5"], ["--fixture-header", "header.txt"]):
