@@ -36,7 +36,7 @@
       "revision": "5cccb161f7492697cfa52eb14dc03beb00bdca9e"
     },
     "tools": {
-      "klt": "0.10.1.dev1514+g361873286a7c",
+      "klt": "0.10.4.dev57+gc10ca4b5f898",
       "ngspice": "47"
     }
   }
