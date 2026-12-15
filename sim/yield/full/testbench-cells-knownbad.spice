@@ -1,0 +1,34 @@
+* sim/yield/full/testbench-cells-knownbad.spice -- record-0003 full-campaign
+* negative-control bench. Identical stimulus, load, DUT instances and
+* measurement nodes to testbench-cells.spice, but each DUT is the
+* deliberately defective fixture under dut-knownbad/ (every channel width
+* halved, finger count retained -> roughly half the drive current, so every
+* arc delay rises far past the 1.10x-nominal limits). The measurements keep
+* the same names and units as the nominal campaign so `klt yield-samples`
+* can pair the two reports.
+.include "dut-knownbad/sg13g2_inv_1.spice"
+.include "dut-knownbad/sg13g2_inv_2.spice"
+.include "dut-knownbad/sg13g2_inv_4.spice"
+.include "dut-knownbad/sg13g2_nand2_1.spice"
+
+VSUP VDD 0 1.2
+
+VA1 a_inv_1 0 PULSE(0 1.2 2n 0.05n 0.05n 4n 10n)
+XDUT1 a_inv_1 y_inv_1 VDD 0 sg13g2_inv_1
+CL1 y_inv_1 0 10f
+
+VA2 a_inv_2 0 PULSE(0 1.2 2n 0.05n 0.05n 4n 10n)
+XDUT2 a_inv_2 y_inv_2 VDD 0 sg13g2_inv_2
+CL2 y_inv_2 0 10f
+
+VA4 a_inv_4 0 PULSE(0 1.2 2n 0.05n 0.05n 4n 10n)
+XDUT4 a_inv_4 y_inv_4 VDD 0 sg13g2_inv_4
+CL4 y_inv_4 0 10f
+
+VANA a_nand_a 0 PULSE(0 1.2 2n 0.05n 0.05n 4n 10n)
+XDUTNA a_nand_a VDD y_nand_a VDD 0 sg13g2_nand2_1
+CLNA y_nand_a 0 10f
+
+VANB b_nand_b 0 PULSE(0 1.2 2n 0.05n 0.05n 4n 10n)
+XDUTNB VDD b_nand_b y_nand_b VDD 0 sg13g2_nand2_1
+CLNB y_nand_b 0 10f
