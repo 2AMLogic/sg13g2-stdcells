@@ -9,6 +9,10 @@ __pycache__/
 flow/build/
 # functional-verification scratch (request-fv.json artifacts anchor here)
 verification/.klt/
+# klt sim scratch (anchors beside the request document, committed at every depth under sim/)
+sim/**/.klt/
+# klt pex scratch (anchors beside the GDS: layout/gds/.klt/pex, see sim/item7/README.md)
+layout/**/.klt/
 # local klt install, created by the setup script
 .venv/
 # >>> loom-managed (do not edit) >>>
@@ -96,7 +100,8 @@ verification/.klt/
 /node_modules/
 /pnpm-lock.yaml
 # <<< loom-managed <<<
-flow/.klt/
+# klt flow scratch (request documents sit in flow/ and in flow/records/<id>/)
+flow/**/.klt/
 verification/sim_build/
 verification/results.xml
 
