@@ -6,6 +6,12 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-15
 
+- **PR #435**: feat(design): select a cell subset for width-scaled fixture sets
+- **PR #434**: fix: name the unit fixture scale; correct signoff check examples
+- **PR #433**: test(layout): pin the roadmap's 23-cell placement census
+- **Issue #430** (closed): generator gap: the pilot campaign's two known-bad fixtures are still hand-written and ungated (needs a cell-subset selector)
+- **Issue #431** (closed): docs: README inverts the known-bad fixture derivation direction; layout/README quotes a klt signoff form that exits 2; --scale-w 1 blames the config
+- **Issue #428** (closed): Pin the 23-cell placement census the ROADMAP table rests on in layout/tests/
 - **PR #429**: feat(design): emit width-scaled fixture sets from the generator
 - **Issue #421** (closed): generator gap: dut-knownbad negative-control fixtures are hand-written drive-strength variants with no freshness check
 - **PR #425**: docs: re-derive STATUS DRC caveat and ROADMAP items from records
