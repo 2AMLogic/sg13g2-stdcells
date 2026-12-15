@@ -2,7 +2,7 @@
 """PDK-independent static-CMOS SPICE netlist generator.
 
 Usage: gen_netlists.py --config CONFIG.json [--out DIR] [--check]
-       gen_netlists.py --config CONFIG.json --scale-w FACTOR --fixture-header HEADER [--out DIR] [--check]
+       gen_netlists.py --config CONFIG.json --scale-w FACTOR --fixture-header HEADER [--cells NAMES] [--out DIR] [--check]
 
 Default mode (re)writes one `<cell>.spice` per config cell under --out
 (default: `<config dir>/netlists`). `--check` regenerates in memory and exits
@@ -24,6 +24,14 @@ HEADER is a template of SPICE comment lines (`*` in column 1, so it can
 describe the fixture but add no device) in which `{name}` is the cell name.
 The two options go together; either alone exits 2. FACTOR must also differ
 from 1 (exit 2): a scale of 1 is the library, not a fixture set.
+
+Cell subset. `--cells a,b` restricts a fixture set to those config cells, so
+a fixture directory may hold fewer cells than the config does: --check then
+expects exactly the selected files -- the others are neither missing nor stray
+when absent, and stray when present. A name the config does not have exits 2
+before anything is written; it is never a silent skip. The library netlists
+are always the whole config (write mode prunes what is not generated), so
+--cells needs the two fixture options.
 
 Topology. Each output function is parsed into an AST (`!` `*` `^` `+`) and put
 in negation normal form over literals; XOR is expanded to (a*!b)+(!a*b), and a
@@ -426,18 +434,40 @@ def read_fixture_header(path):
     return lines
 
 
-def generate(config, config_name="config", scale_w=Fraction(1), fixture_header=None):
+class CellSelectionError(ValueError):
+    """`cells` names a cell the config does not have, or selects nothing."""
+
+
+def select_cells(config, cells):
+    """The config's cells that `cells` names, in config order (None: all of
+    them). A name the config does not have is an error, never a silent skip."""
+    if cells is None:
+        return config["cells"]
+    cells = list(cells)  # materialize once: an iterator would be spent by the unknown-name check
+    names = [c["name"] for c in config["cells"]]
+    unknown = [n for n in cells if n not in names]
+    if unknown:
+        raise CellSelectionError(f"--cells: unknown cell {', '.join(map(repr, unknown))} (the config has {', '.join(names)})")
+    if not cells:
+        raise CellSelectionError("--cells: selects no cell")
+    chosen = set(cells)
+    return [c for c in config["cells"] if c["name"] in chosen]
+
+
+def generate(config, config_name="config", scale_w=Fraction(1), fixture_header=None, cells=None):
     validate(config)
     if scale_w <= 0:
         raise ValueError(f"scale_w must be positive, got {scale_w}")
     if fixture_header is None and scale_w != 1:
         raise ValueError("scale_w and fixture_header go together: a width-scaled set must carry a fixture header, not the generated one")
+    if cells is not None and fixture_header is None:
+        raise ValueError("cells selects a subset of a fixture set, never of the library: it needs scale_w and fixture_header")
     if fixture_header is not None:
         if scale_w == 1:
             raise ValueError("scale_w must differ from 1: a scale of 1 is the library, not a fixture set")
         check_fixture_header(fixture_header, "template")
     return {f"{c['name']}.spice": render(c, config["process"], config_name, contact_floor_nm(config.get("layout")), scale_w, fixture_header)
-            for c in config["cells"]}
+            for c in select_cells(config, cells)}
 
 
 def describe_text_diff(name, path, text):
@@ -458,14 +488,17 @@ def raw_bytes(data):
     return data if isinstance(data, bytes) else data.encode()
 
 
-def sync_outputs(files, outdir, glob, *, check, tool, script, plural, out_of_date, describe_stale=None):
+def sync_outputs(files, outdir, glob, *, check, tool, script, plural, out_of_date, describe_stale=None,
+                 stray_reason="is not in the config"):
     """Shared tail of every generator CLI: write ``files`` ({name: str | bytes})
     into ``outdir`` and prune strays matching ``glob``, or with ``check`` report
     missing / stale / stray files without touching disk. Files are compared
     byte-for-byte against the exact bytes write mode produces, so a text file
     whose line endings were rewritten is stale, not fresh. Returns the exit code
     (0 ok, 1 out of date). ``describe_stale(name, path, data)`` customizes the
-    stale message; default is a size comparison."""
+    stale message; default is a size comparison. ``stray_reason`` completes
+    `stray: <path> ...` (a generator whose expected set is a selection of the
+    config says so, rather than that the file is not in the config)."""
     if not check:
         outdir.mkdir(parents=True, exist_ok=True)
         for stale in outdir.glob(glob):
@@ -488,7 +521,7 @@ def sync_outputs(files, outdir, glob, *, check, tool, script, plural, out_of_dat
             else:
                 errs.append(f"stale: {path} (committed {path.stat().st_size} B differs from regenerated {len(raw_bytes(data))} B)")
     for name in sorted(on_disk - set(files)):
-        errs.append(f"stray: {outdir / name} is not in the config")
+        errs.append(f"stray: {outdir / name} {stray_reason}")
     for e in errs:
         print(e, file=sys.stderr)
     if errs:
@@ -509,9 +542,18 @@ def main(argv=None):
     ap.add_argument("--fixture-header",
                     help="comment-only header template marking a --scale-w set a non-library fixture "
                          "({name} = cell name; needs --scale-w)")
+    ap.add_argument("--cells", type=lambda s: s.split(","), metavar="NAMES",
+                    help="fixture set: emit only these config cells, comma-separated, so the directory is "
+                         "expected to hold exactly them (needs --scale-w and --fixture-header; an unknown "
+                         "name exits 2 before anything is written)")
     a = ap.parse_args(argv)
     if (a.scale_w is None) != (a.fixture_header is None):
         ap.error("--scale-w and --fixture-header go together")
+    if a.cells is not None and a.scale_w is None:
+        ap.error("--cells selects a subset of a fixture set: it needs --scale-w and --fixture-header")
+    if a.cells is not None and not a.out:
+        ap.error("--cells needs an explicit --out: a subset write prunes the directory down to the selected "
+                 "cells, and the default (<config dir>/netlists) is the library")
     if a.scale_w is not None and a.scale_w == 1:
         ap.error("--scale-w must differ from 1: a scale of 1 is the library, not a fixture set")
     try:
@@ -522,17 +564,24 @@ def main(argv=None):
     cfg_path = pathlib.Path(a.config)
     scale_w = Fraction(1) if a.scale_w is None else a.scale_w
     try:
-        files = generate(json.loads(cfg_path.read_text()), cfg_path.name, scale_w, header)
+        files = generate(json.loads(cfg_path.read_text()), cfg_path.name, scale_w, header, a.cells)
+    except CellSelectionError as e:
+        print(f"gen_netlists: {e}", file=sys.stderr)
+        return 2
     except (ValueError, OSError) as e:
         print(f"gen_netlists: invalid config {cfg_path}: {e}", file=sys.stderr)
         return 2
     outdir = pathlib.Path(a.out) if a.out else cfg_path.resolve().parent / "netlists"
     script = "design/gen_netlists.py"
     if a.fixture_header:
-        script += f" --config {a.config} --scale-w {a.scale_w} --fixture-header {a.fixture_header} --out {outdir}"
+        script += f" --config {a.config} --scale-w {a.scale_w} --fixture-header {a.fixture_header}"
+        if a.cells is not None:
+            script += f" --cells {','.join(a.cells)}"
+        script += f" --out {outdir}"
     return sync_outputs(
         files, outdir, "*.spice", check=a.check, tool="gen_netlists", script=script,
         plural="netlists", out_of_date="netlist(s)", describe_stale=describe_text_diff,
+        stray_reason="is not in the config" if a.cells is None else "is not selected by --cells",
     )
 
 

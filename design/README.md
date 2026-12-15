@@ -20,6 +20,13 @@ python3 design/gen_netlists.py --config layout/example_config.json \
     --scale-w 0.5 --fixture-header sim/yield/full/dut-knownbad-header.txt \
     --out sim/yield/full/dut-knownbad --check
 
+# the same for a fixture directory that holds only some of the config's cells
+# (the pilot campaign's two known-bad DUTs under sim/yield/dut-knownbad)
+python3 design/gen_netlists.py --config layout/example_config.json \
+    --scale-w 0.5 --fixture-header sim/yield/dut-knownbad-header.txt \
+    --cells sg13g2_inv_1,sg13g2_nand2_1 \
+    --out sim/yield/dut-knownbad --check
+
 python3 -m unittest discover -s design/tests   # tests (they use design/example_config.json)
 ```
 
@@ -43,6 +50,17 @@ carries the generated header: HEADER is a template of SPICE comment lines
 library view, and FACTOR must differ from `1` (also exit `2`): a scale of 1 is
 the library, not a fixture set, so no fixture header can be put on the library
 itself.
+
+`--cells a,b` restricts a fixture set to those config cells, so a fixture
+directory may hold fewer cells than the config does (the pilot campaign's
+control covers two of the four cells, the full campaign's all four, from the
+one config). `--check` then expects exactly the selected files: the others are
+neither missing nor stray when absent, and stray when present. A name the
+config does not have exits `2` before anything is written — never a silent
+skip — and `--cells` needs the two fixture options: the library netlists are
+always the whole config, and write mode prunes what it does not generate. For
+the same reason `--cells` needs an explicit `--out` (exit `2` without one): the
+default directory is the library's.
 
 ### Config contract (`schema_version` 1)
 
@@ -105,6 +123,7 @@ default `--out` for it and no `design/netlists/` directory exists.
 This repo's SG13G2 cell config is `layout/example_config.json`. Its generated
 netlists are the ones committed, at `layout/lvs/netlists/` — the reference
 netlists LVS compared against — and those are what CI gates for freshness,
-together with the one fixture set derived from them
-(`sim/yield/full/dut-knownbad/`, every `w=` halved). Nothing here states an
-area or energy result.
+together with the two fixture sets derived from them, every `w=` halved: the
+full campaign's four cells (`sim/yield/full/dut-knownbad/`) and the pilot
+campaign's two (`sim/yield/dut-knownbad/`, a `--cells` subset). Nothing here
+states an area or energy result.

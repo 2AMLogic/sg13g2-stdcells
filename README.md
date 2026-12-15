@@ -88,7 +88,7 @@ call it too, so there is no second copy to drift. To reproduce CI locally, run
 - `tests` — unit tests (`design/tests`, `layout/tests`, `sim`)
 - `attestations` — envelope `content_hash` values match the committed files
 - `manifest-pins` — block manifest evidence pins match the envelopes they name
-- `netlists` — generated LVS netlists are fresh, and so are the width-scaled known-bad fixtures derived from them (`sim/yield/full/dut-knownbad/`: the same cells generated from `layout/example_config.json` with every `w=` halved)
+- `netlists` — generated LVS netlists are fresh, and so are the width-scaled known-bad fixtures derived from them (`sim/yield/full/dut-knownbad/`: the same cells generated from `layout/example_config.json` with every `w=` halved; and the pilot campaign's two-cell subset `sim/yield/dut-knownbad/`, selected with `--cells`)
 - `layouts` — generated layouts are fresh
 - `evidence-accept` — the evidence check accepts the committed flow record
 - `evidence-reject` — the evidence check rejects the negative control

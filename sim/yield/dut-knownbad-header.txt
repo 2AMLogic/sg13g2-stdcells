@@ -1,0 +1,6 @@
+* {name} (KNOWN-BAD FIXTURE) -- record-0003 negative-control DUT.
+* NOT a library view: every channel width is halved vs
+* layout/lvs/netlists/{name}.spice (the seeded defect: drive current
+* roughly halved, both arc delays rise far past the 1.10x-nominal limits).
+* Never use this file as a cell; it exists only so the control campaign's
+* netlist is committed and replayable.
