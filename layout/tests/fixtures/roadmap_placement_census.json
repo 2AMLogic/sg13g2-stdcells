@@ -1,0 +1,285 @@
+{
+ "cells": [
+  {
+   "name": "inv_1",
+   "family": "inv",
+   "drive": 1,
+   "inputs": [
+    "A"
+   ],
+   "outputs": {
+    "Y": "!A"
+   }
+  },
+  {
+   "name": "inv_2",
+   "family": "inv",
+   "drive": 2,
+   "inputs": [
+    "A"
+   ],
+   "outputs": {
+    "Y": "!A"
+   }
+  },
+  {
+   "name": "inv_4",
+   "family": "inv",
+   "drive": 4,
+   "inputs": [
+    "A"
+   ],
+   "outputs": {
+    "Y": "!A"
+   }
+  },
+  {
+   "name": "inv_8",
+   "family": "inv",
+   "drive": 8,
+   "inputs": [
+    "A"
+   ],
+   "outputs": {
+    "Y": "!A"
+   }
+  },
+  {
+   "name": "inv_16",
+   "family": "inv",
+   "drive": 16,
+   "inputs": [
+    "A"
+   ],
+   "outputs": {
+    "Y": "!A"
+   }
+  },
+  {
+   "name": "nand2_1",
+   "family": "nand2",
+   "drive": 1,
+   "inputs": [
+    "A",
+    "B"
+   ],
+   "outputs": {
+    "Y": "!(A*B)"
+   }
+  },
+  {
+   "name": "and2_1",
+   "family": "and2",
+   "drive": 1,
+   "inputs": [
+    "A",
+    "B"
+   ],
+   "outputs": {
+    "X": "(A*B)"
+   }
+  },
+  {
+   "name": "buf_1",
+   "family": "buf",
+   "drive": 1,
+   "inputs": [
+    "A"
+   ],
+   "outputs": {
+    "X": "A"
+   }
+  },
+  {
+   "name": "nand2_2",
+   "family": "nand2",
+   "drive": 2,
+   "inputs": [
+    "A",
+    "B"
+   ],
+   "outputs": {
+    "Y": "!(A*B)"
+   }
+  },
+  {
+   "name": "nor2_1",
+   "family": "nor2",
+   "drive": 1,
+   "inputs": [
+    "A",
+    "B"
+   ],
+   "outputs": {
+    "Y": "!(A+B)"
+   }
+  },
+  {
+   "name": "nor2_2",
+   "family": "nor2",
+   "drive": 2,
+   "inputs": [
+    "A",
+    "B"
+   ],
+   "outputs": {
+    "Y": "!(A+B)"
+   }
+  },
+  {
+   "name": "or2_1",
+   "family": "or2",
+   "drive": 1,
+   "inputs": [
+    "A",
+    "B"
+   ],
+   "outputs": {
+    "X": "(A+B)"
+   }
+  },
+  {
+   "name": "or2_2",
+   "family": "or2",
+   "drive": 2,
+   "inputs": [
+    "A",
+    "B"
+   ],
+   "outputs": {
+    "X": "(A+B)"
+   }
+  },
+  {
+   "name": "nand3_1",
+   "family": "nand3",
+   "drive": 1,
+   "inputs": [
+    "A",
+    "B",
+    "C"
+   ],
+   "outputs": {
+    "Y": "!(A*B*C)"
+   }
+  },
+  {
+   "name": "nor3_1",
+   "family": "nor3",
+   "drive": 1,
+   "inputs": [
+    "A",
+    "B",
+    "C"
+   ],
+   "outputs": {
+    "Y": "!(A+B+C)"
+   }
+  },
+  {
+   "name": "o21ai_1",
+   "family": "o21ai",
+   "drive": 1,
+   "inputs": [
+    "A",
+    "B",
+    "C"
+   ],
+   "outputs": {
+    "Y": "!((A+B)*C)"
+   }
+  },
+  {
+   "name": "a21oi_1",
+   "family": "a21oi",
+   "drive": 1,
+   "inputs": [
+    "A1",
+    "A2",
+    "B1"
+   ],
+   "outputs": {
+    "Y": "!((A1*A2)+B1)"
+   }
+  },
+  {
+   "name": "nand4_1",
+   "family": "nand4",
+   "drive": 1,
+   "inputs": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "outputs": {
+    "Y": "!(A*B*C*D)"
+   }
+  },
+  {
+   "name": "a22oi_1",
+   "family": "a22oi",
+   "drive": 1,
+   "inputs": [
+    "A1",
+    "A2",
+    "B1",
+    "B2"
+   ],
+   "outputs": {
+    "X": "!((A1*A2)+(B1*B2))"
+   }
+  },
+  {
+   "name": "nor4_1",
+   "family": "nor4",
+   "drive": 1,
+   "inputs": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "outputs": {
+    "Y": "!(A+B+C+D)"
+   }
+  },
+  {
+   "name": "xor2_1",
+   "family": "xor2",
+   "drive": 1,
+   "inputs": [
+    "A",
+    "B"
+   ],
+   "outputs": {
+    "X": "(A^B)"
+   }
+  },
+  {
+   "name": "xnor2_1",
+   "family": "xnor2",
+   "drive": 1,
+   "inputs": [
+    "A",
+    "B"
+   ],
+   "outputs": {
+    "Y": "!(A^B)"
+   }
+  },
+  {
+   "name": "mux2_1",
+   "family": "mux2",
+   "drive": 1,
+   "inputs": [
+    "A0",
+    "A1",
+    "S"
+   ],
+   "outputs": {
+    "X": "((A0*!S)+(A1*S))"
+   }
+  }
+ ]
+}

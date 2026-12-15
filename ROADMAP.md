@@ -129,7 +129,16 @@ Re-measured on `main` @ `623982b` (2026-12-15) by running
 `layout/gen_layouts.py` on one-cell configs for the 23 cells below (drive 1
 unless the name says otherwise) under the committed process and layout blocks
 of `layout/example_config.json` — the #169 diffusion-break and #170
-unequal-finger-count probe, re-run after #256, #349, #385, #386 and #387:
+unequal-finger-count probe, re-run after #256, #349, #385, #386 and #387.
+The 23 cell definitions are the committed catalog
+`layout/tests/fixtures/roadmap_placement_census.json`; `RoadmapPlacementCensus`
+in `layout/tests/test_gen_layouts.py` reads this table back from the
+generator under the same blocks — the eight placements, and for each of the
+15 refusals its named limit: the nets, required track count and configured
+one-track limit (`channel_tracks`) of the twelve channel-track refusals, and
+the full-height poly-bridge requirement at gate nets A, B and S of `xor2_1`,
+`xnor2_1` and `mux2_1`. A change to the generator or the config that moves
+the table fails `./check-ci.sh tests` instead of leaving it wrong:
 
 | Result | Cells | Reason reported (exit 3) |
 |---|---|---|
