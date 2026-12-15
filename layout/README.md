@@ -896,6 +896,24 @@ none of them is cited for T1 item 3 (the citation names `sg13g2_inv_1` only),
 and `klt drc --check` on each exits `3` on the deck row alone under klt
 `0.10.1.dev1514`.
 
+**`sg13g2_inv_1` was re-run again on 2026-12-15 on the deck klt `0.10.4.dev57`
+ships (issue #415), as the dated record
+`layout/drc/records/20261215-247f00a/`, which is not an edit of anything
+above.** `sg13g2_inv_1.json` there supersedes
+`layout/drc/sg13g2_inv_1.20261210-8def458.json` as the T1 #3 analog citation
+because the item 9 pin had to move to that build and, since #393, a cited
+layout report must be the pinned build's on the deck it ships. Same GDS bytes
+(`e5942af4...`), same verdict: `clean`, 0 violations, exit 0, on the same
+`klt drc` command, KLayout `0.30.14`, from a throwaway venv on the clean tree
+of `247f00a`. `klt deck diff` against the #392 report's deck reports `no
+differences` (68 enforced rules, 46 unmodeled, on both sides); the hash
+moved (`sha256:715dfae1...` -> `sha256:bcfa8067...`) on what the rule table
+does not show, and the one coverage change is `unchecked_rules` 5 -> 7
+(`+Cnt.g1`, `+Cnt.g2`). The record's `RECORD.md` quotes the pre-run drift
+and the deck comparison. `klt drc --check` passes on the new report in cheap
+mode and in full mode; `layout/tests/test_run_lvs.py::CitedRecord` now binds
+this report to the pinned build and to the item 3 citation.
+
 ### Recorded notch and break controls (issues #86, #169)
 
 `layout/drc/controls/` holds the measured counterpart of the height-profile
@@ -1022,15 +1040,16 @@ config; `4` reports written but a cell is not `match`.
 
 #### Re-verifying the committed reports (issue #198)
 
-**Which reports (issue #393).** `layout/lvs/current-record` and
+**Which reports (issues #393, #415).** `layout/lvs/current-record` and
 `layout/erc/current-record` each name the dated directory under `records/` that
-the block manifest cites for T1 items 4 and 11 (today `records/20261210-414bbb4`,
-klt `0.10.1.dev1514`, deck `sha256:715dfae1...`). `--check` without `--out`
-verifies that record. The in-place `layout/{lvs,erc}/<cell>.json` reports are the
-superseded set (deck `sha256:b2634caf...`): kept unedited, still `drifted` on the
-deck row under a current build. A new re-run is a new record directory plus a new
-`current-record` and manifest re-point, never an edit; the record's `RECORD.md`
-says why it supersedes.
+the block manifest cites for T1 items 4 and 11 (today `records/20261215-247f00a`,
+klt `0.10.4.dev57`, deck `sha256:bcfa8067...`). `--check` without `--out`
+verifies that record. Two superseded sets are kept unedited: the in-place
+`layout/{lvs,erc}/<cell>.json` reports (deck `sha256:b2634caf...`) and
+`records/20261210-414bbb4` (klt `0.10.1.dev1514`, deck `sha256:715dfae1...`),
+both still `drifted` on the deck row under the pinned build. A new re-run is a
+new record directory plus a new `current-record` and manifest re-point, never an
+edit; each record's `RECORD.md` says why it supersedes.
 
 `--check` re-hashes, through whatever `klt` is first on `PATH`, the layout,
 the reference netlist and the bundled `sg13g2` deck each report pins -- so
@@ -1254,12 +1273,20 @@ a measurement is recorded append-only in
 `views/sg13g2_stdcells_tt_1p20v_25c.lib.provenance`,
 `sim/characterize/records/` and `sim/item5/records/`, and those are untouched
 by a pin bump. Fleet workers' `klt` rolls forward to a new local dev build
-(`+g…` label, not installable from PyPI) several times a day, so bumping the
-pin to the running build is routine bookkeeping in any item 9 analog re-mint,
-not a request for a host carrying the old build. A `pin klt <committed>
-(running <current>)` failure exits `3` and leaves `-o` unwritten. If the
-running version contains `+unknown`, the pin check passes with
-`"unverifiable": true` instead, so a mismatch is survivable only then.
+(`+g…` label, not installable from PyPI) several times a day, which is why
+this paragraph once called bumping the pin to the running build routine
+bookkeeping. It is not (issue #415, correcting #243's text after #393): since
+#393 the pin is also the build the **cited layout evidence** is asserted to
+have been minted with. `layout/tests/test_run_lvs.py::CitedRecord` and
+`layout/tests/test_run_erc.py::CitedRecord` fail unless every report cited for
+T1 items 3, 4 and 11 carries `provenance.klt_version == pins.tools.klt` on the
+deck that build ships, so a pin cannot leave a build until fresh DRC, LVS and
+ERC records on the new one exist and are cited, and `klt signoff --manifest`
+on the new build marks every citation still on the old deck `deck_drift:
+stale`. A `pin klt <committed> (running <current>)` failure exits `3` and
+leaves `-o` unwritten. If the running version contains `+unknown`, the pin
+check passes with `"unverifiable": true` instead, so a mismatch is survivable
+only then.
 
 When a PR edits any of the `testbenches` entries listed in
 `manifests/inventories/item9.analog.json` (explicit paths, mostly under
@@ -1268,9 +1295,26 @@ When a PR edits any of the `testbenches` entries listed in
 those directories, such as `README.md`, `__init__.py` and `records/`, are not
 attested), on its final tree:
 
-1. Set `pins.tools.klt` in `manifests/inventories/item9.analog.json` to the
-   running `klt --version`, without the leading `klt ` prefix (so it equals
-   `provenance.klt_version`).
+1. Re-attest on **the already pinned build**. A routine re-attestation never
+   edits the pin: install the commit `klt_install` in `layout/toolchain.json`
+   names (also every cited report's `provenance.klt_reinstall_spec`) into a
+   throwaway venv and put its `bin` first on `PATH`, so the literal comparison
+   against the running `klt --version` passes unchanged. **Moving the pin is a
+   separate procedure, not a re-attestation step**, because the cited layout
+   records have to move first:
+   1. on the new build, re-run the cited DRC case (`klt drc`) and the LVS and
+      ERC runners (`layout/run_lvs.py --out`, `layout/run_erc.py --out`) into a
+      new dated directory under `layout/{drc,lvs,erc}/records/`, each with a
+      `RECORD.md` saying what it supersedes, keeping the earlier records;
+   2. repoint `layout/{lvs,erc}/current-record`, `SHIPPED_DECK_RECORD` in
+      `layout/tests/test_run_lvs.py`, `klt_install` in `layout/toolchain.json`
+      and `evidence["3.analog"]`, `["4.analog"]`, `["11.analog"]` in
+      `manifests/sg13g2-stdcells.json` at those records, leaving the
+      `CitedRecord` assertions as they are;
+   3. only then set `pins.tools.klt` in `manifests/inventories/item9.analog.json`
+      to the new build's `klt --version`, without the leading `klt ` prefix (so
+      it equals `provenance.klt_version`), and continue with step 2 on that
+      build.
 2. `klt signoff --attest 9 --inventory manifests/inventories/item9.analog.json
    -o manifests/envelopes/item9.analog.attest.json`.
 3. `klt signoff --attest 8 --inventory manifests/inventories/item8.analog.json
@@ -1306,6 +1350,28 @@ through `klt signoff --attest` per the sequence above (item 9's `pins.tools.klt`
 bumped to the running build, item 8 re-minted because it byte-pins item 9's
 envelope) and the manifest pins and `signoff-report.*` regenerated; no recorded
 `content_hash` was hand-patched.
+
+**Pin bump for #415.** `pins.tools.klt` moved from
+`0.10.1.dev1514+g361873286a7c` to `0.10.4.dev57+gc10ca4b5f898`, the build
+every `20261214-*` analog record was produced with, by the pin-bump
+procedure above rather than as bookkeeping: on the clean tree of `247f00a`
+the cited `sg13g2_inv_1` DRC case and the four-cell LVS and ERC runs were
+re-recorded as `layout/{drc,lvs,erc}/records/20261215-247f00a/` (deck
+`sha256:715dfae1...` -> `sha256:bcfa8067...`; `klt deck diff` reports the
+enforced rule table identical, 68 rules), the two `current-record` pointers,
+`SHIPPED_DECK_RECORD`, `klt_install` and the item 3, 4 and 11 citations were
+re-pointed, and only then was the pin set. Items 9 and 8 were re-minted on
+that build (36/36 and 5/5; item 9's input digest moved to `a03fc868…`, item
+8's stays `77913ec0…` because its inventory did not change) and the manifest
+pins and `signoff-report.*` regenerated: still **T1 19/22**, with the analog
+citations for items 3, 4 and 11 `deck_drift.state: "current"`. The two
+`deck_drift: stale` lines left in the report are the digital citations
+`flow/records/20261210-8def458/drc.json` and
+`flow/records/20261210-a2ba5ec/erc.json`, both minted with the superseded
+build on deck `sha256:715dfae1...`; they need a digital re-run on the pinned
+build, which is not this issue's analog scope. The #385 paragraph above,
+which says the pin was "bumped to the running build", is left as written: it
+describes a pre-#393 re-mint, when that was still all a pin move took.
 
 ### Characterization records and their supersession chain (issues #82, #134)
 
