@@ -4,6 +4,13 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-15
+
+- **PR #416**: feat(sim): add reproducible item7 pex bench, attest it, sync status
+- **Issue #413** (closed): T1 item 9 [analog]: add reproducible sim/item7 pex runner, register it in item9.analog.json, and sync STATUS.md/ROADMAP.md with 20261214 records
+- **PR #400**: docs(spec): draft second intra-cell routing layer decision record
+- **Issue #348** (closed): layout: decide the model change that places folded nand2/nor2 on a 3360 nm row (n1 and Y interleave inside the series device)
+
 ### 2026-12-14
 
 - **PR #411**: chore(views): re-characterize TT Liberty view from reconciled netlists and re-run pex

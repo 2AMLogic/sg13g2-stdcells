@@ -1,6 +1,6 @@
 # sim
 
-Testbenches and PVT corner results (ngspice). harness/ carries the PVT corner definitions, evidence schema and record-id helpers (see harness/README.md). Simulation runs through `klt` (see characterize/ and item5/), not a local ngspice runner.
+Testbenches and PVT corner results (ngspice). harness/ carries the PVT corner definitions, evidence schema and record-id helpers (see harness/README.md). Simulation runs through `klt` (see characterize/, item5/ and item7/), not a local ngspice runner.
 
 ## item5/
 
@@ -10,6 +10,15 @@ rails and full-grid delay/transition agreement with the committed Liberty
 view, every measurement limit-checked and `spec_row`-tagged. See
 `item5/README.md`; records under `item5/records/`, cited in the block
 manifest as `evidence."5.analog"`.
+
+## item7/
+
+T1 item 7 analog post-layout evidence: per-cell `klt pex` runs that extract
+the committed GDS and re-run each cell's item 5 timing and function
+testbenches on the extracted netlist and on the schematic, reporting the
+schematic-vs-extracted delta against the testbenches' own limits (committed
+Liberty view +/- 2 %). See `item7/README.md`; records under `item7/records/`,
+cited in the block manifest as `evidence."7.analog"`.
 
 ## characterize/
 
@@ -130,9 +139,14 @@ not `psp103_nqs.osdi`. FF/SS corners are not yet run (batch only).
 ## yield/
 
 Monte Carlo local-mismatch campaign evidence for proposed spec row 0003-R1
-(`spec/0003-cell-delay-mismatch-spread.md`, issue #182): per-arc delay yield
-of `sg13g2_inv_1` / `sg13g2_nand2_1` under `mos_tt_mismatch` at TT/1.20 V/
-25 C, n=400 seeded, with a deterministic known-bad control, graded by
-`klt yield` against row-12-derived limits. Inputs and reports live together
-under `sim/yield/` (see its README for the replay commands); the campaign
-record is `sim/yield/records/20261122-105858-aeb7c25.md`.
+(`spec/0003-cell-delay-mismatch-spread.md`): per-arc delay yield under
+`mos_tt_mismatch` at TT/1.20 V/25 C, n=400 seeded, with a deterministic
+known-bad control, graded by `klt yield` against row-12-derived limits.
+Inputs and reports live together under `sim/yield/` (see its README for the
+replay commands); two append-only campaigns: the pilot (issue #182,
+`sg13g2_inv_1` / `sg13g2_nand2_1` A→Y, 4/4 pass, record
+`sim/yield/records/20261122-105858-aeb7c25.md`) and the full campaign
+(issue #414, all four cells / 5 arcs / 10 measurements, record
+`sim/yield/records/20261215-192945-84799b9.md`: 9/10 pass, `inv_1_tpdhl`
+misses the proposed bound at n=400 — 1 of 400 draws past 1.10x nominal, 95 %
+lower bound 0.9862 < 0.99).
