@@ -1454,6 +1454,25 @@ moved (to `b17765d0…`; the generator is an input member of item 1's envelope),
 and `signoff-report.*` were regenerated: still **T1 19/22**; no recorded
 `content_hash` was hand-patched.
 
+**Digital re-run for #437.** The two `deck_drift: stale` lines the #415 pin
+bump above left in the report are cleared. On `0e8b4d0`, with every tracked
+file unmodified, the committed routed `add8` GDS was re-checked with `klt drc` and `klt erc`
+on the pinned build `0.10.4.dev57+gc10ca4b5f898` and recorded as
+`flow/records/20261215-0e8b4d0/` (deck `sha256:715dfae1…` ->
+`sha256:bcfa8067…`; same verdicts, the deck's `unchecked_rules` two ids
+longer), `evidence["3.digital"]` and the ERC member of `evidence["11.digital"]`
+were re-pointed at it, and `signoff-report.*` were regenerated: still **T1
+19/22**, with every `deck_drift` field `current` (or `unverifiable` for the
+two item 11 members that carry no deck) and none `stale`. No envelope was
+re-minted and no recorded `content_hash` changed. The new
+`layout/tests/test_digital_deck_citations.py` binds those two citations to
+`pinned_klt()` and `shipped_deck()` the way the `CitedRecord` tests above
+bind the analog ones, and reads the committed `signoff-report.json` the same
+way (rendered by the pinned build, no `stale` deck state at any depth, citing
+the manifest's paths), so the next pin move that leaves the digital side
+behind fails `./check-ci.sh tests` instead of leaving a `deck_drift` line in
+the report.
+
 ### Characterization records and their supersession chain (issues #82, #134)
 
 `T1 #8 [analog] Characterization report` is **not** cited, and stays
