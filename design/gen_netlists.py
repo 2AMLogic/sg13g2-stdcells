@@ -442,6 +442,7 @@ def select_cells(config, cells):
     them). A name the config does not have is an error, never a silent skip."""
     if cells is None:
         return config["cells"]
+    cells = list(cells)  # materialize once: an iterator would be spent by the unknown-name check
     names = [c["name"] for c in config["cells"]]
     unknown = [n for n in cells if n not in names]
     if unknown:
@@ -546,6 +547,9 @@ def main(argv=None):
         ap.error("--scale-w and --fixture-header go together")
     if a.cells is not None and a.scale_w is None:
         ap.error("--cells selects a subset of a fixture set: it needs --scale-w and --fixture-header")
+    if a.cells is not None and not a.out:
+        ap.error("--cells needs an explicit --out: a subset write prunes the directory down to the selected "
+                 "cells, and the default (<config dir>/netlists) is the library")
     try:
         header = read_fixture_header(a.fixture_header) if a.fixture_header else None
     except ValueError as e:

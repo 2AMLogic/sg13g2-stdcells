@@ -56,7 +56,9 @@ one config). `--check` then expects exactly the selected files: the others are
 neither missing nor stray when absent, and stray when present. A name the
 config does not have exits `2` before anything is written — never a silent
 skip — and `--cells` needs the two fixture options: the library netlists are
-always the whole config, and write mode prunes what it does not generate.
+always the whole config, and write mode prunes what it does not generate. For
+the same reason `--cells` needs an explicit `--out` (exit `2` without one): the
+default directory is the library's.
 
 ### Config contract (`schema_version` 1)
 

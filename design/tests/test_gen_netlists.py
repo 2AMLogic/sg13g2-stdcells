@@ -286,6 +286,18 @@ class ScaledFixtureTest(unittest.TestCase):
         with self.assertRaises(ValueError):  # selecting nothing would prune the directory
             gn.generate(CFG, CONFIG.name, HALF, FIXTURE_HEADER, [])
 
+    def test_cells_accepts_an_iterator_like_a_list(self):
+        """The selection is read once: an iterator must neither come back empty
+        (the unknown-name check spending it) nor bypass the empty-selection error."""
+        names = ["demo_inv_1", "demo_nand2_1"]
+        want = gn.generate(CFG, CONFIG.name, HALF, FIXTURE_HEADER, names)
+        self.assertEqual(len(want), 2)
+        self.assertEqual(gn.generate(CFG, CONFIG.name, HALF, FIXTURE_HEADER, iter(names)), want)
+        with self.assertRaises(ValueError):
+            gn.generate(CFG, CONFIG.name, HALF, FIXTURE_HEADER, iter([]))
+        with self.assertRaises(ValueError):
+            gn.generate(CFG, CONFIG.name, HALF, FIXTURE_HEADER, iter(["demo_inv_1", "nope"]))
+
     def test_cells_needs_the_fixture_set(self):
         """A partial directory is a fixture's shape, never the library's: write
         mode prunes what the selection does not name, which on the library
@@ -435,6 +447,24 @@ class DeterminismAndCheckTest(unittest.TestCase):
             self.assertIn("gen_netlists: --cells: unknown cell 'nope'", r.stderr)
             self.assertIn(f"(the config has {', '.join(c['name'] for c in CFG['cells'])})", r.stderr)
             self.assertEqual(kept.read_text(), "committed fixture, must survive a refused run\n")
+
+    def test_cli_cells_without_out_leaves_the_library_alone(self):
+        """A subset write prunes its directory; without --out that would be the
+        library's default one. It must be refused with every library file intact."""
+        with tempfile.TemporaryDirectory() as td:
+            cfg = pathlib.Path(td) / "config.json"
+            cfg.write_text(CONFIG.read_text())
+            header = pathlib.Path(td) / "header.txt"
+            header.write_text("\n".join(FIXTURE_HEADER) + "\n")
+            self.assertEqual(self.run_cli("--config", str(cfg)).returncode, 0)
+            lib = pathlib.Path(td) / "netlists"
+            before = {p.name: p.read_bytes() for p in lib.glob("*.spice")}
+            self.assertEqual(len(before), len(CFG["cells"]))
+            with self.assertRaises(SystemExit) as cm:
+                self.run_cli("--config", str(cfg), "--scale-w", "0.5", "--fixture-header", str(header),
+                             "--cells", "demo_inv_1,demo_nand2_1")
+            self.assertEqual(cm.exception.code, 2)
+            self.assertEqual({p.name: p.read_bytes() for p in lib.glob("*.spice")}, before)
 
     def test_cli_rejects_cells_without_the_fixture_flags(self):
         """--cells on the library netlists would prune the cells not named."""
