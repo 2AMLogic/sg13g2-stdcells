@@ -6,6 +6,10 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-15
 
+- **PR #429**: feat(design): emit width-scaled fixture sets from the generator
+- **Issue #421** (closed): generator gap: dut-knownbad negative-control fixtures are hand-written drive-strength variants with no freshness check
+- **PR #425**: docs: re-derive STATUS DRC caveat and ROADMAP items from records
+- **Issue #418** (closed): STATUS.md DRC caveat and ROADMAP 'Now' items disagree with the committed reports
 - **PR #424**: chore: re-record DRC/LVS/ERC on klt 0.10.4.dev57, move the item 9 pin
 - **PR #423**: chore: gitignore klt runtime scratch under sim/, layout/ and flow/
 - **PR #417**: feat(sim): extend yield campaign to all four cells and both NAND arcs
