@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 36/36 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 44/44 attestation checks passed (klt signoff --attest)",
   "source": "manifests/inventories/item9.analog.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 36,
-    "passed_count": 36,
+    "check_count": 44,
+    "passed_count": 44,
     "checks": [
       {
         "check": "present",
@@ -123,6 +123,34 @@
         "path": "sim/item5/tests/test_request.py",
         "passed": true,
         "content_hash": "sha256:b9c51e5e66a569931f509cb27750a47463c76e143b5da5a64e9726570175dab8"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/item7/__main__.py",
+        "passed": true,
+        "content_hash": "sha256:a60b7526de2d6fca45bd3d53d7107a64530f5d3064ca3ca09ef404b1d642359b"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/item7/request.py",
+        "passed": true,
+        "content_hash": "sha256:47f19a8a084b2a9e48f1cccd08f70a565f16baf58d59568ffef18e00c030dc9c"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/item7/runner.py",
+        "passed": true,
+        "content_hash": "sha256:9ad8ceb4527aa627c8bc1b9690e621837c845472bd0af17f51114ae795def5d4"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/item7/tests/test_request.py",
+        "passed": true,
+        "content_hash": "sha256:20644df81ab5accb0c67904f582f7f337935a9c734129529eb723c020cad3b58"
       },
       {
         "check": "command",
@@ -256,6 +284,34 @@
         "passed": true
       },
       {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/item7/__main__.py",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/item7/request.py",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/item7/runner.py",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/item7/tests/test_request.py",
+        "declared": 0,
+        "passed": true
+      },
+      {
         "check": "pin",
         "role": "pdk",
         "passed": true,
@@ -281,7 +337,7 @@
         "value": "0.10.1.dev1514+g361873286a7c"
       }
     ],
-    "description": "Analog partition testbenches: (1) the characterization bench behind the committed TT/1.20V/25C Liberty view -- the pure klt characterize request builder, the runner that drives klt and appends the append-only evidence record (capturing the IHP-Open-PDK revision of the --pdk-dir checkout before anything is written), the freshness checker that re-derives the committed view's provenance claims, the harness modules they import, the netlist generator and the config every measurement is made from; and (2) the T1 item 5 klt sim corner testbenches (sim/item5/, #180 -- pure function/timing request and netlist builders, runner, and builder tests) covering spec row 9 at TT/1.20V/25C for the four committed cells. The attested cold start (sh sim/characterize/cold_start.sh) is honestly lighter than the full benches: it runs the characterization request-construction tests (python3 -m unittest sim.characterize.tests.test_request) and the freshness checker (python3 -m sim.characterize.check_library) -- both tool-free, stdlib Python only, and the checker fails on any stale or tampered committed artifact (config bytes, record, PDK pin, provenance stamps); the item 5 builder tests run in CI (python3 -m pytest sim/item5/tests). It does NOT re-run the SPICE characterization or item 5 klt sim sweeps themselves: those need klt, ngspice and an IHP-Open-PDK git checkout at the pinned commit (characterization recorded in documented_argv below and in README.md 'Reproducing the characterization'; item 5 in sim/item5/README.md). Later benches (klt pex -- issue #181) extend this inventory instead of adding a second one."
+    "description": "Analog partition testbenches: (1) the characterization bench behind the committed TT/1.20V/25C Liberty view -- the pure klt characterize request builder, the runner that drives klt and appends the append-only evidence record (capturing the IHP-Open-PDK revision of the --pdk-dir checkout before anything is written), the freshness checker that re-derives the committed view's provenance claims, the harness modules they import, the netlist generator and the config every measurement is made from; and (2) the T1 item 5 klt sim corner testbenches (sim/item5/, #180 -- pure function/timing request and netlist builders, runner, and builder tests) covering spec row 9 at TT/1.20V/25C for the four committed cells; and (3) the T1 item 7 klt pex post-layout bench (sim/item7/, #413 -- pure pin-order, input-pairing and command builders, the runner that claims a fresh append-only record and refuses a taken id, and tool-free tests) that extracts each committed GDS and re-runs that cell's item 5 timing and function requests on the extracted netlist and on the schematic, grading the delta against the testbenches' own limits. The attested cold start (sh sim/characterize/cold_start.sh) is honestly lighter than the full benches: it runs the characterization request-construction tests (python3 -m unittest sim.characterize.tests.test_request) and the freshness checker (python3 -m sim.characterize.check_library) -- both tool-free, stdlib Python only, and the checker fails on any stale or tampered committed artifact (config bytes, record, PDK pin, provenance stamps); the item 5 and item 7 builder tests do not run in the cold start but in CI (python3 -m pytest sim/item5/tests sim/item7/tests), stdlib-only and equally tool-free. It does NOT re-run the SPICE characterization, the item 5 klt sim sweeps or the item 7 klt pex extractions themselves: those need klt, ngspice and an IHP-Open-PDK git checkout at the pinned commit (characterization recorded in documented_argv below and in README.md 'Reproducing the characterization'; item 5 in sim/item5/README.md; item 7 in sim/item7/README.md). The item 7 klt pex bench (issue #181) extends this inventory instead of adding a second one."
   },
   "provenance": {
     "klt_version": "0.10.1.dev1514+g361873286a7c",
@@ -295,7 +351,7 @@
         "path": "manifests/inventories/item9.analog.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:8ba44ce1dbe9a9508cfaeef22702622d3e1e82fc1538eb3f584281a4d23397fd"
+      "content_hash": "sha256:dceffc64ee67110aa07e46ae1a9195316c93578e99a0c0f6c562c6286f4a536b"
     }
   }
 }
