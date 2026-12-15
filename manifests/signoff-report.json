@@ -9459,7 +9459,7 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "flow/records/20261210-8def458/drc.json",
+        "file": "flow/records/20261215-0e8b4d0/drc.json",
         "command": null,
         "kind": "drc",
         "check_status": "clean",
@@ -9517,10 +9517,10 @@
           ]
         },
         "deck_drift": {
-          "state": "stale",
-          "cited_deck_content_hash": "sha256:715dfae188f8c4ced9340241da689d3c23066afb8af4a502a8eed5f57a5492c7",
+          "state": "current",
+          "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
           "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
-          "cited_klt_version": "0.10.1.dev1514+g361873286a7c"
+          "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
         }
       }
     },
@@ -10919,7 +10919,7 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "flow/records/20261210-a2ba5ec/erc.json",
+        "file": "flow/records/20261215-0e8b4d0/erc.json",
         "command": null,
         "kind": "erc",
         "check_status": "not_checked",
@@ -10927,14 +10927,14 @@
         "input_verified": true,
         "exit_status": 0,
         "deck_drift": {
-          "state": "stale",
-          "cited_deck_content_hash": "sha256:715dfae188f8c4ced9340241da689d3c23066afb8af4a502a8eed5f57a5492c7",
+          "state": "current",
+          "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
           "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
-          "cited_klt_version": "0.10.1.dev1514+g361873286a7c"
+          "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
         },
         "parts": [
           {
-            "file": "flow/records/20261210-a2ba5ec/erc.json",
+            "file": "flow/records/20261215-0e8b4d0/erc.json",
             "command": null,
             "kind": "erc",
             "check_status": "not_checked",
@@ -10942,10 +10942,10 @@
             "input_verified": true,
             "exit_status": 0,
             "deck_drift": {
-              "state": "stale",
-              "cited_deck_content_hash": "sha256:715dfae188f8c4ced9340241da689d3c23066afb8af4a502a8eed5f57a5492c7",
+              "state": "current",
+              "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
               "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
-              "cited_klt_version": "0.10.1.dev1514+g361873286a7c"
+              "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
             }
           },
           {
