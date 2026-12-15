@@ -42,18 +42,19 @@ and are re-derived from those files rather than restated here where they move.
 - **LVS matched**, `klt lvs`: every report in `layout/lvs/` reads
   `status: "match"`, `error_count: 0`, `body_verification.status: "verified"`.
 - **Pre-layout SPICE characterization**:
-  `sim/characterize/records/20261121-045231-9214168.md` (the record the
-  committed Liberty view cites; superseded originals
-  `20261115-220740-13dc481.md`, `20261115-171205-3462cc8.md`,
-  `20261115-105337-921b1a8.md`, `20261114-222806-f1cf294.md` and
-  `20261107-222836-6ee1577.md` — the full chain is whatever
-  `sim/characterize/records/` holds), raw per-arc delay, transition and
-  energy tables from `klt characterize`, recorded as
-  `Data provenance: simulated` (supersedes, append-only, the records above
-  after #73's and #104's config edits and successive main-branch updates
-  staled the view's provenance pin — see #82; this one is the first pinned
-  to an IHP-Open-PDK commit, #178 — its measured tables are byte-identical
-  to the previous view's).
+  `sim/characterize/records/20261214-054421-c0c15e3.md` (the record the
+  committed Liberty view cites — re-characterized on the Spot batch fleet
+  from the reconciled `67f6c15` netlists under the #275 operator ruling, klt
+  `0.10.4.dev57+gc10ca4b5f898`, IHP-Open-PDK `5cccb161`; the controls
+  `sg13g2_inv_1` and `sg13g2_nand2_1` are unchanged and `sg13g2_inv_2` /
+  `sg13g2_inv_4` timing moves by a few percent; it supersedes, append-only,
+  `20261121-045231-9214168.md` — the first pinned to an IHP-Open-PDK
+  commit, #178 — and the originals `20261115-220740-13dc481.md`,
+  `20261115-171205-3462cc8.md`, `20261115-105337-921b1a8.md`,
+  `20261114-222806-f1cf294.md` and `20261107-222836-6ee1577.md`, the full
+  chain being whatever `sim/characterize/records/` holds), raw per-arc
+  delay, transition and energy tables from `klt characterize`, recorded as
+  `Data provenance: simulated`.
 - **One Liberty view**: `views/sg13g2_stdcells_tt_1p20v_25c.lib`, real
   `klt characterize` output covering all four cells at TT / 1.20 V / 25 C (spec
   row 9) — a single corner, combinational arcs only. It is not itself the
@@ -77,7 +78,20 @@ and are re-derived from those files rather than restated here where they move.
 All four cells pass DRC and match their schematics in LVS, placing the library
 at `Design stage: layout-DRC-LVS-clean`. The `extracted-verified` stage
 requires passing post-layout checks on the cells. Their PEX reports have
-failing rows, so the analog half of T1 #7 is `[UNMET] reason: check_failed`.
+failing rows, so the analog half of T1 #7 is `[UNMET] reason: check_failed`:
+`sim/item7/records/20261214-054847-d1adf7e.md`, re-run against the
+re-characterized view and the item 5 record `20261214-054632-512b1b4`, grades
+`sg13g2_inv_1` 25 of 152, `sg13g2_inv_2` 41 of 152, `sg13g2_inv_4` 62 of 152
+and `sg13g2_nand2_1` 29 of 304 rows outside the Liberty +/- 2 % window on the
+extracted side, with **zero schematic-side limit failures on every cell** —
+the pre-fold Liberty disagreement (44 and 45 rows on `inv_2` and `inv_4`) is
+resolved. What remains is the post-layout parasitic delta at light to medium
+loads: positive on the inverters (+2.08 .. +6.08 % on `inv_1`, +2.04 ..
++7.55 % on `inv_2`, +2.03 .. +13.66 % on `inv_4`, worst at 1 fF and, on
+`inv_4`, persisting to 30 fF) and negative on `nand2_1` (-5.33 .. -2.00 % at
+1-3 fF). The grade and the +/- 2 % tolerance are unchanged; no row is relaxed
+or hidden, and the bench reproduces through `python3 -m sim.item7`
+(`sim/item7/README.md`).
 
 Caveats the reports record themselves, rather than suppress: the DRC and LVS
 runs both carry `provenance.klayout_version_mismatch: true` and

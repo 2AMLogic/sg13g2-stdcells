@@ -54,30 +54,39 @@ The ratified target is `spec/0001-target-specification.md` (rows 1-12). Against 
   fold (the schematic states the drawn fingers now; `inv_1`/`nand2_1`
   netlists are byte-identical to before). The rung above is reached: T1 #7
   cites four graded `klt pex` reports
-  (`sim/item7/records/20261124-051500-67f6c15.md`) and stays
-  `[UNMET] reason: check_failed` -- `inv_1` 25 / `inv_2` 50 / `inv_4` 81 of
+  (`sim/item7/records/20261214-054847-d1adf7e.md`, re-run against the
+  re-characterized view and the item 5 record `20261214-054632-512b1b4`;
+  it supersedes `20261124-051500-67f6c15.md`) and stays
+  `[UNMET] reason: check_failed` -- `inv_1` 25 / `inv_2` 41 / `inv_4` 62 of
   152 and `nand2_1` 29 of 304 rows leave the Liberty +/- 2 % window on the
-  extracted side, bodies all biased; `nand2_1` is graded now that `klt pex`
-  carries `--timeout-s` (klayout-tools#7669). The remaining causes are
-  measured, not tool gaps: the light-load parasitic floor (C_Y 0.2-0.45 fF
-  against 1-3 fF bench loads; `inv_1` is the control) and, on
-  `inv_2`/`inv_4`, a pre-layout disagreement with the committed Liberty
-  view, which was characterized from the pre-fold `ng` decomposition
-  (44/45 schematic-side rows miss the window with no parasitics at all).
-  Re-characterize the view or re-finger the cells -- a spec decision; the
-  tolerances are not widened.
+  extracted side, bodies all biased, schematic-side limit failures 0 on
+  every cell (down from 44 on `inv_2` and 45 on `inv_4`). The pre-layout
+  disagreement is resolved: the view was re-characterized from the
+  reconciled netlists (#275 ruling, option a), so what remains is measured,
+  not a tool gap -- the post-layout parasitic delta at light to medium loads
+  (C_Y 0.2-0.45 fF against 1-30 fF bench loads), positive on the inverters
+  (+2.08 .. +6.08 % `inv_1`, +2.04 .. +7.55 % `inv_2`, +2.03 .. +13.66 %
+  `inv_4`, worst at 1 fF and on `inv_4` out to 30 fF) and negative on
+  `nand2_1` (-5.33 .. -2.00 % at 1-3 fF). The tolerances are not widened.
+  The bench is reproducible through `python3 -m sim.item7`
+  (`sim/item7/README.md`), attested under T1 #9.
 - **Liberty (row 9).** `views/sg13g2_stdcells_tt_1p20v_25c.lib` holds the four
   cells at TT / 1.20 V / 25 C, emitted by `klt characterize` (#40), with a
-  provenance sidecar and the record `sim/characterize/records/20261115-220740-13dc481.md`.
-  It carries no `area` attribute.
+  provenance sidecar and the record `sim/characterize/records/20261214-054421-c0c15e3.md`
+  -- re-characterized on the batch fleet from the reconciled `67f6c15`
+  netlists (#275 ruling) with klt `0.10.4.dev57+gc10ca4b5f898`; the controls
+  are unchanged, `inv_2` / `inv_4` timing moves by mean -2.38 / -1.07 %
+  (`cell_rise`) and +2.33 / +3.84 % (`cell_fall`). It carries no `area`
+  attribute.
 - **Corner verification (T1 item 5 analog, row 9): met.** Eight `klt sim`
-  envelopes (`sim/item5/records/20261121-135717-f5cb68a/`, issue #180) cover
-  the row at its target corner: per cell, the logical function at the rails
-  (all input combinations, settled output within 10 mV of the rail the
-  Liberty function demands) and delay plus rise/fall transition at every
+  envelopes (`sim/item5/records/20261214-054632-512b1b4/`, re-run against the
+  re-characterized view and superseding `20261121-135717-f5cb68a/`; issue
+  #180) cover the row at its target corner: per cell, the logical function at
+  the rails (all input combinations, settled output within 10 mV of the rail
+  the Liberty function demands) and delay plus rise/fall transition at every
   (input transition, output load) point of the committed view's 5x5 grid,
   each agreeing with the tabulated value at the same slew and load to within
-  2 % (worst observed 0.058 %). Every measurement is limit-checked and
+  2 % (worst observed 0.078 %). Every measurement is limit-checked and
   `spec_row`-tagged `9`, so the report's row coverage is derived, and the
   item's declared row set is row 9 alone (the other eleven rows are graded
   elsewhere or not electrical — disposition in PR #180's description).

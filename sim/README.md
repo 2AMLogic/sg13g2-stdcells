@@ -1,6 +1,6 @@
 # sim
 
-Testbenches and PVT corner results (ngspice). harness/ carries the PVT corner definitions, evidence schema and record-id helpers (see harness/README.md). Simulation runs through `klt` (see characterize/ and item5/), not a local ngspice runner.
+Testbenches and PVT corner results (ngspice). harness/ carries the PVT corner definitions, evidence schema and record-id helpers (see harness/README.md). Simulation runs through `klt` (see characterize/, item5/ and item7/), not a local ngspice runner.
 
 ## item5/
 
@@ -10,6 +10,15 @@ rails and full-grid delay/transition agreement with the committed Liberty
 view, every measurement limit-checked and `spec_row`-tagged. See
 `item5/README.md`; records under `item5/records/`, cited in the block
 manifest as `evidence."5.analog"`.
+
+## item7/
+
+T1 item 7 analog post-layout evidence: per-cell `klt pex` runs that extract
+the committed GDS and re-run each cell's item 5 timing and function
+testbenches on the extracted netlist and on the schematic, reporting the
+schematic-vs-extracted delta against the testbenches' own limits (committed
+Liberty view +/- 2 %). See `item7/README.md`; records under `item7/records/`,
+cited in the block manifest as `evidence."7.analog"`.
 
 ## characterize/
 
