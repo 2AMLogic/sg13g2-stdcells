@@ -1373,6 +1373,30 @@ build, which is not this issue's analog scope. The #385 paragraph above,
 which says the pin was "bumped to the running build", is left as written: it
 describes a pre-#393 re-mint, when that was still all a pin move took.
 
+**Re-attested for the #421 generated known-bad fixtures.** The change gives
+`design/gen_netlists.py` its `--scale-w` / `--fixture-header` fixture-set mode,
+extends `check-ci.sh`'s `netlists` stage to cover the set, and rewrites the
+root `README.md` line naming that stage — an attested path of items 1 and 9
+(the generator) and two of item 10's four hygiene files — which turned the
+attestations gate red (items 1 and 9 recorded `sha256:c71bd4eb…` for the
+generator, the tree has `sha256:902397e7…`; item 10 recorded `sha256:6fa9eff6…`
+for `README.md` and `sha256:7e1d1855…` for `check-ci.sh`, the tree has
+`sha256:9046c054…` and `sha256:a7cde357…`). Measured on the committed config:
+both generator checks report all 4 netlists fresh, and the fixture set
+(`sim/yield/full/dut-knownbad/`, `--scale-w 0.5`) regenerated in place is
+byte-identical to the committed files, so the envelopes' derived-netlist
+hashes did not move and the control campaign's recorded artifact hashes still
+describe the tree. Items 1, 9, 8 and 10 were re-minted through
+`klt signoff --attest` per the sequence above, on the already pinned build
+`0.10.4.dev57+gc10ca4b5f898` with `pins.tools.klt` untouched (item 1: 10/10;
+item 9: 44/44, cold start passing, input digest unchanged at `3ee0ac92…`;
+item 8: 5/5, re-minted because it byte-pins item 9's envelope; item 10: 7/7,
+its `netlists-fresh` audit now exercising the fixture check too, input digest
+unchanged at `b020ce76…`). Only `evidence["1.analog"].content_hash` moved (to
+`aae581e2…`; the generator is an input member of item 1's envelope), and
+`signoff-report.*` were regenerated: still **T1 19/22**; no recorded
+`content_hash` was hand-patched.
+
 ### Characterization records and their supersession chain (issues #82, #134)
 
 `T1 #8 [analog] Characterization report` is **not** cited, and stays
