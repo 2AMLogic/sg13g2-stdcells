@@ -6,6 +6,7 @@ import io
 import itertools
 import json
 import pathlib
+import re
 import sys
 import tempfile
 import types
@@ -22,6 +23,7 @@ CONFIG = LAYOUT / "example_config.json"
 CFG = json.loads(CONFIG.read_text())
 DESIGN_CELLS = json.loads((LAYOUT.parent / "design" / "example_config.json").read_text())["cells"]
 T1_FIXTURE = json.loads((LAYOUT / "tests" / "fixtures" / "t1_row3360.json").read_text())
+ROADMAP_CENSUS = json.loads((LAYOUT / "tests" / "fixtures" / "roadmap_placement_census.json").read_text())["cells"]
 AND2 = {"name": "x_and2_1", "family": "and2", "drive": 1,
         "inputs": ["A", "B"], "outputs": {"X": "(A*B)"}}
 NOR2 = {"name": "x_nor2_1", "family": "nor2", "drive": 1,
@@ -829,6 +831,77 @@ class DiffusionBreaks(unittest.TestCase):
                                ("demo_a21oi_1", "need 3 channel tracks")):
             self.assertIn(name, limits, f"{name} places instead of naming its limit")
             self.assertIn(fragment, limits[name], name)
+
+
+class RoadmapPlacementCensus(unittest.TestCase):
+    """The 23-cell table under `ROADMAP.md`, "What the layout generator can
+    place today", read back from the generator instead of re-derived by hand
+    (issue #428): the cells are the committed catalog
+    `layout/tests/fixtures/roadmap_placement_census.json`, each generated alone
+    (the PR #425 probe, `one_cell_cfg`) under the committed process and layout
+    blocks of `layout/example_config.json`. Eight place; the other fifteen
+    refuse naming the limit the table's reason column carries, so a change to
+    the generator or the config that moves the table fails here instead of
+    leaving it silently wrong."""
+
+    PLACES = {"inv_1", "inv_2", "inv_4", "inv_8", "inv_16", "nand2_1", "and2_1", "buf_1"}
+    # cell -> (channel tracks it needs, the nets that need them)
+    TRACKS = {
+        "nand2_2": (2, ["Y", "n1"]), "nor2_1": (2, ["Y", "n1"]), "nor2_2": (2, ["Y", "n1"]),
+        "or2_1": (2, ["n1", "X_i"]), "or2_2": (2, ["n1", "X_i"]),
+        "nand3_1": (3, ["Y", "n1", "n2"]), "nor3_1": (3, ["Y", "n1", "n2"]),
+        "o21ai_1": (3, ["Y", "n1", "n2"]), "a21oi_1": (3, ["Y", "n1", "n2"]),
+        "nand4_1": (4, ["Y", "n1", "n2", "n3"]), "a22oi_1": (4, ["X", "n1", "n2", "n3"]),
+        "nor4_1": (4, ["Y", "n1", "n2", "n3"]),
+    }
+    # cell -> the gate net whose shared poly bridge needs full-height stripes
+    BRIDGE = {"xor2_1": "A", "xnor2_1": "B", "mux2_1": "S"}
+    TRACKS_RE = r"nets (\[.*?\]) need (\d+) channel tracks, config allows (\d+)"
+    BRIDGE_TEXT = ("drives adjacent devices whose NMOS and PMOS finger counts differ; "
+                   "the shared poly bridge needs full-height stripes")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.limits = {}  # cell name -> the limit it refuses naming; absent: it places
+        for cell in ROADMAP_CENSUS:
+            try:
+                gl.generate(one_cell_cfg(cell))
+            except gl.PlaceError as e:
+                cls.limits[cell["name"]] = str(e)
+
+    def test_catalog_is_the_23_table_cells(self):
+        names = [c["name"] for c in ROADMAP_CENSUS]
+        self.assertEqual(len(names), 23)
+        self.assertEqual(len(set(names)), 23)
+        self.assertEqual(set(names), self.PLACES | self.TRACKS.keys() | self.BRIDGE.keys())
+
+    def test_exactly_the_eight_table_cells_place(self):
+        placed = {c["name"] for c in ROADMAP_CENSUS} - self.limits.keys()
+        self.assertEqual(placed, self.PLACES)
+        self.assertEqual(len(self.limits), 15)
+        for name, msg in self.limits.items():
+            self.assertNotIn("diffusion break", msg, name)  # the table: no cell reports a break any more
+
+    def test_channel_track_refusals_name_count_nets_and_config_limit(self):
+        """Twelve cells stop at the channel-track budget: the message names the
+        nets, the count they need and the configured limit -- not the bridge."""
+        allowed = CFG["layout"]["channel_tracks"]
+        self.assertEqual(allowed, 1)  # the table's "config allows 1"
+        for name, (need, nets) in self.TRACKS.items():
+            self.assertIn(name, self.limits, f"{name} places instead of naming its limit")
+            m = re.search(self.TRACKS_RE, self.limits[name])
+            self.assertIsNotNone(m, self.limits[name])
+            self.assertEqual((m.group(1), int(m.group(2)), int(m.group(3))), (repr(nets), need, allowed), name)
+            self.assertNotIn("poly bridge", self.limits[name], name)
+
+    def test_poly_bridge_refusals_name_full_height_stripes_and_gate_net(self):
+        """xor2_1, xnor2_1 and mux2_1 stop one limit later, at the poly bridge:
+        a gate net over adjacent devices whose NMOS and PMOS finger counts
+        differ cannot share a bridge unless the stripes run the full height."""
+        for name, gate in self.BRIDGE.items():
+            self.assertIn(name, self.limits, f"{name} places instead of naming its limit")
+            self.assertIn(f"gate net {gate} {self.BRIDGE_TEXT}", self.limits[name], name)
+            self.assertNotIn("channel tracks", self.limits[name], name)
 
 
 class GreedyFallback(unittest.TestCase):
