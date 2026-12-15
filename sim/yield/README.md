@@ -108,7 +108,17 @@ pilot one level down:
   stimulus shape (`$PDK_ROOT` include, as above).
 - `full/testbench-cells-knownbad.spice` + `full/dut-knownbad/` — the
   deterministic negative control for all four cells: every channel width
-  halved, finger count retained. Fixtures only, never library views.
+  halved, finger count retained. Fixtures only, never library views. The
+  four DUT files are generator output, not hand-written: the same config as
+  the LVS netlists (`layout/example_config.json`) through
+  `design/gen_netlists.py --scale-w 0.5`, under the campaign's own
+  comment-only header template `full/dut-knownbad-header.txt`; the committed
+  bytes are the ones the control run simulated against (record
+  `20261215-192945-84799b9`, "Artifacts"). `./check-ci.sh netlists` gates
+  them for freshness together with the LVS netlists, so a netlist change
+  cannot leave them behind: regenerate both sets, and since the regenerated
+  fixtures then differ from the ones the committed reports were run against,
+  record that in a new record — never by rewriting this campaign's.
 - `full/requests/` — the four `klt sim` request documents (references
   `mos_tt`; MC `mos_tt_mismatch`, n=400, seeds 20261215 nominal / 20261216
   control).
@@ -127,9 +137,13 @@ themselves); same batch, capacity-wait and throwaway-`yield`-env rules as
 the pilot.
 
 ```bash
-# 0. DUT freshness (from the repo root)
+# 0. DUT freshness (from the repo root): the nominal DUTs, then the
+#    negative-control fixtures (the same two checks as ./check-ci.sh netlists)
 python3 design/gen_netlists.py --config layout/example_config.json \
     --out layout/lvs/netlists --check
+python3 design/gen_netlists.py --config layout/example_config.json \
+    --scale-w 0.5 --fixture-header sim/yield/full/dut-knownbad-header.txt \
+    --out sim/yield/full/dut-knownbad --check
 
 # 1. deterministic references
 klt sim requests/ref-nominal.request.json --format json \

@@ -14,6 +14,7 @@ import sys
 import tempfile
 import types
 import unittest
+from fractions import Fraction
 
 DESIGN = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(DESIGN))
@@ -23,6 +24,8 @@ CONFIG = DESIGN / "example_config.json"
 CFG = json.loads(CONFIG.read_text())
 PROC = CFG["process"]
 FILES = gn.generate(CFG, CONFIG.name)
+HALF = Fraction(1, 2)
+FIXTURE_HEADER = ["* {name} (KNOWN-BAD FIXTURE) -- every w= halved.", "* NOT a library view."]
 
 
 def one_cell_cfg(inputs, outputs, **proc):
@@ -210,6 +213,60 @@ class PinNameAndGridTest(unittest.TestCase):
             gn.Cell("t", dict(PROC, finger_max_n=300)).add("n", "a", "b", "c", 505)
 
 
+class ScaledFixtureTest(unittest.TestCase):
+    """A width-scaled fixture set: the same cells with every w= scaled after
+    the finger counts were chosen, under a comment-only fixture header."""
+
+    def test_scaling_touches_w_only(self):
+        plain = gn.generate(CFG, CONFIG.name)
+        scaled = gn.generate(CFG, CONFIG.name, HALF, FIXTURE_HEADER)
+        for name, text in scaled.items():
+            body = [line for line in text.splitlines() if not line.startswith("*")]
+            ref = [line for line in plain[name].splitlines() if not line.startswith("*")]
+            self.assertEqual([line[:1] for line in body], [line[:1] for line in ref], name)
+            for new, old in zip(body, ref):
+                if not new.startswith("X"):
+                    self.assertEqual(new, old)
+                    continue
+                self.assertEqual(new.split()[:6], old.split()[:6])
+                new_p = dict(p.split("=") for p in new.split()[6:])
+                old_p = dict(p.split("=") for p in old.split()[6:])
+                self.assertEqual(int(new_p.pop("w")[:-1]) * 2, int(old_p.pop("w")[:-1]))
+                self.assertEqual(new_p, old_p)
+
+    def test_finger_counts_are_chosen_before_scaling(self):
+        """demo_inv_2's 1000 n / 1600 n pair is folded to ng=2 (see
+        test_gate_shared_devices_share_finger_count); halved first, 500 n /
+        800 n would fit in one finger, so the scale must come after the fold."""
+        text = gn.generate(CFG, CONFIG.name, HALF, FIXTURE_HEADER)["demo_inv_2.spice"]
+        self.assertEqual({(p["w"], p["ng"]) for *_, p in parse_netlist(text)[1]},
+                         {("500n", "2"), ("800n", "2")})
+
+    def test_fixture_header_replaces_the_library_header(self):
+        lines = gn.generate(CFG, CONFIG.name, HALF, FIXTURE_HEADER)["demo_inv_1.spice"].splitlines()
+        self.assertEqual(lines[:3], ["* demo_inv_1 (KNOWN-BAD FIXTURE) -- every w= halved.",
+                                     "* NOT a library view.",
+                                     ".subckt demo_inv_1 A Y VDD VSS"])
+
+    def test_header_is_comment_lines_with_the_name_placeholder_only(self):
+        for bad in ([], ["* ok", ""], ["* ok", "XMN0 Y A VSS VSS demo_nmos w=1n"],
+                    ["* {0}"], ["* {"], ["* }"]):
+            with self.assertRaises(ValueError, msg=bad):
+                gn.generate(CFG, CONFIG.name, HALF, bad)
+
+    def test_scale_and_header_go_together(self):
+        """A scaled set under the generated (library) header would read as a library view."""
+        with self.assertRaises(ValueError):
+            gn.generate(CFG, CONFIG.name, HALF)
+        with self.assertRaises(ValueError):
+            gn.generate(CFG, CONFIG.name, fixture_header=FIXTURE_HEADER)
+
+    def test_scale_is_positive_and_keeps_whole_nm(self):
+        for bad in (0, Fraction(-1, 2), Fraction(1, 3)):
+            with self.assertRaises(ValueError, msg=bad):
+                gn.generate(CFG, CONFIG.name, bad, FIXTURE_HEADER)
+
+
 class DeterminismAndCheckTest(unittest.TestCase):
     def run_cli(self, *args):
         """The CLI in-process: a .returncode / .stdout / .stderr result."""
@@ -278,6 +335,43 @@ class DeterminismAndCheckTest(unittest.TestCase):
 
     def test_finger_cap_below_grid_exit_2(self):
         self.assertEqual(self._run_bad(finger_max_n=5).returncode, 2)
+
+    def test_cli_writes_and_checks_the_fixture_set(self):
+        with tempfile.TemporaryDirectory() as td:
+            header = pathlib.Path(td) / "header.txt"
+            header.write_text("\n".join(FIXTURE_HEADER) + "\n")
+            argv = ("--config", str(CONFIG), "--scale-w", "0.5", "--fixture-header", str(header),
+                    "--out", td)
+            r = self.run_cli(*argv, "--check")
+            self.assertEqual((r.returncode, r.stderr.count("missing: ")), (1, len(FILES)))
+            self.assertEqual(self.run_cli(*argv).returncode, 0)
+            want = gn.generate(CFG, CONFIG.name, HALF, FIXTURE_HEADER)
+            got = {p.name: p.read_bytes() for p in pathlib.Path(td).glob("*.spice")}
+            self.assertEqual(got, {name: text.encode() for name, text in want.items()})
+            r = self.run_cli(*argv, "--check")
+            self.assertEqual((r.returncode, r.stdout.strip()), (0, f"gen_netlists: {len(FILES)} netlists fresh"))
+            victim = pathlib.Path(td) / "demo_inv_1.spice"
+            victim.write_text(victim.read_text().replace("w=250n", "w=240n"))
+            r = self.run_cli(*argv, "--check")
+            self.assertEqual(r.returncode, 1)
+            self.assertIn(f"stale: {victim}", r.stderr)
+            self.assertIn("-XMN0 Y A VSS VSS demo_nmos w=240n", r.stderr)
+            self.assertIn("+XMN0 Y A VSS VSS demo_nmos w=250n", r.stderr)
+
+    def test_cli_rejects_scale_without_header_and_vice_versa(self):
+        for flags in (["--scale-w", "0.5"], ["--fixture-header", "header.txt"]):
+            with self.assertRaises(SystemExit) as cm:
+                gn.main(["--config", str(CONFIG), *flags, "--out", "unused"])
+            self.assertEqual(cm.exception.code, 2)
+
+    def test_cli_rejects_non_comment_fixture_header(self):
+        with tempfile.TemporaryDirectory() as td:
+            header = pathlib.Path(td) / "header.txt"
+            header.write_text("* ok\n.subckt rogue\n")
+            r = self.run_cli("--config", str(CONFIG), "--scale-w", "0.5", "--fixture-header", str(header), "--out", td)
+            self.assertEqual((r.returncode, r.stdout), (2, ""))
+            self.assertIn(f"fixture header {header}: every line must be a comment", r.stderr)
+            self.assertEqual(list(pathlib.Path(td).glob("*.spice")), [])
 
 
 if __name__ == "__main__":

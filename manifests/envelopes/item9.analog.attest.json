@@ -17,7 +17,7 @@
         "role": "testbench",
         "path": "design/gen_netlists.py",
         "passed": true,
-        "content_hash": "sha256:c71bd4eb7602152513c4a358fe6a4ac207d5ee26cda3ff839faaafc3d4b2e658"
+        "content_hash": "sha256:902397e724c9105f163e2c72e4bf6b2823e72e9646931240d06134789dcf8cb9"
       },
       {
         "check": "present",
