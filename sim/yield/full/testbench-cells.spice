@@ -1,0 +1,42 @@
+* sim/yield/full/testbench-cells.spice -- record-0003 full-campaign bench, this
+* library's cells: every input-to-output arc of the four committed cells
+* (layout/example_config.json) at the spec-0001 row-9 TT pairing: VDD 1.20 V,
+* 25 C. Drives sg13g2_inv_1, sg13g2_inv_2 and sg13g2_inv_4 (arc A->Y) and
+* sg13g2_nand2_1 twice, one DUT instance per sensitization: arc A->Y with B
+* held high, and arc B->Y with A held high.
+* Stimulus: 0.05 ns linear input edges (PULSE trise/tfall), 0 -> 1.2 V swing,
+* first edge (rise) at 2 ns, second edge (fall) at ~6.05 ns, tran 0..10 ns.
+* Load: 10 fF on each output. Thresholds: 50% of VDD (0.6 V) on input and
+* output crossings (see the requests' .meas cards).
+* Used by requests/ref-nominal.request.json (process mos_tt, mismatch off)
+* and requests/mc-nominal.request.json (process mos_tt_mismatch, MC).
+.include "../../../layout/lvs/netlists/sg13g2_inv_1.spice"
+.include "../../../layout/lvs/netlists/sg13g2_inv_2.spice"
+.include "../../../layout/lvs/netlists/sg13g2_inv_4.spice"
+.include "../../../layout/lvs/netlists/sg13g2_nand2_1.spice"
+
+* Supply (the requests' corners.supply_v axis alters this source by name).
+VSUP VDD 0 1.2
+
+* Inverter DUTs: A->Y, both output transitions.
+VA1 a_inv_1 0 PULSE(0 1.2 2n 0.05n 0.05n 4n 10n)
+XDUT1 a_inv_1 y_inv_1 VDD 0 sg13g2_inv_1
+CL1 y_inv_1 0 10f
+
+VA2 a_inv_2 0 PULSE(0 1.2 2n 0.05n 0.05n 4n 10n)
+XDUT2 a_inv_2 y_inv_2 VDD 0 sg13g2_inv_2
+CL2 y_inv_2 0 10f
+
+VA4 a_inv_4 0 PULSE(0 1.2 2n 0.05n 0.05n 4n 10n)
+XDUT4 a_inv_4 y_inv_4 VDD 0 sg13g2_inv_4
+CL4 y_inv_4 0 10f
+
+* NAND2 DUT, switching arc A->Y with B held high (Y = !(A * 1) = !A).
+VANA a_nand_a 0 PULSE(0 1.2 2n 0.05n 0.05n 4n 10n)
+XDUTNA a_nand_a VDD y_nand_a VDD 0 sg13g2_nand2_1
+CLNA y_nand_a 0 10f
+
+* NAND2 DUT, switching arc B->Y with A held high (Y = !(1 * B) = !B).
+VANB b_nand_b 0 PULSE(0 1.2 2n 0.05n 0.05n 4n 10n)
+XDUTNB VDD b_nand_b y_nand_b VDD 0 sg13g2_nand2_1
+CLNB y_nand_b 0 10f

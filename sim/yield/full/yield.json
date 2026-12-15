@@ -1,0 +1,1268 @@
+{
+  "samples": "samples.json",
+  "limits": "limits.json",
+  "source": {
+    "kind": "sample-set",
+    "netlist": null,
+    "monte_carlo": null,
+    "provenance": {
+      "seed": 20261215,
+      "draws_per_population": 400
+    },
+    "sample_count": 4000,
+    "native": {
+      "module": "klt_yield_native",
+      "version": "0.1.0"
+    }
+  },
+  "schema_version": 1,
+  "confidence": 0.95,
+  "target_ci_halfwidth": 0.01,
+  "min_samples": 2,
+  "status": "fail",
+  "measurement_count": 10,
+  "measurements": [
+    {
+      "name": "inv_1_tpdlh",
+      "unit": "s",
+      "n": 400,
+      "errored": 0,
+      "failed_unmeasurable": 0,
+      "censored": 0,
+      "inconclusive": 0,
+      "limits": {
+        "max": 6.709263e-11,
+        "target_yield": 0.99
+      },
+      "source_corners": [
+        "mos_tt_mismatch/1.200V/25C"
+      ],
+      "distribution": {
+        "model": "normal",
+        "mean": 6.095894324999998e-11,
+        "stddev": 1.5412271344140275e-12,
+        "min": 5.51732e-11,
+        "max": 6.59749e-11,
+        "median": 6.096445e-11,
+        "skewness": -0.02238720975234887,
+        "excess_kurtosis": 0.30039730168149514,
+        "normality": {
+          "test": "anderson-darling",
+          "statistic": 0.19154345927649505,
+          "critical_value": 0.787,
+          "significance": 0.05,
+          "verdict": "consistent"
+        }
+      },
+      "yield": {
+        "empirical": {
+          "method": "clopper-pearson",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9908201954163351,
+            "high": 1.0
+          },
+          "n": 400
+        },
+        "normal": {
+          "method": "normal-delta",
+          "estimate": 0.9999655049870778,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9999230394299575,
+            "high": 1.0
+          },
+          "n": 400
+        },
+        "variance_reduced": null
+      },
+      "capability": {
+        "cp": null,
+        "cpk": 1.3265807513681935,
+        "cpk_confidence_interval": {
+          "low": 1.2289151029316705,
+          "high": 1.4242463998047166
+        },
+        "sigma_to_spec": 3.979742254104581,
+        "sigma_to_spec_confidence_interval": {
+          "low": 3.6867453087950115,
+          "high": 4.27273919941415
+        },
+        "limiting_side": "upper"
+      },
+      "sample_size": {
+        "n": 400,
+        "observed_ci_halfwidth": 0.004589902291832426,
+        "target_ci_halfwidth": 0.01,
+        "required_n": 183,
+        "required_n_for_target": 368,
+        "verdict": "sufficient",
+        "method": "clopper-pearson-zero-failures",
+        "variance_reduced": null
+      },
+      "negative_control": {
+        "description": "seeded defect: every DUT channel width halved, finger count retained (drive roughly halved); expected effect: every arc delay far past the 1.10x-nominal limit",
+        "n": 400,
+        "errored": 0,
+        "failed_unmeasurable": 0,
+        "censored": 0,
+        "yield": {
+          "empirical": {
+            "method": "clopper-pearson",
+            "estimate": 0.0,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 0.009179804583664908
+            },
+            "n": 400
+          },
+          "normal": {
+            "method": "normal-delta",
+            "estimate": 5.653368417421782e-31,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 5.8361614360239415e-30
+            },
+            "n": 400
+          },
+          "variance_reduced": null
+        },
+        "nominal_empirical_estimate": 1.0,
+        "degradation_detected": true,
+        "verdict": "detected"
+      },
+      "analytic_cross_check": null,
+      "sampling": {
+        "strategy": "plain_random",
+        "replicates": null,
+        "effective_sample_size": null
+      },
+      "status": "pass",
+      "warnings": [
+        "measurement 'inv_1_tpdlh': no sample fell outside the limits, so the empirical yield is bounded only from below -- \"at least 99.0820% at 95% confidence, N = 400\" is the honest statement, not \"100% yield\""
+      ],
+      "spec_row": "0003-R1"
+    },
+    {
+      "name": "inv_1_tpdhl",
+      "unit": "s",
+      "n": 400,
+      "errored": 0,
+      "failed_unmeasurable": 0,
+      "censored": 0,
+      "inconclusive": 0,
+      "limits": {
+        "max": 6.153125e-11,
+        "target_yield": 0.99
+      },
+      "source_corners": [
+        "mos_tt_mismatch/1.200V/25C"
+      ],
+      "distribution": {
+        "model": "normal",
+        "mean": 5.597438749999997e-11,
+        "stddev": 1.8410260425826194e-12,
+        "min": 5.14708e-11,
+        "max": 6.23915e-11,
+        "median": 5.57708e-11,
+        "skewness": 0.24715184945177174,
+        "excess_kurtosis": -0.0315208703840586,
+        "normality": {
+          "test": "anderson-darling",
+          "statistic": 1.2387250279634128,
+          "critical_value": 0.787,
+          "significance": 0.05,
+          "verdict": "rejected"
+        }
+      },
+      "yield": {
+        "empirical": {
+          "method": "clopper-pearson",
+          "estimate": 0.9975,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.986150230037987,
+            "high": 0.9999367074830952
+          },
+          "n": 400
+        },
+        "normal": {
+          "method": "normal-delta",
+          "estimate": 0.9987292275872204,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9977605672227983,
+            "high": 0.9996978879516425
+          },
+          "n": 400
+        },
+        "variance_reduced": null
+      },
+      "capability": {
+        "cp": null,
+        "cpk": 1.0061169462880566,
+        "cpk_confidence_interval": {
+          "low": 0.9290455351814592,
+          "high": 1.083188357394654
+        },
+        "sigma_to_spec": 3.01835083886417,
+        "sigma_to_spec_confidence_interval": {
+          "low": 2.7871366055443776,
+          "high": 3.2495650721839615
+        },
+        "limiting_side": "upper"
+      },
+      "sample_size": {
+        "n": 400,
+        "observed_ci_halfwidth": 0.006893238722554096,
+        "target_ci_halfwidth": 0.01,
+        "required_n": 96,
+        "required_n_for_target": 720,
+        "verdict": "insufficient",
+        "method": "normal-approximation",
+        "variance_reduced": null
+      },
+      "negative_control": {
+        "description": "seeded defect: every DUT channel width halved, finger count retained (drive roughly halved); expected effect: every arc delay far past the 1.10x-nominal limit",
+        "n": 400,
+        "errored": 0,
+        "failed_unmeasurable": 0,
+        "censored": 0,
+        "yield": {
+          "empirical": {
+            "method": "clopper-pearson",
+            "estimate": 0.0,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 0.009179804583664908
+            },
+            "n": 400
+          },
+          "normal": {
+            "method": "normal-delta",
+            "estimate": 1.217203941203469e-09,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 4.384732304756012e-09
+            },
+            "n": 400
+          },
+          "variance_reduced": null
+        },
+        "nominal_empirical_estimate": 0.9975,
+        "degradation_detected": true,
+        "verdict": "detected"
+      },
+      "analytic_cross_check": null,
+      "sampling": {
+        "strategy": "plain_random",
+        "replicates": null,
+        "effective_sample_size": null
+      },
+      "status": "fail",
+      "warnings": [
+        "measurement 'inv_1_tpdhl': the sample set is not consistent with a normal distribution (Anderson-Darling A2* = 1.2387 > 0.787); treat the parametric yield estimate and Cpk as indicative only and prefer the empirical estimate",
+        "measurement 'inv_1_tpdhl': the observed pass rate clears the 0.99 target, but N = 400 is too small to *claim* it at 95% confidence (the lower bound is 0.986150); 720 samples at this rate would support the claim"
+      ],
+      "spec_row": "0003-R1"
+    },
+    {
+      "name": "inv_2_tpdlh",
+      "unit": "s",
+      "n": 400,
+      "errored": 0,
+      "failed_unmeasurable": 0,
+      "censored": 0,
+      "inconclusive": 0,
+      "limits": {
+        "max": 4.378979e-11,
+        "target_yield": 0.99
+      },
+      "source_corners": [
+        "mos_tt_mismatch/1.200V/25C"
+      ],
+      "distribution": {
+        "model": "normal",
+        "mean": 3.979763025000001e-11,
+        "stddev": 7.398955094621424e-13,
+        "min": 3.74674e-11,
+        "max": 4.19048e-11,
+        "median": 3.97781e-11,
+        "skewness": 0.017484918655788714,
+        "excess_kurtosis": -0.07114381932593528,
+        "normality": {
+          "test": "anderson-darling",
+          "statistic": 0.14966003616265677,
+          "critical_value": 0.787,
+          "significance": 0.05,
+          "verdict": "consistent"
+        }
+      },
+      "yield": {
+        "empirical": {
+          "method": "clopper-pearson",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9908201954163351,
+            "high": 1.0
+          },
+          "n": 400
+        },
+        "normal": {
+          "method": "normal-delta",
+          "estimate": 0.9999999658472687,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9999998923206799,
+            "high": 1.0
+          },
+          "n": 400
+        },
+        "variance_reduced": null
+      },
+      "capability": {
+        "cp": null,
+        "cpk": 1.7985241154308584,
+        "cpk_confidence_interval": {
+          "low": 1.669534170322813,
+          "high": 1.9275140605389038
+        },
+        "sigma_to_spec": 5.3955723462925755,
+        "sigma_to_spec_confidence_interval": {
+          "low": 5.008602510968439,
+          "high": 5.782542181616711
+        },
+        "limiting_side": "upper"
+      },
+      "sample_size": {
+        "n": 400,
+        "observed_ci_halfwidth": 0.004589902291832426,
+        "target_ci_halfwidth": 0.01,
+        "required_n": 183,
+        "required_n_for_target": 368,
+        "verdict": "sufficient",
+        "method": "clopper-pearson-zero-failures",
+        "variance_reduced": null
+      },
+      "negative_control": {
+        "description": "seeded defect: every DUT channel width halved, finger count retained (drive roughly halved); expected effect: every arc delay far past the 1.10x-nominal limit",
+        "n": 400,
+        "errored": 0,
+        "failed_unmeasurable": 0,
+        "censored": 0,
+        "yield": {
+          "empirical": {
+            "method": "clopper-pearson",
+            "estimate": 0.0,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 0.009179804583664908
+            },
+            "n": 400
+          },
+          "normal": {
+            "method": "normal-delta",
+            "estimate": 3.686915759627339e-30,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 3.711022348987189e-29
+            },
+            "n": 400
+          },
+          "variance_reduced": null
+        },
+        "nominal_empirical_estimate": 1.0,
+        "degradation_detected": true,
+        "verdict": "detected"
+      },
+      "analytic_cross_check": null,
+      "sampling": {
+        "strategy": "plain_random",
+        "replicates": null,
+        "effective_sample_size": null
+      },
+      "status": "pass",
+      "warnings": [
+        "measurement 'inv_2_tpdlh': no sample fell outside the limits, so the empirical yield is bounded only from below -- \"at least 99.0820% at 95% confidence, N = 400\" is the honest statement, not \"100% yield\""
+      ],
+      "spec_row": "0003-R1"
+    },
+    {
+      "name": "inv_2_tpdhl",
+      "unit": "s",
+      "n": 400,
+      "errored": 0,
+      "failed_unmeasurable": 0,
+      "censored": 0,
+      "inconclusive": 0,
+      "limits": {
+        "max": 4.116134e-11,
+        "target_yield": 0.99
+      },
+      "source_corners": [
+        "mos_tt_mismatch/1.200V/25C"
+      ],
+      "distribution": {
+        "model": "normal",
+        "mean": 3.734511399999998e-11,
+        "stddev": 7.691562059014352e-13,
+        "min": 3.54049e-11,
+        "max": 3.97474e-11,
+        "median": 3.731905e-11,
+        "skewness": 0.03403223912669386,
+        "excess_kurtosis": -0.162000280632697,
+        "normality": {
+          "test": "anderson-darling",
+          "statistic": 0.20277994191345403,
+          "critical_value": 0.787,
+          "significance": 0.05,
+          "verdict": "consistent"
+        }
+      },
+      "yield": {
+        "empirical": {
+          "method": "clopper-pearson",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9908201954163351,
+            "high": 1.0
+          },
+          "n": 400
+        },
+        "normal": {
+          "method": "normal-delta",
+          "estimate": 0.999999650380223,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9999990067561214,
+            "high": 1.0
+          },
+          "n": 400
+        },
+        "variance_reduced": null
+      },
+      "capability": {
+        "cp": null,
+        "cpk": 1.6538582456634974,
+        "cpk_confidence_interval": {
+          "low": 1.5345512321151042,
+          "high": 1.7731652592118905
+        },
+        "sigma_to_spec": 4.961574736990492,
+        "sigma_to_spec_confidence_interval": {
+          "low": 4.6036536963453125,
+          "high": 5.319495777635671
+        },
+        "limiting_side": "upper"
+      },
+      "sample_size": {
+        "n": 400,
+        "observed_ci_halfwidth": 0.004589902291832426,
+        "target_ci_halfwidth": 0.01,
+        "required_n": 183,
+        "required_n_for_target": 368,
+        "verdict": "sufficient",
+        "method": "clopper-pearson-zero-failures",
+        "variance_reduced": null
+      },
+      "negative_control": {
+        "description": "seeded defect: every DUT channel width halved, finger count retained (drive roughly halved); expected effect: every arc delay far past the 1.10x-nominal limit",
+        "n": 400,
+        "errored": 0,
+        "failed_unmeasurable": 0,
+        "censored": 0,
+        "yield": {
+          "empirical": {
+            "method": "clopper-pearson",
+            "estimate": 0.0,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 0.009179804583664908
+            },
+            "n": 400
+          },
+          "normal": {
+            "method": "normal-delta",
+            "estimate": 2.604089139658753e-11,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 1.0736331300324177e-10
+            },
+            "n": 400
+          },
+          "variance_reduced": null
+        },
+        "nominal_empirical_estimate": 1.0,
+        "degradation_detected": true,
+        "verdict": "detected"
+      },
+      "analytic_cross_check": null,
+      "sampling": {
+        "strategy": "plain_random",
+        "replicates": null,
+        "effective_sample_size": null
+      },
+      "status": "pass",
+      "warnings": [
+        "measurement 'inv_2_tpdhl': no sample fell outside the limits, so the empirical yield is bounded only from below -- \"at least 99.0820% at 95% confidence, N = 400\" is the honest statement, not \"100% yield\""
+      ],
+      "spec_row": "0003-R1"
+    },
+    {
+      "name": "inv_4_tpdlh",
+      "unit": "s",
+      "n": 400,
+      "errored": 0,
+      "failed_unmeasurable": 0,
+      "censored": 0,
+      "inconclusive": 0,
+      "limits": {
+        "max": 3.24335e-11,
+        "target_yield": 0.99
+      },
+      "source_corners": [
+        "mos_tt_mismatch/1.200V/25C"
+      ],
+      "distribution": {
+        "model": "normal",
+        "mean": 2.947956600000001e-11,
+        "stddev": 4.3791056747555997e-13,
+        "min": 2.83414e-11,
+        "max": 3.10888e-11,
+        "median": 2.949135e-11,
+        "skewness": 0.1774917482701254,
+        "excess_kurtosis": -0.07097282593854581,
+        "normality": {
+          "test": "anderson-darling",
+          "statistic": 0.32904095077817885,
+          "critical_value": 0.787,
+          "significance": 0.05,
+          "verdict": "consistent"
+        }
+      },
+      "yield": {
+        "empirical": {
+          "method": "clopper-pearson",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9908201954163351,
+            "high": 1.0
+          },
+          "n": 400
+        },
+        "normal": {
+          "method": "normal-delta",
+          "estimate": 0.999999999992376,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9999999999672958,
+            "high": 1.0
+          },
+          "n": 400
+        },
+        "variance_reduced": null
+      },
+      "capability": {
+        "cp": null,
+        "cpk": 2.248506292832536,
+        "cpk_confidence_interval": {
+          "low": 2.0891172016052044,
+          "high": 2.4078953840598674
+        },
+        "sigma_to_spec": 6.745518878497608,
+        "sigma_to_spec_confidence_interval": {
+          "low": 6.267351604815613,
+          "high": 7.223686152179602
+        },
+        "limiting_side": "upper"
+      },
+      "sample_size": {
+        "n": 400,
+        "observed_ci_halfwidth": 0.004589902291832426,
+        "target_ci_halfwidth": 0.01,
+        "required_n": 183,
+        "required_n_for_target": 368,
+        "verdict": "sufficient",
+        "method": "clopper-pearson-zero-failures",
+        "variance_reduced": null
+      },
+      "negative_control": {
+        "description": "seeded defect: every DUT channel width halved, finger count retained (drive roughly halved); expected effect: every arc delay far past the 1.10x-nominal limit",
+        "n": 400,
+        "errored": 0,
+        "failed_unmeasurable": 0,
+        "censored": 0,
+        "yield": {
+          "empirical": {
+            "method": "clopper-pearson",
+            "estimate": 0.0,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 0.009179804583664908
+            },
+            "n": 400
+          },
+          "normal": {
+            "method": "normal-delta",
+            "estimate": 2.3820213672762906e-25,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 2.034945584696757e-24
+            },
+            "n": 400
+          },
+          "variance_reduced": null
+        },
+        "nominal_empirical_estimate": 1.0,
+        "degradation_detected": true,
+        "verdict": "detected"
+      },
+      "analytic_cross_check": null,
+      "sampling": {
+        "strategy": "plain_random",
+        "replicates": null,
+        "effective_sample_size": null
+      },
+      "status": "pass",
+      "warnings": [
+        "measurement 'inv_4_tpdlh': no sample fell outside the limits, so the empirical yield is bounded only from below -- \"at least 99.0820% at 95% confidence, N = 400\" is the honest statement, not \"100% yield\""
+      ],
+      "spec_row": "0003-R1"
+    },
+    {
+      "name": "inv_4_tpdhl",
+      "unit": "s",
+      "n": 400,
+      "errored": 0,
+      "failed_unmeasurable": 0,
+      "censored": 0,
+      "inconclusive": 0,
+      "limits": {
+        "max": 3.118126e-11,
+        "target_yield": 0.99
+      },
+      "source_corners": [
+        "mos_tt_mismatch/1.200V/25C"
+      ],
+      "distribution": {
+        "model": "normal",
+        "mean": 2.836175700000002e-11,
+        "stddev": 3.4922083317983355e-13,
+        "min": 2.73749e-11,
+        "max": 2.9437e-11,
+        "median": 2.8354399999999998e-11,
+        "skewness": 0.036473171289202036,
+        "excess_kurtosis": 0.012851262951756759,
+        "normality": {
+          "test": "anderson-darling",
+          "statistic": 0.15010947436433975,
+          "critical_value": 0.787,
+          "significance": 0.05,
+          "verdict": "consistent"
+        }
+      },
+      "yield": {
+        "empirical": {
+          "method": "clopper-pearson",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9908201954163351,
+            "high": 1.0
+          },
+          "n": 400
+        },
+        "normal": {
+          "method": "normal-delta",
+          "estimate": 0.9999999999999997,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9999999999999981,
+            "high": 1.0
+          },
+          "n": 400
+        },
+        "variance_reduced": null
+      },
+      "capability": {
+        "cp": null,
+        "cpk": 2.6912321489404194,
+        "cpk_confidence_interval": {
+          "low": 2.501673321143278,
+          "high": 2.880790976737561
+        },
+        "sigma_to_spec": 8.073696446821259,
+        "sigma_to_spec_confidence_interval": {
+          "low": 7.5050199634298345,
+          "high": 8.642372930212682
+        },
+        "limiting_side": "upper"
+      },
+      "sample_size": {
+        "n": 400,
+        "observed_ci_halfwidth": 0.004589902291832426,
+        "target_ci_halfwidth": 0.01,
+        "required_n": 183,
+        "required_n_for_target": 368,
+        "verdict": "sufficient",
+        "method": "clopper-pearson-zero-failures",
+        "variance_reduced": null
+      },
+      "negative_control": {
+        "description": "seeded defect: every DUT channel width halved, finger count retained (drive roughly halved); expected effect: every arc delay far past the 1.10x-nominal limit",
+        "n": 400,
+        "errored": 0,
+        "failed_unmeasurable": 0,
+        "censored": 0,
+        "yield": {
+          "empirical": {
+            "method": "clopper-pearson",
+            "estimate": 0.0,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 0.009179804583664908
+            },
+            "n": 400
+          },
+          "normal": {
+            "method": "normal-delta",
+            "estimate": 6.9471420952345614e-12,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 2.988823382094041e-11
+            },
+            "n": 400
+          },
+          "variance_reduced": null
+        },
+        "nominal_empirical_estimate": 1.0,
+        "degradation_detected": true,
+        "verdict": "detected"
+      },
+      "analytic_cross_check": null,
+      "sampling": {
+        "strategy": "plain_random",
+        "replicates": null,
+        "effective_sample_size": null
+      },
+      "status": "pass",
+      "warnings": [
+        "measurement 'inv_4_tpdhl': no sample fell outside the limits, so the empirical yield is bounded only from below -- \"at least 99.0820% at 95% confidence, N = 400\" is the honest statement, not \"100% yield\""
+      ],
+      "spec_row": "0003-R1"
+    },
+    {
+      "name": "nand2_1_a_tpdlh",
+      "unit": "s",
+      "n": 400,
+      "errored": 0,
+      "failed_unmeasurable": 0,
+      "censored": 0,
+      "inconclusive": 0,
+      "limits": {
+        "max": 7.434834e-11,
+        "target_yield": 0.99
+      },
+      "source_corners": [
+        "mos_tt_mismatch/1.200V/25C"
+      ],
+      "distribution": {
+        "model": "normal",
+        "mean": 6.759081474999993e-11,
+        "stddev": 1.653153111324278e-12,
+        "min": 6.22017e-11,
+        "max": 7.18978e-11,
+        "median": 6.76452e-11,
+        "skewness": -0.1068462723417843,
+        "excess_kurtosis": -0.2268158115168588,
+        "normality": {
+          "test": "anderson-darling",
+          "statistic": 0.39563358886229844,
+          "critical_value": 0.787,
+          "significance": 0.05,
+          "verdict": "consistent"
+        }
+      },
+      "yield": {
+        "empirical": {
+          "method": "clopper-pearson",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9908201954163351,
+            "high": 1.0
+          },
+          "n": 400
+        },
+        "normal": {
+          "method": "normal-delta",
+          "estimate": 0.9999782125454908,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9999500718268254,
+            "high": 1.0
+          },
+          "n": 400
+        },
+        "variance_reduced": null
+      },
+      "capability": {
+        "cp": null,
+        "cpk": 1.36255280968034,
+        "cpk_confidence_interval": {
+          "low": 1.2625316066843362,
+          "high": 1.462574012676344
+        },
+        "sigma_to_spec": 4.087658429041021,
+        "sigma_to_spec_confidence_interval": {
+          "low": 3.7875948200530085,
+          "high": 4.3877220380290325
+        },
+        "limiting_side": "upper"
+      },
+      "sample_size": {
+        "n": 400,
+        "observed_ci_halfwidth": 0.004589902291832426,
+        "target_ci_halfwidth": 0.01,
+        "required_n": 183,
+        "required_n_for_target": 368,
+        "verdict": "sufficient",
+        "method": "clopper-pearson-zero-failures",
+        "variance_reduced": null
+      },
+      "negative_control": {
+        "description": "seeded defect: every DUT channel width halved, finger count retained (drive roughly halved); expected effect: every arc delay far past the 1.10x-nominal limit",
+        "n": 400,
+        "errored": 0,
+        "failed_unmeasurable": 0,
+        "censored": 0,
+        "yield": {
+          "empirical": {
+            "method": "clopper-pearson",
+            "estimate": 0.0,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 0.009179804583664908
+            },
+            "n": 400
+          },
+          "normal": {
+            "method": "normal-delta",
+            "estimate": 8.85056832971445e-21,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 6.283091637972325e-20
+            },
+            "n": 400
+          },
+          "variance_reduced": null
+        },
+        "nominal_empirical_estimate": 1.0,
+        "degradation_detected": true,
+        "verdict": "detected"
+      },
+      "analytic_cross_check": null,
+      "sampling": {
+        "strategy": "plain_random",
+        "replicates": null,
+        "effective_sample_size": null
+      },
+      "status": "pass",
+      "warnings": [
+        "measurement 'nand2_1_a_tpdlh': no sample fell outside the limits, so the empirical yield is bounded only from below -- \"at least 99.0820% at 95% confidence, N = 400\" is the honest statement, not \"100% yield\""
+      ],
+      "spec_row": "0003-R1"
+    },
+    {
+      "name": "nand2_1_a_tpdhl",
+      "unit": "s",
+      "n": 400,
+      "errored": 0,
+      "failed_unmeasurable": 0,
+      "censored": 0,
+      "inconclusive": 0,
+      "limits": {
+        "max": 5.937283e-11,
+        "target_yield": 0.99
+      },
+      "source_corners": [
+        "mos_tt_mismatch/1.200V/25C"
+      ],
+      "distribution": {
+        "model": "normal",
+        "mean": 5.3932092999999956e-11,
+        "stddev": 1.1876049395029604e-12,
+        "min": 5.01707e-11,
+        "max": 5.75077e-11,
+        "median": 5.3954300000000006e-11,
+        "skewness": 0.1476253169806296,
+        "excess_kurtosis": 0.19157271592107072,
+        "normality": {
+          "test": "anderson-darling",
+          "statistic": 0.48135829552839154,
+          "critical_value": 0.787,
+          "significance": 0.05,
+          "verdict": "consistent"
+        }
+      },
+      "yield": {
+        "empirical": {
+          "method": "clopper-pearson",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9908201954163351,
+            "high": 1.0
+          },
+          "n": 400
+        },
+        "normal": {
+          "method": "normal-delta",
+          "estimate": 0.9999976891789928,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9999940174277688,
+            "high": 1.0
+          },
+          "n": 400
+        },
+        "variance_reduced": null
+      },
+      "capability": {
+        "cp": null,
+        "cpk": 1.5270894719914516,
+        "cpk_confidence_interval": {
+          "low": 1.4162156698216055,
+          "high": 1.6379632741612977
+        },
+        "sigma_to_spec": 4.581268415974355,
+        "sigma_to_spec_confidence_interval": {
+          "low": 4.2486470094648165,
+          "high": 4.913889822483894
+        },
+        "limiting_side": "upper"
+      },
+      "sample_size": {
+        "n": 400,
+        "observed_ci_halfwidth": 0.004589902291832426,
+        "target_ci_halfwidth": 0.01,
+        "required_n": 183,
+        "required_n_for_target": 368,
+        "verdict": "sufficient",
+        "method": "clopper-pearson-zero-failures",
+        "variance_reduced": null
+      },
+      "negative_control": {
+        "description": "seeded defect: every DUT channel width halved, finger count retained (drive roughly halved); expected effect: every arc delay far past the 1.10x-nominal limit",
+        "n": 400,
+        "errored": 0,
+        "failed_unmeasurable": 0,
+        "censored": 0,
+        "yield": {
+          "empirical": {
+            "method": "clopper-pearson",
+            "estimate": 0.0,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 0.009179804583664908
+            },
+            "n": 400
+          },
+          "normal": {
+            "method": "normal-delta",
+            "estimate": 2.705648678500174e-26,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 2.392263784451015e-25
+            },
+            "n": 400
+          },
+          "variance_reduced": null
+        },
+        "nominal_empirical_estimate": 1.0,
+        "degradation_detected": true,
+        "verdict": "detected"
+      },
+      "analytic_cross_check": null,
+      "sampling": {
+        "strategy": "plain_random",
+        "replicates": null,
+        "effective_sample_size": null
+      },
+      "status": "pass",
+      "warnings": [
+        "measurement 'nand2_1_a_tpdhl': no sample fell outside the limits, so the empirical yield is bounded only from below -- \"at least 99.0820% at 95% confidence, N = 400\" is the honest statement, not \"100% yield\""
+      ],
+      "spec_row": "0003-R1"
+    },
+    {
+      "name": "nand2_1_b_tpdlh",
+      "unit": "s",
+      "n": 400,
+      "errored": 0,
+      "failed_unmeasurable": 0,
+      "censored": 0,
+      "inconclusive": 0,
+      "limits": {
+        "max": 8.320642e-11,
+        "target_yield": 0.99
+      },
+      "source_corners": [
+        "mos_tt_mismatch/1.200V/25C"
+      ],
+      "distribution": {
+        "model": "normal",
+        "mean": 7.572877799999999e-11,
+        "stddev": 1.9789589351939465e-12,
+        "min": 7.01741e-11,
+        "max": 8.2451e-11,
+        "median": 7.56505e-11,
+        "skewness": 0.25099030450223286,
+        "excess_kurtosis": 0.24974892148929895,
+        "normality": {
+          "test": "anderson-darling",
+          "statistic": 0.6006745514723727,
+          "critical_value": 0.787,
+          "significance": 0.05,
+          "verdict": "consistent"
+        }
+      },
+      "yield": {
+        "empirical": {
+          "method": "clopper-pearson",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9908201954163351,
+            "high": 1.0
+          },
+          "n": 400
+        },
+        "normal": {
+          "method": "normal-delta",
+          "estimate": 0.9999211353835724,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9998326109549556,
+            "high": 1.0
+          },
+          "n": 400
+        },
+        "variance_reduced": null
+      },
+      "capability": {
+        "cp": null,
+        "cpk": 1.2595245353532607,
+        "cpk_confidence_interval": {
+          "low": 1.1662304498450429,
+          "high": 1.3528186208614785
+        },
+        "sigma_to_spec": 3.778573606059782,
+        "sigma_to_spec_confidence_interval": {
+          "low": 3.498691349535129,
+          "high": 4.058455862584435
+        },
+        "limiting_side": "upper"
+      },
+      "sample_size": {
+        "n": 400,
+        "observed_ci_halfwidth": 0.004589902291832426,
+        "target_ci_halfwidth": 0.01,
+        "required_n": 183,
+        "required_n_for_target": 368,
+        "verdict": "sufficient",
+        "method": "clopper-pearson-zero-failures",
+        "variance_reduced": null
+      },
+      "negative_control": {
+        "description": "seeded defect: every DUT channel width halved, finger count retained (drive roughly halved); expected effect: every arc delay far past the 1.10x-nominal limit",
+        "n": 400,
+        "errored": 0,
+        "failed_unmeasurable": 0,
+        "censored": 0,
+        "yield": {
+          "empirical": {
+            "method": "clopper-pearson",
+            "estimate": 0.0,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 0.009179804583664908
+            },
+            "n": 400
+          },
+          "normal": {
+            "method": "normal-delta",
+            "estimate": 1.1404628982616768e-18,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 7.337268167373674e-18
+            },
+            "n": 400
+          },
+          "variance_reduced": null
+        },
+        "nominal_empirical_estimate": 1.0,
+        "degradation_detected": true,
+        "verdict": "detected"
+      },
+      "analytic_cross_check": null,
+      "sampling": {
+        "strategy": "plain_random",
+        "replicates": null,
+        "effective_sample_size": null
+      },
+      "status": "pass",
+      "warnings": [
+        "measurement 'nand2_1_b_tpdlh': no sample fell outside the limits, so the empirical yield is bounded only from below -- \"at least 99.0820% at 95% confidence, N = 400\" is the honest statement, not \"100% yield\""
+      ],
+      "spec_row": "0003-R1"
+    },
+    {
+      "name": "nand2_1_b_tpdhl",
+      "unit": "s",
+      "n": 400,
+      "errored": 0,
+      "failed_unmeasurable": 0,
+      "censored": 0,
+      "inconclusive": 0,
+      "limits": {
+        "max": 6.544373e-11,
+        "target_yield": 0.99
+      },
+      "source_corners": [
+        "mos_tt_mismatch/1.200V/25C"
+      ],
+      "distribution": {
+        "model": "normal",
+        "mean": 5.950101825000004e-11,
+        "stddev": 1.1379201657854513e-12,
+        "min": 5.60071e-11,
+        "max": 6.37929e-11,
+        "median": 5.949995e-11,
+        "skewness": 0.27707010160000467,
+        "excess_kurtosis": 0.5658788319156556,
+        "normality": {
+          "test": "anderson-darling",
+          "statistic": 0.60259962179014,
+          "critical_value": 0.787,
+          "significance": 0.05,
+          "verdict": "consistent"
+        }
+      },
+      "yield": {
+        "empirical": {
+          "method": "clopper-pearson",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9908201954163351,
+            "high": 1.0
+          },
+          "n": 400
+        },
+        "normal": {
+          "method": "normal-delta",
+          "estimate": 0.9999999117062394,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9999997328841816,
+            "high": 1.0
+          },
+          "n": 400
+        },
+        "variance_reduced": null
+      },
+      "capability": {
+        "cp": null,
+        "cpk": 1.7408109779822125,
+        "cpk_confidence_interval": {
+          "low": 1.6156906449150044,
+          "high": 1.8659313110494207
+        },
+        "sigma_to_spec": 5.222432933946638,
+        "sigma_to_spec_confidence_interval": {
+          "low": 4.8470719347450135,
+          "high": 5.597793933148262
+        },
+        "limiting_side": "upper"
+      },
+      "sample_size": {
+        "n": 400,
+        "observed_ci_halfwidth": 0.004589902291832426,
+        "target_ci_halfwidth": 0.01,
+        "required_n": 183,
+        "required_n_for_target": 368,
+        "verdict": "sufficient",
+        "method": "clopper-pearson-zero-failures",
+        "variance_reduced": null
+      },
+      "negative_control": {
+        "description": "seeded defect: every DUT channel width halved, finger count retained (drive roughly halved); expected effect: every arc delay far past the 1.10x-nominal limit",
+        "n": 400,
+        "errored": 0,
+        "failed_unmeasurable": 0,
+        "censored": 0,
+        "yield": {
+          "empirical": {
+            "method": "clopper-pearson",
+            "estimate": 0.0,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 0.009179804583664908
+            },
+            "n": 400
+          },
+          "normal": {
+            "method": "normal-delta",
+            "estimate": 5.39409793104524e-29,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 5.230322517801473e-28
+            },
+            "n": 400
+          },
+          "variance_reduced": null
+        },
+        "nominal_empirical_estimate": 1.0,
+        "degradation_detected": true,
+        "verdict": "detected"
+      },
+      "analytic_cross_check": null,
+      "sampling": {
+        "strategy": "plain_random",
+        "replicates": null,
+        "effective_sample_size": null
+      },
+      "status": "pass",
+      "warnings": [
+        "measurement 'nand2_1_b_tpdhl': no sample fell outside the limits, so the empirical yield is bounded only from below -- \"at least 99.0820% at 95% confidence, N = 400\" is the honest statement, not \"100% yield\""
+      ],
+      "spec_row": "0003-R1"
+    }
+  ],
+  "warnings": []
+}

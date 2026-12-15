@@ -1,0 +1,17 @@
+{
+  "confidence": 0.95,
+  "target_ci_halfwidth": 0.01,
+  "target_yield": 0.99,
+  "measurements": {
+    "inv_1_tpdlh": { "max": 6.709263e-11, "target_yield": 0.99, "spec_row": "0003-R1" },
+    "inv_1_tpdhl": { "max": 6.153125e-11, "target_yield": 0.99, "spec_row": "0003-R1" },
+    "inv_2_tpdlh": { "max": 4.378979e-11, "target_yield": 0.99, "spec_row": "0003-R1" },
+    "inv_2_tpdhl": { "max": 4.116134e-11, "target_yield": 0.99, "spec_row": "0003-R1" },
+    "inv_4_tpdlh": { "max": 3.24335e-11, "target_yield": 0.99, "spec_row": "0003-R1" },
+    "inv_4_tpdhl": { "max": 3.118126e-11, "target_yield": 0.99, "spec_row": "0003-R1" },
+    "nand2_1_a_tpdlh": { "max": 7.434834e-11, "target_yield": 0.99, "spec_row": "0003-R1" },
+    "nand2_1_a_tpdhl": { "max": 5.937283e-11, "target_yield": 0.99, "spec_row": "0003-R1" },
+    "nand2_1_b_tpdlh": { "max": 8.320642e-11, "target_yield": 0.99, "spec_row": "0003-R1" },
+    "nand2_1_b_tpdhl": { "max": 6.544373e-11, "target_yield": 0.99, "spec_row": "0003-R1" }
+  }
+}
