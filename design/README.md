@@ -14,13 +14,33 @@ the config. stdlib only.
 python3 design/gen_netlists.py --config layout/example_config.json --out layout/lvs/netlists
 python3 design/gen_netlists.py --config layout/example_config.json --out layout/lvs/netlists --check
 
+# write / check a width-scaled fixture set from the same config (the known-bad
+# negative-control DUTs of sim/yield/full; also gated by CI)
+python3 design/gen_netlists.py --config layout/example_config.json \
+    --scale-w 0.5 --fixture-header sim/yield/full/dut-knownbad-header.txt \
+    --out sim/yield/full/dut-knownbad --check
+
 python3 -m unittest discover -s design/tests   # tests (they use design/example_config.json)
 ```
 
 `--out` defaults to `<config dir>/netlists`. Exit codes: `0` ok/fresh, `1`
-`--check` found changed, missing or stray `.spice` files, `2` invalid config or
-function string. Output is byte-deterministic (sorted, no timestamps), so
-`--check` is a byte compare.
+`--check` found changed, missing or stray `.spice` files, `2` invalid config,
+function string, flags or fixture header. Output is byte-deterministic (sorted,
+no timestamps), so `--check` is a byte compare.
+
+### Width-scaled fixture set (`--scale-w` with `--fixture-header`)
+
+`--scale-w FACTOR --fixture-header HEADER` emits the same cells with every
+device `w=` multiplied by FACTOR (a positive decimal or `p/q`; each scaled
+width must be a whole number of nm). The scale is applied *after* the finger
+counts are chosen, so `ng` — and every other parameter, `l` and `m` included —
+is retained: a fixture is the library netlist with its drive current scaled,
+nothing else. Because such a set is deliberately not the library, it never
+carries the generated header: HEADER is a template of SPICE comment lines
+(`*` in column 1, so it can describe the fixture but add no device) in which
+`{name}` is the cell name. The two options go together — either alone exits
+`2` — so a scaled netlist cannot be written under a header that reads as a
+library view.
 
 ### Config contract (`schema_version` 1)
 
@@ -82,5 +102,7 @@ default `--out` for it and no `design/netlists/` directory exists.
 
 This repo's SG13G2 cell config is `layout/example_config.json`. Its generated
 netlists are the ones committed, at `layout/lvs/netlists/` — the reference
-netlists LVS compared against — and those are what CI gates for freshness.
-Nothing here states an area or energy result.
+netlists LVS compared against — and those are what CI gates for freshness,
+together with the one fixture set derived from them
+(`sim/yield/full/dut-knownbad/`, every `w=` halved). Nothing here states an
+area or energy result.

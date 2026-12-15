@@ -14,7 +14,8 @@
 #   tests            unit tests
 #   attestations     envelope content_hash values match the committed files
 #   manifest-pins    block manifest evidence pins match the envelopes they name
-#   netlists         generated LVS netlists are fresh
+#   netlists         generated LVS netlists are fresh, and so are the
+#                    width-scaled known-bad fixtures under sim/yield/full/
 #   layouts          generated layouts are fresh
 #   evidence-accept  the evidence check accepts the committed flow record
 #   evidence-reject  the evidence check rejects the negative control
@@ -86,6 +87,9 @@ stage_manifest_pins() {
 stage_netlists() {
   python3 design/gen_netlists.py --config layout/example_config.json \
     --out layout/lvs/netlists --check
+  python3 design/gen_netlists.py --config layout/example_config.json \
+    --scale-w 0.5 --fixture-header sim/yield/full/dut-knownbad-header.txt \
+    --out sim/yield/full/dut-knownbad --check
 }
 
 stage_layouts() {
