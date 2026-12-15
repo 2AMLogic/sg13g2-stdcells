@@ -1208,10 +1208,11 @@ later, klayout-tools #5867, and is the current form, see the re-mint sequence
 below). **T1 is now 8/22 met, up from 7/22, with `T1 #4 [analog] LVS
 clean` MET** on the strength of the reports above; item 3 `[analog]` still
 cites only `layout/drc/sg13g2_inv_1.json`, so widening that citation to all
-four DRC reports remains open. `klt signoff --manifest --check
-manifests/signoff-report.json` reports `status: match` against the committed
-report; the generating run exits `3` because the block has not reached T1 as a
-whole, not because a cited check failed.
+four DRC reports remains open. `klt signoff --manifest
+manifests/sg13g2-stdcells.json --check manifests/signoff-report.json` reports
+`status: match` against the committed report; the generating run exits `3`
+because the block has not reached T1 as a whole, not because a cited check
+failed.
 
 **T1 is now 11/22 met, up from 8/22 (issue #75).** Three items the repo had
 already recorded but never cited are now cited, each by a `klt signoff
@@ -1224,10 +1225,10 @@ Repo hygiene` on **both** partitions from the single envelope
 `manifests/inventories/item10.json` — the three files `README.md` names as its
 item 10 inventory, backed by the three dependency-free gates of
 `.github/workflows/ci.yml`). No new evidence was produced for any of them; only
-the citations were missing. `klt signoff --manifest --check
-manifests/signoff-report.json` reports `status: match` with `doc_drift: false`,
-and both new envelopes re-attest (`klt signoff --attest <n> --inventory <inv>
---check <envelope>`, exit 0).
+the citations were missing. `klt signoff --manifest
+manifests/sg13g2-stdcells.json --check manifests/signoff-report.json` reports
+`status: match` with `doc_drift: false`, and both new envelopes re-attest
+(`klt signoff --attest <n> --inventory <inv> --check <envelope>`, exit 0).
 
 **The envelopes are now gated (issue #103).** When an attested file changes,
 its envelope must be re-attested — the same practice as the #73 re-attestation
@@ -1397,15 +1398,43 @@ unchanged at `b020ce76…`). Only `evidence["1.analog"].content_hash` moved (to
 `signoff-report.*` were regenerated: still **T1 19/22**; no recorded
 `content_hash` was hand-patched.
 
+**Re-attested for the #431 documentation and diagnostic fixes.** The change
+corrects the root `README.md` `netlists` stage line, which had the fixture
+derivation direction reversed, and makes `design/gen_netlists.py` reject
+`--scale-w 1` with a diagnostic that names the scale instead of blaming the
+config — an attested path of item 10 (`README.md`) and of items 1 and 9 (the
+generator), which turned the attestations gate red (items 1 and 9 recorded
+`sha256:902397e7…` for the generator, the tree has `sha256:7081bedf…`; item
+10 recorded `sha256:9046c054…` for `README.md`, the tree has
+`sha256:52eeb0db…`). The generator change touches only its argument validation
+and documentation string, so measured on the committed config both generator
+checks still report all 4 netlists fresh and the envelopes' derived-netlist
+hashes did not move. Items 1, 9, 8 and 10 were re-minted through
+`klt signoff --attest` per the sequence above, on the already pinned build
+`0.10.4.dev57+gc10ca4b5f898` with `pins.tools.klt` untouched (item 1: 10/10;
+item 9: 44/44, cold start passing, input digest unchanged at `3ee0ac92…`;
+item 8: 5/5, re-minted because it byte-pins item 9's envelope, input digest
+unchanged at `77913ec0…`; item 10: 7/7, input digest unchanged at
+`b020ce76…`). Only `evidence["1.analog"].content_hash` moved (to
+`266c2977…`), and `signoff-report.*` were regenerated: still **T1 19/22**;
+`klt signoff --manifest manifests/sg13g2-stdcells.json --check
+manifests/signoff-report.json` reports `status: match`, `doc_drift: false`.
+No recorded `content_hash` was hand-patched. The same change corrects the three
+quotations of that `--check` command elsewhere in this file — two above, in the
+#75 and #103 paragraphs, one abbreviated in the #82 recurrence narrative
+further down: a `--manifest` given no path (the report passed to `--check` as
+its next token) makes the pinned build exit `2` with `argument --manifest:
+expected one argument`.
+
 **Re-attested for the #430 pilot known-bad fixtures.** The change gives
 `design/gen_netlists.py` a `--cells` subset selector for its fixture-set mode,
 extends `check-ci.sh`'s `netlists` stage to the pilot campaign's two-cell
 fixture set (`sim/yield/dut-knownbad/`), and rewrites the root `README.md`
 line naming that stage — attested paths of items 1 and 9 (the generator) and
 two of item 10's four hygiene files — which turned the attestations gate red
-(items 1 and 9 recorded `sha256:902397e7…` for the generator, the tree has
-`sha256:2d7233fd…`; item 10 recorded `sha256:9046c054…` for `README.md` and
-`sha256:a7cde357…` for `check-ci.sh`, the tree has `sha256:5398eb38…` and
+(items 1 and 9 recorded `sha256:7081bedf…` for the generator, the tree has
+`sha256:b30cbef6…`; item 10 recorded `sha256:52eeb0db…` for `README.md` and
+`sha256:a7cde357…` for `check-ci.sh`, the tree has `sha256:97848c75…` and
 `sha256:fd2c64ad…`). Measured on the committed config: all three generator
 checks report fresh (4 LVS netlists, 4 full-campaign fixtures, 2 pilot
 fixtures), and both fixture sets regenerated in place are byte-identical to
@@ -1417,11 +1446,11 @@ and 10 were re-minted through `klt signoff --attest` per the sequence above,
 on the already pinned build `0.10.4.dev57+gc10ca4b5f898` with
 `pins.tools.klt` untouched (item 1: 10/10; item 9: 44/44, cold start
 passing, input digest unchanged at `3ee0ac92…`; item 8: 5/5, re-minted
-because it byte-pins item 9's envelope — that pin moved to `5f425f7e…`
+because it byte-pins item 9's envelope — that pin moved to `74a3c997…`
 while item 8's own input digest stays `77913ec0…`; item 10: 7/7, its
 `netlists-fresh` audit now exercising the pilot subset check too, input
 digest unchanged at `b020ce76…`). Only `evidence["1.analog"].content_hash`
-moved (to `cffbf619…`; the generator is an input member of item 1's envelope),
+moved (to `b17765d0…`; the generator is an input member of item 1's envelope),
 and `signoff-report.*` were regenerated: still **T1 19/22**; no recorded
 `content_hash` was hand-patched.
 
@@ -1498,9 +1527,9 @@ below the previous claim: `1.analog` grades `stale_evidence` because main's
 #112 re-minted that envelope but left the manifest's `content_hash` entry at
 the pre-#112 input digest (`e1e8354a…` vs the envelope's own `d5a5ee9c…`) — a
 main-side omission tracked in #116, deliberately not repaired inside this PR
-(design sources are not #82's scope); `--manifest --check` reads
-`status: match` because the committed report **is** the fresh grade, which is
-the criterion issue #82 actually sets.
+(design sources are not #82's scope); `klt signoff --manifest <manifest> --check
+<report>` reads `status: match` because the committed report **is** the fresh
+grade, which is the criterion issue #82 actually sets.
 
 **Resolution recurrence, third lap (2026-11-15, this branch's `main` update
 `577d620`):** the merge brought #128's `1.analog` manifest-pin fix, so that

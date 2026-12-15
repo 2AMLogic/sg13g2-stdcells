@@ -261,6 +261,14 @@ class ScaledFixtureTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             gn.generate(CFG, CONFIG.name, fixture_header=FIXTURE_HEADER)
 
+    def test_unit_scale_is_not_a_fixture_set(self):
+        """Scale 1 under a fixture header is the library labelled as a fixture."""
+        for unit in (1, Fraction(1), Fraction("1.0"), Fraction(2, 2)):
+            with self.assertRaises(ValueError, msg=unit) as cm:
+                gn.generate(CFG, CONFIG.name, unit, FIXTURE_HEADER)
+            self.assertIn("scale_w must differ from 1", str(cm.exception))
+            self.assertNotIn("go together", str(cm.exception))
+
     def test_scale_is_positive_and_keeps_whole_nm(self):
         for bad in (0, Fraction(-1, 2), Fraction(1, 3)):
             with self.assertRaises(ValueError, msg=bad):
@@ -477,6 +485,19 @@ class DeterminismAndCheckTest(unittest.TestCase):
             with self.assertRaises(SystemExit) as cm:
                 gn.main(["--config", str(CONFIG), *flags, "--out", "unused"])
             self.assertEqual(cm.exception.code, 2)
+
+    def test_cli_rejects_unit_scale_naming_the_scale_not_the_config(self):
+        with tempfile.TemporaryDirectory() as td:
+            header = pathlib.Path(td) / "header.txt"
+            header.write_text("\n".join(FIXTURE_HEADER) + "\n")
+            for spelling in ("1", "1.0", "2/2"):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), self.assertRaises(SystemExit, msg=spelling) as cm:
+                    gn.main(["--config", str(CONFIG), "--scale-w", spelling, "--fixture-header", str(header), "--out", td])
+                self.assertEqual(cm.exception.code, 2, spelling)
+                self.assertIn("--scale-w must differ from 1", err.getvalue(), spelling)
+                self.assertNotIn("invalid config", err.getvalue(), spelling)
+            self.assertEqual(list(pathlib.Path(td).glob("*.spice")), [])
 
     def test_cli_rejects_non_comment_fixture_header(self):
         with tempfile.TemporaryDirectory() as td:

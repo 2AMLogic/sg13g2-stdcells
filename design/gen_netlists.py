@@ -22,7 +22,8 @@ parameter are retained; each scaled width must be a whole number of nm. Such a
 set is deliberately not the library, so it never carries the generated header:
 HEADER is a template of SPICE comment lines (`*` in column 1, so it can
 describe the fixture but add no device) in which `{name}` is the cell name.
-The two options go together; either alone exits 2.
+The two options go together; either alone exits 2. FACTOR must also differ
+from 1 (exit 2): a scale of 1 is the library, not a fixture set.
 
 Cell subset. `--cells a,b` restricts a fixture set to those config cells, so
 a fixture directory may hold fewer cells than the config does: --check then
@@ -457,11 +458,13 @@ def generate(config, config_name="config", scale_w=Fraction(1), fixture_header=N
     validate(config)
     if scale_w <= 0:
         raise ValueError(f"scale_w must be positive, got {scale_w}")
-    if (scale_w == 1) != (fixture_header is None):
+    if fixture_header is None and scale_w != 1:
         raise ValueError("scale_w and fixture_header go together: a width-scaled set must carry a fixture header, not the generated one")
     if cells is not None and fixture_header is None:
         raise ValueError("cells selects a subset of a fixture set, never of the library: it needs scale_w and fixture_header")
     if fixture_header is not None:
+        if scale_w == 1:
+            raise ValueError("scale_w must differ from 1: a scale of 1 is the library, not a fixture set")
         check_fixture_header(fixture_header, "template")
     return {f"{c['name']}.spice": render(c, config["process"], config_name, contact_floor_nm(config.get("layout")), scale_w, fixture_header)
             for c in select_cells(config, cells)}
@@ -534,7 +537,8 @@ def main(argv=None):
     ap.add_argument("--out", help="netlist directory (default: <config dir>/netlists)")
     ap.add_argument("--check", action="store_true", help="fail if committed netlists differ from regenerated ones")
     ap.add_argument("--scale-w", type=Fraction,
-                    help="fixture set: every w= x FACTOR, after the finger counts are chosen (needs --fixture-header)")
+                    help="fixture set: every w= x FACTOR, after the finger counts are chosen "
+                         "(needs --fixture-header; FACTOR must differ from 1)")
     ap.add_argument("--fixture-header",
                     help="comment-only header template marking a --scale-w set a non-library fixture "
                          "({name} = cell name; needs --scale-w)")
@@ -550,6 +554,8 @@ def main(argv=None):
     if a.cells is not None and not a.out:
         ap.error("--cells needs an explicit --out: a subset write prunes the directory down to the selected "
                  "cells, and the default (<config dir>/netlists) is the library")
+    if a.scale_w is not None and a.scale_w == 1:
+        ap.error("--scale-w must differ from 1: a scale of 1 is the library, not a fixture set")
     try:
         header = read_fixture_header(a.fixture_header) if a.fixture_header else None
     except ValueError as e:

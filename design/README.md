@@ -47,7 +47,9 @@ carries the generated header: HEADER is a template of SPICE comment lines
 (`*` in column 1, so it can describe the fixture but add no device) in which
 `{name}` is the cell name. The two options go together — either alone exits
 `2` — so a scaled netlist cannot be written under a header that reads as a
-library view.
+library view, and FACTOR must differ from `1` (also exit `2`): a scale of 1 is
+the library, not a fixture set, so no fixture header can be put on the library
+itself.
 
 `--cells a,b` restricts a fixture set to those config cells, so a fixture
 directory may hold fewer cells than the config does (the pilot campaign's
