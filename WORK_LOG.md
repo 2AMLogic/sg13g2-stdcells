@@ -6,6 +6,12 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-15
 
+- **PR #424**: chore: re-record DRC/LVS/ERC on klt 0.10.4.dev57, move the item 9 pin
+- **PR #423**: chore: gitignore klt runtime scratch under sim/, layout/ and flow/
+- **PR #417**: feat(sim): extend yield campaign to all four cells and both NAND arcs
+- **Issue #415** (closed): Re-run DRC/LVS/ERC on klt 0.10.4.dev57+gc10ca4b5f898 so item9.analog.json's klt pin can leave 0.10.1.dev1514
+- **Issue #420** (closed): gitignore: klt batch receipts under sim/ can be swept into a commit beside committed evidence
+- **Issue #414** (closed): T1 item 6 [analog]: extend sim/yield mismatch campaign from 2-cell pilot to all four committed cells and both sg13g2_nand2_1 switching arcs
 - **PR #416**: feat(sim): add reproducible item7 pex bench, attest it, sync status
 - **Issue #413** (closed): T1 item 9 [analog]: add reproducible sim/item7 pex runner, register it in item9.analog.json, and sync STATUS.md/ROADMAP.md with 20261214 records
 - **PR #400**: docs(spec): draft second intra-cell routing layer decision record
