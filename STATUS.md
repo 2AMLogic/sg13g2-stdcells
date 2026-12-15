@@ -25,7 +25,7 @@ Design stage: layout-DRC-LVS-clean
 
 **Four combinational cells are generated, DRC-clean and LVS-matched.** Nothing
 has been taped out, and nothing has been measured in silicon. Every claim below
-names the tracked file that records it; counts are as of `426287b`, 2026-12-15,
+names the tracked file that records it; counts are as of `623982b`, 2026-12-15,
 and are re-derived from those files rather than restated here where they move.
 
 - **Two generators**, which are the unit of work here — not hand-drawn cells.
@@ -96,21 +96,25 @@ or hidden, and the bench reproduces through `python3 -m sim.item7`
 Caveats the reports record themselves, rather than suppress: the DRC and LVS
 runs both carry `provenance.deck.released: false` and
 `provenance.klayout_version_mismatch: false`, and the DRC coverage block of
-each of the five `layout/drc/sg13g2_*.json` reports lists 38 rules in
-`rules_skipped` and `layers_in_stream_without_rules` holding the one entry
-`8/25` (the config's `metal1_label` layer) against a `deck_scope` of 25.
-Those values are read from the committed reports, not retyped; on `426287b`
-this prints the same `38 25 ['8/25'] False False` row for all five:
+the report the manifest cites for T1 #3 analog,
+`layout/drc/records/20261215-247f00a/sg13g2_inv_1.json` (klt
+`0.10.4.dev57+gc10ca4b5f898`), lists 38 rules in `rules_skipped` and
+`layers_in_stream_without_rules` holding the one entry `8/25` (the config's
+`metal1_label` layer) against a `deck_scope` of 25. The five reports directly
+under `layout/drc/` are the earlier records that one supersedes, kept unedited.
+Those values are read from the committed report, not retyped; on `623982b`
+this prints `38 25 ['8/25'] False False`:
 
 ```
 python3 -c 'import glob,json
-for p in sorted(glob.glob("layout/drc/sg13g2_*.json")):
+for p in sorted(glob.glob("layout/drc/records/*/sg13g2_*.json")):
     d = json.load(open(p)); c = d["coverage"]; print(p, len(c["rules_skipped"]), len(c["deck_scope"]), c["layers_in_stream_without_rules"], d["provenance"]["klayout_version_mismatch"], d["provenance"]["deck"]["released"])'
 ```
 
-The four LVS reports the manifest cites, `layout/lvs/records/20261210-414bbb4/`
-(the set `layout/lvs/current-record` names), and the in-place
-`layout/lvs/*.json` they supersede read the same two flags. `klt signoff`
+The four LVS reports the manifest cites, `layout/lvs/records/20261215-247f00a/`
+(the set `layout/lvs/current-record` names; all `match`), read the same two
+flags; the earlier `layout/lvs/records/20261210-414bbb4/` set and the in-place
+`layout/lvs/*.json` they supersede are kept unedited. `klt signoff`
 repeats the DRC counts on its `[MET] T1 #3 [analog]` line
 (`manifests/signoff-report.txt`), and grades the DRC and LVS items `[MET]` on
 that output — but it is not a signoff against a released deck, and this block

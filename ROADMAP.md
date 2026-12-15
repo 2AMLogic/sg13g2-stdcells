@@ -3,7 +3,7 @@
 sg13g2-stdcells is an 8-track standard-cell library for the IHP SG13G2 open PDK,
 built by generators and verified through klayout-tools (`klt`) and the open flow.
 
-Status as of 2026-12-15, `main` @ `426287b`.
+Status as of 2026-12-15, `main` @ `623982b`.
 
 `WORK_PLAN.md` (generated from label state) and `WORK_LOG.md` (merged-PR log)
 are separate files and are not replaced by this one.
@@ -53,10 +53,11 @@ The ratified target is `spec/0001-target-specification.md` (rows 1-12). Against 
   67f6c15 after the netlist generator learned the layout's per-gate finger
   fold (the schematic states the drawn fingers now; `inv_1`/`nand2_1`
   netlists are byte-identical to before). The manifest's T1 #4 citation is
-  the #393 re-run of those four, `layout/lvs/records/20261210-414bbb4/` (the
-  set `layout/lvs/current-record` names; klt `0.10.1.dev1514`, also `match`
-  with `body_verification.status: verified`), which supersedes the in-place
-  set without editing it. The rung above is reached: T1 #7
+  the #415 re-run of those four, `layout/lvs/records/20261215-247f00a/` (the
+  set `layout/lvs/current-record` names; klt `0.10.4.dev57+gc10ca4b5f898`,
+  also `match`, `error_count: 0`), which supersedes the #393 set
+  `layout/lvs/records/20261210-414bbb4/` and the in-place set without editing
+  either. The rung above is reached: T1 #7
   cites four graded `klt pex` reports
   (`sim/item7/records/20261214-054847-d1adf7e.md`, re-run against the
   re-characterized view and the item 5 record `20261214-054632-512b1b4`;
@@ -103,7 +104,7 @@ The ratified target is `spec/0001-target-specification.md` (rows 1-12). Against 
   Row 10 stays unmeasured; what is known is the geometry it starts from. As
   built under the `(columns + 2) * 420 nm` pin-on-grid phasing (#225), at the
   3360 nm row height (`layout/gen_layouts.py` over `layout/example_config.json`,
-  `main` @ `426287b`, 2026-12-15): `sg13g2_inv_1` 1260 nm / 4.2336 um^2,
+  `main` @ `623982b`, 2026-12-15): `sg13g2_inv_1` 1260 nm / 4.2336 um^2,
   `sg13g2_inv_2` 1680 nm / 5.6448 um^2, `sg13g2_inv_4` 2520 nm / 8.4672 um^2,
   `sg13g2_nand2_1` 1680 nm / 5.6448 um^2; sum 7140 nm / 23.9904 um^2. The
   stock `sg13g2_stdcell` (IHP-Open-PDK v0.3.0 LEF, `CoreSite` 0.48 x 3.78 um)
@@ -124,7 +125,7 @@ The ratified target is `spec/0001-target-specification.md` (rows 1-12). Against 
 
 ### What the layout generator can place today
 
-Re-measured on `main` @ `426287b` (2026-12-15) by running
+Re-measured on `main` @ `623982b` (2026-12-15) by running
 `layout/gen_layouts.py` on one-cell configs for the 23 cells below (drive 1
 unless the name says otherwise) under the committed process and layout blocks
 of `layout/example_config.json` — the #169 diffusion-break and #170
@@ -134,7 +135,7 @@ unequal-finger-count probe, re-run after #256, #349, #385, #386 and #387:
 |---|---|---|
 | places | `inv_1/2/4/8/16`, `nand2_1`, `and2_1`, `buf_1` | |
 | fails | `nand2_2`, `nor2_1`, `nor2_2`, `or2_1`, `or2_2` | needs 2 channel tracks (`Y` and the stack net `n1`; for `or2`, `n1` and `X_i`), config allows 1 |
-| fails | `nand3_1`, `o21ai_1`, `a21oi_1` | needs 3 channel tracks (`Y`, `n1`, `n2`), config allows 1 |
+| fails | `nand3_1`, `nor3_1`, `o21ai_1`, `a21oi_1` | needs 3 channel tracks (`Y`, `n1`, `n2`; for `nor3_1`, `nets ['Y', 'n1', 'n2'] need 3 channel tracks, config allows 1`), config allows 1 |
 | fails | `nand4_1`, `a22oi_1`, `nor4_1` | needs 4 channel tracks (`Y` or `X`, `n1`, `n2`, `n3`; the break splits the series middles), config allows 1 |
 | fails | `xor2_1`, `xnor2_1`, `mux2_1` | `gate net X drives adjacent devices whose NMOS and PMOS finger counts differ; the shared poly bridge needs full-height stripes`, with X = A, B and S respectively; the 550 nm `nwell` opening `mux2_1` used to hit over columns 8..9 is bridged since issue #387 |
 
@@ -211,7 +212,7 @@ gone.
 - **Channel tracks beyond one** in `gen_layouts.py` (the diffusion breaks of
   #169 landed; the census cells that used to fail with `needs a diffusion
   break` now name their next limit — for several of them a channel-track
-  count: `nand4_1`/`a22oi_1`/`nor4_1` need 4, `nand3_1`/`o21ai_1`/`a21oi_1`
+  count: `nand4_1`/`a22oi_1`/`nor4_1` need 4, `nand3_1`/`nor3_1`/`o21ai_1`/`a21oi_1`
   3, `nand2_2`/`nor2_1`/`nor2_2`/`or2_1`/`or2_2` 2; `and2_1` and `buf_1`
   place since #349 and #256; the rest stop on the poly bridge limit (the
   n-well notch is bridged since #387) — see the placement table above).
@@ -277,8 +278,11 @@ gone.
   (`layout/lvs/records/20261210-414bbb4/`,
   `layout/erc/records/20261210-414bbb4/`, `flow/records/20261210-a2ba5ec/`,
   where `[MET] T1 #11 [digital]` reads `power_connectivity=match` instead of
-  the `supply_spec_incomplete` of `flow/records/20261203-9b914d4/`), and #415,
-  open, carries the DRC/LVS/ERC re-run on the pinned klt.
+  the `supply_spec_incomplete` of `flow/records/20261203-9b914d4/`), and #415
+  (PR #424, merged) re-ran DRC, LVS and ERC on the pinned klt
+  (`layout/drc/records/20261215-247f00a/`,
+  `layout/lvs/records/20261215-247f00a/`,
+  `layout/erc/records/20261215-247f00a/`).
 
 ## Not planned
 
