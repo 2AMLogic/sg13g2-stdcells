@@ -9112,13 +9112,13 @@
   "source_doc": "docs/design-evidence-tiers.md",
   "source_doc_content_hash": "sha256:ac9a88856243cac0ee170e57d6268f102060c1f4f3511cec71353d4ae3eb67c7",
   "build": {
-    "version": "0.10.1.dev1514+g361873286a7c",
-    "package_version": "0.10.1.dev1514+g361873286a7c",
-    "git_commit": "361873286a7c5a8ec7183f1d12c1d4889cc74969",
+    "version": "0.10.4.dev57+gc10ca4b5f898",
+    "package_version": "0.10.4.dev57+gc10ca4b5f898",
+    "git_commit": "c10ca4b5f898b7099cb84bd788d2a25292dce632",
     "git_tag": null,
     "dirty": false,
     "is_release": false,
-    "grading_ruleset_id": "sha256:00efab2fdf2ac7b5473ec3a540a74a9cd5c588bd8dc14f22086739ef081d4f59"
+    "grading_ruleset_id": "sha256:92477ac011b531f35b7042e026e4e15dee8db8e774c044bdbfdfce76bb762972"
   },
   "items": [
     {
@@ -9360,7 +9360,7 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "layout/drc/sg13g2_inv_1.20261210-8def458.json",
+        "file": "layout/drc/records/20261215-247f00a/sg13g2_inv_1.json",
         "command": null,
         "kind": "drc",
         "check_status": "clean",
@@ -9441,9 +9441,9 @@
         },
         "deck_drift": {
           "state": "current",
-          "cited_deck_content_hash": "sha256:715dfae188f8c4ced9340241da689d3c23066afb8af4a502a8eed5f57a5492c7",
-          "running_deck_content_hash": "sha256:715dfae188f8c4ced9340241da689d3c23066afb8af4a502a8eed5f57a5492c7",
-          "cited_klt_version": "0.10.1.dev1514+g361873286a7c"
+          "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+          "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+          "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
         }
       }
     },
@@ -9517,9 +9517,9 @@
           ]
         },
         "deck_drift": {
-          "state": "current",
+          "state": "stale",
           "cited_deck_content_hash": "sha256:715dfae188f8c4ced9340241da689d3c23066afb8af4a502a8eed5f57a5492c7",
-          "running_deck_content_hash": "sha256:715dfae188f8c4ced9340241da689d3c23066afb8af4a502a8eed5f57a5492c7",
+          "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
           "cited_klt_version": "0.10.1.dev1514+g361873286a7c"
         }
       }
@@ -9536,38 +9536,50 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "layout/lvs/records/20261210-414bbb4/sg13g2_inv_1.json",
+        "file": "layout/lvs/records/20261215-247f00a/sg13g2_inv_1.json",
         "command": null,
         "kind": "lvs",
         "check_status": "match",
         "content_hash": "sha256:e5942af435743be27558fe427f8990c28d376d20ae7b86f13263e701e805f217",
         "input_verified": true,
-        "exit_status": 0
+        "exit_status": 0,
+        "deck_drift": {
+          "state": "current",
+          "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+          "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+          "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
+        },
+        "reference_drift": {
+          "state": "current",
+          "reference": "layout/lvs/netlists/sg13g2_inv_1.spice",
+          "cited_reference_sha256": "65aa1e3c6e10bc76cea3cae6015b0c7b6f58161d896e8b6301fcf76a21d227e7",
+          "current_reference_sha256": "65aa1e3c6e10bc76cea3cae6015b0c7b6f58161d896e8b6301fcf76a21d227e7"
+        }
       },
       "citations_graded": [
         {
-          "citation": "layout/lvs/records/20261210-414bbb4/sg13g2_inv_1.json",
+          "citation": "layout/lvs/records/20261215-247f00a/sg13g2_inv_1.json",
           "status": "met",
           "reason": null,
           "content_hash": "sha256:e5942af435743be27558fe427f8990c28d376d20ae7b86f13263e701e805f217",
           "input_verified": true
         },
         {
-          "citation": "layout/lvs/records/20261210-414bbb4/sg13g2_inv_2.json",
+          "citation": "layout/lvs/records/20261215-247f00a/sg13g2_inv_2.json",
           "status": "met",
           "reason": null,
           "content_hash": "sha256:73f8d732af84184311bd628d3c4645ba01a2c670f8c617dbbd35bcd6d3510b85",
           "input_verified": true
         },
         {
-          "citation": "layout/lvs/records/20261210-414bbb4/sg13g2_inv_4.json",
+          "citation": "layout/lvs/records/20261215-247f00a/sg13g2_inv_4.json",
           "status": "met",
           "reason": null,
           "content_hash": "sha256:9ef5817bbba510eab7091681449a5b6bf1e4df852a4d65a85f2265bdd03bd448",
           "input_verified": true
         },
         {
-          "citation": "layout/lvs/records/20261210-414bbb4/sg13g2_nand2_1.json",
+          "citation": "layout/lvs/records/20261215-247f00a/sg13g2_nand2_1.json",
           "status": "met",
           "reason": null,
           "content_hash": "sha256:12f02067276b8d3c9d583ceaf18c7b76e1e459371aa28256cd85dd01796d5868",
@@ -9576,40 +9588,88 @@
       ],
       "citations": [
         {
-          "file": "layout/lvs/records/20261210-414bbb4/sg13g2_inv_1.json",
+          "file": "layout/lvs/records/20261215-247f00a/sg13g2_inv_1.json",
           "command": null,
           "kind": "lvs",
           "check_status": "match",
           "content_hash": "sha256:e5942af435743be27558fe427f8990c28d376d20ae7b86f13263e701e805f217",
           "input_verified": true,
-          "exit_status": 0
+          "exit_status": 0,
+          "deck_drift": {
+            "state": "current",
+            "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+            "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+            "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
+          },
+          "reference_drift": {
+            "state": "current",
+            "reference": "layout/lvs/netlists/sg13g2_inv_1.spice",
+            "cited_reference_sha256": "65aa1e3c6e10bc76cea3cae6015b0c7b6f58161d896e8b6301fcf76a21d227e7",
+            "current_reference_sha256": "65aa1e3c6e10bc76cea3cae6015b0c7b6f58161d896e8b6301fcf76a21d227e7"
+          }
         },
         {
-          "file": "layout/lvs/records/20261210-414bbb4/sg13g2_inv_2.json",
+          "file": "layout/lvs/records/20261215-247f00a/sg13g2_inv_2.json",
           "command": null,
           "kind": "lvs",
           "check_status": "match",
           "content_hash": "sha256:73f8d732af84184311bd628d3c4645ba01a2c670f8c617dbbd35bcd6d3510b85",
           "input_verified": true,
-          "exit_status": 0
+          "exit_status": 0,
+          "deck_drift": {
+            "state": "current",
+            "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+            "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+            "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
+          },
+          "reference_drift": {
+            "state": "current",
+            "reference": "layout/lvs/netlists/sg13g2_inv_2.spice",
+            "cited_reference_sha256": "1eadd5b3f14c1a4742f9f13d508da3ee027bb557a8fe902e7ea4e95022fadc60",
+            "current_reference_sha256": "1eadd5b3f14c1a4742f9f13d508da3ee027bb557a8fe902e7ea4e95022fadc60"
+          }
         },
         {
-          "file": "layout/lvs/records/20261210-414bbb4/sg13g2_inv_4.json",
+          "file": "layout/lvs/records/20261215-247f00a/sg13g2_inv_4.json",
           "command": null,
           "kind": "lvs",
           "check_status": "match",
           "content_hash": "sha256:9ef5817bbba510eab7091681449a5b6bf1e4df852a4d65a85f2265bdd03bd448",
           "input_verified": true,
-          "exit_status": 0
+          "exit_status": 0,
+          "deck_drift": {
+            "state": "current",
+            "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+            "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+            "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
+          },
+          "reference_drift": {
+            "state": "current",
+            "reference": "layout/lvs/netlists/sg13g2_inv_4.spice",
+            "cited_reference_sha256": "18fcc23dcf1c4200559c8babbfb1586443148467744ebdb92a5bc33362069ad8",
+            "current_reference_sha256": "18fcc23dcf1c4200559c8babbfb1586443148467744ebdb92a5bc33362069ad8"
+          }
         },
         {
-          "file": "layout/lvs/records/20261210-414bbb4/sg13g2_nand2_1.json",
+          "file": "layout/lvs/records/20261215-247f00a/sg13g2_nand2_1.json",
           "command": null,
           "kind": "lvs",
           "check_status": "match",
           "content_hash": "sha256:12f02067276b8d3c9d583ceaf18c7b76e1e459371aa28256cd85dd01796d5868",
           "input_verified": true,
-          "exit_status": 0
+          "exit_status": 0,
+          "deck_drift": {
+            "state": "current",
+            "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+            "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+            "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
+          },
+          "reference_drift": {
+            "state": "current",
+            "reference": "layout/lvs/netlists/sg13g2_nand2_1.spice",
+            "cited_reference_sha256": "1fc9770ab7c6d2a87ba9e0026f630a789f736b1e4cc4a17dbfd79755692ada59",
+            "current_reference_sha256": "1fc9770ab7c6d2a87ba9e0026f630a789f736b1e4cc4a17dbfd79755692ada59"
+          }
         }
       ],
       "members_covered": 4,
@@ -9633,7 +9693,19 @@
         "check_status": "match",
         "content_hash": "sha256:a8eedac6ece34023fc103f36f32ef62be5d671c862c6952982809bac24022bf5",
         "input_verified": true,
-        "exit_status": 0
+        "exit_status": 0,
+        "deck_drift": {
+          "state": "unverifiable",
+          "cited_deck_content_hash": null,
+          "running_deck_content_hash": null,
+          "cited_klt_version": "0.10.1.dev1514+g361873286a7c"
+        },
+        "reference_drift": {
+          "state": "current",
+          "reference": "flow/records/20261210-a2ba5ec/add8.routed.v",
+          "cited_reference_sha256": "6da47c0f69e87dc9788a2aef718830ce2895c623c32df122511b91d3e7f52949",
+          "current_reference_sha256": "6da47c0f69e87dc9788a2aef718830ce2895c623c32df122511b91d3e7f52949"
+        }
       }
     },
     {
@@ -9900,7 +9972,16 @@
         "input_verified": true,
         "exit_status": 0,
         "detail": {
-          "geometry_source": "routed"
+          "geometry_source": "routed",
+          "clock_targets": {
+            "clocks": [
+              {
+                "port": "clk",
+                "period_ns": 10.0
+              }
+            ],
+            "clock_groups": []
+          }
         }
       },
       "citations_graded": [
@@ -9929,7 +10010,16 @@
           "input_verified": true,
           "exit_status": 0,
           "detail": {
-            "geometry_source": "routed"
+            "geometry_source": "routed",
+            "clock_targets": {
+              "clocks": [
+                {
+                  "port": "clk",
+                  "period_ns": 10.0
+                }
+              ],
+              "clock_groups": []
+            }
           }
         },
         {
@@ -10260,7 +10350,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:8ba44ce1dbe9a9508cfaeef22702622d3e1e82fc1538eb3f584281a4d23397fd",
+        "content_hash": "sha256:a03fc8680e545c194c21d35995f952940c6e1991bb613a07e9ca3b0f7563b36d",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -10269,7 +10359,7 @@
             "path": "manifests/inventories/item9.analog.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:8ba44ce1dbe9a9508cfaeef22702622d3e1e82fc1538eb3f584281a4d23397fd",
+          "content_hash": "sha256:a03fc8680e545c194c21d35995f952940c6e1991bb613a07e9ca3b0f7563b36d",
           "input_verified": true,
           "summary": "T1 item 9 (Testbenches shipped): 36/36 attestation checks passed (klt signoff --attest)",
           "source": "manifests/inventories/item9.analog.json",
@@ -10415,31 +10505,55 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "layout/erc/records/20261210-414bbb4/sg13g2_inv_1.json",
+        "file": "layout/erc/records/20261215-247f00a/sg13g2_inv_1.json",
         "command": null,
         "kind": "erc",
         "check_status": "not_checked",
         "content_hash": "sha256:e5942af435743be27558fe427f8990c28d376d20ae7b86f13263e701e805f217",
         "input_verified": true,
         "exit_status": 0,
+        "deck_drift": {
+          "state": "current",
+          "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+          "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+          "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
+        },
         "parts": [
           {
-            "file": "layout/erc/records/20261210-414bbb4/sg13g2_inv_1.json",
+            "file": "layout/erc/records/20261215-247f00a/sg13g2_inv_1.json",
             "command": null,
             "kind": "erc",
             "check_status": "not_checked",
             "content_hash": "sha256:e5942af435743be27558fe427f8990c28d376d20ae7b86f13263e701e805f217",
             "input_verified": true,
-            "exit_status": 0
+            "exit_status": 0,
+            "deck_drift": {
+              "state": "current",
+              "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+              "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+              "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
+            }
           },
           {
-            "file": "layout/lvs/records/20261210-414bbb4/sg13g2_inv_1.json",
+            "file": "layout/lvs/records/20261215-247f00a/sg13g2_inv_1.json",
             "command": null,
             "kind": "lvs",
             "check_status": "match",
             "content_hash": "sha256:e5942af435743be27558fe427f8990c28d376d20ae7b86f13263e701e805f217",
             "input_verified": true,
-            "exit_status": 0
+            "exit_status": 0,
+            "deck_drift": {
+              "state": "current",
+              "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+              "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+              "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
+            },
+            "reference_drift": {
+              "state": "current",
+              "reference": "layout/lvs/netlists/sg13g2_inv_1.spice",
+              "cited_reference_sha256": "65aa1e3c6e10bc76cea3cae6015b0c7b6f58161d896e8b6301fcf76a21d227e7",
+              "current_reference_sha256": "65aa1e3c6e10bc76cea3cae6015b0c7b6f58161d896e8b6301fcf76a21d227e7"
+            }
           }
         ],
         "power_delivery": {
@@ -10465,28 +10579,28 @@
       },
       "citations_graded": [
         {
-          "citation": "layout/erc/records/20261210-414bbb4/sg13g2_inv_1.json",
+          "citation": "layout/erc/records/20261215-247f00a/sg13g2_inv_1.json",
           "status": "met",
           "reason": null,
           "content_hash": "sha256:e5942af435743be27558fe427f8990c28d376d20ae7b86f13263e701e805f217",
           "input_verified": true
         },
         {
-          "citation": "layout/erc/records/20261210-414bbb4/sg13g2_inv_2.json",
+          "citation": "layout/erc/records/20261215-247f00a/sg13g2_inv_2.json",
           "status": "met",
           "reason": null,
           "content_hash": "sha256:73f8d732af84184311bd628d3c4645ba01a2c670f8c617dbbd35bcd6d3510b85",
           "input_verified": true
         },
         {
-          "citation": "layout/erc/records/20261210-414bbb4/sg13g2_inv_4.json",
+          "citation": "layout/erc/records/20261215-247f00a/sg13g2_inv_4.json",
           "status": "met",
           "reason": null,
           "content_hash": "sha256:9ef5817bbba510eab7091681449a5b6bf1e4df852a4d65a85f2265bdd03bd448",
           "input_verified": true
         },
         {
-          "citation": "layout/erc/records/20261210-414bbb4/sg13g2_nand2_1.json",
+          "citation": "layout/erc/records/20261215-247f00a/sg13g2_nand2_1.json",
           "status": "met",
           "reason": null,
           "content_hash": "sha256:12f02067276b8d3c9d583ceaf18c7b76e1e459371aa28256cd85dd01796d5868",
@@ -10495,31 +10609,55 @@
       ],
       "citations": [
         {
-          "file": "layout/erc/records/20261210-414bbb4/sg13g2_inv_1.json",
+          "file": "layout/erc/records/20261215-247f00a/sg13g2_inv_1.json",
           "command": null,
           "kind": "erc",
           "check_status": "not_checked",
           "content_hash": "sha256:e5942af435743be27558fe427f8990c28d376d20ae7b86f13263e701e805f217",
           "input_verified": true,
           "exit_status": 0,
+          "deck_drift": {
+            "state": "current",
+            "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+            "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+            "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
+          },
           "parts": [
             {
-              "file": "layout/erc/records/20261210-414bbb4/sg13g2_inv_1.json",
+              "file": "layout/erc/records/20261215-247f00a/sg13g2_inv_1.json",
               "command": null,
               "kind": "erc",
               "check_status": "not_checked",
               "content_hash": "sha256:e5942af435743be27558fe427f8990c28d376d20ae7b86f13263e701e805f217",
               "input_verified": true,
-              "exit_status": 0
+              "exit_status": 0,
+              "deck_drift": {
+                "state": "current",
+                "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+                "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+                "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
+              }
             },
             {
-              "file": "layout/lvs/records/20261210-414bbb4/sg13g2_inv_1.json",
+              "file": "layout/lvs/records/20261215-247f00a/sg13g2_inv_1.json",
               "command": null,
               "kind": "lvs",
               "check_status": "match",
               "content_hash": "sha256:e5942af435743be27558fe427f8990c28d376d20ae7b86f13263e701e805f217",
               "input_verified": true,
-              "exit_status": 0
+              "exit_status": 0,
+              "deck_drift": {
+                "state": "current",
+                "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+                "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+                "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
+              },
+              "reference_drift": {
+                "state": "current",
+                "reference": "layout/lvs/netlists/sg13g2_inv_1.spice",
+                "cited_reference_sha256": "65aa1e3c6e10bc76cea3cae6015b0c7b6f58161d896e8b6301fcf76a21d227e7",
+                "current_reference_sha256": "65aa1e3c6e10bc76cea3cae6015b0c7b6f58161d896e8b6301fcf76a21d227e7"
+              }
             }
           ],
           "power_delivery": {
@@ -10544,31 +10682,55 @@
           }
         },
         {
-          "file": "layout/erc/records/20261210-414bbb4/sg13g2_inv_2.json",
+          "file": "layout/erc/records/20261215-247f00a/sg13g2_inv_2.json",
           "command": null,
           "kind": "erc",
           "check_status": "not_checked",
           "content_hash": "sha256:73f8d732af84184311bd628d3c4645ba01a2c670f8c617dbbd35bcd6d3510b85",
           "input_verified": true,
           "exit_status": 0,
+          "deck_drift": {
+            "state": "current",
+            "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+            "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+            "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
+          },
           "parts": [
             {
-              "file": "layout/erc/records/20261210-414bbb4/sg13g2_inv_2.json",
+              "file": "layout/erc/records/20261215-247f00a/sg13g2_inv_2.json",
               "command": null,
               "kind": "erc",
               "check_status": "not_checked",
               "content_hash": "sha256:73f8d732af84184311bd628d3c4645ba01a2c670f8c617dbbd35bcd6d3510b85",
               "input_verified": true,
-              "exit_status": 0
+              "exit_status": 0,
+              "deck_drift": {
+                "state": "current",
+                "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+                "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+                "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
+              }
             },
             {
-              "file": "layout/lvs/records/20261210-414bbb4/sg13g2_inv_2.json",
+              "file": "layout/lvs/records/20261215-247f00a/sg13g2_inv_2.json",
               "command": null,
               "kind": "lvs",
               "check_status": "match",
               "content_hash": "sha256:73f8d732af84184311bd628d3c4645ba01a2c670f8c617dbbd35bcd6d3510b85",
               "input_verified": true,
-              "exit_status": 0
+              "exit_status": 0,
+              "deck_drift": {
+                "state": "current",
+                "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+                "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+                "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
+              },
+              "reference_drift": {
+                "state": "current",
+                "reference": "layout/lvs/netlists/sg13g2_inv_2.spice",
+                "cited_reference_sha256": "1eadd5b3f14c1a4742f9f13d508da3ee027bb557a8fe902e7ea4e95022fadc60",
+                "current_reference_sha256": "1eadd5b3f14c1a4742f9f13d508da3ee027bb557a8fe902e7ea4e95022fadc60"
+              }
             }
           ],
           "power_delivery": {
@@ -10593,31 +10755,55 @@
           }
         },
         {
-          "file": "layout/erc/records/20261210-414bbb4/sg13g2_inv_4.json",
+          "file": "layout/erc/records/20261215-247f00a/sg13g2_inv_4.json",
           "command": null,
           "kind": "erc",
           "check_status": "not_checked",
           "content_hash": "sha256:9ef5817bbba510eab7091681449a5b6bf1e4df852a4d65a85f2265bdd03bd448",
           "input_verified": true,
           "exit_status": 0,
+          "deck_drift": {
+            "state": "current",
+            "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+            "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+            "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
+          },
           "parts": [
             {
-              "file": "layout/erc/records/20261210-414bbb4/sg13g2_inv_4.json",
+              "file": "layout/erc/records/20261215-247f00a/sg13g2_inv_4.json",
               "command": null,
               "kind": "erc",
               "check_status": "not_checked",
               "content_hash": "sha256:9ef5817bbba510eab7091681449a5b6bf1e4df852a4d65a85f2265bdd03bd448",
               "input_verified": true,
-              "exit_status": 0
+              "exit_status": 0,
+              "deck_drift": {
+                "state": "current",
+                "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+                "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+                "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
+              }
             },
             {
-              "file": "layout/lvs/records/20261210-414bbb4/sg13g2_inv_4.json",
+              "file": "layout/lvs/records/20261215-247f00a/sg13g2_inv_4.json",
               "command": null,
               "kind": "lvs",
               "check_status": "match",
               "content_hash": "sha256:9ef5817bbba510eab7091681449a5b6bf1e4df852a4d65a85f2265bdd03bd448",
               "input_verified": true,
-              "exit_status": 0
+              "exit_status": 0,
+              "deck_drift": {
+                "state": "current",
+                "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+                "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+                "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
+              },
+              "reference_drift": {
+                "state": "current",
+                "reference": "layout/lvs/netlists/sg13g2_inv_4.spice",
+                "cited_reference_sha256": "18fcc23dcf1c4200559c8babbfb1586443148467744ebdb92a5bc33362069ad8",
+                "current_reference_sha256": "18fcc23dcf1c4200559c8babbfb1586443148467744ebdb92a5bc33362069ad8"
+              }
             }
           ],
           "power_delivery": {
@@ -10642,31 +10828,55 @@
           }
         },
         {
-          "file": "layout/erc/records/20261210-414bbb4/sg13g2_nand2_1.json",
+          "file": "layout/erc/records/20261215-247f00a/sg13g2_nand2_1.json",
           "command": null,
           "kind": "erc",
           "check_status": "not_checked",
           "content_hash": "sha256:12f02067276b8d3c9d583ceaf18c7b76e1e459371aa28256cd85dd01796d5868",
           "input_verified": true,
           "exit_status": 0,
+          "deck_drift": {
+            "state": "current",
+            "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+            "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+            "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
+          },
           "parts": [
             {
-              "file": "layout/erc/records/20261210-414bbb4/sg13g2_nand2_1.json",
+              "file": "layout/erc/records/20261215-247f00a/sg13g2_nand2_1.json",
               "command": null,
               "kind": "erc",
               "check_status": "not_checked",
               "content_hash": "sha256:12f02067276b8d3c9d583ceaf18c7b76e1e459371aa28256cd85dd01796d5868",
               "input_verified": true,
-              "exit_status": 0
+              "exit_status": 0,
+              "deck_drift": {
+                "state": "current",
+                "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+                "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+                "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
+              }
             },
             {
-              "file": "layout/lvs/records/20261210-414bbb4/sg13g2_nand2_1.json",
+              "file": "layout/lvs/records/20261215-247f00a/sg13g2_nand2_1.json",
               "command": null,
               "kind": "lvs",
               "check_status": "match",
               "content_hash": "sha256:12f02067276b8d3c9d583ceaf18c7b76e1e459371aa28256cd85dd01796d5868",
               "input_verified": true,
-              "exit_status": 0
+              "exit_status": 0,
+              "deck_drift": {
+                "state": "current",
+                "cited_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+                "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+                "cited_klt_version": "0.10.4.dev57+gc10ca4b5f898"
+              },
+              "reference_drift": {
+                "state": "current",
+                "reference": "layout/lvs/netlists/sg13g2_nand2_1.spice",
+                "cited_reference_sha256": "1fc9770ab7c6d2a87ba9e0026f630a789f736b1e4cc4a17dbfd79755692ada59",
+                "current_reference_sha256": "1fc9770ab7c6d2a87ba9e0026f630a789f736b1e4cc4a17dbfd79755692ada59"
+              }
             }
           ],
           "power_delivery": {
@@ -10716,6 +10926,12 @@
         "content_hash": "sha256:3a3336d6ce0bf0383fad65c3ad885f68a3cbbd83fde0971721a5daea61f2f1fd",
         "input_verified": true,
         "exit_status": 0,
+        "deck_drift": {
+          "state": "stale",
+          "cited_deck_content_hash": "sha256:715dfae188f8c4ced9340241da689d3c23066afb8af4a502a8eed5f57a5492c7",
+          "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+          "cited_klt_version": "0.10.1.dev1514+g361873286a7c"
+        },
         "parts": [
           {
             "file": "flow/records/20261210-a2ba5ec/erc.json",
@@ -10724,7 +10940,13 @@
             "check_status": "not_checked",
             "content_hash": "sha256:3a3336d6ce0bf0383fad65c3ad885f68a3cbbd83fde0971721a5daea61f2f1fd",
             "input_verified": true,
-            "exit_status": 0
+            "exit_status": 0,
+            "deck_drift": {
+              "state": "stale",
+              "cited_deck_content_hash": "sha256:715dfae188f8c4ced9340241da689d3c23066afb8af4a502a8eed5f57a5492c7",
+              "running_deck_content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+              "cited_klt_version": "0.10.1.dev1514+g361873286a7c"
+            }
           },
           {
             "file": "flow/records/20261210-a2ba5ec/lvs.json",
@@ -10733,7 +10955,19 @@
             "check_status": "match",
             "content_hash": "sha256:a8eedac6ece34023fc103f36f32ef62be5d671c862c6952982809bac24022bf5",
             "input_verified": true,
-            "exit_status": 0
+            "exit_status": 0,
+            "deck_drift": {
+              "state": "unverifiable",
+              "cited_deck_content_hash": null,
+              "running_deck_content_hash": null,
+              "cited_klt_version": "0.10.1.dev1514+g361873286a7c"
+            },
+            "reference_drift": {
+              "state": "current",
+              "reference": "flow/records/20261210-a2ba5ec/add8.routed.v",
+              "cited_reference_sha256": "6da47c0f69e87dc9788a2aef718830ce2895c623c32df122511b91d3e7f52949",
+              "current_reference_sha256": "6da47c0f69e87dc9788a2aef718830ce2895c623c32df122511b91d3e7f52949"
+            }
           },
           {
             "file": "flow/records/20261210-a2ba5ec/place-and-route.json",
