@@ -184,7 +184,10 @@ three-device form at an odd fold (`clean`, LVS `match`, bodies `verified`;
 `layout/README.md`, "Three-input folded stacks on the SG13CMOS5L row"), and
 `s5l_nand3_1`, `s5l_nor3_1` and `s5l_nor3_2` by its single-stage form, without
 the inverter (`clean`, LVS `match`, bodies `verified`; `layout/README.md`,
-"Single-stage three-input stacks on the SG13CMOS5L row"). On the SG13G2
+"Single-stage three-input stacks on the SG13CMOS5L row"), and `s5l_and2_2`
+and `s5l_or2_2` by its two-device form beside a folded output inverter
+(`clean`, LVS `match`, bodies `verified`; `layout/README.md`, "Two-input
+folded stacks with a folded output inverter"). On the SG13G2
 config of the table, `nand4_1` and `nor4_1` still stop
 at 4 channel tracks, and `s5l_mux4_1` stays blocked on its own row.
 

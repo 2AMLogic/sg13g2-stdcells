@@ -57,7 +57,9 @@ Placement model (deliberately small; anything outside it is a named failure):
     alternating edges of the active strip, with one Metal1 strap per net, and
     so can a two-device folded stack whose parallel devices are folded too:
     there the stage output's one run takes the channel side facing the
-    parallel strip and the stack's input pads take the other side; and so
+    parallel strip and the stack's input pads take the other side, and a
+    folded output inverter straps its output islands on the channel-facing
+    row of each strip, one bar joining the two in the first column; and so
     can a three-device folded stack beside single-finger parallel devices,
     whose odd fold chains the stack without a break and starts the
     alternation on the channel-facing edge, so the rail net keeps the
@@ -500,12 +502,17 @@ def _bridged_nwell_profile(prof, pitch, hang, thr, brk=(), edge=None):
 
 def _folded_two_input(stack, parallel, rail, other_rail):
     """The two-input AND/OR shape (issue #384): a series chain of two folded
-    devices from the stage output to the rail, its single-finger output
-    inverter, and parallel devices folded with the same even finger count.
-    Returns (stack_order, stack_breaks, parallel_order, parallel_breaks) with
-    the inverter first and the stack in electrical order, else None. An even
+    devices from the stage output to the rail, its output inverter, and
+    parallel devices folded with the same even finger count. Returns
+    (stack_order, stack_breaks, parallel_order, parallel_breaks) with the
+    inverter first and the stack in electrical order, else None. An even
     fold ends on the net it started on: the stack parts between its devices,
     while the parallel devices, which end on the stage output, carry on.
+    The inverter has one finger count on both strips; folded, it alternates
+    its output with the rail across its fingers, so each strip holds an
+    island of the output at its left end and, for an even finger count, at
+    its right end too; an odd count ends the strip on the rail (see
+    `_folded_stack`).
     """
     d0, d1, inv = stack
     p0, p1, pinv = parallel
@@ -515,7 +522,7 @@ def _folded_two_input(stack, parallel, rail, other_rail):
             or (p0[1], p0[3], p1[1], p1[3]) != (signal, other_rail, signal, other_rail)
             or (p0[2], p1[2], pinv[2]) != (d0[2], d1[2], inv[2])
             or inv[2:4] != (signal, rail) or pinv[2:4] != (signal, other_rail)
-            or inv[5] != 1 or pinv[5] != 1):
+            or inv[5] != pinv[5] or (inv[5] > 1 and inv[1] != pinv[1])):
         return None
     sord = [(i, d[1], d[3]) for i, d in ((2, inv), (0, d0), (1, d1))]
     pord = [(i, p[1], p[3]) for i, p in ((2, pinv), (0, p0), (1, p1))]
@@ -591,7 +598,10 @@ def _folded_stack(ndevs, pdevs, proc):
     `_single_stage_three_input` (issue #384). Across the stack, successive
     nets alternate between the rail-facing and channel-facing edges of the
     diffusion, the rail net on the rail-facing edge. Each internal net then
-    spans just its two incident devices on one edge.
+    spans just its two incident devices on one edge. The two-input shape's
+    output inverter alternates its output with the rail the same way when it
+    is folded, so its output islands strap on the channel-facing edge of each
+    strip and the inverter's rail nodes keep the rail-facing one.
     """
     for stack, parallel, rail, other_rail in (
             (ndevs, pdevs, proc["vss_net"], proc["vdd_net"]),
@@ -606,6 +616,19 @@ def _folded_stack(ndevs, pdevs, proc):
                 # output node of that strip is a terminal of the channel run.
                 edges = {stack[0][0]: {stack[0][1]: False, stack[1][1]: True, rail: False},
                          parallel[0][0]: {}}
+                if stack[2][5] > 1:
+                    # A folded inverter alternates its output with the rail
+                    # across its fingers (X, rail, X, ... per `end_net`), so
+                    # each strip holds an island of the output at its left
+                    # end, and at its right end too for an even finger
+                    # count (an odd one ends on the rail). The islands take
+                    # the channel-facing row under one strap, between which
+                    # the inverter's rail nodes keep the rail-facing one and
+                    # drop clear of it; the leftmost islands, present for
+                    # every fold, face each other across the channel.
+                    for strip_edges in edges.values():
+                        strip_edges[stack[2][1]] = True
+                    edges[parallel[0][0]][other_rail] = False
                 return pairing, edges, stack[0][1]
             plan = _single_stage_three_input(stack, parallel, rail, other_rail)
             if plan:
@@ -1007,6 +1030,11 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
 
     net_m1 = {}  # net -> list of (rect, side): one per diffusion node
     strip_m1 = []  # local straps across the folded stack's alternating contact rows
+    # An output strapped on both strips -- a folded inverter's, whose islands
+    # alternate with the rail and so always include the leftmost node of each
+    # -- crosses the channel in its first column, as the stage output does.
+    crossing = (set(cell["outputs"]) & set(strip_edges_by_net["n"]) & set(strip_edges_by_net["p"])
+                if strip_edges_by_net else set())
     for strip, nodes_, order, devs_, prof, side in (
             ("n", nnodes, nord, ndevs, nprof, "below"),
             ("p", pnodes, pord, pdevs, pprof, "above")):
@@ -1050,7 +1078,7 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
             if any(y0 != lo or y1 != hi for _, y0, _, y1 in rects):
                 raise PlaceError(f"folded stack contacts of {net} do not share a row")
             strip_m1.append((net, (left, lo, rects[-1][2], max(hi, lo + mw))))
-            if net == stack_signal:
+            if net == stack_signal or net in crossing:
                 net_m1.setdefault(net, []).append((rects[0], side))
 
     # Gate contacts: a poly pad in the channel, on the column's poly.
