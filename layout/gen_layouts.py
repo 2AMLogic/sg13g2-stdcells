@@ -59,8 +59,10 @@ Placement model (deliberately small; anything outside it is a named failure):
     there the stage output's one run takes the channel side facing the
     parallel strip and the stack's input pads take the other side, and a
     folded output inverter straps its output islands on the channel-facing
-    row of each strip, one bar joining the two in the first column; and so
-    can a three-device folded stack beside single-finger parallel devices,
+    row of each strip, one bar joining the two in the first column. An input
+    inverter can instead drive a pad in the break next to the stack, sharing
+    a track with the stage output over disjoint spans. Alternating straps
+    also work for a three-device stack beside single-finger parallel devices,
     whose odd fold chains the stack without a break and starts the
     alternation on the channel-facing edge, so the rail net keeps the
     rail-facing one -- a folded output inverter beside it straps and joins
@@ -501,6 +503,16 @@ def _bridged_nwell_profile(prof, pitch, hang, thr, brk=(), edge=None):
             prof[c] = hit[4]
 
 
+def _two_input_stage(d0, d1, p0, p1, rail, other_rail):
+    """Two series devices from output to rail and their parallel complements,
+    all with the same even fold. The two strips share the gate order."""
+    signal, f = d0[1], d0[5]
+    return (f >= 2 and f % 2 == 0 and {d1[5], p0[5], p1[5]} == {f}
+            and len({signal, d0[3], rail}) == 3 and d1[1] == d0[3] and d1[3] == rail
+            and p0[1:4] == (signal, d0[2], other_rail)
+            and p1[1:4] == (signal, d1[2], other_rail))
+
+
 def _folded_two_input(stack, parallel, rail, other_rail):
     """The two-input AND/OR shape (issue #384): a series chain of two folded
     devices from the stage output to the rail, its output inverter, and
@@ -517,17 +529,51 @@ def _folded_two_input(stack, parallel, rail, other_rail):
     """
     d0, d1, inv = stack
     p0, p1, pinv = parallel
-    signal, f = d0[1], d0[5]
-    if (f < 2 or f % 2 or {d1[5], p0[5], p1[5]} != {f}
-            or d0[3] in (signal, rail) or d1[3] != rail
-            or (p0[1], p0[3], p1[1], p1[3]) != (signal, other_rail, signal, other_rail)
-            or (p0[2], p1[2], pinv[2]) != (d0[2], d1[2], inv[2])
+    signal = d0[1]
+    if (not _two_input_stage(d0, d1, p0, p1, rail, other_rail)
+            or pinv[2] != inv[2]
             or inv[2:4] != (signal, rail) or pinv[2:4] != (signal, other_rail)
             or inv[5] != pinv[5] or (inv[5] > 1 and inv[1] != pinv[1])):
         return None
     sord = [(i, d[1], d[3]) for i, d in ((2, inv), (0, d0), (1, d1))]
     pord = [(i, p[1], p[3]) for i, p in ((2, pinv), (0, p0), (1, p1))]
     return sord, (1, 2), pord, (1,)
+
+
+def _folded_input_inverter(stack, parallel, rail, other_rail):
+    """Place the single-finger input inverter beside the device it drives.
+
+    build() can emit the inverter at different indices in the two strips.
+    Removing it leaves the stack in output-to-rail order on both. Face its
+    drains into the common break, to the left or right of the folded pair.
+    """
+    single_s = [i for i, d in enumerate(stack) if d[5] == 1]
+    single_p = [i for i, d in enumerate(parallel) if d[5] == 1]
+    if len(single_s) != 1 or len(single_p) != 1:
+        return None
+    si, pi = single_s[0], single_p[0]
+    inv, pinv = stack[si], parallel[pi]
+    logic_s = [(i, d) for i, d in enumerate(stack) if i != si]
+    logic_p = [(i, d) for i, d in enumerate(parallel) if i != pi]
+    d0, d1 = (d for _, d in logic_s)
+    p0, p1 = (d for _, d in logic_p)
+    driven = inv[1]
+    if (not _two_input_stage(d0, d1, p0, p1, rail, other_rail)
+            or inv[3] != rail or pinv[1:4] != (driven, inv[2], other_rail)
+            or driven in (d0[1], d0[3], rail, other_rail, inv[2])
+            or (d0[2], d1[2]).count(driven) != 1):
+        return None
+    sord = [(i, d[1], d[3]) for i, d in logic_s]
+    pord = [(i, d[1], d[3]) for i, d in logic_p]
+    if d0[2] == driven:
+        sord.insert(0, (si, rail, driven))
+        pord.insert(0, (pi, other_rail, driven))
+        brk = (1,)
+    else:
+        sord.append((si, driven, rail))
+        pord.append((pi, driven, other_rail))
+        brk = (2,)
+    return (sord, (1, 2), pord, brk), d0[1], d0[3]
 
 
 def _folded_three_input(stack, parallel, rail, other_rail):
@@ -596,9 +642,10 @@ def _single_stage_three_input(stack, parallel, rail, other_rail):
 
 def _folded_stack(ndevs, pdevs, proc):
     """Group a folded series chain in electrical order, with its optional
-    output inverter first: four devices of four fingers (issue #385), the
-    two-input shape of `_folded_two_input` or the three-input shape of
-    `_folded_three_input`, or the single-stage shape of
+    output inverter first or an input inverter beside its load: four
+    devices of four fingers (issue #385), the two-input shapes of
+    `_folded_two_input` and `_folded_input_inverter`, the three-input
+    shape of `_folded_three_input`, or the single-stage shape of
     `_single_stage_three_input` (issue #384). Across the stack, successive
     nets alternate between the rail-facing and channel-facing edges of the
     diffusion, the rail net on the rail-facing edge. Each internal net then
@@ -612,15 +659,22 @@ def _folded_stack(ndevs, pdevs, proc):
             (pdevs, ndevs, proc["vdd_net"], proc["vss_net"])):
         if len(stack) == 3:
             plan = _folded_two_input(stack, parallel, rail, other_rail)
+            folded_output = plan is not None and stack[2][5] > 1
+            if plan:
+                signal, junction = stack[0][1], stack[0][3]
+            else:
+                inverted = _folded_input_inverter(stack, parallel, rail, other_rail)
+                if inverted:
+                    plan, signal, junction = inverted
             if plan:
                 sord, sbrk, pord, pbrk = plan
                 pairing = (sord, sbrk, pord, pbrk) if stack[0][0] == "n" else (pord, pbrk, sord, sbrk)
                 # The folded parallel devices alternate their output with the
                 # rail in one contact row, so no strap passes there: every
                 # output node of that strip is a terminal of the channel run.
-                edges = {stack[0][0]: {stack[0][1]: False, stack[1][1]: True, rail: False},
+                edges = {stack[0][0]: {signal: False, junction: True, rail: False},
                          parallel[0][0]: {}}
-                if stack[2][5] > 1:
+                if folded_output:
                     # A folded inverter alternates its output with the rail
                     # across its fingers (X, rail, X, ... per `end_net`), so
                     # each strip holds an island of the output at its left
@@ -633,7 +687,7 @@ def _folded_stack(ndevs, pdevs, proc):
                     for strip_edges in edges.values():
                         strip_edges[stack[2][1]] = True
                     edges[parallel[0][0]][other_rail] = False
-                return pairing, edges, stack[0][1]
+                return pairing, edges, signal
             plan = _single_stage_three_input(stack, parallel, rail, other_rail)
             if plan:
                 sord, sbrk, pord, pbrk = plan
@@ -1134,8 +1188,23 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     # nodes on the same run, under the stack's own gate pads: the run then
     # takes the channel side facing the parallel strip, and those pads the
     # other side -- the floor, when the parallel strip is the PMOS one.
-    input_pad_y = gate_pad_y
-    if strip_m1 and need == [stack_signal] and stack_signal in driven:
+    input_pad_y = driven_pad_y = gate_pad_y
+    gap_pad = None
+    if (strip_m1 and stack_signal in cell["outputs"] and len(nbrk_c & pbrk_c) == 1
+            and len(need) == 2 and need[0] == stack_signal and driven == {need[1]}):
+        # The input inverter and the output use opposite ends of one track.
+        # Put the driven contact in the common break and extend its poly
+        # from the adjacent finger. This stops its Metal1 before the first
+        # output stub. place_gates checks both spans including the landing.
+        boundary, = nbrk_c & pbrk_c
+        gap_pad = (boundary, (bx[boundary] + brk_w // 2) // grid * grid)
+        if stack_signal in strip_edges_by_net["n"]:
+            input_pad_y = low_pad_y  # PMOS parallel strip, output run above
+        else:
+            driven_pad_y = low_pad_y  # NMOS parallel strip, output run below
+        tracks = {net: (driven_pad_y, driven_pad_y + mw) for net in need}
+        need = []
+    elif strip_m1 and need == [stack_signal] and stack_signal in driven:
         spine = next(r[0] + landing_w // 2 for net, r in strip_m1 if net == stack_signal)
         far = {side for rect, side in net_m1[stack_signal] if (rect[0] + rect[2]) // 2 != spine}
         run_y = track_base if far == {"below"} else gate_pad_y
@@ -1339,7 +1408,12 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
                     others.extend(r for _, r in rails)
             placed = None
             for j in mine:
-                if extended:
+                if gap_pad is not None and g in driven:
+                    boundary, cx = gap_pad
+                    if j not in (boundary - 1, boundary):
+                        continue
+                    cx_items = [(cx, ())]
+                elif extended:
                     node_pair = (gate_x[j] - P // 2, gate_x[j] + P // 2)
                     cx_items = [(cx, node_pair) for cx in cx_candidates(j)]
                 else:
@@ -1433,7 +1507,7 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
             placements.append((g, cx, py, ppad, lx, ly))
         return (base_m1 + placed_gate_m1, placements), None
 
-    result, failed_gate = place_gates(tracks, gate_pad_y, extended=bool(strip_m1), input_pad_y=input_pad_y)
+    result, failed_gate = place_gates(tracks, driven_pad_y, extended=bool(strip_m1), input_pad_y=input_pad_y)
     if result is None and driven and not strip_m1:
         attempts = []
         if need and need[-1] in driven:

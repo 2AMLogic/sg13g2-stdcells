@@ -1365,6 +1365,104 @@ series-parallel cells; the four folded `nand2`/`nor2` cells under ratified
 `spec/0004` from #348 and #400; and the downstream `sg13cmos5l-stdcells`
 census and its T1 item 2.
 
+#### Two-input folded stacks with an input inverter (issue #384)
+
+On 2026-12-16, the one-track generator count rose from **21 to 23 of 40**
+on the catalog and row config from `2AMLogic/sg13cmos5l-stdcells` at
+`d4fe5b8f60238898c6cf8c7bc3c349a50c7a5f90`. The
+[fixture](tests/fixtures/s5l_nand2b_nor2b.json) preserves both catalog
+entries, process values, layers and rules. The cells measure 5460 × 3360 nm
+at 420 nm pitch, with 350/330 nm diffusion margins and 440 nm rails.
+
+At `46a369f` both cells requested three tracks for `Y`, `n1` and the
+inverted input at settings 1 and 2. At settings 3 through 5 they stopped
+at `channel too short for track 2 of net n1`. The fallback now uses the
+two-input stack's alternating contact rows to strap `n1` and the series
+side of `Y` locally. The single-finger inverter sits beside the gate it
+drives, on the left for NAND and the right for NOR. Its drains face the
+diffusion break shared by both strips. Extending the adjacent gate's poly
+into that break puts the driven contact midway across the gap. This leaves
+470 nm between the two Metal1 runs on the same track, above the 180 nm
+minimum. The external input pads sit on the opposite side of the channel.
+
+| Cell | Track y (nm) | Inverter net and x span (nm) | `Y` x span (nm) | DRC | LVS |
+|---|---:|---|---:|---|---|
+| `s5l_nand2b_1` | 1610–1770 | `A_N_b` 760–1550 | 2020–5120 | [0 violations](drc/folded-stack/s5l_nand2b_1.json) | [match](lvs/folded-stack/s5l_nand2b_1.json) |
+| `s5l_nor2b_1` | 1230–1390 | `B_N_b` 3910–4700 | 340–3440 | [0 violations](drc/folded-stack/s5l_nor2b_1.json) | [match](lvs/folded-stack/s5l_nor2b_1.json) |
+
+LVS matched all six devices and seven nets per cell with verified bodies,
+zero errors and zero mismatches. The five reference ports matched by
+name (`A_N B Y VDD VSS` and `A B_N Y VDD VSS`). Extraction also reports
+one layout-only pin per cell. It pairs `A_N_b` with internal `A_N_B` and
+`B_N_b` with internal `B_N_B`. Each net connects both inverter drains to
+one NMOS gate and one PMOS gate. The reports give `Y` a separate net ID.
+The regression independently checks that the two Metal1 components are
+distinct and that only the inverted input has a gate contact.
+
+Two independent one-track generations per cell matched the committed GDS
+byte for byte. Settings 2 through 5 gave the same bytes. All four report
+replays matched with klt `0.10.6.dev83+g7c53cedc8851` (commit
+`7c53cedc88519ed6259050be5c909b45d85d48e7`), KLayout `0.30.14` and the
+curated `sg13cmos5l` deck
+`sha256:fabcfa5293acf50dcf62c6212dc74ad5af1a0830143e93a93615b0a19a63690d`.
+DRC covers 21 rules per isolated cell. Contact, poly-to-active and implant
+rules, abutment and router access are outside this check.
+As a supplementary check, `klt drc <gds> --deck sg13g2` also found zero
+violations across 30 rules per cell, including contact and poly-to-active
+checks. The committed reports use the `sg13cmos5l` deck.
+
+To reproduce from the repository root, use separate scratch directories
+because the generators prune their output directories. The fresh reports
+also matched the committed files byte for byte.
+
+```sh
+set -e
+probe=$(mktemp -d)
+fixture=layout/tests/fixtures/s5l_nand2b_nor2b.json
+python3 design/gen_netlists.py --config "$fixture" --out "$probe/netlists"
+for cell in s5l_nand2b_1 s5l_nor2b_1; do
+  drc=layout/drc/folded-stack/$cell
+  lvs=layout/lvs/folded-stack/$cell
+  cmp "$probe/netlists/$cell.spice" "$lvs.spice"
+  jq --arg cell "$cell" '.cells |= map(select(.name == $cell))' "$fixture" > "$probe/$cell.json"
+  for run in 1 2; do
+    python3 layout/gen_layouts.py --config "$probe/$cell.json" --out "$probe/$cell-$run"
+    cmp "$probe/$cell-$run/$cell.gds" "$drc.gds"
+  done
+  klt drc "$drc.gds" --deck sg13cmos5l --format json -o "$probe/$cell.drc.json"
+  klt lvs "$lvs.request.json" --format json -o "$probe/$cell.lvs.json"
+  cmp "$probe/$cell.drc.json" "$drc.json"
+  cmp "$probe/$cell.lvs.json" "$lvs.json"
+  klt drc --check "$drc.json" --rerun
+  klt lvs --check "$lvs.json" --rerun
+done
+python3 -m pytest layout/tests design/tests
+```
+
+For the catalog comparison, use one cell per invocation as above, replacing
+the fixture filter with the following command. Set `catalog` and `config`
+to the pinned downstream `design/cells.json` and
+`layout/sg13cmos5l-cells.config.json`. Run each entry with both the
+`46a369f` and current generators at the configured one track.
+
+```sh
+jq --slurpfile catalog "$catalog" --arg cell "$cell" \
+  '.cells = [$catalog[0].cells[] | select(.name == $cell)]' "$config" > "$probe/$cell.json"
+```
+
+All 21 prior placements retained identical GDS bytes. The other 17 cells
+retained exit 3 and the same diagnostics, including the five mux and XOR
+family cells outside the original cohort. Eight of the original 21
+height-limited cells remain. The issue checklist tracks the next steps.
+
+- [x] Route and verify `s5l_nand2b_1` and `s5l_nor2b_1`.
+- [ ] Route the three-input stack with an input inverter, `s5l_nand3b_1`.
+- [ ] Investigate the seven series-parallel cells (`s5l_a21o_1/2`,
+  `s5l_a21oi_1/2`, `s5l_o21ai_1`, `s5l_a22oi_1`, `s5l_a221oi_1`).
+- [ ] Track folded `s5l_nand2_1/2` and `s5l_nor2_1/2` under #348 and
+  [spec 0004](../spec/0004-second-intra-cell-routing-layer.md).
+- [ ] Re-run the downstream census and assess T1 item 2 against the 40-cell target.
+
 #### Why `s5l_mux4_1` stays blocked on the Metal1-only one-track row (issue #385)
 
 `_greedy_pairing` now sub-buckets a repeated gate by finger count when both
