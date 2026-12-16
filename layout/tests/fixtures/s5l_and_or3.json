@@ -1,0 +1,140 @@
+{
+ "_source": "The four three-input AND/OR entries of design/cells.json and the process and layout blocks of layout/sg13cmos5l-cells.config.json, both from 2AMLogic/sg13cmos5l-stdcells at d4fe5b8f60238898c6cf8c7bc3c349a50c7a5f90 (the inputs issue #384 pins), copied verbatim without the downstream citation keys. The process and layout blocks equal t1_row3360.json's.",
+ "cells": [
+  {
+   "drive": 1,
+   "family": "and3",
+   "inputs": [
+    "A",
+    "B",
+    "C"
+   ],
+   "name": "s5l_and3_1",
+   "outputs": {
+    "X": "(A*B*C)"
+   },
+   "pdk_counterpart": "sg13cmos5l_and3_1"
+  },
+  {
+   "drive": 2,
+   "family": "and3",
+   "inputs": [
+    "A",
+    "B",
+    "C"
+   ],
+   "name": "s5l_and3_2",
+   "outputs": {
+    "X": "(A*B*C)"
+   },
+   "pdk_counterpart": "sg13cmos5l_and3_2"
+  },
+  {
+   "drive": 1,
+   "family": "or3",
+   "inputs": [
+    "A",
+    "B",
+    "C"
+   ],
+   "name": "s5l_or3_1",
+   "outputs": {
+    "X": "(A+B+C)"
+   },
+   "pdk_counterpart": "sg13cmos5l_or3_1"
+  },
+  {
+   "drive": 2,
+   "family": "or3",
+   "inputs": [
+    "A",
+    "B",
+    "C"
+   ],
+   "name": "s5l_or3_2",
+   "outputs": {
+    "X": "(A+B+C)"
+   },
+   "pdk_counterpart": "sg13cmos5l_or3_2"
+  }
+ ],
+ "layout": {
+  "channel_tracks": 1,
+  "gate_pitch_nm": 420,
+  "layers": {
+   "activ": [
+    1,
+    0
+   ],
+   "cont": [
+    6,
+    0
+   ],
+   "gatpoly": [
+    5,
+    0
+   ],
+   "metal1": [
+    8,
+    0
+   ],
+   "metal1_label": [
+    8,
+    25
+   ],
+   "nsd": [
+    7,
+    0
+   ],
+   "nwell": [
+    31,
+    0
+   ],
+   "psd": [
+    14,
+    0
+   ]
+  },
+  "n_diff_y0_nm": 350,
+  "p_diff_top_margin_nm": 330,
+  "row_height_nm": 3360,
+  "rules": {
+   "activ_enc_cont_nm": 70,
+   "activ_space_nm": 210,
+   "cont_nm": 160,
+   "cont_space_nm": 180,
+   "m1_space_nm": 180,
+   "m1_width_nm": 160,
+   "nwell_enc_nactiv_nm": 240,
+   "nwell_enc_pactiv_nm": 310,
+   "nwell_space_nm": 620,
+   "poly_enc_cont_nm": 70,
+   "poly_endcap_nm": 180,
+   "poly_space_nm": 180,
+   "poly_to_activ_nm": 70,
+   "poly_width_nm": 130,
+   "psd_space_nm": 310,
+   "rail_width_nm": 440,
+   "sd_enc_activ_nm": 180
+  }
+ },
+ "library": "sg13cmos5l-three-input-fixture",
+ "process": {
+  "device_params": "w={w} l={l} ng={ng} m=1",
+  "finger_max_n": 1000,
+  "finger_max_p": 1200,
+  "grid_nm": 5,
+  "l_nm": 130,
+  "nmos_model": "sg13_lv_nmos",
+  "nmos_prefix": "XMN",
+  "pmos_model": "sg13_lv_pmos",
+  "pmos_prefix": "XMP",
+  "supply_v": 1.2,
+  "unit_n_nm": 740,
+  "unit_p_nm": 1120,
+  "vdd_net": "VDD",
+  "vss_net": "VSS"
+ },
+ "schema_version": 1,
+ "scope": "combinational"
+}

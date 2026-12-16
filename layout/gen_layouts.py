@@ -57,7 +57,11 @@ Placement model (deliberately small; anything outside it is a named failure):
     alternating edges of the active strip, with one Metal1 strap per net, and
     so can a two-device folded stack whose parallel devices are folded too:
     there the stage output's one run takes the channel side facing the
-    parallel strip and the stack's input pads take the other side;
+    parallel strip and the stack's input pads take the other side; and so
+    can a three-device folded stack beside single-finger parallel devices,
+    whose odd fold chains the stack without a break and starts the
+    alternation on the channel-facing edge, so the rail net keeps the
+    rail-facing one;
   * one well tap (n-well tie to VDD, under the VDD rail) and one substrate tap
     (p-substrate tie to VSS, under the VSS rail) per cell, so the extracted
     device bodies land on VDD/VSS instead of a synthesized well/substrate net.
@@ -515,13 +519,43 @@ def _folded_two_input(stack, parallel, rail, other_rail):
     return sord, (1, 2), pord, (1,)
 
 
+def _folded_three_input(stack, parallel, rail, other_rail):
+    """The three-input AND/OR shape (issue #384): a series chain of three
+    folded devices from the stage output to the rail, its single-finger
+    output inverter, and single-finger parallel devices. Returns
+    (stack_order, stack_breaks, parallel_order, parallel_breaks) with the
+    inverter first and the stack in electrical order, else None. An odd fold
+    ends on the net it did not start on, so each stack device ends on the
+    next one's first net: the stack is one chain and only the inverter parts
+    from it. The parallel devices turn about to chain the same way.
+    """
+    d0, d1, d2, inv = stack
+    p0, p1, p2, pinv = parallel
+    # build() emits the series stage from output to rail: check its actual
+    # terminals and its complement before using this topology.
+    signal, f = d0[1], d0[5]
+    links = (signal, d0[3], d1[3], d2[3])
+    if (f < 3 or f % 2 != 1 or {d1[5], d2[5]} != {f}
+            or links[-1] != rail or len(set(links)) != len(links)
+            or any(d[1] != links[i] for i, d in enumerate((d0, d1, d2)))
+            or any((p[1], p[3], p[5]) != (signal, other_rail, 1) for p in (p0, p1, p2))
+            or (p0[2], p1[2], p2[2], pinv[2]) != (d0[2], d1[2], d2[2], inv[2])
+            or inv[2:4] != (signal, rail) or pinv[2:4] != (signal, other_rail)
+            or inv[5] != 1 or pinv[5] != 1):
+        return None
+    sord = [(i, d[1], d[3]) for i, d in ((3, inv), (0, d0), (1, d1), (2, d2))]
+    pord = [(3, pinv[1], pinv[3]), (0, p0[1], p0[3]), (1, p1[3], p1[1]), (2, p2[1], p2[3])]
+    return sord, (1,), pord, (1,)
+
+
 def _folded_stack(ndevs, pdevs, proc):
     """Group a folded series chain in electrical order, with its optional
-    output inverter first: four devices of four fingers (issue #385), or the
-    two-input shape of `_folded_two_input` (issue #384). Across the stack,
-    successive nets alternate between the rail-facing and channel-facing
-    edges of the diffusion. Each internal net then spans just its two
-    incident devices on one edge.
+    output inverter first: four devices of four fingers (issue #385), the
+    two-input shape of `_folded_two_input` or the three-input shape of
+    `_folded_three_input` (issue #384). Across the stack, successive nets
+    alternate between the rail-facing and channel-facing edges of the
+    diffusion, the rail net on the rail-facing edge. Each internal net then
+    spans just its two incident devices on one edge.
     """
     for stack, parallel, rail, other_rail in (
             (ndevs, pdevs, proc["vss_net"], proc["vdd_net"]),
@@ -538,6 +572,18 @@ def _folded_stack(ndevs, pdevs, proc):
                          parallel[0][0]: {}}
                 return pairing, edges, stack[0][1]
             continue
+        if len(stack) == 4:
+            plan = _folded_three_input(stack, parallel, rail, other_rail)
+            if plan:
+                sord, sbrk, pord, pbrk = plan
+                signal = stack[0][1]
+                pairing = (sord, sbrk, pord, pbrk) if stack[0][0] == "n" else (pord, pbrk, sord, sbrk)
+                # An odd fold starts the alternation on the channel-facing
+                # edge, so the rail net still takes the rail-facing one.
+                links = (signal, stack[0][3], stack[1][3], rail)
+                edges = {stack[0][0]: {net: not i % 2 for i, net in enumerate(links)},
+                         parallel[0][0]: {signal: True, other_rail: False}}
+                return pairing, edges, signal
         if len(stack) not in (4, 5):
             continue
         # build() emits the series stage from output to rail. Check its
