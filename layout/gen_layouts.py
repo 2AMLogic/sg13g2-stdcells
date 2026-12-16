@@ -54,7 +54,10 @@ Placement model (deliberately small; anything outside it is a named failure):
     down to the net's track, the track grows out to meet it, and nets that
     need a riser take the topmost tracks so a riser crosses no other track;
     a four-device folded series stack can instead group its internal nets on
-    alternating edges of the active strip, with one Metal1 strap per net;
+    alternating edges of the active strip, with one Metal1 strap per net, and
+    so can a two-device folded stack whose parallel devices are folded too:
+    there the stage output's one run takes the channel side facing the
+    parallel strip and the stack's input pads take the other side;
   * one well tap (n-well tie to VDD, under the VDD rail) and one substrate tap
     (p-substrate tie to VSS, under the VSS rail) per cell, so the extracted
     device bodies land on VDD/VSS instead of a synthesized well/substrate net.
@@ -488,15 +491,53 @@ def _bridged_nwell_profile(prof, pitch, hang, thr, brk=(), edge=None):
             prof[c] = hit[4]
 
 
+def _folded_two_input(stack, parallel, rail, other_rail):
+    """The two-input AND/OR shape (issue #384): a series chain of two folded
+    devices from the stage output to the rail, its single-finger output
+    inverter, and parallel devices folded with the same even finger count.
+    Returns (stack_order, stack_breaks, parallel_order, parallel_breaks) with
+    the inverter first and the stack in electrical order, else None. An even
+    fold ends on the net it started on: the stack parts between its devices,
+    while the parallel devices, which end on the stage output, carry on.
+    """
+    d0, d1, inv = stack
+    p0, p1, pinv = parallel
+    signal, f = d0[1], d0[5]
+    if (f < 2 or f % 2 or {d1[5], p0[5], p1[5]} != {f}
+            or d0[3] in (signal, rail) or d1[3] != rail
+            or (p0[1], p0[3], p1[1], p1[3]) != (signal, other_rail, signal, other_rail)
+            or (p0[2], p1[2], pinv[2]) != (d0[2], d1[2], inv[2])
+            or inv[2:4] != (signal, rail) or pinv[2:4] != (signal, other_rail)
+            or inv[5] != 1 or pinv[5] != 1):
+        return None
+    sord = [(i, d[1], d[3]) for i, d in ((2, inv), (0, d0), (1, d1))]
+    pord = [(i, p[1], p[3]) for i, p in ((2, pinv), (0, p0), (1, p1))]
+    return sord, (1, 2), pord, (1,)
+
+
 def _folded_stack(ndevs, pdevs, proc):
-    """Group a four-device series chain in electrical order, with its optional
-    output inverter first. Across the stack, successive nets alternate
-    between the rail-facing and channel-facing edges of the diffusion. Each
-    internal net then spans just its two incident devices on one edge.
+    """Group a folded series chain in electrical order, with its optional
+    output inverter first: four devices of four fingers (issue #385), or the
+    two-input shape of `_folded_two_input` (issue #384). Across the stack,
+    successive nets alternate between the rail-facing and channel-facing
+    edges of the diffusion. Each internal net then spans just its two
+    incident devices on one edge.
     """
     for stack, parallel, rail, other_rail in (
             (ndevs, pdevs, proc["vss_net"], proc["vdd_net"]),
             (pdevs, ndevs, proc["vdd_net"], proc["vss_net"])):
+        if len(stack) == 3:
+            plan = _folded_two_input(stack, parallel, rail, other_rail)
+            if plan:
+                sord, sbrk, pord, pbrk = plan
+                pairing = (sord, sbrk, pord, pbrk) if stack[0][0] == "n" else (pord, pbrk, sord, sbrk)
+                # The folded parallel devices alternate their output with the
+                # rail in one contact row, so no strap passes there: every
+                # output node of that strip is a terminal of the channel run.
+                edges = {stack[0][0]: {stack[0][1]: False, stack[1][1]: True, rail: False},
+                         parallel[0][0]: {}}
+                return pairing, edges, stack[0][1]
+            continue
         if len(stack) not in (4, 5):
             continue
         # build() emits the series stage from output to rail. Check its
@@ -922,6 +963,8 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     # Gate contacts: a poly pad in the channel, on the column's poly.
     pad_h = R["cont_nm"] + 2 * R["poly_enc_cont_nm"]
     gate_pad_y = p_y0 - R["poly_to_activ_nm"] - R["poly_enc_cont_nm"] - R["cont_nm"]
+    # The same pad on the channel floor, as high as the NMOS strip allows.
+    low_pad_y = -(-(n_y1 + R["poly_to_activ_nm"] + R["poly_enc_cont_nm"]) // grid) * grid
     if gate_pad_y - R["poly_enc_cont_nm"] < n_y1 + R["poly_to_activ_nm"]:
         raise PlaceError("channel too short for a gate contact pad")
 
@@ -954,8 +997,18 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     # The stack's two stage-output terminals face each other. When an
     # inverter precedes them, the sole horizontal run goes straight to its
     # gate at pad height. place_gates checks it against every other net.
+    # A two-input stack (issue #384) hangs the parallel strip's other output
+    # nodes on the same run, under the stack's own gate pads: the run then
+    # takes the channel side facing the parallel strip, and those pads the
+    # other side -- the floor, when the parallel strip is the PMOS one.
+    input_pad_y = gate_pad_y
     if strip_m1 and need == [stack_signal] and stack_signal in driven:
-        tracks[stack_signal] = (gate_pad_y, gate_pad_y + mw)
+        spine = next(r[0] + landing_w // 2 for net, r in strip_m1 if net == stack_signal)
+        far = {side for rect, side in net_m1[stack_signal] if (rect[0] + rect[2]) // 2 != spine}
+        run_y = track_base if far == {"below"} else gate_pad_y
+        tracks[stack_signal] = (run_y, run_y + mw)
+        if far == {"above"}:
+            input_pad_y = low_pad_y
         need = []
     fit_err = None
     if len(need) > lay["channel_tracks"]:
@@ -1098,7 +1151,7 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
                     return False
         return True
 
-    def place_gates(track_map, driven_pad_y, *, extended=False):
+    def place_gates(track_map, driven_pad_y, *, extended=False, input_pad_y=None):
         """Place gate pads for every device in `gate_order`.
 
         Standard mode (`extended=False`) tries the two flanking side pads per
@@ -1106,7 +1159,10 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
         issue #256) is the multi-stage fallback: straddling poly pads, on-track
         driven pads when channel height permits, contact-spacing checks, and
         outward-shifted channel bars on the outer node columns (bx[0], bx[N]).
+        `input_pad_y` is the contact height of an input pad (`gate_pad_y`
+        unless a folded stack moves them to the channel floor).
         """
+        input_pad_y = gate_pad_y if input_pad_y is None else input_pad_y
         # A grouped stack reserves its aligned stage-output column as a pin
         # access point. Its folded gates have other columns for their pads.
         outer_cols = shiftable_outer(track_map) if extended and not strip_m1 else {}
@@ -1141,7 +1197,7 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
 
         for pos, g in gate_order:
             mine = group_cols[pos]
-            py = driven_pad_y if g in driven else gate_pad_y
+            py = driven_pad_y if g in driven else input_pad_y
             if extended:
                 unshifted_m1 = base_m1 + placed_gate_m1
             else:
@@ -1244,9 +1300,8 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
             placements.append((g, cx, py, ppad, lx, ly))
         return (base_m1 + placed_gate_m1, placements), None
 
-    result, failed_gate = place_gates(tracks, gate_pad_y, extended=bool(strip_m1))
+    result, failed_gate = place_gates(tracks, gate_pad_y, extended=bool(strip_m1), input_pad_y=input_pad_y)
     if result is None and driven and not strip_m1:
-        low_pad_y = -(-(n_y1 + R["poly_to_activ_nm"] + R["poly_enc_cont_nm"]) // grid) * grid
         attempts = []
         if need and need[-1] in driven:
             top_g = need[-1]
