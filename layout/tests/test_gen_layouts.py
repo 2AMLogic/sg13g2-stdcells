@@ -2516,12 +2516,15 @@ class FoldedTwoInputStack(unittest.TestCase):
                                                (refold(stack_devs, 3), refold(par_devs, 4)),
                                                (stack_devs, split_drain)):
                     self.assertIsNone(gl._folded_two_input(stack_devs_, par_devs_, rail, other))
-        # The three-input cells with a folded inverter are not this two-input shape:
-        # they keep their refusal, which FoldedThreeInputStack pins.
+        # The three-input cells with a folded inverter are not this two-input shape;
+        # they are FoldedThreeInputStack's: the three-input plan, four devices per
+        # strip behind one break, stage output X_i.
         for name in ("s5l_and3_2", "s5l_or3_2"):
             built = gl.gn.build(cell_named(name, S5L_AND_OR3["cells"]), proc)
-            self.assertIsNone(gl._folded_stack([d for d in built.devices if d[0] == "n"],
-                                               [d for d in built.devices if d[0] == "p"], proc), name)
+            pairing, edges, signal = gl._folded_stack([d for d in built.devices if d[0] == "n"],
+                                                      [d for d in built.devices if d[0] == "p"], proc)
+            self.assertEqual(signal, "X_i")
+            self.assertEqual((len(pairing[0]), len(pairing[2])), (4, 4))
         # The single-stage folded nand2/nor2 shapes are issue #348's, not this one.
         built = gl.gn.build(cell_named("fx_nand2_1", T1_FIXTURE["cells"]), proc)
         self.assertIsNone(gl._folded_stack([d for d in built.devices if d[0] == "n"],
@@ -2615,9 +2618,9 @@ class FoldedTwoInputStack(unittest.TestCase):
 
 class FoldedThreeInputStack(unittest.TestCase):
     """Issue #384: the three-input AND/OR shape -- a three-device folded
-    series stack, single-finger parallel devices and a single-finger output
-    inverter -- on the SG13CMOS5L 3360 nm row, from the pinned catalog
-    entries of `s5l_and_or3.json` (its process and layout blocks are
+    series stack, single-finger parallel devices and an output inverter --
+    on the SG13CMOS5L 3360 nm row, from the pinned catalog entries of
+    `s5l_and_or3.json` (its process and layout blocks are
     `t1_row3360.json`'s). It is the four-input strap construction at an odd
     fold: each stack device ends on the next one's first net, so the stack is
     one chain behind a single break, and the alternating edges start on the
@@ -2628,12 +2631,22 @@ class FoldedThreeInputStack(unittest.TestCase):
     both. The parallel devices chain too and strap their output on their
     channel-facing row, so the stage output meets the opposite strip in one
     column and its one run stays at pad height for both cells, where the
-    `A`, `B` and `C` pads sit beside it."""
+    `A`, `B` and `C` pads sit beside it.
+
+    The drive-2 cells (`s5l_and3_2`, `s5l_or3_2`) put the same stack beside
+    an inverter folded in two, as the two-input drive-2 cells do
+    (`FoldedTwoInputStack`): both output islands of a strip take its
+    channel-facing contact row under one strap, the inverter's rail node
+    between them keeps the rail-facing row of each strip and drops clear of
+    the strap -- on the series strip a third rail drop beside the two
+    junction straps -- and the two straps meet in the first column on one
+    bar through the channel. The stack and its junctions are the drive-1
+    cells', and the stage output's pad moves to the inverter's second
+    finger, where its one run starts."""
 
     PLACED = {"s5l_and3_1": "n", "s5l_or3_1": "p"}  # cell -> its series strip
-    LIMITS = {1: "need 3 channel tracks, config allows 1",
-              2: "need 3 channel tracks, config allows 2",
-              3: "channel too short for track 2 of net n2"}
+    FOLDED_INVERTER = {"s5l_and3_2": "n", "s5l_or3_2": "p"}  # cell -> its series strip
+    PITCHES = {1: 15, 2: 16, 3: 17, 4: 18}  # output-inverter fingers -> cell width, in gate pitches
 
     def one(self, cell, tracks=1):
         cfg = one_cell_cfg(cell_named(cell, S5L_AND_OR3["cells"]), T1_FIXTURE)
@@ -2657,7 +2670,7 @@ class FoldedThreeInputStack(unittest.TestCase):
     @staticmethod
     def strips(cell):
         """(series strip, parallel strip, rail net, other rail net) of a placed cell."""
-        series = FoldedThreeInputStack.PLACED[cell]
+        series = {**FoldedThreeInputStack.PLACED, **FoldedThreeInputStack.FOLDED_INVERTER}[cell]
         return (series, "p" if series == "n" else "n",
                 "VSS" if series == "n" else "VDD", "VDD" if series == "n" else "VSS")
 
@@ -2667,7 +2680,10 @@ class FoldedThreeInputStack(unittest.TestCase):
         for key in ("process", "layout"):
             self.assertEqual(S5L_AND_OR3[key], T1_FIXTURE[key], key)
         fold = {"s5l_and3_1": [("n", 3), ("n", 3), ("n", 3), ("p", 1), ("p", 1), ("p", 1), ("n", 1), ("p", 1)],
-                "s5l_or3_1": [("n", 1), ("n", 1), ("n", 1), ("p", 3), ("p", 3), ("p", 3), ("n", 1), ("p", 1)]}
+                "s5l_or3_1": [("n", 1), ("n", 1), ("n", 1), ("p", 3), ("p", 3), ("p", 3), ("n", 1), ("p", 1)],
+                # drive 2 doubles the inverter and leaves the first stage at unit drive
+                "s5l_and3_2": [("n", 3), ("n", 3), ("n", 3), ("p", 1), ("p", 1), ("p", 1), ("n", 2), ("p", 2)],
+                "s5l_or3_2": [("n", 1), ("n", 1), ("n", 1), ("p", 3), ("p", 3), ("p", 3), ("n", 2), ("p", 2)]}
         for cell, want in fold.items():
             self.assertEqual([(d[0], d[5]) for d in gl.gn.build(cell_named(cell, S5L_AND_OR3["cells"]),
                                                                 T1_FIXTURE["process"]).devices], want, cell)
@@ -2689,14 +2705,37 @@ class FoldedThreeInputStack(unittest.TestCase):
                         self.assertEqual(r.returncode, 0, r.stderr)
                         self.assertEqual((gds / f"{cell}.gds").read_bytes(), first)
                 S, W, H = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
-                self.assertEqual((W, H), (15 * lay["gate_pitch_nm"], lay["row_height_nm"]))
+                self.assertEqual((W, H), (self.PITCHES[1] * lay["gate_pitch_nm"], lay["row_height_nm"]))
+                # The committed evidence GDS is this generator's byte.
+                self.assertEqual((FOLDED_STACK_DRC / f"{cell}.gds").read_bytes(), first)
+
+    def test_drive_two_cells_place_deterministically_at_every_track_count(self):
+        lay = T1_FIXTURE["layout"]
+        for cell in self.FOLDED_INVERTER:
+            with self.subTest(cell=cell):
+                cfg = self.one(cell)
+                first = gl.generate(cfg)[f"{cell}.gds"]
+                self.assertTrue(read_gds_boxes(first))
+                for tracks in (1, 2, 3, 4, 5):
+                    self.assertEqual(gl.generate(self.one(cell, tracks))[f"{cell}.gds"], first, tracks)
+                for _ in range(2):  # two independent CLI generations
+                    with run_config(cfg) as (r, gds):
+                        self.assertEqual(r.returncode, 0, r.stderr)
+                        self.assertEqual((gds / f"{cell}.gds").read_bytes(), first)
+                S, W, H = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
+                # The drive-1 cell's width plus the inverter's second finger.
+                self.assertEqual((W, H), (self.PITCHES[2] * lay["gate_pitch_nm"], lay["row_height_nm"]))
                 # The committed evidence GDS is this generator's byte.
                 self.assertEqual((FOLDED_STACK_DRC / f"{cell}.gds").read_bytes(), first)
 
     def test_placed_geometry(self):
+        """The stack, its two junction straps, the rail drops and the stage
+        output's run: the same drawing for all four cells, the drive-2 ones
+        beside their folded inverter (whose own join is
+        `test_folded_output_inverter_joins_its_islands`)."""
         H = T1_FIXTURE["layout"]["row_height_nm"]
         lay = T1_FIXTURE["layout"]
-        for cell, series in self.PLACED.items():
+        for cell, series in {**self.PLACED, **self.FOLDED_INVERTER}.items():
             with self.subTest(cell=cell):
                 cfg = self.one(cell)
                 S, _, _ = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
@@ -2783,22 +2822,17 @@ class FoldedThreeInputStack(unittest.TestCase):
                 self.assertEqual(off, [])
 
     def test_the_fallback_runs_once_after_every_ordinary_pairing_refuses(self):
-        cfg = self.one("s5l_and3_1")
-        with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw:
-            gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
-        folded = [i for i, call in enumerate(draw.call_args_list) if call.kwargs.get("strip_edges_by_net")]
-        self.assertGreater(draw.call_count, 1)
-        self.assertEqual(folded, [draw.call_count - 1])
+        for cell in {**self.PLACED, **self.FOLDED_INVERTER}:
+            with self.subTest(cell=cell):
+                cfg = self.one(cell)
+                with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw:
+                    gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
+                folded = [i for i, call in enumerate(draw.call_args_list) if call.kwargs.get("strip_edges_by_net")]
+                self.assertGreater(draw.call_count, 1)
+                self.assertEqual(folded, [draw.call_count - 1])
 
-    def test_folded_output_inverter_still_refuses_at_the_channel_limit(self):
+    def test_the_single_stage_stacks_are_not_this_shape(self):
         proc = T1_FIXTURE["process"]
-        for cell in ("s5l_and3_2", "s5l_or3_2"):
-            for tracks, want in self.LIMITS.items():
-                with self.subTest(cell=cell, channel_tracks=tracks):
-                    assert_place_error(self, self.one(cell, tracks), cell, want, cli=tracks == 1)
-            built = gl.gn.build(cell_named(cell, S5L_AND_OR3["cells"]), proc)
-            self.assertIsNone(gl._folded_stack([d for d in built.devices if d[0] == "n"],
-                                               [d for d in built.devices if d[0] == "p"], proc))
         # The single-stage three-input stacks are SingleStageThreeInputStack's, not this shape.
         for family, expr in (("nand3", "!(A*B*C)"), ("nor3", "!(A+B+C)")):
             cell = dict(name=f"s5l_{family}_1", family=family, drive=1, inputs=["A", "B", "C"], outputs={"Y": expr})
@@ -2806,6 +2840,175 @@ class FoldedThreeInputStack(unittest.TestCase):
             ndevs, pdevs = ([d for d in built.devices if d[0] == k] for k in ("n", "p"))
             self.assertIsNone(gl._folded_two_input(ndevs, pdevs, "VSS", "VDD"))
             self.assertEqual(gl._folded_stack(ndevs, pdevs, proc)[2], "Y")  # the single-stage plan, pin Y
+
+    def test_folded_output_inverter_joins_its_islands(self):
+        lay = T1_FIXTURE["layout"]
+        H = lay["row_height_nm"]
+        for cell, series in self.FOLDED_INVERTER.items():
+            with self.subTest(cell=cell):
+                cfg = self.one(cell)
+                S, _, _ = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
+                R, pitch, n_y1, p_y0, gate_pad_y, low_pad_y, track_base = self.levels(cell)
+                mw, ms, cont = R["m1_width_nm"], R["m1_space_nm"], R["cont_nm"]
+                boxes, roots = m1_components(S)
+                assert_m1_spacing(self, boxes, roots, ms)
+                assert_driven_route(self, S, "X_i", H)
+
+                def strip_rows(strip):
+                    """Contact rows of a strip's diffusion, lowest first."""
+                    lo, hi = ((lay["n_diff_y0_nm"], n_y1) if strip == "n"
+                              else (p_y0, H - lay["p_diff_top_margin_nm"]))
+                    return sorted({(c[2], c[4]) for c in S.boxes if c[0] == "cont" and lo <= c[2] and c[4] <= hi})
+
+                all_rows = {"n": strip_rows("n"), "p": strip_rows("p")}
+                rows = {"n": max(all_rows["n"]), "p": min(all_rows["p"])}  # the channel-facing ones
+                rail_rows = {"n": min(all_rows["n"]), "p": max(all_rows["p"])}  # the rail-facing ones
+                # The output is one conductor of three boxes: on each strip one strap
+                # over the inverter's two output islands, on that strip's channel-facing
+                # contact row, and one bar through the channel in the first node column
+                # joining them. No output contact sits on a gate.
+                x_boxes, x_conts = m1_route(S, "X")
+                self.assertEqual(len(x_conts), 4)
+                self.assertFalse(any(cont_on_poly(S, c) for c in x_conts))
+                straps = [b for b in x_boxes if b[3] - b[1] == cont]
+                self.assertEqual(len(straps), 2, x_boxes)
+                for strip in ("n", "p"):
+                    strap = next(b for b in straps if (b[1], b[3]) == rows[strip])
+                    self.assertEqual((strap[0], strap[2]), (pitch - mw // 2, 3 * pitch + mw // 2), strap)
+                    conts = [c for c in x_conts if (c[2], c[4]) == rows[strip]]
+                    self.assertEqual({c[1] for c in conts}, {pitch - mw // 2, 3 * pitch - mw // 2}, strip)
+                bars = [b for b in x_boxes if b[3] - b[1] > cont]
+                self.assertEqual(len(bars), 1, x_boxes)
+                bar = bars[0]
+                self.assertEqual((bar[0], bar[2]), (pitch - mw // 2, pitch + mw // 2))
+                self.assertEqual((bar[1], bar[3]), (rows["n"][0], rows["p"][1]))
+                self.assertLess(bar[1], n_y1)
+                self.assertGreater(bar[3], p_y0)
+                # The inverter's rail node between the islands keeps the rail-facing row
+                # of its own fingers on each strip and drops to its rail, clear of the
+                # output strap beside it: by exactly the Metal1 space in the NMOS strip
+                # whichever strip is the series one -- the tight clearance of this
+                # construction, shared with the rail-side junction strap.
+                for strip, rail, edge in (("n", "VSS", -R["rail_width_nm"] // 2),
+                                          ("p", "VDD", H + R["rail_width_nm"] // 2)):
+                    rail_root = m1_label_root(S, rail)[2]
+                    drops = [b for i, b in enumerate(boxes) if roots[i] == rail_root
+                             and b[2] - b[0] == mw and b[0] == 2 * pitch - mw // 2]
+                    self.assertEqual(len(drops), 1, (strip, drops))
+                    facing = rail_rows[strip]
+                    self.assertEqual((drops[0][1], drops[0][3]),
+                                     (edge, facing[1]) if strip == "n" else (facing[0], edge), strip)
+                self.assertEqual(rows["n"][0] - rail_rows["n"][1], ms)
+                self.assertGreaterEqual(rail_rows["p"][0] - rows["p"][1], ms)
+                # The series strip's rail net is three drops -- the inverter's source
+                # and the third device's two source nodes -- each on the rail-facing row.
+                rail = "VSS" if series == "n" else "VDD"
+                edge = -R["rail_width_nm"] // 2 if series == "n" else H + R["rail_width_nm"] // 2
+                facing = rail_rows[series]
+                _, _, rail_root = m1_label_root(S, rail)
+                drops = [b for i, b in enumerate(boxes) if roots[i] == rail_root and b[2] - b[0] == mw
+                         and min(b[1], b[3]) == min(facing[0], edge) and max(b[1], b[3]) == max(facing[1], edge)]
+                self.assertEqual(len(drops), 3, drops)
+                # The output's bar takes the inverter's first gate column, so the stage
+                # output's pad sits on its second finger, clear of the bar; its one run
+                # starts there and stays at pad height for both cells, the stack's three
+                # input pads on the same row beside it, to the right of the run.
+                xi_boxes, xi_conts = m1_route(S, "X_i")
+                pad = [c for c in xi_conts if cont_on_poly(S, c)]
+                self.assertEqual(len(pad), 1)
+                self.assertEqual((pad[0][1] + pad[0][3]) // 2, 5 * pitch // 2)
+                self.assertEqual(pad[0][2], gate_pad_y)
+                self.assertGreaterEqual(pad[0][1], bar[2] + ms)
+                # X and X_i are separate conductors, a Metal1 space apart everywhere.
+                for a in xi_boxes:
+                    for b in x_boxes:
+                        self.assertFalse(gl._overlap_or_close(a, b, ms), (a, b))
+                xi_bars = [b for b in xi_boxes if b[3] - b[1] == mw and b[2] - b[0] > mw]
+                runs = [b for b in xi_bars if n_y1 < b[1] and b[3] < p_y0]
+                self.assertEqual({(b[1], b[3]) for b in runs}, {(gate_pad_y, gate_pad_y + mw)}, xi_boxes)
+                self.assertEqual(len(runs), 1, runs)
+                self.assertEqual(runs[0][0], pad[0][1])
+                run = runs[0]
+                for pin in ("A", "B", "C"):
+                    _, pad_conts = m1_route(S, pin)
+                    self.assertEqual(len(pad_conts), 1)
+                    self.assertTrue(cont_on_poly(S, pad_conts[0]))
+                    self.assertEqual(pad_conts[0][2], gate_pad_y)
+                    _, _, root = m1_label_root(S, pin)
+                    pin_boxes = [b for i, b in enumerate(boxes) if roots[i] == root]
+                    self.assertTrue(all(b[0] >= run[2] + ms for b in pin_boxes), (pin, pin_boxes, run))
+                # External pins sit on the routing grid (only internal X_i may sit off
+                # it); the output label sits on its bar, in the channel.
+                off = [item[0] for item in off_grid_labels(S, pitch) if item[0] != "X_i"]
+                self.assertEqual(off, [])
+                self.assertEqual([(x, y) for _, x, y, t in S.labels if t == "X"], [(pitch, 3 * pitch)])
+
+    def test_other_folds_of_the_output_inverter_place(self):
+        """The join, not the pinned fold: an output inverter of 3 or 4 fingers
+        on both strips, each finger keeping its drawn width, places too, one
+        gate pitch wider per finger."""
+        lay = T1_FIXTURE["layout"]
+        cont = lay["rules"]["cont_nm"]
+        build = gl.gn.build
+
+        def refolder(fingers):
+            def refold(cell, proc, floor):
+                built = build(cell, proc, floor)
+                built.devices = [(k, d, g, s, w * fingers // ng, fingers) if d in cell["outputs"]
+                                 else (k, d, g, s, w, ng) for k, d, g, s, w, ng in built.devices]
+                return built
+            return refold
+
+        for cell in self.FOLDED_INVERTER:
+            for fingers in (3, 4):
+                with self.subTest(cell=cell, fingers=fingers):
+                    cfg = self.one(cell)
+                    with patch.object(gl.gn, "build", side_effect=refolder(fingers)):
+                        first = gl.generate(cfg)[f"{cell}.gds"]
+                        self.assertEqual(gl.generate(cfg)[f"{cell}.gds"], first)
+                        S, W, H = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
+                    self.assertEqual((W, H), (self.PITCHES[fingers] * lay["gate_pitch_nm"], lay["row_height_nm"]))
+                    boxes, roots = m1_components(S)
+                    assert_m1_spacing(self, boxes, roots, lay["rules"]["m1_space_nm"])
+                    # A, B, C, X_i, X, VSS, VDD and the two stack junctions.
+                    self.assertEqual(len(set(roots)), 9)
+                    self.assertEqual({t for _, _, _, t in S.labels}, {"A", "B", "C", "X_i", "X", "VSS", "VDD"})
+                    x_boxes, x_conts = m1_route(S, "X")
+                    self.assertEqual(len([b for b in x_boxes if b[3] - b[1] > cont]), 1)  # one bar through the channel
+                    self.assertEqual(len(x_conts), 2 * ((fingers + 2) // 2))  # the islands, one contact each
+                    self.assertFalse(any(cont_on_poly(S, c) for c in x_conts))
+
+    def test_shape_takes_an_inverter_of_one_fold_on_both_strips(self):
+        proc = T1_FIXTURE["process"]
+
+        def refold(devs, count, which=(3,)):
+            return [(k, d, g, s, w, count) if i in which else (k, d, g, s, w, ng)
+                    for i, (k, d, g, s, w, ng) in enumerate(devs)]
+
+        for cell, series in self.FOLDED_INVERTER.items():
+            with self.subTest(cell=cell):
+                _, parallel, rail, other = self.strips(cell)
+                devices = gl.gn.build(cell_named(cell, S5L_AND_OR3["cells"]), proc).devices
+                stack_devs = [d for d in devices if d[0] == series]
+                par_devs = [d for d in devices if d[0] == parallel]
+                j1, j2 = stack_devs[0][3], stack_devs[1][3]
+                sord = [(3, "X", rail), (0, "X_i", j1), (1, j1, j2), (2, j2, rail)]
+                pord = [(3, "X", other), (0, "X_i", other), (1, other, "X_i"), (2, "X_i", other)]
+                # The same plan as the drive-1 cells'; the inverter's join is in the edges:
+                # its output takes the channel-facing edge of both strips.
+                self.assertEqual(gl._folded_three_input(stack_devs, par_devs, rail, other), (sord, (1,), pord, (1,)))
+                edges = {series: {"X_i": True, j1: False, j2: True, rail: False, "X": True},
+                         parallel: {"X_i": True, other: False, "X": True}}
+                pairing = (sord, (1,), pord, (1,)) if series == "n" else (pord, (1,), sord, (1,))
+                self.assertEqual(gl._folded_stack([d for d in devices if d[0] == "n"],
+                                                  [d for d in devices if d[0] == "p"], proc), (pairing, edges, "X_i"))
+                # An inverter folded on one strip only, at another fold on the other
+                # strip, or one whose strips end on different nets, is not this shape.
+                split_drain = [(k, "Y" if i == 3 else d, g, s, w, ng) for i, (k, d, g, s, w, ng) in enumerate(par_devs)]
+                for stack_devs_, par_devs_ in ((refold(stack_devs, 1), par_devs),
+                                               (refold(stack_devs, 3), refold(par_devs, 2)),
+                                               (stack_devs, split_drain)):
+                    self.assertIsNone(gl._folded_three_input(stack_devs_, par_devs_, rail, other))
 
     def test_shape_needs_an_odd_fold_on_the_stack_and_single_finger_parallel_devices(self):
         proc = T1_FIXTURE["process"]
@@ -2830,8 +3033,9 @@ class FoldedThreeInputStack(unittest.TestCase):
                     return [(k, d, g, s, w, count) if i in which else (k, d, g, s, w, ng)
                             for i, (k, d, g, s, w, ng) in enumerate(devs)]
 
-                # An even fold on the stack, a mixed one, a folded parallel device or a
-                # folded inverter is not this shape.
+                # An even fold on the stack, a mixed one, a folded parallel device or an
+                # inverter folded on one strip only is not this shape (one folded on both
+                # is: test_shape_takes_an_inverter_of_one_fold_on_both_strips).
                 for stack_devs_, par_devs_ in ((refold(stack_devs, 2), refold(par_devs, 1, ())),
                                                (refold(stack_devs, 4), refold(par_devs, 1, ())),
                                                (refold(stack_devs, 2, (1,)), refold(par_devs, 1, ())),
@@ -2872,8 +3076,9 @@ class FoldedThreeInputStack(unittest.TestCase):
         grade exactly the committed GDS and reference netlist, and that
         netlist is the generator's, from the same catalog entry."""
         proc, lay = T1_FIXTURE["process"], T1_FIXTURE["layout"]
-        for cell in self.PLACED:
+        for cell in {**self.PLACED, **self.FOLDED_INVERTER}:
             with self.subTest(cell=cell):
+                entry = cell_named(cell, S5L_AND_OR3["cells"])
                 gds = (FOLDED_STACK_DRC / f"{cell}.gds").read_bytes()
                 spice = (FOLDED_STACK_LVS / f"{cell}.spice").read_bytes()
                 drc = json.loads((FOLDED_STACK_DRC / f"{cell}.json").read_text())
@@ -2889,8 +3094,8 @@ class FoldedThreeInputStack(unittest.TestCase):
                 self.assertEqual(lvs["environment"]["reference_sha256"], hashlib.sha256(spice).hexdigest())
                 self.assertEqual(lvs["counts"]["nets"]["matched"], 9)
                 self.assertEqual(lvs["counts"]["devices"], {"layout": 8, "reference": 8, "matched": 8})
-                # Every pin pairs by name; the two stack junctions, unlabelled in the
-                # layout, pair structurally with the reference's n1 and n2.
+                # Every pin pairs by name, the output X among them; the two stack junctions,
+                # unlabelled in the layout, pair structurally with the reference's n1 and n2.
                 corr = lvs["net_correspondence"]
                 self.assertEqual(len(corr), 9)
                 self.assertEqual({(n["layout"], n["reference"]) for n in corr if n["layout"][0] != "\\"},
@@ -2898,8 +3103,17 @@ class FoldedThreeInputStack(unittest.TestCase):
                                   ("VDD", "VDD"), ("VSS", "VSS")})
                 self.assertEqual({n["reference"] for n in corr if n["layout"][0] == "\\"}, {"N1", "N2"})
                 self.assertTrue(all(n["pin"] for n in corr if n["layout"][0] != "\\"))
-                self.assertEqual(spice.decode(), gl.gn.render(cell_named(cell, S5L_AND_OR3["cells"]), proc,
-                                                               "s5l-three-input-drive1.json", gl.gn.contact_floor_nm(lay)))
+                # The reference declares six ports; the extractor also marks the internal
+                # stage net X_i as a layout pin, which pairs with the reference's internal
+                # X_I. A change in the interface shows here.
+                self.assertEqual(lvs["counts"]["pins"], {"layout": 7, "reference": 6, "matched": 7})
+                diff = lvs["pin_set_difference"]
+                self.assertEqual((diff["layout_only_pins"], diff["reference_only_pins"]), (["X_i"], []))
+                self.assertEqual(re.search(r"^\.subckt \S+ (.*)$", spice.decode(), re.M).group(1).split(),
+                                 ["A", "B", "C", "X", "VDD", "VSS"])
+                self.assertEqual(spice.decode(), gl.gn.render(entry, proc,
+                                                               f"s5l-three-input-drive{entry['drive']}.json",
+                                                               gl.gn.contact_floor_nm(lay)))
 
 
 class SingleStageThreeInputStack(unittest.TestCase):

@@ -1164,6 +1164,207 @@ inverter would take the place the output inverter takes here; the seven
 series-parallel cells; and the downstream `sg13cmos5l-stdcells` census and
 its T1 item 2.
 
+#### Three-input folded stacks with a folded output inverter (issue #384)
+
+Appended 2026-12-16; the sections above are the earlier record and are not
+rewritten. This is the follow-up the section above names: the three-device
+stack of "Three-input folded stacks on the SG13CMOS5L row" beside an output
+inverter that is folded too, with the two-input section's join. Under the
+sizing rule a drive-2 cell leaves the first stage at unit drive and doubles
+the inverter, so `s5l_and3_2` draws the stack of `s5l_and3_1` -- NMOS `A`,
+`B`, `C` as three series devices of 3 fingers x 740 nm and PMOS `A`, `B`,
+`C` as three parallel devices of 1 finger x 1120 nm -- beside an inverter
+of 2 fingers x 740 nm (NMOS) and 2 fingers x 1120 nm (PMOS); `s5l_or3_2` is
+the mirror (PMOS 3 x 1120 nm in series, NMOS 1 x 740 nm in parallel, the
+same inverter). On `origin/main` at `75ad0cb` both refused at every track
+count, re-measured here with the census recipe:
+
+| `channel_tracks` | `s5l_and3_2`, `s5l_or3_2` before this change |
+|---:|---|
+| 1 | `nets ['n1', 'n2', 'X_i'] need 3 channel tracks, config allows 1` |
+| 2 | `nets ['n1', 'n2', 'X_i'] need 3 channel tracks, config allows 2` |
+| 3 -- 5 | `channel too short for track 2 of net n2` |
+
+* **The inverter's join is the two-input cells'.** Two fingers put three
+  diffusion nodes in each strip of the inverter: the output at `420 nm`, the
+  rail at `840 nm`, the output again at `1260 nm`. In both cells the NMOS
+  output islands take the upper contact row under one strap,
+  `340..1340 nm` at `810..970 nm`, and the PMOS islands the lower one,
+  `340..1340 nm` at `2050..2210 nm`. One bar in the first column,
+  `340..500 nm` at `810..2210 nm`, issue #256's direct join, makes the
+  output one conductor of three boxes that takes no channel track. Its
+  label sits on the bar at `(420, 1260) nm`, a grid point.
+* **The inverter's rail node is a third rail drop on the series strip.**
+  Between its two islands the inverter's source keeps the rail-facing row
+  of each strip and drops to its rail, clear of the output's strap beside
+  it: in the NMOS strip `x = 760..920 nm` from the rail up to `630 nm`,
+  exactly `m1_space` (180 nm) under the strap -- in both cells, whichever
+  strip is the series one; in the PMOS strip from `2730 nm` up to the VDD
+  rail, 520 nm above it. On the series strip of `s5l_and3_2` the rail net is
+  therefore three `VSS` drops, the inverter's and the third device's two
+  (`x = 760..920`, `5380..5540` and `6220..6380 nm`); on that of
+  `s5l_or3_2` three `VDD` drops at the same x.
+* **The stack is the drive-1 cells', one column to the right.** The
+  inverter takes one column more, so the break and everything after it move
+  one pitch. In `s5l_and3_2` the `X_i` strap is `2440..3440 nm` at
+  `810..970 nm`, the `n2` junction `4120..5960 nm` on that row, and the
+  `n1` junction the rail-facing row, `2860..4700 nm` at `470..630 nm`; the
+  parallel strip straps `X_i` at `2440..5120 nm` on `2050..2210 nm`. In
+  `s5l_or3_2` the mirror puts `n1` at `2730..2890 nm` and `X_i`
+  (`2440..3440 nm`) and `n2` on `2050..2210 nm`. The rail-side junction's
+  strap is again exactly `m1_space` above the middle rail drop's top where
+  the stack is the NMOS one, so `s5l_and3_2` carries the drive-1
+  construction's tight clearance and the two-input drive-2 one's on the
+  same row.
+* **The stage output's pad moves to the inverter's second finger.** As in
+  the two-input cells the output's bar takes the inverter's first gate
+  column, so the `X_i` pad sits centred on the second finger's stripe,
+  contact `970..1130 nm` at `1610 nm` in both cells, and the stage output's
+  one run starts there: `970..2600 nm` at pad height, `1610..1770 nm`. The
+  run clears the output's bar by 470 nm, its NMOS strap by 640 nm and its
+  PMOS strap by 280 nm: `X` and `X_i` are separate conductors, at least a
+  `m1_space` apart everywhere. The three input pads sit on the run's row to
+  its right, each on its device's stripe nearest the run that clears it:
+  `A` on its middle finger (contact `3070..3230 nm`), `B` and `C` on their
+  first (`3910..4070 nm` and `5170..5330 nm`), labels at `y = 1680 nm`. The
+  cell is 6,720 nm wide (16 pitches) against the drive-1 cell's 6,300.
+
+The generator reaches this drawing by the same route as before -- after
+every ordinary pairing and the shared-track retry have refused -- and only
+for the shape `_folded_three_input` now accepts: three folded series devices
+of one odd finger count, single-finger parallel devices, and an output
+inverter of one finger count on both strips, single-finger or folded. A
+folded inverter adds its output to the channel-facing edge of both strips
+(both already hold their rail net on the rail-facing one), which makes the
+leftmost island of each strap a terminal facing the other strip, and the
+direct join of issue #256 draws the bar. An inverter folded on one strip
+only, or one whose two strips end on different nets, is not the shape. An
+inverter of 3 or 4 fingers on both strips, drawn by refolding the pinned
+entries with each finger keeping its drawn width, places too (17 and 18
+pitches; `test_other_folds_of_the_output_inverter_place`). No cell that
+placed before this change changes its bytes: the 19 cells the pinned
+catalog placed at `75ad0cb` regenerate identically (each GDS compared by
+sha256 with the generator at `75ad0cb` on the same catalog, at
+`channel_tracks` 1 through 5), `test_committed_gds_fresh` and the six
+control GDS are fresh (`./check-ci.sh layouts`), and
+`python3 -m pytest layout/tests design/tests` passes: 307 tests and 187
+subtests, against 303 and 175 before this change.
+
+**Measured on the pinned inputs.** Catalog, config and census are
+`2AMLogic/sg13cmos5l-stdcells@d4fe5b8`; the two drive-2 catalog entries are
+two of the four in the committed `layout/tests/fixtures/s5l_and_or3.json`,
+unchanged (its process and layout blocks parse equal to `t1_row3360.json`'s:
+3360 nm row, 420 nm pitch, 350/330 nm margins, 440 nm rails,
+`channel_tracks` left at its pinned 1).
+
+| Cell | Width | Placement, `channel_tracks` 1--5 | DRC, curated `sg13cmos5l` deck | LVS against `design/gen_netlists.py` |
+|---|---:|---|---|---|
+| `s5l_and3_2` | 6,720 nm (16 pitches) | places; the same GDS at every count | `clean`, 0 violations, 21 rules checked | `match`, 0 errors, 9 nets and 8 devices matched, 6 ports by name incl. `X`, plus the extracted `X_i` pin (layout-only), bodies `verified` |
+| `s5l_or3_2` | 6,720 nm (16 pitches) | places; the same GDS at every count | `clean`, 0 violations, 21 rules checked | `match`, 0 errors, 9 nets and 8 devices matched, 6 ports by name incl. `X`, plus the extracted `X_i` pin (layout-only), bodies `verified` |
+
+Each GDS was generated in three independent processes and compared byte for
+byte (`sha256:0c1fa09d...` for `s5l_and3_2`, `sha256:3f13dcf4...` for
+`s5l_or3_2`; each report's `provenance.input.content_hash`), and the
+reproduction below finds each committed GDS byte for byte the generator's
+(`cmp`). Tool: klt
+`0.10.6.dev83+g7c53cedc8851` (git `7c53cedc88519ed6259050be5c909b45d85d48e7`),
+KLayout `0.30.14` -- the build on the host that ran it, not the
+`klt_install` commit, and the same build as the two-input folded-inverter
+reports. Deck `sg13cmos5l`, content hash
+`sha256:fabcfa5293acf50dcf62c6212dc74ad5af1a0830143e93a93615b0a19a63690d`,
+the hash the committed `s5l_nand4_1.json` and `s5l_and3_1.json` carry. The
+21 rules are those of the runs above: `activ.{space,width}.1`,
+`gatpoly.{space,width}.1`, `metal1.{space,width}.1` and fifteen `nwell.*`;
+the deck models no `cont`, GatPoly-to-Activ or implant rule, so `clean` is a
+result against those 21, not a sign-off. LVS pairs the seven nets of the
+drive-1 cell the same way: `A`, `B`, `C`, `X`, `VDD`, `VSS` and `X_i` by
+name, and the two stack junctions, which carry no label in the layout,
+structurally with the reference's `n1` and `n2`. **How LVS accounts for
+`X_i`:** the reference subcircuit declares six ports, `A`, `B`, `C`, `X`,
+`VDD`, `VSS`; the layout side reports seven pins (`pins`: layout 7,
+reference 6, matched 7) -- the six ports plus `X_i`, the internal stage net,
+which the extractor marks as a pin and pairs with the reference's internal
+`X_I`. The reports' `pin_set_difference` is
+`layout_only_pins: ["X_i"]` and no reference-only pin; the regression
+asserts it for all four three-input cells, whose drive-1 reports carry the
+same difference. The request is the earlier cells' shape (`subckt-call`,
+`options.combine_devices`, `layout.label_layers: {"metal0": [8, 25]}`).
+
+Reproduce from the repository root. The generators' write mode prunes their
+`--out` directory, so the GDS and the reference netlists go to a scratch
+directory first (`layout/lvs/folded-stack/` also holds the other cells'
+netlists):
+
+```sh
+probe=$(mktemp -d)
+for cell in s5l_and3_2 s5l_or3_2; do
+  jq --arg cell "$cell" '.cells = [.cells[] | select(.name == $cell)]' \
+    layout/tests/fixtures/s5l_and_or3.json > "$probe/$cell.json"
+  python3 layout/gen_layouts.py --config "$probe/$cell.json" --out "$probe/gds-$cell"
+  cmp "$probe/gds-$cell/$cell.gds" layout/drc/folded-stack/$cell.gds   # byte-identical
+  klt drc layout/drc/folded-stack/$cell.gds --deck sg13cmos5l --format json \
+    -o layout/drc/folded-stack/$cell.json
+  klt lvs layout/lvs/folded-stack/$cell.request.json --format json \
+    -o layout/lvs/folded-stack/$cell.json
+done
+jq '.cells = [.cells[] | select(.drive == 2)]' layout/tests/fixtures/s5l_and_or3.json \
+  > "$probe/s5l-three-input-drive2.json"
+python3 design/gen_netlists.py --config "$probe/s5l-three-input-drive2.json" --out "$probe/netlists"
+cmp "$probe/netlists/s5l_and3_2.spice" layout/lvs/folded-stack/s5l_and3_2.spice
+cmp "$probe/netlists/s5l_or3_2.spice" layout/lvs/folded-stack/s5l_or3_2.spice
+klt drc --check layout/drc/folded-stack/s5l_and3_2.json --rerun   # status: match
+klt lvs --check layout/lvs/folded-stack/s5l_and3_2.json --rerun   # status: match
+```
+
+Committed evidence: the two GDS and their DRC reports under
+`layout/drc/folded-stack/`; the two reference netlists, LVS requests and
+reports under `layout/lvs/folded-stack/`. CI has no klt, so
+`test_gen_layouts.py::FoldedThreeInputStack` regenerates both GDS byte for
+byte, re-renders both netlists, and checks each report's recorded input
+hashes against the committed bytes; the `--check --rerun` lines were run by
+hand for both cells on the build above (`status: match` for all four
+reports, and the four reports are byte for byte the same on an independent
+rerun). Supplementary, and not a record: the same two GDS were also `clean`
+with 0 violations on the `sg13g2` deck's 30 rules, which include the
+`cont`, GatPoly-to-Activ and `psd` rules (`klt drc <gds> --deck sg13g2`);
+so were the four refolded variants above, on both decks; those reports are
+not committed.
+
+Not established by this run: DRC or LVS of either cell abutted with a
+neighbour (per-cell reports on the GDS alone), pin access from a router (the
+`X` label sits on the output's bar at `(420, 1260) nm`, inside the cell, as
+the other folded cells' output labels do), parasitics or timing -- the
+inverter's rail node now has one contact per strip -- and the downstream
+`sg13cmos5l-stdcells` census, which was not re-run in that repository.
+
+**Cohort, re-measured on the pinned catalog after this change.** The
+generator places 21 of the 40 cells where it placed 19 at `75ad0cb`: the six
+buffers and inverters, the four four-input cells, `s5l_and2_1`, `s5l_or2_1`,
+`s5l_and2_2`, `s5l_or2_2`, `s5l_and3_1`, `s5l_or3_1`, `s5l_and3_2`,
+`s5l_or3_2`, and the three single-stage cells. Each places with the same
+GDS at `channel_tracks` 1 through 5. The 19 others refuse exactly as before
+at each count, with the same diagnostic: the track-count refusal until the
+count is allowed, then, for all but the folded two-input cells,
+`channel too short for track 2 of <net>`. At five tracks `s5l_nand2_1`
+reports `Metal1 of Y overlaps n1` and `s5l_nor2_1` a gate-contact placement
+failure for `A` (last row of the table below). That is a generator count on
+the sibling's catalog, not a sibling result.
+
+| Group | Cells | What keeps it out of this construction |
+|---|---|---|
+| inverted input | `s5l_nand2b_1`, `s5l_nor2b_1`, `s5l_nand3b_1` | the inverter drives a stack gate, not an output: a fourth device in each strip, which no shape here accepts |
+| series-parallel networks | `s5l_a21o_1/2`, `s5l_a21oi_1/2`, `s5l_o21ai_1`, `s5l_a22oi_1`, `s5l_a221oi_1` | not one series chain: two internal nets per strip |
+| folded two-input | `s5l_nand2_1/2`, `s5l_nor2_1/2` | issue #348's: at 3 through 5 tracks `Metal1 of Y overlaps n1` (NAND) and no Metal1-clean gate-contact spot for `A` (NOR); implementation follows ratified `spec/0004` |
+
+The five cells outside the height-limited cohort (`s5l_mux2_1`, `s5l_mux2_2`,
+`s5l_mux4_1`, `s5l_xnor2_1`, `s5l_xor2_1`) refuse as before as well, so ten
+cells of the 21-cell Metal1 cohort remain. **Proposed follow-up work; none
+is drawn, placed or checked here:** the inverted-input variants, whose input
+inverter would take the place the output inverter takes here; the seven
+series-parallel cells; the four folded `nand2`/`nor2` cells under ratified
+`spec/0004` from #348 and #400; and the downstream `sg13cmos5l-stdcells`
+census and its T1 item 2.
+
 #### Why `s5l_mux4_1` stays blocked on the Metal1-only one-track row (issue #385)
 
 `_greedy_pairing` now sub-buckets a repeated gate by finger count when both
