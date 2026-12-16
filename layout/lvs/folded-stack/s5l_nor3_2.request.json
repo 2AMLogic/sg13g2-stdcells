@@ -1,0 +1,8 @@
+{
+  "schema": "klt.lvs.request/1",
+  "engine": "klayout",
+  "layout": {"file": "../../drc/folded-stack/s5l_nor3_2.gds", "deck": "sg13cmos5l", "top": "s5l_nor3_2",
+             "label_layers": {"metal0": [8, 25]}},
+  "reference": {"netlist": "s5l_nor3_2.spice", "top": "s5l_nor3_2", "form": "subckt-call", "deck": "sg13cmos5l"},
+  "options": {"combine_devices": true}
+}
