@@ -510,7 +510,9 @@ def _folded_two_input(stack, parallel, rail, other_rail):
     while the parallel devices, which end on the stage output, carry on.
     The inverter has one finger count on both strips; folded, it alternates
     its output with the rail across its fingers, so each strip holds an
-    island of the output at both of its ends (see `_folded_stack`).
+    island of the output at its left end and, for an even finger count, at
+    its right end too; an odd count ends the strip on the rail (see
+    `_folded_stack`).
     """
     d0, d1, inv = stack
     p0, p1, pinv = parallel
@@ -616,12 +618,14 @@ def _folded_stack(ndevs, pdevs, proc):
                          parallel[0][0]: {}}
                 if stack[2][5] > 1:
                     # A folded inverter alternates its output with the rail
-                    # across its fingers, so each strip holds an island of
-                    # the output at both of its ends. Both take the
-                    # channel-facing row under one strap, between which the
-                    # inverter's rail nodes keep the rail-facing one and
-                    # drop clear of it; the leftmost islands face each
-                    # other across the channel.
+                    # across its fingers (X, rail, X, ... per `end_net`), so
+                    # each strip holds an island of the output at its left
+                    # end, and at its right end too for an even finger
+                    # count (an odd one ends on the rail). The islands take
+                    # the channel-facing row under one strap, between which
+                    # the inverter's rail nodes keep the rail-facing one and
+                    # drop clear of it; the leftmost islands, present for
+                    # every fold, face each other across the channel.
                     for strip_edges in edges.values():
                         strip_edges[stack[2][1]] = True
                     edges[parallel[0][0]][other_rail] = False
@@ -1027,8 +1031,8 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     net_m1 = {}  # net -> list of (rect, side): one per diffusion node
     strip_m1 = []  # local straps across the folded stack's alternating contact rows
     # An output strapped on both strips -- a folded inverter's, whose islands
-    # sit at both ends of each -- crosses the channel in its first column,
-    # as the stage output does.
+    # alternate with the rail and so always include the leftmost node of each
+    # -- crosses the channel in its first column, as the stage output does.
     crossing = (set(cell["outputs"]) & set(strip_edges_by_net["n"]) & set(strip_edges_by_net["p"])
                 if strip_edges_by_net else set())
     for strip, nodes_, order, devs_, prof, side in (

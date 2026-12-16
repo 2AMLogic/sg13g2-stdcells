@@ -1059,8 +1059,8 @@ unchanged (its process and layout blocks parse equal to `t1_row3360.json`'s:
 
 | Cell | Width | Placement, `channel_tracks` 1--5 | DRC, curated `sg13cmos5l` deck | LVS against `design/gen_netlists.py` |
 |---|---:|---|---|---|
-| `s5l_and2_2` | 5,880 nm (14 pitches) | places; the same GDS at every count | `clean`, 0 violations, 21 rules checked | `match`, 0 errors, 7 nets and 6 devices matched, 6 pins by name incl. `X`, bodies `verified` |
-| `s5l_or2_2` | 5,880 nm (14 pitches) | places; the same GDS at every count | `clean`, 0 violations, 21 rules checked | `match`, 0 errors, 7 nets and 6 devices matched, 6 pins by name incl. `X`, bodies `verified` |
+| `s5l_and2_2` | 5,880 nm (14 pitches) | places; the same GDS at every count | `clean`, 0 violations, 21 rules checked | `match`, 0 errors, 7 nets and 6 devices matched, 5 ports by name incl. `X`, plus the extracted `X_i` pin (layout-only), bodies `verified` |
+| `s5l_or2_2` | 5,880 nm (14 pitches) | places; the same GDS at every count | `clean`, 0 violations, 21 rules checked | `match`, 0 errors, 7 nets and 6 devices matched, 5 ports by name incl. `X`, plus the extracted `X_i` pin (layout-only), bodies `verified` |
 
 Each GDS was generated in independent processes and compared byte for byte
 (`sha256:f2afbd8a...` for `s5l_and2_2`, `sha256:dd13242e...` for
@@ -1074,9 +1074,13 @@ the hash the committed `s5l_nand4_1.json` and `s5l_and3_1.json` carry. The 21
 rules are those of the runs above: `activ.{space,width}.1`,
 `gatpoly.{space,width}.1`, `metal1.{space,width}.1` and fifteen `nwell.*`;
 the deck models no `cont`, GatPoly-to-Activ or implant rule, so `clean` is a
-result against those 21, not a sign-off. LVS pairs the seven nets: the six
-pins `A`, `B`, `X`, `X_i`, `VDD`, `VSS` by name (`X_i` with the reference's
-`X_I`) and no layout-only or reference-only pin; the stack junction carries
+result against those 21, not a sign-off. LVS pairs the seven nets. The
+reference subcircuit declares five ports, `A`, `B`, `X`, `VDD`, `VSS`, and
+the layout side reports six pins (`pins`: layout 6, reference 5, matched 6):
+the five ports by name plus `X_i`, the internal stage net, which the
+extractor marks as a pin and pairs with the reference's internal `X_I`. The
+reports' `pin_set_difference` is `layout_only_pins: ["X_i"]` and no
+reference-only pin; the regression asserts it. The stack junction carries
 no label in the layout and pairs structurally with the reference's `n1`. The
 pinned catalog names the two-input AND/OR output `X`; the issue's acceptance
 criterion for this increment says `Y`, which is not a net of these cells, so
@@ -1136,9 +1140,12 @@ buffers and inverters, the four four-input cells, `s5l_and2_1`, `s5l_or2_1`,
 `s5l_and2_2`, `s5l_or2_2`, `s5l_and3_1`, `s5l_or3_1`, and the three
 single-stage cells. Each places with the same GDS at `channel_tracks` 1
 through 5. The 21 others refuse exactly as before at each count, with the
-same diagnostic: the track-count refusal until the count is allowed, then
-`channel too short for track 2 of <net>`. That is a generator count on the
-sibling's catalog, not a sibling result.
+same diagnostic: the track-count refusal until the count is allowed, then,
+for all but the folded two-input cells, `channel too short for track 2 of
+<net>`. At five tracks `s5l_nand2_1` reports `Metal1 of Y overlaps n1` and
+`s5l_nor2_1` a gate-contact placement failure for `A` (last row of the table
+below). That is a generator count on the sibling's catalog, not a sibling
+result.
 
 | Group | Cells | What keeps it out of this construction |
 |---|---|---|

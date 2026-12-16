@@ -2600,6 +2600,14 @@ class FoldedTwoInputStack(unittest.TestCase):
                                  {("A", "A"), ("B", "B"), ("X", "X"), ("X_i", "X_I"), ("VDD", "VDD"), ("VSS", "VSS")})
                 self.assertEqual({n["reference"] for n in corr if n["layout"][0] == "\\"}, {"N1"})
                 self.assertTrue(all(n["pin"] for n in corr if n["layout"][0] != "\\"))
+                # The reference declares five ports; the extractor also marks the
+                # internal stage net X_i as a layout pin, which pairs with the
+                # reference's internal X_I. A change in the interface shows here.
+                self.assertEqual(lvs["counts"]["pins"], {"layout": 6, "reference": 5, "matched": 6})
+                diff = lvs["pin_set_difference"]
+                self.assertEqual((diff["layout_only_pins"], diff["reference_only_pins"]), (["X_i"], []))
+                self.assertEqual(re.search(r"^\.subckt \S+ (.*)$", spice.decode(), re.M).group(1).split(),
+                                 ["A", "B", "X", "VDD", "VSS"])
                 self.assertEqual(spice.decode(), gl.gn.render(entry, proc,
                                                                f"s5l-two-input-drive{entry['drive']}.json",
                                                                gl.gn.contact_floor_nm(lay)))
