@@ -66,10 +66,13 @@ Placement model (deliberately small; anything outside it is a named failure):
     whose odd fold chains the stack without a break and starts the
     alternation on the channel-facing edge, so the rail net keeps the
     rail-facing one -- a folded output inverter beside it straps and joins
-    its output the same way; and so can that stack without the inverter, whose stage
-    output is the cell pin: each strip straps its own pin nodes on its
-    channel-facing row and one bar joins the two in the first column, an odd
-    fold chaining the stack and an even fold parting it at every boundary;
+    its output the same way; and so can that stack without the inverter,
+    whose stage output is the cell pin: each strip straps its own pin nodes
+    on its channel-facing row and one bar joins the two in the first column,
+    an odd fold chaining the stack and an even fold parting it at every
+    boundary. An input inverter beside that stack keeps the pin's bar and
+    has the track to itself, from its drains to a pad in the break next to
+    the gate it drives;
   * one well tap (n-well tie to VDD, under the VDD rail) and one substrate tap
     (p-substrate tie to VSS, under the VSS rail) per cell, so the extracted
     device bodies land on VDD/VSS instead of a synthesized well/substrate net.
@@ -647,13 +650,65 @@ def _single_stage_three_input(stack, parallel, rail, other_rail):
     return sord, () if f % 2 else (1, 2), pord, ()
 
 
+def _single_stage_input_inverter(stack, parallel, rail, other_rail):
+    """The three-input stack with an input inverter (issue #384): the
+    single-stage shape of `_single_stage_three_input` beside a single-finger
+    inverter that drives the gate of the stack's first or last device.
+
+    build() emits the inverter at any index of either strip. Removing it
+    leaves the stack in pin-to-rail order on both, so the plan is that
+    shape's -- its breaks, and one more beside the inverter -- with the
+    inverter at the end its load is, its drains facing the stack across the
+    break both strips share. Returns ((stack_order, stack_breaks,
+    parallel_order, parallel_breaks), pin, (first junction, second
+    junction)), else None.
+    """
+    single_s = [i for i, d in enumerate(stack) if d[5] == 1]
+    if len(single_s) != 1:
+        return None
+    si = single_s[0]
+    inv = stack[si]
+    single_p = [i for i, p in enumerate(parallel) if p[5] == 1 and p[1] == inv[1]]
+    if len(single_p) != 1:
+        return None
+    pi = single_p[0]
+    pinv = parallel[pi]
+    logic_s = [(i, d) for i, d in enumerate(stack) if i != si]
+    logic_p = [(i, d) for i, d in enumerate(parallel) if i != pi]
+    d0, d1, d2 = (d for _, d in logic_s)
+    p0, p1, p2 = (d for _, d in logic_p)
+    plan = _single_stage_three_input((d0, d1, d2), (p0, p1, p2), rail, other_rail)
+    if not plan:
+        return None
+    driven, gates = inv[1], (d0[2], d1[2], d2[2])
+    if (inv[3] != rail or pinv[1:4] != (driven, inv[2], other_rail)
+            or driven in (d0[1], d0[3], d1[3], rail, other_rail, inv[2])
+            or (p0[2], p1[2], p2[2]) != gates or gates.count(driven) != 1):
+        return None
+    sord, sbrk, pord, pbrk = plan
+    sord = [(logic_s[i][0], l, r) for i, l, r in sord]
+    pord = [(logic_p[i][0], l, r) for i, l, r in pord]
+    if gates[0] == driven:
+        sord.insert(0, (si, rail, driven))
+        pord.insert(0, (pi, other_rail, driven))
+        sbrk, pbrk = (1,) + tuple(b + 1 for b in sbrk), (1,) + tuple(b + 1 for b in pbrk)
+    elif gates[2] == driven:
+        sord.append((si, driven, rail))
+        pord.append((pi, driven, other_rail))
+        sbrk, pbrk = sbrk + (3,), pbrk + (3,)
+    else:
+        return None
+    return (sord, sbrk, pord, pbrk), d0[1], (d0[3], d1[3])
+
+
 def _folded_stack(ndevs, pdevs, proc):
     """Group a folded series chain in electrical order, with its optional
     output inverter first or an input inverter beside its load: four
     devices of four fingers (issue #385), the two-input shapes of
     `_folded_two_input` and `_folded_input_inverter`, the three-input
-    shape of `_folded_three_input`, or the single-stage shape of
-    `_single_stage_three_input` (issue #384). Across the stack, successive
+    shape of `_folded_three_input`, or the single-stage shapes of
+    `_single_stage_three_input` and `_single_stage_input_inverter`
+    (issue #384). Across the stack, successive
     nets alternate between the rail-facing and channel-facing edges of the
     diffusion, the rail net on the rail-facing edge. Each internal net then
     spans just its two incident devices on one edge. The output inverter of
@@ -726,6 +781,15 @@ def _folded_stack(ndevs, pdevs, proc):
                     # edge, which already holds each strip's rail net.
                     for strip_edges in edges.values():
                         strip_edges[stack[3][1]] = True
+                return pairing, edges, signal
+            inverted = _single_stage_input_inverter(stack, parallel, rail, other_rail)
+            if inverted:
+                plan, signal, junctions = inverted
+                sord, sbrk, pord, pbrk = plan
+                pairing = (sord, sbrk, pord, pbrk) if stack[0][0] == "n" else (pord, pbrk, sord, sbrk)
+                links = (signal, *junctions, rail)
+                edges = {stack[0][0]: {net: not i % 2 for i, net in enumerate(links)},
+                         parallel[0][0]: {signal: True, other_rail: False}}
                 return pairing, edges, signal
         if len(stack) not in (4, 5):
             continue
@@ -1195,12 +1259,15 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     # other side -- the floor, when the parallel strip is the PMOS one.
     input_pad_y = driven_pad_y = gate_pad_y
     gap_pad = None
-    if (strip_m1 and stack_signal in cell["outputs"] and len(nbrk_c & pbrk_c) == 1
-            and len(need) == 2 and need[0] == stack_signal and driven == {need[1]}):
-        # The input inverter and the output use opposite ends of one track.
-        # Put the driven contact in the common break and extend its poly
-        # from the adjacent finger. This stops its Metal1 before the first
-        # output stub. place_gates checks both spans including the landing.
+    if (strip_m1 and need and stack_signal in cell["outputs"] and len(nbrk_c & pbrk_c) == 1
+            and driven == {need[-1]}
+            and (need == [stack_signal, need[-1]] or stack_signal in direct)):
+        # The input inverter and the output use opposite ends of one track:
+        # the output's run, or the bar it joins by where its straps meet in
+        # one column. Put the driven contact in the common break and extend
+        # its poly from the adjacent finger. This stops its Metal1 before
+        # the first output stub. place_gates checks both spans including the
+        # landing.
         boundary, = nbrk_c & pbrk_c
         gap_pad = (boundary, (bx[boundary] + brk_w // 2) // grid * grid)
         if stack_signal in strip_edges_by_net["n"]:
