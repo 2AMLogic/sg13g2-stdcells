@@ -1,0 +1,423 @@
+{
+  "schema_version": 3,
+  "engine": "klayout",
+  "layout": {
+    "path": "layout/drc/folded-stack/s5l_nand3b_1.gds",
+    "scope": "repo"
+  },
+  "label_layers": {
+    "metal0": [
+      8,
+      25
+    ]
+  },
+  "reference": {
+    "path": "layout/lvs/folded-stack/s5l_nand3b_1.spice",
+    "scope": "repo"
+  },
+  "top": "s5l_nand3b_1",
+  "reference_top": "S5L_NAND3B_1",
+  "reference_conversion": {
+    "form": "subckt-call",
+    "deck": "sg13cmos5l",
+    "device_map": null
+  },
+  "parameter_tolerance": null,
+  "options": {
+    "combine_devices": true,
+    "combine_devices_per_circuit": null,
+    "combine_devices_max_attempts": 25,
+    "flatten_layout": false,
+    "flatten_reference": false,
+    "netgen_setup": null,
+    "parameter_tolerance": null,
+    "compare_parameters": null,
+    "power_connectivity": null,
+    "anchor_top_level_pins": null,
+    "strict_top_level_pin_count": false,
+    "compare_mos_flavour": false,
+    "ignore_mos_bulk": false,
+    "supply_nets": [
+      "GND",
+      "VCC",
+      "VDD",
+      "VGND",
+      "VPWR",
+      "VSS"
+    ],
+    "finfet_bulk": null,
+    "normalize_stacks": false
+  },
+  "hints_applied": null,
+  "constant_nets_applied": null,
+  "status": "match",
+  "power_connectivity": {
+    "status": "unchecked",
+    "reason": "reference.form is 'subckt-call', whose reference netlist carries its own power/ground pins and nets -- they take part in the ordinary compare, so this check (which exists to cover the signal-only 'gate-level-verilog' form) does not apply",
+    "power_pins": [],
+    "power_pins_derivation": null,
+    "instance_count": 0,
+    "expected_nets": null,
+    "unchecked_expected_pins": [],
+    "excluded_pins": [],
+    "well_pin_method": null,
+    "substrate_pin_method": null,
+    "findings": [],
+    "finding_count": 0
+  },
+  "body_verification": {
+    "status": "verified",
+    "reason": null,
+    "device_classes": [],
+    "device_count": 0,
+    "inspected_count": 8,
+    "findings": [],
+    "finding_count": 0
+  },
+  "top_level_pin_anchoring": {
+    "enabled": false,
+    "anchored_pin_count": 0
+  },
+  "device_parameter_coverage": [
+    {
+      "class": "nfet",
+      "device_kind": "mos",
+      "layout_devices": 4,
+      "reference_devices": 4,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "pfet",
+      "device_kind": "mos",
+      "layout_devices": 4,
+      "reference_devices": 4,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    }
+  ],
+  "mismatches_omitted": false,
+  "mismatch_count": 0,
+  "error_count": 0,
+  "category_counts": {},
+  "category_error_counts": {},
+  "counts": {
+    "nets": {
+      "layout": 9,
+      "reference": 9,
+      "matched": 9
+    },
+    "devices": {
+      "layout": 8,
+      "reference": 8,
+      "matched": 8
+    },
+    "pins": {
+      "layout": 7,
+      "reference": 6,
+      "matched": 7
+    }
+  },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [
+      "A_N_b"
+    ],
+    "layout_only_pins_count": 1,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [],
+  "warnings": [],
+  "device_classes": [
+    "nfet",
+    "pfet",
+    "cap_cmomi",
+    "cap_cmomf",
+    "resistor"
+  ],
+  "environment": {
+    "engine": "klayout",
+    "engine_version": "0.30.14",
+    "netgen_binary": null,
+    "layout_sha256": "a89c9d4893fc83fb7f6d22ada37ee8983a175d87fee82f001092e045d82c2dbe",
+    "reference_sha256": "a973d96f96c8d0ed381f3939be7c696356acbbabadda5e021dfc9755175561e7",
+    "reference_netlist_closure": [
+      {
+        "path": "layout/lvs/folded-stack/s5l_nand3b_1.spice",
+        "scope": "repo",
+        "sha256": "a973d96f96c8d0ed381f3939be7c696356acbbabadda5e021dfc9755175561e7"
+      }
+    ],
+    "extracted_netlist": null
+  },
+  "provenance": {
+    "klt_version": "0.10.6.dev111+gad2893654833",
+    "klt_git_commit": "ad289365483358d708fc62ceec7120a4b337845d",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@ad289365483358d708fc62ceec7120a4b337845d",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": {
+      "name": "sg13cmos5l",
+      "content_hash": "sha256:fabcfa5293acf50dcf62c6212dc74ad5af1a0830143e93a93615b0a19a63690d",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:a89c9d4893fc83fb7f6d22ada37ee8983a175d87fee82f001092e045d82c2dbe",
+      "role": "layout"
+    },
+    "klayout_version_mismatch": false
+  },
+  "mismatches": [],
+  "net_correspondence": [
+    {
+      "layout": "A_N",
+      "layout_id": 2,
+      "layout_structural_id": "$1.g,$11.g",
+      "layout_circuit": "s5l_nand3b_1",
+      "layout_anchor": {
+        "cell": "s5l_nand3b_1",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.33,
+          "bottom": 1.16,
+          "right": 0.695,
+          "top": 1.46
+        }
+      },
+      "reference": "A_N",
+      "reference_id": 0,
+      "reference_structural_id": "N0.g,P0.g",
+      "reference_circuit": "S5L_NAND3B_1",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "A_N_b",
+      "layout_id": 3,
+      "layout_structural_id": "$1.d,$11.d,$12.g,$2.g",
+      "layout_circuit": "s5l_nand3b_1",
+      "layout_anchor": {
+        "cell": "s5l_nand3b_1",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 1.32,
+          "bottom": 1.54,
+          "right": 2.375,
+          "top": 1.84
+        }
+      },
+      "reference": "A_N_B",
+      "reference_id": 6,
+      "reference_structural_id": "N0.d,N1.g,P0.d,P1.g",
+      "reference_circuit": "S5L_NAND3B_1",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "B",
+      "layout_id": 0,
+      "layout_structural_id": "$13.g,$5.g",
+      "layout_circuit": "s5l_nand3b_1",
+      "layout_anchor": {
+        "cell": "s5l_nand3b_1",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 3.42,
+          "bottom": 1.16,
+          "right": 3.72,
+          "top": 1.46
+        }
+      },
+      "reference": "B",
+      "reference_id": 1,
+      "reference_structural_id": "N2.g,P2.g",
+      "reference_circuit": "S5L_NAND3B_1",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "C",
+      "layout_id": 1,
+      "layout_structural_id": "$14.g,$8.g",
+      "layout_circuit": "s5l_nand3b_1",
+      "layout_anchor": {
+        "cell": "s5l_nand3b_1",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 4.68,
+          "bottom": 1.16,
+          "right": 4.98,
+          "top": 1.46
+        }
+      },
+      "reference": "C",
+      "reference_id": 2,
+      "reference_structural_id": "N3.g,P3.g",
+      "reference_circuit": "S5L_NAND3B_1",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "\\$8",
+      "layout_id": 6,
+      "layout_structural_id": "$2.d,$5.s",
+      "layout_circuit": "s5l_nand3b_1",
+      "layout_anchor": {
+        "cell": "s5l_nand3b_1",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 2.44,
+          "bottom": 0.47,
+          "right": 2.6,
+          "top": 0.63
+        }
+      },
+      "reference": "N1",
+      "reference_id": 7,
+      "reference_structural_id": "N1.s,N2.d",
+      "reference_circuit": "S5L_NAND3B_1",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$9",
+      "layout_id": 7,
+      "layout_structural_id": "$5.d,$8.s",
+      "layout_circuit": "s5l_nand3b_1",
+      "layout_anchor": {
+        "cell": "s5l_nand3b_1",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 3.7,
+          "bottom": 0.81,
+          "right": 3.86,
+          "top": 0.97
+        }
+      },
+      "reference": "N2",
+      "reference_id": 8,
+      "reference_structural_id": "N2.s,N3.d",
+      "reference_circuit": "S5L_NAND3B_1",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 4,
+      "layout_structural_id": "$11.b,$11.s,$12.b,$12.d,$13.b,$13.s,$14.b,$14.d",
+      "layout_circuit": "s5l_nand3b_1",
+      "layout_anchor": {
+        "cell": "s5l_nand3b_1",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.34,
+          "bottom": 2.73,
+          "right": 0.5,
+          "top": 2.89
+        }
+      },
+      "reference": "VDD",
+      "reference_id": 4,
+      "reference_structural_id": "P0.b,P0.s,P1.b,P1.s,P2.b,P2.s,P3.b,P3.s",
+      "reference_circuit": "S5L_NAND3B_1",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 8,
+      "layout_structural_id": "$1.b,$1.s,$2.b,$5.b,$8.b,$8.d",
+      "layout_circuit": "s5l_nand3b_1",
+      "layout_anchor": {
+        "cell": "s5l_nand3b_1",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.34,
+          "bottom": -0.15,
+          "right": 0.5,
+          "top": 0.01
+        }
+      },
+      "reference": "VSS",
+      "reference_id": 5,
+      "reference_structural_id": "N0.b,N0.s,N1.b,N2.b,N3.b,N3.s",
+      "reference_circuit": "S5L_NAND3B_1",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "Y",
+      "layout_id": 5,
+      "layout_structural_id": "$12.s,$13.d,$14.s,$2.s",
+      "layout_circuit": "s5l_nand3b_1",
+      "layout_anchor": {
+        "cell": "s5l_nand3b_1",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 2.02,
+          "bottom": 0.81,
+          "right": 2.18,
+          "top": 0.97
+        }
+      },
+      "reference": "Y",
+      "reference_id": 3,
+      "reference_structural_id": "N1.d,P1.d,P2.d,P3.d",
+      "reference_circuit": "S5L_NAND3B_1",
+      "reference_anchor": null,
+      "pin": true
+    }
+  ]
+}
