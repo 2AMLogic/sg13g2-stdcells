@@ -141,6 +141,29 @@ def assert_place_error(tc, cfg, *fragments, regex=None, cli=False):
     return msg
 
 
+def assert_committed_reports(tc, cell):
+    """Tool-free (CI has no klt): the committed folded-stack DRC and LVS
+    reports of `cell` grade exactly the committed evidence -- a clean DRC on
+    the family's shared deck over the committed GDS, and a verified LVS match
+    of that GDS against the committed reference netlist, each hashed to the
+    committed bytes. Returns (netlist bytes, drc report, lvs report) for the
+    family's own assertions."""
+    gds = (FOLDED_STACK_DRC / f"{cell}.gds").read_bytes()
+    spice = (FOLDED_STACK_LVS / f"{cell}.spice").read_bytes()
+    drc = json.loads((FOLDED_STACK_DRC / f"{cell}.json").read_text())
+    tc.assertEqual((drc["status"], drc["violation_count"], drc["deck"]), ("clean", 0, "sg13cmos5l"))
+    tc.assertEqual(drc["file"], {"path": f"layout/drc/folded-stack/{cell}.gds", "scope": "repo"})
+    tc.assertEqual(drc["provenance"]["input"]["content_hash"], "sha256:" + hashlib.sha256(gds).hexdigest())
+    tc.assertEqual(drc["provenance"]["deck"]["content_hash"],
+                   json.loads((FOLDED_STACK_DRC / "s5l_nand4_1.json").read_text())["provenance"]["deck"]["content_hash"])
+    lvs = json.loads((FOLDED_STACK_LVS / f"{cell}.json").read_text())
+    tc.assertEqual((lvs["status"], lvs["error_count"], lvs["mismatch_count"]), ("match", 0, 0))
+    tc.assertEqual((lvs["body_verification"]["status"], lvs["warnings"]), ("verified", []))
+    tc.assertEqual(lvs["environment"]["layout_sha256"], hashlib.sha256(gds).hexdigest())
+    tc.assertEqual(lvs["environment"]["reference_sha256"], hashlib.sha256(spice).hexdigest())
+    return spice, drc, lvs
+
+
 class Validation(unittest.TestCase):
     def test_missing_layout_block(self):
         assert_bad_config(self, lambda c: c.pop("layout"))
@@ -2585,20 +2608,8 @@ class FoldedTwoInputStack(unittest.TestCase):
                 ports = [*entry["inputs"], *entry["outputs"], "VDD", "VSS"]
                 source = ("s5l_nand2b_nor2b.json" if cell in INPUT_INVERTER_NETS
                           else f"s5l-two-input-drive{entry['drive']}.json")
-                gds = (FOLDED_STACK_DRC / f"{cell}.gds").read_bytes()
-                spice = (FOLDED_STACK_LVS / f"{cell}.spice").read_bytes()
-                drc = json.loads((FOLDED_STACK_DRC / f"{cell}.json").read_text())
-                self.assertEqual((drc["status"], drc["violation_count"], drc["deck"]), ("clean", 0, "sg13cmos5l"))
-                self.assertEqual(drc["file"], {"path": f"layout/drc/folded-stack/{cell}.gds", "scope": "repo"})
-                self.assertEqual(drc["provenance"]["input"]["content_hash"], "sha256:" + hashlib.sha256(gds).hexdigest())
-                self.assertEqual(drc["provenance"]["deck"]["content_hash"],
-                                 json.loads((FOLDED_STACK_DRC / "s5l_nand4_1.json").read_text())["provenance"]["deck"]["content_hash"])
+                spice, drc, lvs = assert_committed_reports(self, cell)
                 self.assertEqual(len(drc["coverage"]["rules_checked"]), 21)
-                lvs = json.loads((FOLDED_STACK_LVS / f"{cell}.json").read_text())
-                self.assertEqual((lvs["status"], lvs["error_count"], lvs["mismatch_count"]), ("match", 0, 0))
-                self.assertEqual((lvs["body_verification"]["status"], lvs["warnings"]), ("verified", []))
-                self.assertEqual(lvs["environment"]["layout_sha256"], hashlib.sha256(gds).hexdigest())
-                self.assertEqual(lvs["environment"]["reference_sha256"], hashlib.sha256(spice).hexdigest())
                 self.assertEqual(lvs["counts"]["nets"]["matched"], 7)
                 self.assertEqual(lvs["counts"]["devices"], {"layout": 6, "reference": 6, "matched": 6})
                 # Every port pairs by name. The unlabelled junction pairs structurally with n1.
@@ -3087,19 +3098,7 @@ class FoldedThreeInputStack(unittest.TestCase):
         for cell in {**self.PLACED, **self.FOLDED_INVERTER}:
             with self.subTest(cell=cell):
                 entry = cell_named(cell, S5L_AND_OR3["cells"])
-                gds = (FOLDED_STACK_DRC / f"{cell}.gds").read_bytes()
-                spice = (FOLDED_STACK_LVS / f"{cell}.spice").read_bytes()
-                drc = json.loads((FOLDED_STACK_DRC / f"{cell}.json").read_text())
-                self.assertEqual((drc["status"], drc["violation_count"], drc["deck"]), ("clean", 0, "sg13cmos5l"))
-                self.assertEqual(drc["file"], {"path": f"layout/drc/folded-stack/{cell}.gds", "scope": "repo"})
-                self.assertEqual(drc["provenance"]["input"]["content_hash"], "sha256:" + hashlib.sha256(gds).hexdigest())
-                self.assertEqual(drc["provenance"]["deck"]["content_hash"],
-                                 json.loads((FOLDED_STACK_DRC / "s5l_nand4_1.json").read_text())["provenance"]["deck"]["content_hash"])
-                lvs = json.loads((FOLDED_STACK_LVS / f"{cell}.json").read_text())
-                self.assertEqual((lvs["status"], lvs["error_count"], lvs["mismatch_count"]), ("match", 0, 0))
-                self.assertEqual((lvs["body_verification"]["status"], lvs["warnings"]), ("verified", []))
-                self.assertEqual(lvs["environment"]["layout_sha256"], hashlib.sha256(gds).hexdigest())
-                self.assertEqual(lvs["environment"]["reference_sha256"], hashlib.sha256(spice).hexdigest())
+                spice, _, lvs = assert_committed_reports(self, cell)
                 self.assertEqual(lvs["counts"]["nets"]["matched"], 9)
                 self.assertEqual(lvs["counts"]["devices"], {"layout": 8, "reference": 8, "matched": 8})
                 # Every pin pairs by name, the output X among them; the two stack junctions,
@@ -3398,20 +3397,8 @@ class SingleStageThreeInputStack(unittest.TestCase):
         proc, lay = T1_FIXTURE["process"], T1_FIXTURE["layout"]
         for cell in self.PLACED:
             with self.subTest(cell=cell):
-                gds = (FOLDED_STACK_DRC / f"{cell}.gds").read_bytes()
-                spice = (FOLDED_STACK_LVS / f"{cell}.spice").read_bytes()
-                drc = json.loads((FOLDED_STACK_DRC / f"{cell}.json").read_text())
-                self.assertEqual((drc["status"], drc["violation_count"], drc["deck"]), ("clean", 0, "sg13cmos5l"))
-                self.assertEqual(drc["file"], {"path": f"layout/drc/folded-stack/{cell}.gds", "scope": "repo"})
-                self.assertEqual(drc["provenance"]["input"]["content_hash"], "sha256:" + hashlib.sha256(gds).hexdigest())
-                self.assertEqual(drc["provenance"]["deck"]["content_hash"],
-                                 json.loads((FOLDED_STACK_DRC / "s5l_nand4_1.json").read_text())["provenance"]["deck"]["content_hash"])
+                spice, drc, lvs = assert_committed_reports(self, cell)
                 self.assertEqual(len(drc["coverage"]["rules_checked"]), 21)
-                lvs = json.loads((FOLDED_STACK_LVS / f"{cell}.json").read_text())
-                self.assertEqual((lvs["status"], lvs["error_count"], lvs["mismatch_count"]), ("match", 0, 0))
-                self.assertEqual((lvs["body_verification"]["status"], lvs["warnings"]), ("verified", []))
-                self.assertEqual(lvs["environment"]["layout_sha256"], hashlib.sha256(gds).hexdigest())
-                self.assertEqual(lvs["environment"]["reference_sha256"], hashlib.sha256(spice).hexdigest())
                 self.assertEqual(lvs["counts"]["nets"]["matched"], 8)
                 self.assertEqual(lvs["counts"]["devices"], {"layout": 6, "reference": 6, "matched": 6})
                 # Every pin pairs by name, Y among them; the two stack junctions, unlabelled
