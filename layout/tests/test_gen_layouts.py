@@ -3415,6 +3415,49 @@ class SingleStageThreeInputStack(unittest.TestCase):
                                                                "s5l_nand_nor3.json", gl.gn.contact_floor_nm(lay)))
 
 
+class SeriesChainCheck(unittest.TestCase):
+    """Issue #446: the folded-stack recognizers share one definition of a
+    series stage. `_series_links` names its nets from the stage output to the
+    rail, or rejects it; the three-input AND/OR shape, the single-stage
+    three-input shape and the four-input construction each ask it."""
+
+    def test_series_links_needs_a_contiguous_distinct_chain_to_the_rail(self):
+        def dev(start, end):
+            return ("n", start, "G", end, 500, 3)
+
+        self.assertEqual(gl._series_links([dev("Y", "n1"), dev("n1", "n2"), dev("n2", "VSS")], "VSS"),
+                         ("Y", "n1", "n2", "VSS"))
+        for devs in ([dev("Y", "n1"), dev("other", "n2"), dev("n2", "VSS")],  # a device off the chain
+                     [dev("Y", "n1"), dev("n1", "n2"), dev("n2", "VDD")],  # it ends off the rail
+                     [dev("Y", "n1"), dev("n1", "Y"), dev("Y", "VSS")],  # the output twice
+                     [dev("VSS", "n1"), dev("n1", "n2"), dev("n2", "VSS")]):  # the rail is the output too
+            with self.subTest(devs=devs):
+                self.assertIsNone(gl._series_links(devs, "VSS"))
+
+    def test_every_folded_series_shape_asks_the_one_chain_check(self):
+        proc, lay = T1_FIXTURE["process"], T1_FIXTURE["layout"]
+        nand4 = dict(name="s5l_nand4_1", family="nand4", drive=1, inputs=list("ABCD"), outputs={"Y": "!(A*B*C*D)"})
+        # Each cell's series strip is its NMOS: its stack's links, and the contact row
+        # each one takes (True: the channel-facing one), in the links' order.
+        shapes = ((cell_named("s5l_and3_1", S5L_AND_OR3["cells"]), ("X_i", "n1", "n2", "VSS"), (True, False, True, False)),
+                  (cell_named("s5l_nand3_1", S5L_NAND_NOR3["cells"]), ("Y", "n1", "n2", "VSS"), (True, False, True, False)),
+                  (nand4, ("Y", "n1", "n2", "n3", "VSS"), (False, True, False, True, False)))
+        for cell, links, rows in shapes:
+            with self.subTest(cell=cell["name"]):
+                devices = gl.gn.build(cell, proc, gl.gn.contact_floor_nm(lay)).devices
+                nd, pd = ([d for d in devices if d[0] == k] for k in ("n", "p"))
+                with patch.object(gl, "_series_links", wraps=gl._series_links) as check:
+                    _, edges, signal = gl._folded_stack(nd, pd, proc)
+                self.assertEqual((check.call_count, list(check.call_args.args[0]), check.call_args.args[1]),
+                                 (1, nd[:len(links) - 1], "VSS"))
+                self.assertEqual(signal, links[0])
+                self.assertEqual({net: edges["n"][net] for net in links}, dict(zip(links, rows)))
+                # A stack that does not chain -- its second device starting on another
+                # net -- is none of the shapes.
+                broken = [(d[0], "other", *d[2:]) if i == 1 else d for i, d in enumerate(nd)]
+                self.assertIsNone(gl._folded_stack(broken, pd, proc))
+
+
 class FoldedInputInverter(unittest.TestCase):
     """Issue #384: a single-finger inverter drives one gate of the folded pair."""
 
