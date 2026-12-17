@@ -576,6 +576,18 @@ def _folded_input_inverter(stack, parallel, rail, other_rail):
     return (sord, (1, 2), pord, brk), d0[1], d0[3]
 
 
+def _series_links(devs, rail):
+    """The nets along a series stage of `devs` from its output to `rail`,
+    (output, end of devs[0], ..., end of devs[-1]); None unless each device
+    starts on the net the one before it ends on, the last ends on `rail`
+    and no net is on the chain twice."""
+    links = (devs[0][1],) + tuple(d[3] for d in devs)
+    if (links[-1] != rail or len(set(links)) != len(links)
+            or any(d[1] != links[i] for i, d in enumerate(devs))):
+        return None
+    return links
+
+
 def _folded_three_input(stack, parallel, rail, other_rail):
     """The three-input AND/OR shape (issue #384): a series chain of three
     folded devices from the stage output to the rail, its output inverter of
@@ -594,10 +606,8 @@ def _folded_three_input(stack, parallel, rail, other_rail):
     # build() emits the series stage from output to rail: check its actual
     # terminals and its complement before using this topology.
     signal, f = d0[1], d0[5]
-    links = (signal, d0[3], d1[3], d2[3])
     if (f < 3 or f % 2 != 1 or {d1[5], d2[5]} != {f}
-            or links[-1] != rail or len(set(links)) != len(links)
-            or any(d[1] != links[i] for i, d in enumerate((d0, d1, d2)))
+            or _series_links((d0, d1, d2), rail) is None
             or any((p[1], p[3], p[5]) != (signal, other_rail, 1) for p in (p0, p1, p2))
             or (p0[2], p1[2], p2[2], pinv[2]) != (d0[2], d1[2], d2[2], inv[2])
             or inv[2:4] != (signal, rail) or pinv[2:4] != (signal, other_rail)
@@ -624,10 +634,7 @@ def _single_stage_three_input(stack, parallel, rail, other_rail):
     d0, d1, d2 = stack
     p0, p1, p2 = parallel
     signal, f = d0[1], d0[5]
-    links = (signal, d0[3], d1[3], d2[3])
-    if (f < 2 or {d1[5], d2[5]} != {f} or links[-1] != rail
-            or len(set(links)) != len(links)
-            or any(d[1] != links[i] for i, d in enumerate(stack))
+    if (f < 2 or {d1[5], d2[5]} != {f} or _series_links(stack, rail) is None
             or len({p[5] for p in parallel}) != 1
             or any((p[1], p[3]) != (signal, other_rail) for p in parallel)):
         return None
@@ -725,10 +732,8 @@ def _folded_stack(ndevs, pdevs, proc):
         # build() emits the series stage from output to rail. Check its
         # actual terminals and its complement before using this topology.
         signal = stack[0][1]
-        links = [signal] + [d[3] for d in stack[:4]]
-        if links[-1] != rail or len(set(links)) != len(links):
-            continue
-        if any(d[1] != links[i] or d[5] != 4 for i, d in enumerate(stack[:4])):
+        links = _series_links(stack[:4], rail)
+        if links is None or any(d[5] != 4 for d in stack[:4]):
             continue
         if any(p[2] != s[2] or (p[1], p[3], p[5]) != (signal, other_rail, 1)
                for s, p in zip(stack[:4], parallel[:4])):
