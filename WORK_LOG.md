@@ -4,8 +4,28 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-17
+
+- **PR #450**: Bump Repo Skills 0.27.8 -> 0.29.20
+- **PR #449**: feat(layout): route the NAND3B folded stack on one Metal1 track
+- **PR #448**: refactor(layout): share the folded-stack series-chain check
+- **PR #447**: test: extract a shared helper for folded-stack DRC and LVS reports
+- **Issue #446** (closed): Share the folded-stack series-chain validation
+- **Issue #445** (closed): Share the folded-stack DRC and LVS report assertions
+
+### 2026-12-16
+
+- **PR #444**: feat(layout): route folded NAND2B and NOR2B on one Metal1 track
+- **PR #443**: feat: place drive-2 three-input AND/OR stacks with a folded inverter
+- **PR #442**: feat: place drive-2 two-input AND/OR stacks with a folded inverter
+- **PR #441**: feat: place single-stage three-input NAND/NOR stacks on the Metal1 row
+- **PR #440**: feat: place three-input folded AND/OR stacks on the Metal1 row
+- **PR #439**: feat: place two-input folded AND/OR stacks on the Metal1 row
+
 ### 2026-12-15
 
+- **PR #438**: fix: re-record digital DRC/ERC on the pinned deck, guard citations
+- **Issue #437** (closed): flow(add8): clear digital partition deck_drift in signoff-report and assert digital citations match shipped_deck()
 - **PR #435**: feat(design): select a cell subset for width-scaled fixture sets
 - **PR #434**: fix: name the unit fixture scale; correct signoff check examples
 - **PR #433**: test(layout): pin the roadmap's 23-cell placement census
