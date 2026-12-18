@@ -2085,9 +2085,10 @@ python3 -m pytest layout/tests design/tests
 For the catalog comparison, use the one-cell `jq` filter from the earlier
 sections on the pinned `design/cells.json` and
 `layout/sg13cmos5l-cells.config.json`, with both generators at each setting
-from 1 through 5. `python3 -m pytest layout/tests design/tests` passed 345
-tests and 302 subtests (335 and 280 before); `./check-ci.sh tests` passed
-599 tests.
+from 1 through 5. On the head synced with `6b47e36` (#457 merged),
+`python3 -m pytest layout/tests design/tests` passed 346 tests and 306
+subtests and `./check-ci.sh tests` 600 tests; this change alone at
+`464a8d5` gave 345 and 302, against 335 and 280 without it.
 
 - [x] Route and verify `s5l_a22oi_1` and `s5l_a221oi_1`.
 - [ ] Track folded `s5l_nand2_1/2` and `s5l_nor2_1/2` under #348 and
