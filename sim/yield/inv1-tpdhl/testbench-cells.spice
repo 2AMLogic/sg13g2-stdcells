@@ -1,0 +1,20 @@
+* sim/yield/inv1-tpdhl/testbench-cells.spice -- record-0003 dedicated-campaign
+* bench for the one arc the full campaign (sim/yield/full/) could not
+* demonstrate at n = 400: sg13g2_inv_1, arc A->Y, output falls (inv_1_tpdhl,
+* issue #419). Same operating point as the full campaign's bench, with the
+* one DUT it needs: VDD 1.20 V, 25 C, 0.05 ns linear input edges (PULSE
+* trise/tfall), 0 -> 1.2 V swing, first edge (rise) at 2 ns, second edge
+* (fall) at ~6.05 ns, tran 0..10 ns, 10 fF on the output, thresholds at 50 %
+* of VDD (0.6 V) on the input and output crossings (see the requests' .meas
+* cards). The DUT is the generated library netlist, .include'd relatively.
+* Used by requests/ref-nominal.request.json (process mos_tt, mismatch off)
+* and requests/mc-nominal.request.json (process mos_tt_mismatch, MC).
+.include "../../../layout/lvs/netlists/sg13g2_inv_1.spice"
+
+* Supply (the requests' corners.supply_v axis alters this source by name).
+VSUP VDD 0 1.2
+
+* Inverter DUT: A->Y; the campaign measures the output-falling transition.
+VA1 a_inv_1 0 PULSE(0 1.2 2n 0.05n 0.05n 4n 10n)
+XDUT1 a_inv_1 y_inv_1 VDD 0 sg13g2_inv_1
+CL1 y_inv_1 0 10f

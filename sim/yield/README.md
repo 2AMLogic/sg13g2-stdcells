@@ -3,18 +3,23 @@
 Monte Carlo local-mismatch campaign evidence for proposed spec row 0003-R1
 (`spec/0003-cell-delay-mismatch-spread.md`): per-arc propagation-delay
 yield of the library's transistor-level cells under the PDK's mismatch
-models at the TT corner, via `klt sim` Monte Carlo + `klt yield`. Two
-committed campaigns live here, the earlier one append-only:
+models at the TT corner, via `klt sim` Monte Carlo + `klt yield`. Three
+committed campaigns live here, the earlier ones append-only:
 
 | Campaign | Cells / arcs | Record | Artifacts | Result |
 |---|---|---|---|---|
 | Pilot (#182, 2026-11-22) | `sg13g2_inv_1` A→Y; `sg13g2_nand2_1` A→Y with B high — 4 measurements | `records/20261122-105858-aeb7c25.md` | this directory (`testbench-cells.spice`, `requests/`, `reports/`, `limits.json`, `samples.json`, `yield.json`) | pass, 4/4 |
 | Full (#414, 2026-12-15) | all four committed cells, 5 arcs — 10 measurements | `records/20261215-192945-84799b9.md` | `full/` (same file names, one level down) | **fail**: 9/10 pass; `inv_1_tpdhl` misses (1 of 400 draws past the limit, 95 % lower bound 0.9862 < 0.99, `sample_size` insufficient) |
+| Dedicated `inv_1_tpdhl` (#419, 2026-12-15) | `sg13g2_inv_1` A→Y, output falls — 1 measurement, n=1440 | `records/20261215-201732-1b447a1.md` | `inv1-tpdhl/` (same file names, one level down; three requests, no stock reference) | **pass**: 3 of 1440 draws past the limit, 95 % lower bound 0.9939 ≥ 0.99, `sample_size` sufficient |
 
 The full campaign re-measures the pilot's two arcs on the current netlists
 with a fresh seed and adds `sg13g2_inv_2`, `sg13g2_inv_4` and the
-`sg13g2_nand2_1` B→Y arc; it does not supersede the pilot record. Neither
-campaign is cited by the manifest until `spec/0003` is ratified.
+`sg13g2_nand2_1` B→Y arc; it does not supersede the pilot record. The
+dedicated campaign resolves the full campaign's one miss with a larger draw
+on that arc at the same operating point and against the same bound (issue
+#419, resolution (a)); it supersedes neither record — the full campaign's
+"not demonstrated at n = 400" finding stands as recorded. No campaign is
+cited by the manifest until `spec/0003` is ratified.
 
 ## Pilot campaign
 
@@ -197,3 +202,75 @@ reference must re-derive it. The 400-draw jobs emit `klt sim`'s
 conservative-bound warning against the fleet's whole-job ceiling (the
 campaign runs as one job per request, like the pilot; the measured serial
 unit time is ~210 s against the 3600 s ceiling).
+
+## Dedicated `inv_1_tpdhl` campaign
+
+`records/20261215-201732-1b447a1.md` is the campaign record; the `klt
+yield` report it grades against is `inv1-tpdhl/yield.json`. It is issue
+#419's resolution (a) for the full campaign's one miss: a larger campaign on
+`sg13g2_inv_1`'s output-falling arc, at the `0003-R1` operating point and
+against the unchanged bound. The inputs (bench, fixture, requests with
+n = 1440 and seeds 4191440 / 4191441) were committed before any run, so the
+draw count, the seeds and the grading rule are fixed in git history ahead of
+the result. Layout mirrors the full campaign one level down, minus the
+stock reference:
+
+- `inv1-tpdhl/testbench-cells.spice` — nominal bench: `sg13g2_inv_1` from
+  `layout/lvs/netlists/` (`.include`d relatively) at the same 0.05 ns edges,
+  10 fF load and 50 % VDD thresholds as the other campaigns; one
+  measurement, `inv_1_tpdhl` (`tpdhl` = input rises → output falls).
+- `inv1-tpdhl/testbench-cells-knownbad.spice` +
+  `inv1-tpdhl/dut-knownbad/` — the deterministic negative control: the
+  `sg13g2_inv_1` fixture with every channel width halved, finger count
+  retained (device cards identical to `full/dut-knownbad/`). Fixtures only,
+  never library views.
+- `inv1-tpdhl/requests/` — the three `klt sim` request documents (reference
+  `mos_tt`; MC `mos_tt_mismatch`, n=1440, seeds 4191440 nominal / 4191441
+  control).
+- `inv1-tpdhl/reports/` — the three unedited `klt sim --format json`
+  responses.
+- `inv1-tpdhl/limits.json` — max = 1.10 x the measurement's own `mos_tt`
+  reference value, `target_yield` 0.99, `spec_row` `0003-R1`.
+- `inv1-tpdhl/samples.json` — `klt yield-samples` derivation (nominal +
+  control).
+- `inv1-tpdhl/yield.json` — the `klt yield` report; run status `pass`.
+
+### Dedicated replay
+
+From `sim/yield/inv1-tpdhl/`; same batch, capacity-wait and
+throwaway-`yield`-env rules as the other campaigns.
+
+```bash
+# 0. DUT freshness (from the repo root)
+python3 design/gen_netlists.py --config layout/example_config.json \
+    --out layout/lvs/netlists --check
+
+# 1. deterministic reference
+klt sim requests/ref-nominal.request.json --format json \
+    --backend batch --wait-for-capacity 600 > reports/ref-nominal.report.json
+
+# 2. Monte Carlo campaigns (n=1440 each; seeds recorded in the requests)
+klt sim requests/mc-nominal.request.json --format json \
+    --backend batch --wait-for-capacity 600 > reports/mc-nominal.report.json
+klt sim requests/mc-knownbad.request.json --format json \
+    --backend batch --wait-for-capacity 600 > reports/mc-knownbad.report.json
+
+# 3. derive the sample set (no native extension needed)
+klt yield-samples reports/mc-nominal.report.json \
+    --negative-control reports/mc-knownbad.report.json \
+    --description 'seeded defect: every DUT channel width halved, finger count retained (drive roughly halved); expected effect: the inv_1_tpdhl arc delay rises far past the 1.10x-nominal limit' \
+    --format json > samples.json
+
+# 4. grade against the limits (needs the yield extra); exits 0
+uvx --from "klayout-tools[yield]" klt yield samples.json \
+    --limits limits.json --format json > yield.json
+```
+
+`limits.json` is derived from step 1 as above (`max` = 1.10 x the
+measurement's `worst_case.value` in `reports/ref-nominal.report.json`),
+before step 4. The 1440-draw jobs emit the same conservative-bound warning
+(one job per request; measured serial unit time ~240 s against the 3600 s
+ceiling). A replay submits the committed requests as they are: the seeds
+fix the per-sample seed values (klt's seed contract), so nothing is
+re-drawn by choice, while the draws themselves reproduce only on the
+fleet's engine build.
