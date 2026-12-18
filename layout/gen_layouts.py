@@ -72,7 +72,11 @@ Placement model (deliberately small; anything outside it is a named failure):
     an odd fold chaining the stack and an even fold parting it at every
     boundary. An input inverter beside that stack keeps the pin's bar and
     has the track to itself, from its drains to a pad in the break next to
-    the gate it drives;
+    the gate it drives. A single-stage series-parallel network straps the
+    same way in both strips, pin on the rail-facing row and junction on the
+    channel-facing one, and the pin's device between the same two nets sits
+    in shorter columns past a break: its pin nodes are islands of the pin's
+    one channel run, which takes the channel side facing that strip;
   * one well tap (n-well tie to VDD, under the VDD rail) and one substrate tap
     (p-substrate tie to VSS, under the VSS rail) per cell, so the extracted
     device bodies land on VDD/VSS instead of a synthesized well/substrate net.
@@ -701,14 +705,62 @@ def _single_stage_input_inverter(stack, parallel, rail, other_rail):
     return (sord, sbrk, pord, pbrk), d0[1], (d0[3], d1[3])
 
 
+def _series_parallel(stack, parallel, rail, other_rail):
+    """The single-stage AOI/OAI shape (issue #384): one strip holds a
+    two-device chain from the cell pin to its rail and a device between the
+    same two nets; the other holds two devices in parallel from the pin to a
+    junction and one from the junction to its rail, every device folded with
+    one even finger count. Returns (stack_order, stack_breaks,
+    parallel_order, parallel_breaks, (junction, other junction)), else None.
+    An even fold ends on the net it started on, so in the first strip the
+    chain's devices part from each other and the third device parts from
+    both; in the other the two parallel devices chain on the pin and the
+    last one parts from them. build() emits the devices in any order: the
+    plan is checked against their terminals, gate by gate.
+    """
+    if len(stack) != 3 or len(parallel) != 3:
+        return None
+    fold = {d[5] for d in (*stack, *parallel)}
+    if len(fold) != 1 or fold.pop() % 2:
+        return None
+    by_gate = {p[2]: i for i, p in enumerate(parallel)}
+    if len(by_gate) != 3:
+        return None
+    for ic, c in enumerate(stack):
+        ends = {c[1], c[3]}
+        if rail not in ends or len(ends) != 2:
+            continue
+        signal, = ends - {rail}
+        for ia, a in enumerate(stack):
+            junctions = {a[1], a[3]} - {signal}
+            if ia == ic or len(junctions) != 1:
+                continue
+            junction, = junctions
+            for ib, b in enumerate(stack):
+                if ib in (ic, ia) or {b[1], b[3]} - {rail} != junctions:
+                    continue
+                pc, pa, pb = (by_gate.get(d[2]) for d in (c, a, b))
+                if pc is None or pa is None or pb is None:
+                    continue
+                others = {parallel[pa][1], parallel[pa][3]} - {signal}
+                if (len(others) != 1 or {parallel[pb][1], parallel[pb][3]} != others | {signal}
+                        or set(parallel[pc][1:4:2]) != others | {other_rail}
+                        or (others | junctions) & {rail, other_rail}):
+                    continue
+                sord = [(ia, signal, junction), (ib, junction, rail), (ic, signal, rail)]
+                pord = [(pa, signal, *others), (pb, signal, *others), (pc, *others, other_rail)]
+                return sord, (1, 2), pord, (2,), (junction, *others)
+    return None
+
+
 def _folded_stack(ndevs, pdevs, proc):
     """Group a folded series chain in electrical order, with its optional
     output inverter first or an input inverter beside its load: four
     devices of four fingers (issue #385), the two-input shapes of
     `_folded_two_input` and `_folded_input_inverter`, the three-input
     shape of `_folded_three_input`, or the single-stage shapes of
-    `_single_stage_three_input` and `_single_stage_input_inverter`
-    (issue #384). Across the stack, successive
+    `_single_stage_three_input`, `_single_stage_input_inverter` and
+    `_series_parallel` (issue #384). Across the stack, successive
     nets alternate between the rail-facing and channel-facing edges of the
     diffusion, the rail net on the rail-facing edge. Each internal net then
     spans just its two incident devices on one edge. The output inverter of
@@ -760,6 +812,19 @@ def _folded_stack(ndevs, pdevs, proc):
                 links = (signal, stack[0][3], stack[1][3], rail)
                 edges = {stack[0][0]: {net: not i % 2 for i, net in enumerate(links)},
                          parallel[0][0]: {signal: True, other_rail: False}}
+                return pairing, edges, signal
+            plan = _series_parallel(stack, parallel, rail, other_rail)
+            if plan:
+                sord, sbrk, pord, pbrk, junctions = plan
+                signal = sord[0][1]
+                pairing = (sord, sbrk, pord, pbrk) if stack[0][0] == "n" else (pord, pbrk, sord, sbrk)
+                # Each strip straps the pin on its rail-facing row and its
+                # junction on the channel-facing one, over the rail drop in
+                # the middle of the junction's device. The pin's third
+                # device in the stack strip sits in shorter columns, whose
+                # contact row is not the strap's: its nodes are islands.
+                edges = {stack[0][0]: {signal: False, junctions[0]: True, rail: False},
+                         parallel[0][0]: {signal: False, junctions[1]: True, other_rail: False}}
                 return pairing, edges, signal
             continue
         if len(stack) == 4:
@@ -1202,19 +1267,27 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
             left = x - landing_w // 2
             rect = (left, lo, left + landing_w, hi)
             if channel_side is not None and net not in (vss, vdd):
-                local.setdefault(net, []).append(rect)
+                local.setdefault(net, []).append((rect, h))
             else:
                 net_m1.setdefault(net, []).append((rect, side))
-        for net, rects in local.items():
+        for net, items in local.items():
             # All contacts of this net lie on one edge, including across
             # breaks. The leftmost stage-output contact also faces the
-            # output contact in the opposite strip.
-            left, lo, _, hi = rects[0]
-            if any(y0 != lo or y1 != hi for _, y0, _, y1 in rects):
+            # output contact in the opposite strip. A node in a shorter
+            # column, whose contact row is not the strap's, is an island of
+            # its net's channel run instead (the series-parallel shape).
+            tall = max(h for _, h in items)
+            lo, hi = next((r[1], r[3]) for r, h in items if h == tall)
+            on_row = [r for r, _ in items if (r[1], r[3]) == (lo, hi)]
+            off_row = [(r, h) for r, h in items if (r[1], r[3]) != (lo, hi)]
+            if any(h >= tall for _, h in off_row):
                 raise PlaceError(f"folded stack contacts of {net} do not share a row")
-            strip_m1.append((net, (left, lo, rects[-1][2], max(hi, lo + mw))))
+            left = on_row[0][0]
+            strip_m1.append((net, (left, lo, on_row[-1][2], max(hi, lo + mw))))
             if net == stack_signal or net in crossing:
-                net_m1.setdefault(net, []).append((rects[0], side))
+                net_m1.setdefault(net, []).append((on_row[0], side))
+            for rect, _ in off_row:
+                net_m1.setdefault(net, []).append((rect, side))
 
     # Gate contacts: a poly pad in the channel, on the column's poly.
     pad_h = R["cont_nm"] + 2 * R["poly_enc_cont_nm"]
@@ -1282,6 +1355,19 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
         run_y = track_base if far == {"below"} else gate_pad_y
         tracks[stack_signal] = (run_y, run_y + mw)
         if far == {"above"}:
+            input_pad_y = low_pad_y
+        need = []
+    elif (strip_m1 and need == [stack_signal] and stack_signal not in driven
+          and {side for _, side in net_m1[stack_signal]} == {"below", "above"}):
+        # A series-parallel network (issue #384): both straps end in a
+        # channel terminal and the stack strip's third device leaves the
+        # pin as islands beside its strap. The run takes the channel side
+        # holding the most pin nodes, so their risers stay short; the input
+        # pads take the other side. place_gates checks every span.
+        below = sum(1 for _, side in net_m1[stack_signal] if side == "below")
+        run_y = track_base if below * 2 > len(net_m1[stack_signal]) else gate_pad_y
+        tracks[stack_signal] = (run_y, run_y + mw)
+        if run_y == gate_pad_y:
             input_pad_y = low_pad_y
         need = []
     fit_err = None

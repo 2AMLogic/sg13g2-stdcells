@@ -30,6 +30,7 @@ S5L_AND_OR3 = json.loads((LAYOUT / "tests" / "fixtures" / "s5l_and_or3.json").re
 S5L_NAND_NOR3 = json.loads((LAYOUT / "tests" / "fixtures" / "s5l_nand_nor3.json").read_text())
 S5L_NAND2B_NOR2B = json.loads((LAYOUT / "tests" / "fixtures" / "s5l_nand2b_nor2b.json").read_text())
 S5L_NAND3B = json.loads((LAYOUT / "tests" / "fixtures" / "s5l_nand3b.json").read_text())
+S5L_SERIES_PARALLEL = json.loads((LAYOUT / "tests" / "fixtures" / "s5l_series_parallel.json").read_text())
 INPUT_INVERTER_NETS = {"s5l_nand2b_1": "A_N_b", "s5l_nor2b_1": "B_N_b"}
 FOLDED_STACK_DRC = LAYOUT / "drc" / "folded-stack"
 FOLDED_STACK_LVS = LAYOUT / "lvs" / "folded-stack"
@@ -3826,6 +3827,260 @@ class SingleStageInputInverter(unittest.TestCase):
         self.assertNotEqual(by_name[self.NET]["layout_id"], by_name["Y"]["layout_id"])
         terminals = by_name[self.NET]["layout_structural_id"].split(",")
         self.assertEqual((len(terminals), sum(t.endswith(".g") for t in terminals)), (4, 2))
+
+
+class SeriesParallelStack(unittest.TestCase):
+    """Issue #384: the single-stage series-parallel networks -- AOI21 and
+    OAI21 -- on the SG13CMOS5L 3360 nm row with one configured channel
+    track, from the pinned catalog entries of `s5l_series_parallel.json`
+    (its process and layout blocks are `t1_row3360.json`'s). One strip
+    holds a two-device chain from the pin to its rail and a device between
+    the same two nets; the other holds two devices in parallel from the pin
+    to a junction and one from the junction to its rail, all folded with one
+    even finger count. Each strip straps the pin on its rail-facing contact
+    row and its junction on the channel-facing one, over the rail drop in
+    the middle of the junction's device. The chain's devices part from each
+    other and from the third device; the third sits in shorter columns,
+    whose contact row is not the strap's, so its pin nodes are islands that
+    rise to the pin's one channel run. That run takes the channel side
+    facing the strip holding the islands and the input pads take the other."""
+
+    PITCHES = {"s5l_a21oi_1": 14, "s5l_a21oi_2": 20, "s5l_o21ai_1": 14}
+    # right edge of the pin's strap on the stack strip and on the other strip
+    STRAP_ENDS = {"s5l_a21oi_1": (1340, 3440), "s5l_a21oi_2": (2180, 5120), "s5l_o21ai_1": (1340, 3440)}
+    STACK = {"s5l_a21oi_1": "n", "s5l_a21oi_2": "n", "s5l_o21ai_1": "p"}
+    N_ROWS = ((470, 630), (810, 970))  # NMOS contact rows of a 740 nm finger: rail-facing, channel-facing
+    P_ROWS = ((2050, 2210), (2730, 2890))  # PMOS contact rows of a 1120 nm finger: channel-facing, rail-facing
+
+    def cfg(self, cell, tracks=1):
+        cfg = one_cell_cfg(cell, S5L_SERIES_PARALLEL)
+        cfg["layout"]["channel_tracks"] = tracks
+        return cfg
+
+    def levels(self, cell):
+        """The channel's y levels for `cell` on the fixture: (rules, pitch,
+        n_y1, p_y0, gate_pad_y, low_pad_y)."""
+        lay, proc = S5L_SERIES_PARALLEL["layout"], S5L_SERIES_PARALLEL["process"]
+        R, H, grid = lay["rules"], lay["row_height_nm"], gl.gn.grid_nm(proc)
+        built = gl.gn.build(cell, proc, gl.gn.contact_floor_nm(lay))
+        n_y1 = lay["n_diff_y0_nm"] + max(d[4] // d[5] for d in built.devices if d[0] == "n")
+        p_y0 = H - lay["p_diff_top_margin_nm"] - max(d[4] // d[5] for d in built.devices if d[0] == "p")
+        gate_pad_y = p_y0 - R["poly_to_activ_nm"] - R["poly_enc_cont_nm"] - R["cont_nm"]
+        low_pad_y = -(-(n_y1 + R["poly_to_activ_nm"] + R["poly_enc_cont_nm"]) // grid) * grid
+        return R, lay["gate_pitch_nm"], n_y1, p_y0, gate_pad_y, low_pad_y
+
+    def strips(self, cell):
+        built = gl.gn.build(cell, S5L_SERIES_PARALLEL["process"], gl.gn.contact_floor_nm(S5L_SERIES_PARALLEL["layout"]))
+        return ([d for d in built.devices if d[0] == "n"], [d for d in built.devices if d[0] == "p"])
+
+    def test_fixture_is_the_pinned_row_and_entries(self):
+        self.assertEqual([c["name"] for c in S5L_SERIES_PARALLEL["cells"]], list(self.PITCHES))
+        for key in ("layout", "process"):
+            self.assertEqual(S5L_SERIES_PARALLEL[key], T1_FIXTURE[key])
+        self.assertEqual([c["outputs"]["Y"] for c in S5L_SERIES_PARALLEL["cells"]],
+                         ["!((A1*A2)+B1)", "!((A1*A2)+B1)", "!((A1+A2)*B1)"])
+        self.assertEqual([c["drive"] for c in S5L_SERIES_PARALLEL["cells"]], [1, 2, 1])
+        for cell in S5L_SERIES_PARALLEL["cells"]:
+            for d in self.strips(cell)[0] + self.strips(cell)[1]:
+                self.assertEqual(d[5], 4 if cell["drive"] == 2 else 2, cell["name"])
+
+    def test_shape_is_read_from_the_terminals_in_electrical_order(self):
+        proc = S5L_SERIES_PARALLEL["process"]
+        for cell in S5L_SERIES_PARALLEL["cells"]:
+            nd, pd = self.strips(cell)
+            stack, other = (nd, pd) if self.STACK[cell["name"]] == "n" else (pd, nd)
+            rail, other_rail = ("VSS", "VDD") if self.STACK[cell["name"]] == "n" else ("VDD", "VSS")
+            with self.subTest(cell=cell["name"]):
+                plan = gl._series_parallel(stack, other, rail, other_rail)
+                junction, other_junction = ("n1", "n2") if stack is nd else ("n2", "n1")
+                self.assertEqual((plan[1], plan[3], plan[4]), ((1, 2), (2,), (junction, other_junction)))
+                self.assertEqual([(stack[i][2], l, r) for i, l, r in plan[0]],
+                                 [("A1", "Y", junction), ("A2", junction, rail), ("B1", "Y", rail)])
+                self.assertEqual([(other[i][2], l, r) for i, l, r in plan[2]],
+                                 [("A1", "Y", other_junction), ("A2", "Y", other_junction),
+                                  ("B1", other_junction, other_rail)])
+                # build() may emit the devices in any order: the plan follows the gates.
+                order = [2, 0, 1]
+                shuffled = ([stack[i] for i in order], [other[i] for i in order])
+                again = gl._series_parallel(*shuffled, rail, other_rail)
+                self.assertEqual([(shuffled[0][i][2], l, r) for i, l, r in again[0]],
+                                 [(stack[i][2], l, r) for i, l, r in plan[0]])
+                pairing, edges, signal = gl._folded_stack(nd, pd, proc)
+                self.assertEqual(signal, "Y")
+                self.assertEqual(edges, {self.STACK[cell["name"]]: {"Y": False, junction: True, rail: False},
+                                         "p" if self.STACK[cell["name"]] == "n" else "n":
+                                             {"Y": False, other_junction: True, other_rail: False}})
+                nord, nbrk, pord, pbrk = pairing
+                self.assertEqual((nbrk, pbrk), ((1, 2), (2,)) if self.STACK[cell["name"]] == "n" else ((2,), (1, 2)))
+
+                def refold(devs, count, which=None):
+                    return [(k, d, g, s, w, count) if which is None or i in which else (k, d, g, s, w, ng)
+                            for i, (k, d, g, s, w, ng) in enumerate(devs)]
+
+                # An odd fold chains differently, a mixed fold does not align, and a
+                # device off the network is not this shape.
+                mixed = 6 if stack[0][5] == 4 else 4
+                self.assertIsNone(gl._series_parallel(refold(stack, 3), refold(other, 3), rail, other_rail))
+                self.assertIsNone(gl._series_parallel(refold(stack, mixed, (0,)), other, rail, other_rail))
+                self.assertIsNotNone(gl._series_parallel(refold(stack, mixed), refold(other, mixed), rail, other_rail))
+                off = [(k, "other", g, s, w, ng) if i == 2 else (k, d, g, s, w, ng)
+                       for i, (k, d, g, s, w, ng) in enumerate(stack)]
+                self.assertIsNone(gl._series_parallel(off, other, rail, other_rail))
+                self.assertIsNone(gl._series_parallel(stack, other[:2], rail, other_rail))
+                self.assertIsNone(gl._folded_stack(off, pd if stack is nd else nd, proc))
+
+    def test_the_fallback_runs_once_after_every_ordinary_pairing_refuses(self):
+        for cell in S5L_SERIES_PARALLEL["cells"]:
+            with self.subTest(cell=cell["name"]):
+                cfg = self.cfg(cell)
+                with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw:
+                    gl.layout_cell(cell, cfg["process"], cfg["layout"])
+                folded = [i for i, call in enumerate(draw.call_args_list) if call.kwargs.get("strip_edges_by_net")]
+                self.assertGreater(draw.call_count, 1)
+                self.assertEqual(folded, [draw.call_count - 1])
+
+    def test_gds_is_byte_identical_across_track_counts_and_independent_runs(self):
+        for entry in S5L_SERIES_PARALLEL["cells"]:
+            with self.subTest(cell=entry["name"]):
+                committed = (FOLDED_STACK_DRC / f"{entry['name']}.gds").read_bytes()
+                for tracks in (1, 2, 3, 4, 5):
+                    self.assertEqual(gl.generate(self.cfg(entry, tracks))[entry["name"] + ".gds"], committed)
+                with run_config(self.cfg(entry)) as (first, gds):
+                    self.assertEqual(first.returncode, 0, first.stderr)
+                    self.assertEqual((gds / f"{entry['name']}.gds").read_bytes(), committed)
+                with run_config(self.cfg(entry)) as (second, gds):
+                    self.assertEqual((gds / f"{entry['name']}.gds").read_bytes(), committed)
+
+    def assert_routed(self, entry):
+        """`entry` places as this shape and returns its shapes, read from the
+        drawn geometry: every pin and each junction is its own conductor and
+        every label sits on the routing grid; the pin is one conductor of two
+        straps, one on the rail-facing row of each strip, one bar through the
+        first column, one run on a single track and the islands of the
+        shorter third device; each junction is one strap on the
+        channel-facing row of its strip, clear of the rail drop under it;
+        each input has one pad on the far side of the run."""
+        cfg = self.cfg(entry)
+        lay, proc = cfg["layout"], cfg["process"]
+        R, pitch = lay["rules"], lay["gate_pitch_nm"]
+        mw, ms = R["m1_width_nm"], R["m1_space_nm"]
+        name = entry["name"]
+        stack = self.STACK[name]
+        S, W, _ = gl.layout_cell(entry, proc, lay)
+        self.assertEqual(W, self.PITCHES[name] * pitch)
+        R, pitch, n_y1, p_y0, gate_pad_y, low_pad_y = self.levels(entry)
+        boxes, roots = m1_components(S)
+        assert_m1_spacing(self, boxes, roots, ms)
+        labels = {*entry["inputs"], "Y", proc["vdd_net"], proc["vss_net"]}
+        self.assertEqual({t for _, _, _, t in S.labels}, labels)
+        self.assertEqual(off_grid_labels(S, pitch), [])
+        named = {m1_label_root(S, t)[2] for t in labels}
+        self.assertEqual(len(named), len(labels))
+        junctions = [b for i, b in enumerate(boxes) if roots[i] not in named]
+        self.assertEqual((len(set(roots)), len(junctions)), (len(labels) + 2, 2))
+        n_j, = [b for b in junctions if b[3] <= n_y1]
+        p_j, = [b for b in junctions if b[1] >= p_y0]
+        self.assertEqual((n_j[1], n_j[3]), self.N_ROWS[1])
+        self.assertEqual((p_j[1], p_j[3]), self.P_ROWS[0])
+        # The rail drop under each junction strap is the one rail stub inside the
+        # strap's span: it starts on the rail-facing row and clears the strap.
+        n_drops = [b for b in m1_route(S, proc["vss_net"])[0] if n_j[0] < b[0] and b[2] < n_j[2] and b[2] - b[0] == mw]
+        p_drops = [b for b in m1_route(S, proc["vdd_net"])[0] if p_j[0] < b[0] and b[2] < p_j[2] and b[2] - b[0] == mw]
+        self.assertEqual(({b[3] for b in n_drops}, {b[1] for b in p_drops}), ({self.N_ROWS[0][1]}, {self.P_ROWS[1][0]}))
+        self.assertGreaterEqual(n_j[1] - max(b[3] for b in n_drops), ms)
+        self.assertGreaterEqual(min(b[1] for b in p_drops) - p_j[3], ms)
+        y_boxes, y_cuts = m1_route(S, "Y")
+        self.assertFalse(any(cont_on_poly(S, c) for c in y_cuts))
+        runs = [b for b in y_boxes if n_y1 <= b[1] and b[3] <= p_y0 and b[2] - b[0] > b[3] - b[1]]
+        self.assertEqual(len(runs), 1, y_boxes)
+        run = runs[0]
+        floor = n_y1 - R["activ_enc_cont_nm"] + ms
+        self.assertEqual((run[1], run[3]), (floor, floor + mw) if stack == "n" else (gate_pad_y, gate_pad_y + mw))
+        self.assertEqual([b for b in y_boxes if n_y1 <= b[1] and b[3] <= p_y0 and b not in runs
+                          and b[2] - b[0] > b[3] - b[1]], [])
+        # The run meets the two straps through the first column: one riser from each.
+        column = sorted(b for b in y_boxes if (b[0], b[2] - b[0]) == (pitch - mw // 2, mw)
+                        and b[1] < p_y0 and b[3] > n_y1)
+        self.assertEqual([(b[1], b[3]) for b in column],
+                         [(self.N_ROWS[0][0], run[3]), (run[1], self.P_ROWS[1][1])], y_boxes)
+        straps = [b for b in y_boxes if (b[3] <= n_y1 or b[1] >= p_y0) and b[2] - b[0] > b[3] - b[1]]
+        n_strap, = [b for b in straps if b[3] <= n_y1]
+        p_strap, = [b for b in straps if b[1] >= p_y0]
+        self.assertEqual((n_strap[1], n_strap[3]), self.N_ROWS[0])
+        self.assertEqual((p_strap[1], p_strap[3]), self.P_ROWS[1])
+        # The stack strip's strap spans the chain's first device; the other strip's spans its two parallel devices.
+        for strap in (n_strap, p_strap):
+            self.assertEqual(strap[0], pitch - mw // 2)
+        stack_strap, other_strap = (n_strap, p_strap) if stack == "n" else (p_strap, n_strap)
+        self.assertEqual((stack_strap[2], other_strap[2]), self.STRAP_ENDS[name])
+        islands = [b for b in y_boxes if b not in (run, *column, n_strap, p_strap)]
+        fingers = self.strips(entry)[0][0][5]
+        self.assertEqual(len(islands), fingers // 2 + 1, y_boxes)
+        self.assertEqual([(b[2] - b[0]) for b in islands], [mw] * len(islands))
+        self.assertTrue(all(b[0] > other_strap[2] for b in islands), y_boxes)
+        self.assertEqual((run[0], run[2]), (column[0][0], max(b[2] for b in islands)))
+        for pin in entry["inputs"]:
+            pad, = m1_route(S, pin)[1]
+            self.assertTrue(cont_on_poly(S, pad), pin)
+            pad_boxes = m1_route(S, pin)[0]
+            y0, y1 = min(b[1] for b in pad_boxes), max(b[3] for b in pad_boxes)
+            # The pad's label sits on the channel's grid point nearest its contact row.
+            pad_y = low_pad_y if stack == "p" else gate_pad_y
+            grid_y = pitch * ((n_y1 // pitch + 1) if stack == "p" else (gate_pad_y + R["cont_nm"] // 2) // pitch)
+            self.assertEqual((y0, y1), (min(pad_y, grid_y - mw // 2), pad_y + R["cont_nm"]))
+            if stack == "p":
+                self.assertLessEqual(y1 + ms, run[1])
+            else:
+                self.assertGreaterEqual(y0 - ms, run[3])
+        return S
+
+    def test_each_cell_places_with_one_pin_run_and_strapped_junctions(self):
+        for entry in S5L_SERIES_PARALLEL["cells"]:
+            with self.subTest(cell=entry["name"]):
+                self.assert_routed(entry)
+
+    def test_a_cell_that_is_not_this_shape_keeps_its_refusal(self):
+        """Neither the ordinary pairings nor the fallback place a network whose
+        two strips do not share one even fold: the refusal is the track one."""
+        cell = copy.deepcopy(cell_named("s5l_a21oi_1", S5L_SERIES_PARALLEL["cells"]))
+        cfg = one_cell_cfg(cell, S5L_SERIES_PARALLEL)
+        build = gl.gn.build
+
+        def mixed(cell_, proc, floor):
+            built = build(cell_, proc, floor)
+            built.devices = [(k, d, g, s, w * 2, ng * 2) if i == 2 else (k, d, g, s, w, ng)
+                             for i, (k, d, g, s, w, ng) in enumerate(built.devices)]
+            return built
+
+        with patch.object(gl.gn, "build", side_effect=mixed):
+            assert_place_error(self, cfg, "need 3 channel tracks, config allows 1")
+
+    def test_committed_reports_grade_the_committed_bytes(self):
+        """Tool-free (CI has no klt): the reports beside the evidence GDS
+        grade exactly the committed GDS and reference netlist, and that
+        netlist is the generator's, from the same catalog entry. Every port
+        pairs by name and each unlabelled junction pairs structurally with
+        its reference net; no net is a layout-only pin."""
+        proc, lay = S5L_SERIES_PARALLEL["process"], S5L_SERIES_PARALLEL["layout"]
+        for entry in S5L_SERIES_PARALLEL["cells"]:
+            with self.subTest(cell=entry["name"]):
+                spice, drc, lvs = assert_committed_reports(self, entry["name"])
+                self.assertEqual(len(drc["coverage"]["rules_checked"]), 21)
+                self.assertEqual(lvs["counts"]["nets"], {"layout": 8, "reference": 8, "matched": 8})
+                self.assertEqual(lvs["counts"]["devices"], {"layout": 6, "reference": 6, "matched": 6})
+                self.assertEqual(lvs["counts"]["pins"], {"layout": 6, "reference": 6, "matched": 6})
+                corr = lvs["net_correspondence"]
+                ports = [*entry["inputs"], "Y", "VDD", "VSS"]
+                self.assertEqual({(n["layout"], n["reference"]) for n in corr if n["layout"][0] != "\\"},
+                                 {(p, p) for p in ports})
+                self.assertEqual({n["reference"] for n in corr if n["layout"][0] == "\\"}, {"N1", "N2"})
+                self.assertTrue(all(n["pin"] for n in corr if n["layout"][0] != "\\"))
+                diff = lvs["pin_set_difference"]
+                self.assertEqual((diff["layout_only_pins"], diff["reference_only_pins"]), ([], []))
+                self.assertEqual(re.search(r"^\.subckt \S+ (.*)$", spice.decode(), re.MULTILINE).group(1).split(),
+                                 ports)
+                self.assertEqual(spice.decode(),
+                                 gl.gn.render(entry, proc, "s5l_series_parallel.json", gl.gn.contact_floor_nm(lay)))
 
 
 class Mux4Metal1Limit(unittest.TestCase):
