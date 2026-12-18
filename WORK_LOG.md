@@ -4,6 +4,11 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-18
+
+- **PR #453**: feat(layout): route AO21 with an output inverter on one Metal1 track
+- **PR #452**: feat(layout): route single-stage AOI and OAI on one Metal1 track
+
 ### 2026-12-17
 
 - **PR #450**: Bump Repo Skills 0.27.8 -> 0.29.20
