@@ -620,23 +620,27 @@ def _folded_three_input(stack, parallel, rail, other_rail):
     parts from it. The parallel devices turn about to chain the same way.
     A folded inverter alternates its output with the rail across its fingers
     as the two-input shape's does (see `_folded_stack`); its join is in the
-    edges.
+    edges. The plan is `_single_stage_three_input`'s for the stack and the
+    parallel devices, the inverter and its break put first on both strips.
     """
     d0, d1, d2, inv = stack
     p0, p1, p2, pinv = parallel
     # build() emits the series stage from output to rail: check its actual
     # terminals and its complement before using this topology.
     signal, f = d0[1], d0[5]
-    if (f < 3 or f % 2 != 1 or {d1[5], d2[5]} != {f}
-            or _series_links((d0, d1, d2), rail) is None
+    if (f < 3 or f % 2 != 1
             or any((p[1], p[3], p[5]) != (signal, other_rail, 1) for p in (p0, p1, p2))
             or (p0[2], p1[2], p2[2], pinv[2]) != (d0[2], d1[2], d2[2], inv[2])
             or inv[2:4] != (signal, rail) or pinv[2:4] != (signal, other_rail)
             or inv[5] != pinv[5] or (inv[5] > 1 and inv[1] != pinv[1])):
         return None
-    sord = [(i, d[1], d[3]) for i, d in ((3, inv), (0, d0), (1, d1), (2, d2))]
-    pord = [(3, pinv[1], pinv[3]), (0, p0[1], p0[3]), (1, p1[3], p1[1]), (2, p2[1], p2[3])]
-    return sord, (1,), pord, (1,)
+    plan = _single_stage_three_input((d0, d1, d2), (p0, p1, p2), rail, other_rail)
+    if not plan:
+        return None
+    sord, sbrk, pord, pbrk = plan
+    sord.insert(0, (3, inv[1], inv[3]))
+    pord.insert(0, (3, pinv[1], pinv[3]))
+    return sord, (1,) + tuple(b + 1 for b in sbrk), pord, (1,) + tuple(b + 1 for b in pbrk)
 
 
 def _single_stage_three_input(stack, parallel, rail, other_rail):

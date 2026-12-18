@@ -3105,6 +3105,23 @@ class FoldedThreeInputStack(unittest.TestCase):
                 broken = [(d[0], "other", *d[2:]) if i == 1 else d for i, d in enumerate(stack_devs)]
                 self.assertIsNone(gl._folded_three_input(broken, par_devs, rail, other))
 
+    def test_shape_takes_its_stack_plan_from_the_single_stage_shape(self):
+        """Issue #456: the plan of the stack and its parallel devices is the
+        single-stage three-input shape's, asked of the first three devices of
+        each strip; the output inverter and its break go first on both."""
+        proc = T1_FIXTURE["process"]
+        for cell in {**self.PLACED, **self.FOLDED_INVERTER}:
+            with self.subTest(cell=cell):
+                series, parallel, rail, other = self.strips(cell)
+                devices = gl.gn.build(cell_named(cell, S5L_AND_OR3["cells"]), proc).devices
+                stack_devs = [d for d in devices if d[0] == series]
+                par_devs = [d for d in devices if d[0] == parallel]
+                single = gl._single_stage_three_input
+                with patch.object(gl, "_single_stage_three_input", wraps=single) as stage:
+                    self.assertIsNotNone(gl._folded_three_input(stack_devs, par_devs, rail, other))
+                stage.assert_called_once_with(tuple(stack_devs[:3]), tuple(par_devs[:3]),
+                                               rail, other)
+
     def test_a_five_finger_stack_of_the_same_shape_places(self):
         pitch = T1_FIXTURE["layout"]["gate_pitch_nm"]
         build = gl.gn.build
