@@ -866,18 +866,24 @@ def _two_series_chains(stack, parallel, rail, other_rail):
     found = _two_chains(stack, rail, other_rail)
     if not found:
         return None
-    signal, ((a, b, first), (c, d, second)) = found
-    ends = [{parallel[by_gate[stack[i][2]]][t] for t in (1, 3)} for i in (a, b, c, d)]
-    shared = ends[0] & ends[2]
-    if (any(len(p) != 2 for p in ends) or ends[0] != ends[1] or ends[2] != ends[3]
-            or shared & {signal, rail, other_rail, first, second}
-            or ends[0] != shared | {signal} or ends[2] != shared | {other_rail}):
-        return None
-    other, = shared
-    pa, pb, pc, pd = (by_gate[stack[i][2]] for i in (a, b, c, d))
-    return ([(a, signal, first), (b, first, rail), (c, signal, second), (d, second, rail)], (1, 2, 3),
-            [(pa, signal, other), (pb, signal, other), (pc, other, other_rail), (pd, other, other_rail)],
-            (2,), (first, second, other))
+    signal, chains = found
+    # Which chain is the output-side one comes from the complement's
+    # terminals, not from the gate names the chains happen to sort by.
+    for (a, b, first), (c, d, second) in (chains, chains[::-1]):
+        ends = [{parallel[by_gate[stack[i][2]]][t] for t in (1, 3)} for i in (a, b, c, d)]
+        shared = ends[0] & ends[2]
+        if (any(len(p) != 2 for p in ends) or ends[0] != ends[1] or ends[2] != ends[3]
+                or shared & {signal, rail, other_rail, first, second}
+                or ends[0] != shared | {signal} or ends[2] != shared | {other_rail}):
+            continue
+        other, = shared
+        pa, pb, pc, pd = (by_gate[stack[i][2]] for i in (a, b, c, d))
+        return ([(a, signal, first), (b, first, rail), (c, signal, second), (d, second, rail)],
+                (1, 2, 3),
+                [(pa, signal, other), (pb, signal, other), (pc, other, other_rail),
+                 (pd, other, other_rail)],
+                (2,), (first, second, other))
+    return None
 
 
 def _two_series_chains_direct(stack, parallel, rail, other_rail):
@@ -912,24 +918,30 @@ def _two_series_chains_direct(stack, parallel, rail, other_rail):
     found = _two_chains([stack[i] for i in keep], rail, other_rail)
     if not found:
         return None
-    signal, ((x, y, first), (z, w, second)) = found
+    signal, chains = found
     if signal not in (stack[e][1], stack[e][3]):
         return None
-    a, b, c, d = (keep[i] for i in (x, y, z, w))
-    ends = [{parallel[by_gate[stack[i][2]]][t] for t in (1, 3)} for i in (e, c, d, b, a)]
-    near, far = ends[1] & ends[3], ends[0] & ends[1]
-    if (any(len(p) != 2 for p in ends) or len(near) != 1 or len(far) != 1
-            or (near | far) & {signal, rail, other_rail, first, second}
-            or ends[0] != far | {other_rail} or ends[1] != ends[2] or ends[1] != near | far
-            or ends[3] != ends[4] or ends[3] != near | {signal}):
-        return None
-    near, = near
-    far, = far
-    pa, pb, pc, pd, pe = (by_gate[stack[i][2]] for i in (a, b, c, d, e))
-    return ([(e, rail, signal), (c, signal, second), (d, rail, second), (b, rail, first), (a, signal, first)],
-            (2, 4),
-            [(pe, other_rail, far), (pc, far, near), (pd, far, near), (pb, near, signal), (pa, signal, near)],
-            (2, 4), (first, second, near, far))
+    # Which chain pairs with the direct device comes from the complement's
+    # terminals, not from the gate names the chains happen to sort by.
+    for (x, y, first), (z, w, second) in (chains, chains[::-1]):
+        a, b, c, d = (keep[i] for i in (x, y, z, w))
+        ends = [{parallel[by_gate[stack[i][2]]][t] for t in (1, 3)} for i in (e, c, d, b, a)]
+        near, far = ends[1] & ends[3], ends[0] & ends[1]
+        if (any(len(p) != 2 for p in ends) or len(near) != 1 or len(far) != 1
+                or (near | far) & {signal, rail, other_rail, first, second}
+                or ends[0] != far | {other_rail} or ends[1] != ends[2] or ends[1] != near | far
+                or ends[3] != ends[4] or ends[3] != near | {signal}):
+            continue
+        near, = near
+        far, = far
+        pa, pb, pc, pd, pe = (by_gate[stack[i][2]] for i in (a, b, c, d, e))
+        return ([(e, rail, signal), (c, signal, second), (d, rail, second), (b, rail, first),
+                 (a, signal, first)],
+                (2, 4),
+                [(pe, other_rail, far), (pc, far, near), (pd, far, near), (pb, near, signal),
+                 (pa, signal, near)],
+                (2, 4), (first, second, near, far))
+    return None
 
 
 def _folded_stack(ndevs, pdevs, proc):

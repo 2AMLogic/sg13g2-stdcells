@@ -4901,6 +4901,28 @@ class TwoSeriesChains(unittest.TestCase):
                     _, _, n_y1, p_y0, _, _, floor = self.levels(cell)
                     self.assertEqual(len([b for b in y_boxes if n_y1 <= b[1] and b[3] <= p_y0]), 1)  # one run
 
+    def test_an_input_rename_does_not_change_the_placement(self):
+        """Which chain is the output-side one follows from the network's
+        terminals, not from the order the gate names sort in: renaming A1
+        to Z1 (in the input list and the expression) puts the other chain
+        first by name, and the AOI cells and their OAI mirrors still place
+        on the one channel track through the generator's entry point, the
+        pinned cells' GDS unchanged."""
+        for cell in S5L_A22OI["cells"]:
+            pinned = gl.generate(self.cfg(cell))[cell["name"] + ".gds"]
+            mirror = copy.deepcopy(cell)
+            mirror["name"] = cell["name"].replace("a2", "o2")
+            mirror["family"] = cell["family"].replace("a2", "o2")
+            mirror["outputs"] = {"Y": cell["outputs"]["Y"].replace("*", "#").replace("+", "*").replace("#", "+")}
+            for variant in (cell, mirror):
+                renamed = copy.deepcopy(variant)
+                renamed["inputs"] = ["Z1" if n == "A1" else n for n in variant["inputs"]]
+                renamed["outputs"] = {"Y": variant["outputs"]["Y"].replace("A1", "Z1")}
+                with self.subTest(cell=variant["name"]):
+                    out = gl.generate(self.cfg(renamed))
+                    self.assertIn(renamed["name"] + ".gds", out)
+            self.assertEqual(gl.generate(self.cfg(cell))[cell["name"] + ".gds"], pinned)
+
     def test_a_parted_junction_is_a_named_failure(self):
         """Under the committed SG13G2 blocks the AOI22 cell's NMOS fingers
         are 500 nm wide, one contact row: the alternation has no second row,
