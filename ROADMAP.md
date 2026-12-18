@@ -129,23 +129,25 @@ Re-measured on `main` @ `623982b` (2026-12-15) by running
 `layout/gen_layouts.py` on one-cell configs for the 23 cells below (drive 1
 unless the name says otherwise) under the committed process and layout blocks
 of `layout/example_config.json` — the #169 diffusion-break and #170
-unequal-finger-count probe, re-run after #256, #349, #385, #386 and #387.
-The 23 cell definitions are the committed catalog
+unequal-finger-count probe, re-run after #256, #349, #385, #386 and #387,
+and at `464a8d5` with issue #384's two-series-chain change (2026-12-18),
+which parts a pin's strap where a rail drop takes its row across a break:
+`nor4_1` moved to the placing row. The 23 cell definitions are the committed catalog
 `layout/tests/fixtures/roadmap_placement_census.json`; `RoadmapPlacementCensus`
 in `layout/tests/test_gen_layouts.py` reads this table back from the
-generator under the same blocks — the eight placements, and for each of the
-15 refusals its named limit: the nets, required track count and configured
-one-track limit (`channel_tracks`) of the twelve channel-track refusals, and
+generator under the same blocks — the nine placements, and for each of the
+14 refusals its named limit: the nets, required track count and configured
+one-track limit (`channel_tracks`) of the eleven channel-track refusals, and
 the full-height poly-bridge requirement at gate nets A, B and S of `xor2_1`,
 `xnor2_1` and `mux2_1`. A change to the generator or the config that moves
 the table fails `./check-ci.sh tests` instead of leaving it wrong:
 
 | Result | Cells | Reason reported (exit 3) |
 |---|---|---|
-| places | `inv_1/2/4/8/16`, `nand2_1`, `and2_1`, `buf_1` | |
+| places | `inv_1/2/4/8/16`, `nand2_1`, `and2_1`, `buf_1`, `nor4_1` | |
 | fails | `nand2_2`, `nor2_1`, `nor2_2`, `or2_1`, `or2_2` | needs 2 channel tracks (`Y` and the stack net `n1`; for `or2`, `n1` and `X_i`), config allows 1 |
 | fails | `nand3_1`, `nor3_1`, `o21ai_1`, `a21oi_1` | needs 3 channel tracks (`Y`, `n1`, `n2`; for `nor3_1`, `nets ['Y', 'n1', 'n2'] need 3 channel tracks, config allows 1`), config allows 1 |
-| fails | `nand4_1`, `a22oi_1`, `nor4_1` | needs 4 channel tracks (`Y` or `X`, `n1`, `n2`, `n3`; the break splits the series middles), config allows 1 |
+| fails | `nand4_1`, `a22oi_1` | needs 4 channel tracks (`Y` or `X`, `n1`, `n2`, `n3`; the break splits the series middles), config allows 1 |
 | fails | `xor2_1`, `xnor2_1`, `mux2_1` | `gate net X drives adjacent devices whose NMOS and PMOS finger counts differ; the shared poly bridge needs full-height stripes`, with X = A, B and S respectively; the 550 nm `nwell` opening `mux2_1` used to hit over columns 8..9 is bridged since issue #387 |
 
 No cell reports `needs a diffusion break` any more, and since #385's
@@ -156,8 +158,8 @@ goes on to its channel-track count (`nor2`, `or2`, `nor3`, `a21oi`) or, once
 they met next, to the poly bridge (`xor2`, `xnor2`, `mux2`). The break
 geometry itself is measured clean on the recorded `break-pmos-p420` control
 (DRC clean, LVS match, `layout/drc/controls/`). The placement model is what
-holds the generator to 8 of the 23 cells probed above (row 5 targets 40);
-`layout/example_config.json`, which lists four of those eight, is what holds
+holds the generator to 9 of the 23 cells probed above (row 5 targets 40);
+`layout/example_config.json`, which lists four of those nine, is what holds
 the committed count at 4.
 
 Two committed records bound that table. The SG13G2 demo census — the 13
@@ -190,9 +192,13 @@ and `s5l_or2_2` by its two-device form beside a folded output inverter
 folded stacks with a folded output inverter"), and `s5l_and3_2` and
 `s5l_or3_2` by its three-device form beside one (`clean`, LVS `match`,
 bodies `verified`; `layout/README.md`, "Three-input folded stacks with a
-folded output inverter"). On the SG13G2
-config of the table, `nand4_1` and `nor4_1` still stop
-at 4 channel tracks, and `s5l_mux4_1` stays blocked on its own row.
+folded output inverter"), and `s5l_a22oi_1` and `s5l_a221oi_1` by two series
+chains with the pin's strap parted at the rail drops (`clean`, LVS `match`,
+bodies `verified`; `layout/README.md`, "Two series chains on the SG13CMOS5L
+row"). On the SG13G2 config of the table, `nand4_1` still stops
+at 4 channel tracks, `nor4_1` places since issue #384 parted the pin's strap
+at the rail drops across the breaks, and `s5l_mux4_1` stays blocked on its
+own row.
 
 ## Now
 
@@ -236,9 +242,9 @@ gone.
 - **Channel tracks beyond one** in `gen_layouts.py` (the diffusion breaks of
   #169 landed; the census cells that used to fail with `needs a diffusion
   break` now name their next limit — for several of them a channel-track
-  count: `nand4_1`/`a22oi_1`/`nor4_1` need 4, `nand3_1`/`nor3_1`/`o21ai_1`/`a21oi_1`
+  count: `nand4_1`/`a22oi_1` need 4, `nand3_1`/`nor3_1`/`o21ai_1`/`a21oi_1`
   3, `nand2_2`/`nor2_1`/`nor2_2`/`or2_1`/`or2_2` 2; `and2_1` and `buf_1`
-  place since #349 and #256; the rest stop on the poly bridge limit (the
+  place since #349 and #256, `nor4_1` since #384; the rest stop on the poly bridge limit (the
   n-well notch is bridged since #387) — see the placement table above).
   Overlaps the Now cell additions, which edit the same file. Done when those
   cells are generated, DRC-clean and LVS-matched.
@@ -263,9 +269,9 @@ gone.
   the families only.
 - **Two channel tracks** (`nand2_2`, `nor2`, `or2`, every folded series
   stack, and since #169 every break cell: the split nets join in Metal1 too).
-  It is the named next limit for `nand4_1`, `a22oi_1`, `nor4_1`, `nand3_1`,
+  It is the named next limit for `nand4_1`, `a22oi_1`, `nand3_1`,
   `o21ai_1` and `a21oi_1` as well; `and2_1` and `buf_1` left it when #349
-  and #256 placed them. Does the 3.36 um row leave room for more
+  and #256 placed them, `nor4_1` when #384 parted its pin's strap. Does the 3.36 um row leave room for more
   Metal1 tracks between the strips under the ratified geometry — and the
   stubs-over-track crossings more nets bring — or do these cells need a
   different topology?
