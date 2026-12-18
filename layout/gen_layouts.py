@@ -76,7 +76,11 @@ Placement model (deliberately small; anything outside it is a named failure):
     same way in both strips, pin on the rail-facing row and junction on the
     channel-facing one, and the pin's device between the same two nets sits
     in shorter columns past a break: its pin nodes are islands of the pin's
-    one channel run, which takes the channel side facing that strip;
+    one channel run, which takes the channel side facing that strip. With an
+    output inverter the inverter comes first, parted from the network by a
+    break: the run ends at the inverter's gate pad and the cell pin is the
+    inverter's drain, its two nodes joined by a bar through the first
+    column, over two straps on the channel-facing rows when it is folded;
   * one well tap (n-well tie to VDD, under the VDD rail) and one substrate tap
     (p-substrate tie to VSS, under the VSS rail) per cell, so the extracted
     device bodies land on VDD/VSS instead of a synthesized well/substrate net.
@@ -753,6 +757,53 @@ def _series_parallel(stack, parallel, rail, other_rail):
     return None
 
 
+def _series_parallel_output_inverter(stack, parallel, rail, other_rail):
+    """The AOI/OAI network with an output inverter (issue #384): the
+    single-stage shape of `_series_parallel` beside an inverter that drives
+    the cell pin from the network's output. Returns ((stack_order,
+    stack_breaks, parallel_order, parallel_breaks), signal, (junction, other
+    junction)), else None. build() emits the inverter at any index of either
+    strip; removing it leaves the network in pin-to-rail order on both, so
+    the plan is that shape's with the inverter first and one more break
+    beside it. An inverter of any fold ends on its rail or back on its own
+    output, never on the network's output, so the two always part there.
+    The inverter has one finger count on both strips, single-finger or
+    folded; folded, it alternates its output with the rail as the two-input
+    shape's does (see `_folded_stack`).
+    """
+    if len(stack) != 4 or len(parallel) != 4:
+        return None
+    for si, inv in enumerate(stack):
+        out, gate = inv[1], inv[2]
+        if inv[3] != rail or out in (rail, other_rail) or gate in (rail, other_rail, out):
+            continue
+        # The inverter's output is no net of the network and its gate drives
+        # no other device of its strip.
+        if any(d[2] == gate or out in (d[1], d[3]) for i, d in enumerate(stack) if i != si):
+            continue
+        keep_s = [i for i in range(4) if i != si]
+        for pi, pinv in enumerate(parallel):
+            if pinv[1:4] != (out, gate, other_rail) or pinv[5] != inv[5]:
+                continue
+            if any(d[2] == gate or out in (d[1], d[3]) for i, d in enumerate(parallel) if i != pi):
+                continue
+            keep_p = [i for i in range(4) if i != pi]
+            plan = _series_parallel([stack[i] for i in keep_s], [parallel[i] for i in keep_p],
+                                    rail, other_rail)
+            if not plan:
+                continue
+            sord, sbrk, pord, pbrk, junctions = plan
+            if sord[0][1] != gate:
+                continue
+            sord = [(keep_s[i], l, r) for i, l, r in sord]
+            pord = [(keep_p[i], l, r) for i, l, r in pord]
+            sord.insert(0, (si, out, rail))
+            pord.insert(0, (pi, out, other_rail))
+            return ((sord, (1,) + tuple(b + 1 for b in sbrk),
+                     pord, (1,) + tuple(b + 1 for b in pbrk)), gate, junctions)
+    return None
+
+
 def _folded_stack(ndevs, pdevs, proc):
     """Group a folded series chain in electrical order, with its optional
     output inverter first or an input inverter beside its load: four
@@ -760,13 +811,15 @@ def _folded_stack(ndevs, pdevs, proc):
     `_folded_two_input` and `_folded_input_inverter`, the three-input
     shape of `_folded_three_input`, or the single-stage shapes of
     `_single_stage_three_input`, `_single_stage_input_inverter` and
-    `_series_parallel` (issue #384). Across the stack, successive
-    nets alternate between the rail-facing and channel-facing edges of the
-    diffusion, the rail net on the rail-facing edge. Each internal net then
-    spans just its two incident devices on one edge. The output inverter of
-    either AND/OR shape alternates its output with the rail the same way
-    when it is folded, so its output islands strap on the channel-facing edge
-    of each strip and the inverter's rail nodes keep the rail-facing one.
+    `_series_parallel` (issue #384), and the last of those beside an
+    output inverter, `_series_parallel_output_inverter`. Across the stack,
+    successive nets alternate between the rail-facing and channel-facing
+    edges of the diffusion, the rail net on the rail-facing edge. Each
+    internal net then spans just its two incident devices on one edge. The
+    output inverter of either AND/OR shape alternates its output with the
+    rail the same way when it is folded, so its output islands strap on the
+    channel-facing edge of each strip and the inverter's rail nodes keep the
+    rail-facing one.
     """
     for stack, parallel, rail, other_rail in (
             (ndevs, pdevs, proc["vss_net"], proc["vdd_net"]),
@@ -855,6 +908,25 @@ def _folded_stack(ndevs, pdevs, proc):
                 links = (signal, *junctions, rail)
                 edges = {stack[0][0]: {net: not i % 2 for i, net in enumerate(links)},
                          parallel[0][0]: {signal: True, other_rail: False}}
+                return pairing, edges, signal
+            inverted = _series_parallel_output_inverter(stack, parallel, rail, other_rail)
+            if inverted:
+                plan, signal, junctions = inverted
+                sord, sbrk, pord, pbrk = plan
+                pairing = (sord, sbrk, pord, pbrk) if stack[0][0] == "n" else (pord, pbrk, sord, sbrk)
+                # The network straps as the single-stage shape does: its
+                # output on the rail-facing row of each strip, each junction
+                # on the channel-facing one. The output is the inverter's
+                # gate now, so its run ends at that gate's pad.
+                edges = {stack[0][0]: {signal: False, junctions[0]: True, rail: False},
+                         parallel[0][0]: {signal: False, junctions[1]: True, other_rail: False}}
+                if stack[sord[0][0]][5] > 1:
+                    # A folded inverter alternates its output with the rail,
+                    # so its output islands strap on the channel-facing edge
+                    # of both strips, the inverter's rail nodes keep the
+                    # rail-facing one, and the direct join draws the bar.
+                    for strip_edges in edges.values():
+                        strip_edges[sord[0][1]] = True
                 return pairing, edges, signal
         if len(stack) not in (4, 5):
             continue
