@@ -80,7 +80,17 @@ Placement model (deliberately small; anything outside it is a named failure):
     output inverter the inverter comes first, parted from the network by a
     break: the run ends at the inverter's gate pad and the cell pin is the
     inverter's drain, its two nodes joined by a bar through the first
-    column, over two straps on the channel-facing rows when it is folded;
+    column, over two straps on the channel-facing rows when it is folded.
+    Two such series chains from the pin to the rail strap the same way, and
+    where, across a break, another net's node takes a strap's row between
+    two of the strap's nodes the strap parts there: each part is its own
+    strap and, for the pin, its own terminal of the one channel run, whose
+    riser leaves at the first end that no junction's strap crosses; a
+    junction whose strap would part is a named failure. Beside a direct
+    device of one finger, over a complement of one odd fold, the chain
+    strip's rail-side devices turn their rail outward and the complement
+    takes the pin and its outer junction on the channel-facing row, its
+    rail and inner junction on the rail-facing one;
   * one well tap (n-well tie to VDD, under the VDD rail) and one substrate tap
     (p-substrate tie to VSS, under the VSS rail) per cell, so the extracted
     device bodies land on VDD/VSS instead of a synthesized well/substrate net.
@@ -808,6 +818,132 @@ def _series_parallel_output_inverter(stack, parallel, rail, other_rail):
     return None
 
 
+def _two_chains(devs, rail, other_rail):
+    """Two chains of two devices from one common net to `rail`, read from
+    the terminals of exactly four devices: (common net, ((pin-side index,
+    rail-side index, junction), ...)) with the chain whose pin-side gate
+    sorts first, else None."""
+
+    def ends(d):
+        return {d[1], d[3]}
+
+    pin_side = [i for i, d in enumerate(devs) if len(ends(d)) == 2 and not ends(d) & {rail, other_rail}]
+    rail_side = [i for i, d in enumerate(devs) if len(ends(d)) == 2 and rail in ends(d)]
+    if len(devs) != 4 or len(pin_side) != 2 or len(rail_side) != 2:
+        return None
+    common = ends(devs[pin_side[0]]) & ends(devs[pin_side[1]])
+    if len(common) != 1:
+        return None
+    signal, = common
+    chains = []
+    for i in sorted(pin_side, key=lambda i: devs[i][2]):
+        junction, = ends(devs[i]) - {signal}
+        tail = [k for k in rail_side if ends(devs[k]) == {junction, rail}]
+        if len(tail) != 1:
+            return None
+        chains.append((i, tail[0], junction))
+    return signal, chains
+
+
+def _two_series_chains(stack, parallel, rail, other_rail):
+    """The AOI22 shape (issue #384): two chains of two folded devices, each
+    from the cell pin to its rail, in one strip. The other strip holds the
+    two devices of each chain's pin-side gate in parallel from the pin to a
+    junction and those of the rail-side gate from that junction to the other
+    rail. Returns (stack_order, stack_breaks, parallel_order,
+    parallel_breaks, (first junction, second junction, other junction)),
+    else None. An even fold ends on the net it started on, so every stack
+    device parts from its neighbours, while the other strip chains each
+    parallel pair and parts between the pairs. build() emits the devices in
+    any order: the plan is checked against their terminals, gate by gate.
+    """
+    if len(stack) != 4 or len(parallel) != 4:
+        return None
+    fold = {d[5] for d in (*stack, *parallel)}
+    by_gate = {p[2]: i for i, p in enumerate(parallel)}
+    if len(fold) != 1 or fold.pop() % 2 or len(by_gate) != 4 or {d[2] for d in stack} != set(by_gate):
+        return None
+    found = _two_chains(stack, rail, other_rail)
+    if not found:
+        return None
+    signal, chains = found
+    # Which chain is the output-side one comes from the complement's
+    # terminals, not from the gate names the chains happen to sort by.
+    for (a, b, first), (c, d, second) in (chains, chains[::-1]):
+        ends = [{parallel[by_gate[stack[i][2]]][t] for t in (1, 3)} for i in (a, b, c, d)]
+        shared = ends[0] & ends[2]
+        if (any(len(p) != 2 for p in ends) or ends[0] != ends[1] or ends[2] != ends[3]
+                or shared & {signal, rail, other_rail, first, second}
+                or ends[0] != shared | {signal} or ends[2] != shared | {other_rail}):
+            continue
+        other, = shared
+        pa, pb, pc, pd = (by_gate[stack[i][2]] for i in (a, b, c, d))
+        return ([(a, signal, first), (b, first, rail), (c, signal, second), (d, second, rail)],
+                (1, 2, 3),
+                [(pa, signal, other), (pb, signal, other), (pc, other, other_rail),
+                 (pd, other, other_rail)],
+                (2,), (first, second, other))
+    return None
+
+
+def _two_series_chains_direct(stack, parallel, rail, other_rail):
+    """The AOI221 shape (issue #384): `_two_series_chains` with a direct
+    device of one finger from the cell pin to the rail, over a complement
+    of one odd fold. The direct device's complement sits between the
+    complement's rail-side junction and the other rail, the second chain's
+    pair between the two complement junctions and the first chain's pair
+    between the pin and the complement's pin-side junction. Returns
+    (stack_order, stack_breaks, parallel_order, parallel_breaks, (first
+    chain's junction, second chain's junction, complement's pin-side
+    junction, complement's rail-side junction)), else None. Each strip is
+    three chains: the direct device with the second chain's pin-side
+    device, that chain's rail-side device with the first chain's, then the
+    first chain's pin-side device. An odd fold ends on the net it did not
+    start on, so the complement chains where the stack parts; the stack's
+    rail-side devices turn their rail outward and meet on it.
+    """
+    if len(stack) != 5 or len(parallel) != 5:
+        return None
+    by_gate = {p[2]: i for i, p in enumerate(parallel)}
+    fold = {p[5] for p in parallel}
+    if len(by_gate) != 5 or {d[2] for d in stack} != set(by_gate) or len(fold) != 1 or fold.pop() % 2 == 0:
+        return None
+    single = [i for i, d in enumerate(stack) if d[5] == 1 and len({d[1], d[3]}) == 2 and rail in (d[1], d[3])]
+    if len(single) != 1:
+        return None
+    e, = single
+    keep = [i for i in range(5) if i != e]
+    if len({stack[i][5] for i in keep}) != 1 or stack[keep[0]][5] % 2:
+        return None
+    found = _two_chains([stack[i] for i in keep], rail, other_rail)
+    if not found:
+        return None
+    signal, chains = found
+    if signal not in (stack[e][1], stack[e][3]):
+        return None
+    # Which chain pairs with the direct device comes from the complement's
+    # terminals, not from the gate names the chains happen to sort by.
+    for (x, y, first), (z, w, second) in (chains, chains[::-1]):
+        a, b, c, d = (keep[i] for i in (x, y, z, w))
+        ends = [{parallel[by_gate[stack[i][2]]][t] for t in (1, 3)} for i in (e, c, d, b, a)]
+        near, far = ends[1] & ends[3], ends[0] & ends[1]
+        if (any(len(p) != 2 for p in ends) or len(near) != 1 or len(far) != 1
+                or (near | far) & {signal, rail, other_rail, first, second}
+                or ends[0] != far | {other_rail} or ends[1] != ends[2] or ends[1] != near | far
+                or ends[3] != ends[4] or ends[3] != near | {signal}):
+            continue
+        near, = near
+        far, = far
+        pa, pb, pc, pd, pe = (by_gate[stack[i][2]] for i in (a, b, c, d, e))
+        return ([(e, rail, signal), (c, signal, second), (d, rail, second), (b, rail, first),
+                 (a, signal, first)],
+                (2, 4),
+                [(pe, other_rail, far), (pc, far, near), (pd, far, near), (pb, near, signal),
+                 (pa, signal, near)],
+                (2, 4), (first, second, near, far))
+    return None
+
+
 def _folded_stack(ndevs, pdevs, proc):
     """Group a folded series chain in electrical order, with its optional
     output inverter first or an input inverter beside its load: four
@@ -815,8 +951,10 @@ def _folded_stack(ndevs, pdevs, proc):
     `_folded_two_input` and `_folded_input_inverter`, the three-input
     shape of `_folded_three_input`, or the single-stage shapes of
     `_single_stage_three_input`, `_single_stage_input_inverter` and
-    `_series_parallel` (issue #384), and the last of those beside an
-    output inverter, `_series_parallel_output_inverter`. Across the stack,
+    `_series_parallel` (issue #384), the last of those beside an output
+    inverter, `_series_parallel_output_inverter`, and two series chains,
+    alone or beside a direct device: `_two_series_chains` and
+    `_two_series_chains_direct`. Across the stack,
     successive nets alternate between the rail-facing and channel-facing
     edges of the diffusion, the rail net on the rail-facing edge. Each
     internal net then spans just its two incident devices on one edge. The
@@ -932,6 +1070,35 @@ def _folded_stack(ndevs, pdevs, proc):
                     for strip_edges in edges.values():
                         strip_edges[sord[0][1]] = True
                 return pairing, edges, signal
+            plan = _two_series_chains(stack, parallel, rail, other_rail)
+            if plan:
+                sord, sbrk, pord, pbrk, junctions = plan
+                signal = sord[0][1]
+                pairing = (sord, sbrk, pord, pbrk) if stack[0][0] == "n" else (pord, pbrk, sord, sbrk)
+                # Both chains strap as the single-stage shape does: the pin on
+                # the rail-facing row of each strip, each junction on the
+                # channel-facing one. The stack strip's pin has one strap per
+                # chain, parted by the rail drop of the chain's second
+                # device; each strap is a terminal of the pin's one run.
+                edges = {stack[0][0]: {signal: False, junctions[0]: True, junctions[1]: True, rail: False},
+                          parallel[0][0]: {signal: False, junctions[2]: True, other_rail: False}}
+                return pairing, edges, signal
+        if len(stack) == 5:
+            plan = _two_series_chains_direct(stack, parallel, rail, other_rail)
+            if plan:
+                sord, sbrk, pord, pbrk, junctions = plan
+                first, second, near, far = junctions
+                pairing = (sord, sbrk, pord, pbrk) if stack[0][0] == "n" else (pord, pbrk, sord, sbrk)
+                # The stack straps as the two series chains do, its
+                # rail-side devices turned rail outward so the rail drops
+                # and the pin's straps alternate on the rail-facing row. The
+                # complement alternates along its chains from the rail: the
+                # pin and the junction next to the rail take the
+                # channel-facing row, the rail and the pin's junction the
+                # rail-facing one.
+                edges = {stack[0][0]: {sord[0][2]: False, first: True, second: True, rail: False},
+                          parallel[0][0]: {sord[0][2]: True, near: False, far: True, other_rail: False}}
+                return pairing, edges, sord[0][2]
         if len(stack) not in (4, 5):
             continue
         # build() emits the series stage from output to rail. Check its
@@ -1311,10 +1478,11 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     # -- crosses the channel in its first column, as the stage output does.
     crossing = (set(cell["outputs"]) & set(strip_edges_by_net["n"]) & set(strip_edges_by_net["p"])
                 if strip_edges_by_net else set())
-    for strip, nodes_, order, devs_, prof, side in (
-            ("n", nnodes, nord, ndevs, nprof, "below"),
-            ("p", pnodes, pord, pdevs, pprof, "above")):
+    for strip, nodes_, order, devs_, prof, side, brkc in (
+            ("n", nnodes, nord, ndevs, nprof, "below", nbrk_c),
+            ("p", pnodes, pord, pdevs, pprof, "above", pbrk_c)):
         local = {}
+        drawn = []  # (net, rect, boundary) of every node of this strip, in column order
         for net, x, b, bside in nodes_:
             # The node's contact stack has to fit inside every neighbouring
             # column of its own chain, so the contact floor is a per-device
@@ -1342,26 +1510,60 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
                 raise PlaceError(f"{strip.upper()}MOS diffusion node on rail {net} of the wrong polarity")
             left = x - landing_w // 2
             rect = (left, lo, left + landing_w, hi)
+            drawn.append((net, rect, b))
             if channel_side is not None and net not in (vss, vdd):
-                local.setdefault(net, []).append((rect, h))
+                local.setdefault(net, []).append((rect, h, b))
             else:
                 net_m1.setdefault(net, []).append((rect, side))
+        straps = []
         for net, items in local.items():
             # All contacts of this net lie on one edge, including across
             # breaks. The leftmost stage-output contact also faces the
             # output contact in the opposite strip. A node in a shorter
             # column, whose contact row is not the strap's, is an island of
             # its net's channel run instead (the series-parallel shape).
-            tall = max(h for _, h in items)
-            lo, hi = next((r[1], r[3]) for r, h in items if h == tall)
-            on_row = [r for r, _ in items if (r[1], r[3]) == (lo, hi)]
-            off_row = [(r, h) for r, h in items if (r[1], r[3]) != (lo, hi)]
+            tall = max(h for _, h, _ in items)
+            lo, hi = next((r[1], r[3]) for r, h, _ in items if h == tall)
+            on_row = [(r, b) for r, h, b in items if (r[1], r[3]) == (lo, hi)]
+            off_row = [(r, h) for r, h, _ in items if (r[1], r[3]) != (lo, hi)]
             if any(h >= tall for _, h in off_row):
                 raise PlaceError(f"folded stack contacts of {net} do not share a row")
-            left = on_row[0][0]
-            strip_m1.append((net, (left, lo, on_row[-1][2], max(hi, lo + mw))))
-            if net == stack_signal or net in crossing:
-                net_m1.setdefault(net, []).append((on_row[0], side))
+            # Across a diffusion break, another net's node on this row between
+            # two of this net's nodes -- the rail drop of the next chain's
+            # rail-side device, in the two series chains of issue #384 -- parts
+            # the strap there: each part is its own strap and, for the stage
+            # output, its own terminal of the channel run. Within a chain the
+            # strap stays one.
+            row = (lo, max(hi, lo + mw))
+            pieces = [[on_row[0]]]
+            for rect, b in on_row[1:]:
+                (prev, last), = pieces[-1][-1:]
+                if (any(last <= k <= b for k in brkc)
+                        and any(net2 != net and prev[0] + prev[2] < r2[0] + r2[2] < rect[0] + rect[2]
+                                   and r2[1] < row[1] and r2[3] > row[0] for net2, r2, _ in drawn)):
+                    pieces.append([])
+                pieces[-1].append((rect, b))
+            if len(pieces) > 1 and net != stack_signal and net not in crossing:
+                raise PlaceError(f"folded stack strap of {net} parts where another net's node takes its row; "
+                                 "only the stage output's parts join, on its channel run")
+            straps.append((net, row, [[r for r, _ in piece] for piece in pieces], off_row))
+
+        def crossed(net, rect, row):
+            """A riser from `rect` up (down) to the channel from the contact
+            row `row` crosses a strap of another net of this strip that lies
+            between that row and the channel."""
+            return any(net2 != net and (row2[0] >= row[1] if strip == "n" else row2[1] <= row[0])
+                       and _overlap_or_close((rect[0], 0, rect[2], 1), (p[0][0], 0, p[-1][2], 1), R["m1_space_nm"])
+                       for net2, row2, pieces2, _ in straps for p in pieces2)
+
+        for net, row, pieces, off_row in straps:
+            for piece in pieces:
+                strip_m1.append((net, (piece[0][0], row[0], piece[-1][2], row[1])))
+                if net == stack_signal or net in crossing:
+                    # The riser leaves the strap at its first end that it can:
+                    # the left one, unless a junction's strap runs past it.
+                    net_m1.setdefault(net, []).append(
+                        (next((rect for rect in (piece[0], piece[-1]) if not crossed(net, rect, row)), piece[0]), side))
             for rect, _ in off_row:
                 net_m1.setdefault(net, []).append((rect, side))
 
