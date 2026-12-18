@@ -6,6 +6,8 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-18
 
+- **PR #121**: docs(spec): add decision record on attestation pin granularity (0002)
+- **Issue #110** (closed): T1 item 10's hygiene envelope pins high-churn files, so every merge of main silently overstates the signoff count
 - **PR #453**: feat(layout): route AO21 with an output inverter on one Metal1 track
 - **PR #452**: feat(layout): route single-stage AOI and OAI on one Metal1 track
 
