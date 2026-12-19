@@ -5764,9 +5764,10 @@ class MuxXorMetal1Limit(unittest.TestCase):
         """The inverter sits between the chains when it is beside its load
         and the device that shares its gate; beside only one of them, its
         output needs a run of its own. An input inverter's fingers hold one
-        contact row, so in each strip its output islands -- one at each end
-        of its even fold -- share a row with the rail drop that parts them,
-        and each island rises on its own."""
+        contact row in each strip. The assertions below read only width and
+        finger count, not orientation; the counted construction starts the
+        fold on the rail, one central output island per strip, and the two
+        outer islands of the opposite orientation are not counted."""
         vss = S5L_MUX_XOR["process"]["vss_net"]
         R = S5L_MUX_XOR["layout"]["rules"]
         for name in self.CELLS:

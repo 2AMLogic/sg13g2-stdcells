@@ -2358,9 +2358,12 @@ XNOR2, an output inverter:
 In every cell each input inverter loads one chain -- its output drives a
 device of that chain -- while its own gate drives a device of the other
 chain. An input inverter's fingers are 370 nm in NMOS and 560 nm in PMOS,
-under the 640 nm two contact rows need, so each strip holds its two output
-islands, one at each end of the even fold, on one row with the rail drop
-between them: each island rises on its own.
+under the 640 nm two contact rows need, so each strip holds its output
+island on one contact row. In the counted construction the two-finger fold
+starts on the rail in both strips (VSS, output, VSS in NMOS; VDD, output, VDD
+in PMOS), so each strip has one central output island. Two outer islands
+with a rail drop between them belong to the opposite orientation, which is
+not counted (see the scope paragraph).
 
 **The bound.** An exact count over every arrangement of a cell's blocks --
 the four chain devices, its input inverters and its output inverter -- under
@@ -2384,8 +2387,10 @@ each strip has one central output island. The generator's `order_strips`
 admits other pairings, among them ones that split an inverter's NMOS and PMOS
 across columns (on the pinned `s5l_mux2_1`, six of its 16 pairings do, and
 split pairings exist for `s5l_mux2_2`, `s5l_xor2_1` and `s5l_xnor2_1`), and
-an inverter whose fingers start on the opposite net, which gives two outer
-output islands. Neither is in the counts, so the arrangement counts and the
+an inverter whose fingers start on the opposite net (the output, not the
+rail, at each end), which gives two outer output islands; on the pinned
+`s5l_mux2_1` all 16 pairings start the two-finger inverter on the rail in
+both strips. Neither is in the counts, so the arrangement counts and the
 lane and crossing claims here and in the test are results for the fixed
 inverter-block construction, not for every pairing the generator can order.
 
@@ -2416,8 +2421,10 @@ that is the `channel too short for track 2` the MUX2 cells report at setting
 **What is established:** under the generator's rules no arrangement of these
 blocks, in the fixed inverter-block construction above, places on the one-track row; XOR2 and XNOR2 need three lanes, more
 than the channel holds between these devices at any setting; MUX2 needs two,
-which the channel holds only with every gate pad off the tallest devices'
-columns. **What is not established:** that no Metal1 routing places any of
+and the measured clearance beside the drawn AOI22 cell's tallest PMOS contact
+row holds two wires but beside a gate pad at pad height only one. Whether MUX2's
+pads can sit where two lanes fit, for example in the diffusion breaks, is a
+candidate that no column-by-column clearance check here has assigned or drawn. **What is not established:** that no Metal1 routing places any of
 them -- MUX2's two-lane arrangement, with its pads in the diffusion breaks,
 has not been drawn, and neither has any cell on a second layer; DRC or LVS
 of anything drawn that way; MUX4 beyond the next section; and the downstream
@@ -2425,9 +2432,11 @@ of anything drawn that way; MUX4 beyond the next section; and the downstream
 that repository. The pinned config sets `channel_tracks` to one, which this
 measurement keeps as the experimental baseline; it cites no ratified clause
 that requires a decision record for a second Metal1 track, and none is made
-or claimed here. A taller row, another netlist decomposition or a second
-layer each have their own explicit specification language and would be a
-`spec/` decision record, not a generator change.
+or claimed here. A taller row and a second layer each have their own explicit specification
+language and would be a `spec/` decision record, not a generator change. A
+different netlist decomposition that preserves the catalog function, made
+upstream in the generator, is unmeasured follow-up work here; no clause is
+cited that requires a record for it.
 
 To reproduce from the repository root, use a scratch directory because the
 generators prune their output directories. Every invocation below exits 3
@@ -2457,8 +2466,8 @@ with the diagnostics in the table.
   row (`MuxXorMetal1Limit`).
 - [ ] MUX2 on two channel tracks, as an experiment beyond the one-track
   baseline: the arrangement is named above and not drawn.
-- [ ] XOR2 and XNOR2: a taller row, another netlist decomposition or a
-  second-layer decision record.
+- [ ] XOR2 and XNOR2: a taller row or a second-layer decision record, or,
+  as unmeasured follow-up, a different upstream netlist decomposition.
 - [ ] Re-run the downstream census and assess T1 item 2 against the 40-cell target.
 
 #### Why `s5l_mux4_1` stays blocked on the Metal1-only one-track row (issue #385)
