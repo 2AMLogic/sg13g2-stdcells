@@ -5814,10 +5814,15 @@ class MuxXorMetal1Limit(unittest.TestCase):
             for tracks in (1, 3, 5):
                 with self.subTest(cell=name, tracks=tracks):
                     lay["channel_tracks"] = tracks
-                    unpacked, heights = [], []
+                    unpacked, heights, capacity = [], [], set()
 
                     def spy(need, driven, net_m1, track_base, gate_pad_y, lay_, R):
                         unpacked.append(tuple(need))
+                        # heights that fit between the track floor and the gate
+                        # pad row, whatever `channel_tracks` is configured to
+                        step = R["m1_width_nm"] + R["m1_space_nm"]
+                        capacity.add(sum(1 for t in range(len(need))
+                                         if track_base + t * step + step <= gate_pad_y))
                         heights.append(real(need, driven, net_m1, track_base, 100 * gate_pad_y,
                                             {**lay_, "channel_tracks": len(need)}, R))
                         return real(need, driven, net_m1, track_base, gate_pad_y, lay_, R)
@@ -5830,7 +5835,10 @@ class MuxXorMetal1Limit(unittest.TestCase):
                     self.assertEqual(len(pairings), 16)
                     self.assertEqual(len(unpacked), 16)
                     self.assertEqual(set(unpacked), {("n1", "n2", "n3", "S_b", "X_i")})
-                    self.assertEqual(Counter(len({y0 for y0, _ in h.values()}) for h in heights), fewest)
+                    self.assertEqual(capacity, {1})
+                    packed = Counter(len({y0 for y0, _ in h.values()}) for h in heights)
+                    self.assertEqual(packed, fewest)
+                    self.assertGreater(min(packed), max(capacity))
                     for h in heights:
                         self.assertEqual([n for n, (y0, _) in h.items() if y0 == h["n3"][0]], ["n3"])
 
