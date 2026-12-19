@@ -2239,7 +2239,8 @@ offers. `FoldedSeriesFingerInterleave` needed no change: its split fingers
 are single-finger devices, which are not this shape.
 
 **Cohort re-measured on the pinned 40-cell catalog** at settings 1 through
-5, against the generator at `186e8c0`: 35 cells place where 31 did. All 31
+5, against the generator at `186e8c0` and again at `1f50893` (#460 merged,
+which changes no GDS): 35 cells place where 31 did. All 31
 earlier GDS are byte-identical at every setting (155 runs). The 5 others
 refuse as before, with unchanged diagnostics (25 runs): `s5l_mux2_1`,
 `s5l_mux2_2`, `s5l_mux4_1`, `s5l_xor2_1` and `s5l_xnor2_1`, the mux and XOR
@@ -2302,9 +2303,10 @@ python3 -m pytest layout/tests design/tests
 For the catalog comparison, use the one-cell `jq` filter from the earlier
 sections on the pinned `design/cells.json` and
 `layout/sg13cmos5l-cells.config.json`, with both generators at each setting
-from 1 through 5. On `186e8c0`, `python3 -m pytest layout/tests design/tests`
-passes 358 tests and 366 subtests with this change, and 347 and 310 without
-it.
+from 1 through 5. On the head synced with `1f50893` (#460 merged),
+`python3 -m pytest layout/tests design/tests` passes 358 tests and 369
+subtests with this change, 347 and 312 without it, and `./check-ci.sh`
+passes every stage with 612 tests.
 
 - [x] Route and verify `s5l_nand2_1`, `s5l_nand2_2`, `s5l_nor2_1` and
   `s5l_nor2_2` on Metal1 alone, the construction row
