@@ -2438,6 +2438,31 @@ different netlist decomposition that preserves the catalog function, made
 upstream in the generator, is unmeasured follow-up work here; no clause is
 cited that requires a record for it.
 
+**Appended 2026-12-19, measured on `origin/main` at `063130d`: the two-lane
+arrangement is not a pairing the generator already orders.** `layout_cell`
+reports its first pairing's diagnostic, so the `need 5 channel tracks` row
+above says nothing about the other fifteen. Drawn one by one with
+`_layout_pairing(..., allow_shared=True)`, which lets nets of disjoint spans
+share a height (`_shared_tracks`), all 16 pairings `order_strips` yields for
+`s5l_mux2_1` and all 16 for `s5l_mux2_2` fail the track fit at settings 1, 3
+and 5, and every one routes the same five nets: both NMOS junctions `n1` and
+`n2`, the PMOS junction `n3`, `S_b` and `X_i`. Asked what those runs need
+when neither the track budget nor the channel height limits it, the packer
+lays them on three heights for 10 drive-1 pairings and four for the other 6,
+and on three for 8 drive-2 pairings and four for the other 8. In every
+pairing `n3` shares its height with no other net. Under the pinned channel
+one height fits, between `track_base` at `1200 nm` and the gate pad row at
+`1610 nm`.
+
+So a second or a third configured track moves nothing by itself. The
+arrangement the bound counts on two lanes exists only where the three
+junctions are strapped, as `_two_series_chains` straps them in the network
+that places alone, and no plan carries those straps together with the
+inverters. The MUX2 experiment below is that plan, not a pad placement in
+an existing pairing. This measures the generator's generic pairings under
+its interval packer; it is not a clearance check of a strap plan, none being
+drawn. `MuxXorMetal1Limit` pins the counts.
+
 To reproduce from the repository root, use a scratch directory because the
 generators prune their output directories. Every invocation below exits 3
 with the message in the first table and writes no GDS, so run them without
@@ -2465,7 +2490,9 @@ with the diagnostics in the table.
 - [x] Measure and pin the limit of the mux and XOR family on the one-track
   row (`MuxXorMetal1Limit`).
 - [ ] MUX2 on two channel tracks, as an experiment beyond the one-track
-  baseline: the arrangement is named above and not drawn.
+  baseline: the arrangement is named above and not drawn. It takes a plan
+  that straps `n1`, `n2` and `n3` as `_two_series_chains` does while holding
+  the inverters; no ordered pairing packs under three heights.
 - [ ] XOR2 and XNOR2: a taller row or a second-layer decision record, or,
   as unmeasured follow-up, a different upstream netlist decomposition.
 - [ ] Re-run the downstream census and assess T1 item 2 against the 40-cell target.

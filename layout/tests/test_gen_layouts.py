@@ -5784,6 +5784,64 @@ class MuxXorMetal1Limit(unittest.TestCase):
                 self.assertEqual(sorted((d[1], d[2]) for d in out_n), sorted(outputs))
                 self.assertEqual(sorted((d[1], d[2]) for d in out_p), sorted(outputs))
 
+    # cell -> (how many ordered pairings the packer lays on each number of lane
+    # heights, when neither the track budget nor the channel height limits it)
+    FEWEST_HEIGHTS = {"s5l_mux2_1": Counter({3: 10, 4: 6}), "s5l_mux2_2": Counter({3: 8, 4: 8})}
+
+    def test_with_its_inverters_no_ordered_mux2_pairing_packs_under_three_lane_heights(self):
+        """The two-lane arrangement is not a pad placement away in a pairing
+        the generator already orders. `layout_cell` reports its first
+        pairing's diagnostic, so `need 5 channel tracks` says nothing about
+        the other fifteen. Drawn one by one with `allow_shared=True`, which
+        lets nets of disjoint spans share a height (`_shared_tracks`), every
+        pairing `order_strips` yields for a MUX2 cell fails the track fit at
+        settings 1, 3 and 5, and every one routes the same five nets: both
+        NMOS junctions, the PMOS junction, `S_b` and `X_i`. Asked without the
+        channel's height limit, the packer lays them on three heights at
+        fewest (`FEWEST_HEIGHTS`), with the PMOS junction alone on its height
+        in every pairing. The network places alone because
+        `_two_series_chains` straps those junctions instead; this measures
+        the generic pairings under the packer, not a strap plan."""
+        real = gl._shared_tracks
+        for name, fewest in self.FEWEST_HEIGHTS.items():
+            cfg = self.cfg(name, 5)
+            proc, lay = S5L_MUX_XOR["process"], cfg["layout"]
+            cell = self.cell(name)
+            built = gl.gn.build(cell, proc, gl.gn.contact_floor_nm(lay))
+            ndevs = [d for d in built.devices if d[0] == "n"]
+            pdevs = [d for d in built.devices if d[0] == "p"]
+            pairings = list(gl.order_strips(ndevs, pdevs))
+            for tracks in (1, 3, 5):
+                with self.subTest(cell=name, tracks=tracks):
+                    lay["channel_tracks"] = tracks
+                    unpacked, heights, capacity = [], [], set()
+
+                    def spy(need, driven, net_m1, track_base, gate_pad_y, lay_, R):
+                        unpacked.append(tuple(need))
+                        # heights that fit between the track floor and the gate
+                        # pad row, whatever `channel_tracks` is configured to
+                        step = R["m1_width_nm"] + R["m1_space_nm"]
+                        capacity.add(sum(1 for t in range(len(need))
+                                         if track_base + t * step + step <= gate_pad_y))
+                        heights.append(real(need, driven, net_m1, track_base, 100 * gate_pad_y,
+                                            {**lay_, "channel_tracks": len(need)}, R))
+                        return real(need, driven, net_m1, track_base, gate_pad_y, lay_, R)
+
+                    with patch.object(gl, "_shared_tracks", spy):
+                        for pairing in pairings:
+                            with self.assertRaises(gl._TrackFitError):
+                                gl._layout_pairing(cell, proc, lay, ndevs, pdevs, pairing,
+                                                   allow_shared=True)
+                    self.assertEqual(len(pairings), 16)
+                    self.assertEqual(len(unpacked), 16)
+                    self.assertEqual(set(unpacked), {("n1", "n2", "n3", "S_b", "X_i")})
+                    self.assertEqual(capacity, {1})
+                    packed = Counter(len({y0 for y0, _ in h.values()}) for h in heights)
+                    self.assertEqual(packed, fewest)
+                    self.assertGreater(min(packed), max(capacity))
+                    for h in heights:
+                        self.assertEqual([n for n, (y0, _) in h.items() if y0 == h["n3"][0]], ["n3"])
+
     def test_each_input_inverter_loads_the_other_chain_than_its_input_drives(self):
         """The inverter sits between the chains when it is beside its load
         and the device that shares its gate; beside only one of them, its
