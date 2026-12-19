@@ -5654,7 +5654,10 @@ class MuxXorMetal1Limit(unittest.TestCase):
     inverter's output reaches its load without a run only from the adjacent
     block (the gap pad of `_folded_input_inverter`), and an inverter has a
     drain node in each strip, so the stage output's run cannot pass its block
-    on one Metal1 layer."""
+    on one Metal1 layer. The arrangements are those of the fixed inverter-block
+    construction (each input inverter one block holding both its devices, its
+    fingers starting on the rail in both strips); pairings of `order_strips`
+    that split an inverter across columns are not counted."""
 
     CELLS = ("s5l_mux2_1", "s5l_mux2_2", "s5l_xnor2_1", "s5l_xor2_1")  # the catalog's order
     # cell -> (the nets the generator counts, how many tracks it says they
@@ -5844,20 +5847,24 @@ class MuxXorMetal1Limit(unittest.TestCase):
         proc, lay = S5L_MUX_XOR["process"], S5L_MUX_XOR["layout"]
 
         def strip(devs, kind, want):
-            """`want` -- (gate, drain) pairs -- as the strip's order: the device of `kind` with that gate and drain, by its index among its kind."""
-            out = []
+            """`want` -- (gate, drain) pairs -- as the strip's order: the device of `kind` with that gate and drain, by its index among its kind, and the breaks that order needs (where a device does not start on the net its predecessor ends on)."""
+            kind_devs = [x for x in devs if x[0] == kind]
+            order = []
             for gate, drain in want:
-                i, d = next((i, x) for i, x in enumerate(x for x in devs if x[0] == kind) if x[2] == gate and x[1] == drain)
-                out.append((i, d[1], d[3]))
-            return out
+                i, d = next((i, x) for i, x in enumerate(kind_devs) if x[2] == gate and x[1] == drain)
+                order.append((i, d[1], d[3]))
+            self.assertEqual(sorted(i for i, _, _ in order), list(range(len(kind_devs))))  # every device, once
+            breaks = tuple(k for k in range(1, len(order)) if order[k][1] != gl._tail(order[:k], kind_devs))
+            return order, breaks
         for name, want_n, want_p, split in (
-                ("s5l_mux2_1", [("S", "S_b"), ("S_b", "X_i"), ("A0", "n1"), ("S", "X_i"), ("A1", "n2")],
-                 [("S", "S_b"), ("S_b", "X_i"), ("A0", "X_i"), ("S", "n3"), ("A1", "n3")], "S"),
+                ("s5l_mux2_1", [("S", "S_b"), ("S_b", "X_i"), ("A0", "n1"), ("S", "X_i"), ("A1", "n2"), ("X_i", "X")],
+                 [("S", "S_b"), ("S_b", "X_i"), ("A0", "X_i"), ("S", "n3"), ("A1", "n3"), ("X_i", "X")], "S"),
                 ("s5l_xnor2_1", [("A", "A_b"), ("A_b", "Y"), ("B", "n2"), ("B_b", "n1"), ("A", "Y"), ("B", "B_b")],
                  [("A", "A_b"), ("A_b", "n3"), ("B", "n3"), ("B_b", "Y"), ("A", "Y"), ("B", "B_b")], "A")):
             with self.subTest(cell=name):
                 devs = gl.gn.build(self.cell(name), proc, gl.gn.contact_floor_nm(lay)).devices
-                pairing = (strip(devs, "n", want_n), (1, 2, 3, 4), strip(devs, "p", want_p), (1, 3))
+                (n_order, n_brk), (p_order, p_brk) = strip(devs, "n", want_n), strip(devs, "p", want_p)
+                pairing = (n_order, n_brk, p_order, p_brk)
                 with patch.object(gl, "order_strips", return_value=[pairing]):
                     assert_place_error(self, self.cfg(name), name,
                                        f"gate net {split} drives the columns of devices that are not adjacent in the gate order")

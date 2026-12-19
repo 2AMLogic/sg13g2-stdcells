@@ -2339,9 +2339,9 @@ through 5, writing no GDS:
 | Cell | Settings 1 through 4 | Setting 5 |
 |---|---|---|
 | `s5l_mux2_1`, `s5l_mux2_2` | `nets ['n1', 'n2', 'n3', 'S_b', 'X_i'] need 5 channel tracks, config allows K` | `channel too short for track 2 of net n2` |
-| `s5l_xor2_1` | `nets ['n1', 'n2', 'n3', 'A_b', 'B_b', 'X_i'] need 6 channel tracks, config allows K` | the same |
-| `s5l_xnor2_1` | `nets ['Y', 'n1', 'n2', 'n3', 'A_b', 'B_b'] need 6 channel tracks, config allows K` | the same |
-| `s5l_mux4_1` | `nets ['X', 'n1', 'n10', 'n11', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8', 'n9', 'S0_b', 'S1_b', 'X_i'] need 15 channel tracks, config allows K` | the same |
+| `s5l_xor2_1` | `nets ['n1', 'n2', 'n3', 'A_b', 'B_b', 'X_i'] need 6 channel tracks, config allows K` | `nets ['n1', 'n2', 'n3', 'A_b', 'B_b', 'X_i'] need 6 channel tracks, config allows 5` |
+| `s5l_xnor2_1` | `nets ['Y', 'n1', 'n2', 'n3', 'A_b', 'B_b'] need 6 channel tracks, config allows K` | `nets ['Y', 'n1', 'n2', 'n3', 'A_b', 'B_b'] need 6 channel tracks, config allows 5` |
+| `s5l_mux4_1` | `nets ['X', 'n1', 'n10', 'n11', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8', 'n9', 'S0_b', 'S1_b', 'X_i'] need 15 channel tracks, config allows K` | `nets ['X', 'n1', 'n10', 'n11', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8', 'n9', 'S0_b', 'S1_b', 'X_i'] need 15 channel tracks, config allows 5` |
 
 **The shape.** Without its inverters each of the four cells is the AOI22
 network of "Two series chains on the SG13CMOS5L row": `_two_series_chains`
@@ -2377,6 +2377,18 @@ the two nets cross. An inverter that is not next to its load adds a run of
 its own to the nearest load. Lanes are counted at every boundary between
 blocks, so two runs of disjoint spans may share a height.
 
+**Scope of the count.** The arrangements are those of a fixed construction:
+each input inverter is one block holding both its NMOS and its PMOS device,
+as one two-finger fold whose fingers start on the rail in both strips, so
+each strip has one central output island. The generator's `order_strips`
+admits other pairings, among them ones that split an inverter's NMOS and PMOS
+across columns (on the pinned `s5l_mux2_1`, six of its 16 pairings do, and
+split pairings exist for `s5l_mux2_2`, `s5l_xor2_1` and `s5l_xnor2_1`), and
+an inverter whose fingers start on the opposite net, which gives two outer
+output islands. Neither is in the counts, so the arrangement counts and the
+lane and crossing claims here and in the test are results for the fixed
+inverter-block construction, not for every pairing the generator can order.
+
 | Cell | Arrangements under the rules | Of those, one where the stage output crosses an inverter | Fewest lanes in an arrangement that crosses nothing |
 |---|---:|---:|---:|
 | `s5l_mux2_1`, `s5l_mux2_2` | 24 | 16 | 2 |
@@ -2402,7 +2414,7 @@ that is the `channel too short for track 2` the MUX2 cells report at setting
 5.
 
 **What is established:** under the generator's rules no arrangement of these
-blocks places on the one-track row; XOR2 and XNOR2 need three lanes, more
+blocks, in the fixed inverter-block construction above, places on the one-track row; XOR2 and XNOR2 need three lanes, more
 than the channel holds between these devices at any setting; MUX2 needs two,
 which the channel holds only with every gate pad off the tallest devices'
 columns. **What is not established:** that no Metal1 routing places any of
@@ -2410,11 +2422,12 @@ them -- MUX2's two-lane arrangement, with its pads in the diffusion breaks,
 has not been drawn, and neither has any cell on a second layer; DRC or LVS
 of anything drawn that way; MUX4 beyond the next section; and the downstream
 `sg13cmos5l-stdcells` census and its T1 item 2, which were not re-run in
-that repository. A second channel track changes the row's `channel_tracks`,
-which the pinned config sets to one on its specification's authority, and a
-taller row, another netlist decomposition or a second layer change the
-ratified specification: each is a `spec/` decision record, not a generator
-change, and none is made here.
+that repository. The pinned config sets `channel_tracks` to one, which this
+measurement keeps as the experimental baseline; it cites no ratified clause
+that requires a decision record for a second Metal1 track, and none is made
+or claimed here. A taller row, another netlist decomposition or a second
+layer each have their own explicit specification language and would be a
+`spec/` decision record, not a generator change.
 
 To reproduce from the repository root, use a scratch directory because the
 generators prune their output directories. Every invocation below exits 3
@@ -2442,8 +2455,8 @@ with the diagnostics in the table.
 
 - [x] Measure and pin the limit of the mux and XOR family on the one-track
   row (`MuxXorMetal1Limit`).
-- [ ] MUX2 on two channel tracks, if a decision record permits the second
-  track: the arrangement is named above and not drawn.
+- [ ] MUX2 on two channel tracks, as an experiment beyond the one-track
+  baseline: the arrangement is named above and not drawn.
 - [ ] XOR2 and XNOR2: a taller row, another netlist decomposition or a
   second-layer decision record.
 - [ ] Re-run the downstream census and assess T1 item 2 against the 40-cell target.
