@@ -34,6 +34,7 @@ S5L_SERIES_PARALLEL = json.loads((LAYOUT / "tests" / "fixtures" / "s5l_series_pa
 S5L_A21O = json.loads((LAYOUT / "tests" / "fixtures" / "s5l_a21o.json").read_text())
 S5L_A22OI = json.loads((LAYOUT / "tests" / "fixtures" / "s5l_a22oi.json").read_text())
 S5L_NAND2_NOR2 = json.loads((LAYOUT / "tests" / "fixtures" / "s5l_nand2_nor2.json").read_text())
+S5L_MUX_XOR = json.loads((LAYOUT / "tests" / "fixtures" / "s5l_mux_xor.json").read_text())
 INPUT_INVERTER_NETS = {"s5l_nand2b_1": "A_N_b", "s5l_nor2b_1": "B_N_b"}
 FOLDED_STACK_DRC = LAYOUT / "drc" / "folded-stack"
 FOLDED_STACK_LVS = LAYOUT / "lvs" / "folded-stack"
@@ -5636,6 +5637,260 @@ class Mux4Metal1Limit(unittest.TestCase):
         self.assertEqual(len(pairings), 16)
         min_cuts = {self.min_channel_cut_with_local_n_and_poly(ndevs, pdevs, p, rails) for p in pairings}
         self.assertEqual(min_cuts, {4})
+
+
+class MuxXorMetal1Limit(unittest.TestCase):
+    """Issue #384: the mux and XOR family of the pinned catalog on the sibling
+    3360 nm, one-track, Metal1-only row -- `s5l_mux2_1`, `s5l_mux2_2`,
+    `s5l_xor2_1` and `s5l_xnor2_1`; `s5l_mux4_1` is `Mux4Metal1Limit` (issue
+    #385). Pins the generator's refusal at every track setting, the shape each
+    cell adds to the AOI22 network that places (PR #458), and an exact bound
+    over every arrangement of that shape. The bound is a graph bound under
+    the modeled assumptions, not a proof of physical impossibility for every
+    routing strategy: a chain's two devices are side by side (the junction
+    strap crosses only their break), a gate net's devices are side by side
+    (the generator's refusal), the stage output has a node in each chain and
+    one run joins them (the pin's straps are parted by the rail drops), an
+    inverter's output reaches its load without a run only from the adjacent
+    block (the gap pad of `_folded_input_inverter`), and an inverter has a
+    drain node in each strip, so the stage output's run cannot pass its block
+    on one Metal1 layer. The arrangements are those of the fixed inverter-block
+    construction (each input inverter one block holding both its devices, its
+    fingers starting on the rail in both strips); pairings of `order_strips`
+    that split an inverter across columns are not counted."""
+
+    CELLS = ("s5l_mux2_1", "s5l_mux2_2", "s5l_xnor2_1", "s5l_xor2_1")  # the catalog's order
+    # cell -> (the nets the generator counts, how many tracks it says they
+    # need, its refusal once the channel is too short for the second track)
+    REFUSAL = {
+        "s5l_mux2_1": (["n1", "n2", "n3", "S_b", "X_i"], 5, "channel too short for track 2 of net n2"),
+        "s5l_mux2_2": (["n1", "n2", "n3", "S_b", "X_i"], 5, "channel too short for track 2 of net n2"),
+        "s5l_mux4_1": (["X", "n1", "n10", "n11", "n2", "n3", "n4", "n5", "n6", "n7", "n8", "n9", "S0_b", "S1_b", "X_i"], 15, None),
+        "s5l_xnor2_1": (["Y", "n1", "n2", "n3", "A_b", "B_b"], 6, None),
+        "s5l_xor2_1": (["n1", "n2", "n3", "A_b", "B_b", "X_i"], 6, None),
+    }
+    # cell -> the AOI22 network's chains from the pin-side gate to the
+    # rail-side gate, over their junction
+    CHAINS = {"s5l_mux2_1": [("S", "A1", "n2"), ("S_b", "A0", "n1")],
+              "s5l_mux2_2": [("S", "A1", "n2"), ("S_b", "A0", "n1")],
+              "s5l_xnor2_1": [("A", "B_b", "n1"), ("A_b", "B", "n2")],
+              "s5l_xor2_1": [("A", "B_b", "n1"), ("A_b", "B", "n2")]}
+    # cell -> (output, gate) of its input inverters, then of its output inverter
+    INVERTERS = {"s5l_mux2_1": ([("S_b", "S")], [("X", "X_i")]),
+                 "s5l_mux2_2": ([("S_b", "S")], [("X", "X_i")]),
+                 "s5l_xnor2_1": ([("A_b", "A"), ("B_b", "B")], []),
+                 "s5l_xor2_1": ([("A_b", "A"), ("B_b", "B")], [("X", "X_i")])}
+    # cell -> every arrangement that keeps the chains and the gate nets side
+    # by side, as {(the stage output crosses an inverter, channel lanes): how
+    # many}, and the fewest lanes of an arrangement that crosses nothing
+    BOUND = {"s5l_mux2_1": (Counter({(True, 2): 12, (True, 1): 4, (False, 2): 8}), 2),
+             "s5l_mux2_2": (Counter({(True, 2): 12, (True, 1): 4, (False, 2): 8}), 2),
+             "s5l_xnor2_1": (Counter({(True, 3): 2, (True, 2): 4, (False, 3): 2}), 3),
+             "s5l_xor2_1": (Counter({(True, 3): 14, (True, 2): 8, (False, 3): 2}), 3)}
+
+    @staticmethod
+    def cell(name):
+        return next(c for c in S5L_MUX_XOR["cells"] if c["name"] == name)
+
+    def cfg(self, name, tracks=1):
+        cfg = one_cell_cfg(self.cell(name), S5L_MUX_XOR)
+        cfg["layout"]["channel_tracks"] = tracks
+        return cfg
+
+    def parts(self, cell):
+        """(network NMOS, network PMOS, input-inverter NMOS and PMOS,
+        output-inverter NMOS and PMOS): the devices `build()` emits for
+        `cell`. An inverter is one NMOS and one PMOS device on one gate whose
+        two drains are a net's only diffusion terminals and whose sources are
+        the rails; the other devices are the network."""
+        proc, lay = S5L_MUX_XOR["process"], S5L_MUX_XOR["layout"]
+        rails = (proc["vss_net"], proc["vdd_net"])
+        devs = gl.gn.build(cell, proc, gl.gn.contact_floor_nm(lay)).devices
+        drains = defaultdict(list)
+        for d in devs:
+            drains[d[1]].append(d)
+        pairs = [ds for ds in drains.values() if len(ds) == 2 and {d[0] for d in ds} == {"n", "p"}
+                 and len({d[2] for d in ds}) == 1 and all(d[3] in rails for d in ds)]
+        outs = set(cell["outputs"])
+        inverters = [d for ds in pairs for d in ds]
+
+        def pick(kind, inverters_only, output=None):
+            return [d for d in devs if d[0] == kind and (d in inverters) == inverters_only
+                    and (output is None or (d[1] in outs) == output)]
+        return (pick("n", False), pick("p", False), pick("n", True, False), pick("p", True, False),
+                pick("n", True, True), pick("p", True, True))
+
+    def test_fixture_is_the_pinned_row_and_entries(self):
+        self.assertEqual([c["name"] for c in S5L_MUX_XOR["cells"]], list(self.REFUSAL))
+        for key in ("layout", "process"):
+            self.assertEqual(S5L_MUX_XOR[key], T1_FIXTURE[key], key)
+        self.assertEqual([c["drive"] for c in S5L_MUX_XOR["cells"]], [1, 2, 1, 1, 1])
+        self.assertEqual([[*c["outputs"]] for c in S5L_MUX_XOR["cells"]], [["X"], ["X"], ["X"], ["Y"], ["X"]])
+        self.assertEqual([c["outputs"]["Y"] for c in S5L_MUX_XOR["cells"] if "Y" in c["outputs"]], ["!(A^B)"])
+        self.assertEqual([c["family"] for c in S5L_MUX_XOR["cells"]], ["mux2", "mux2", "mux4", "xnor2", "xor2"])
+
+    def test_every_cell_refuses_at_every_track_setting(self):
+        for name, (nets, need, past) in self.REFUSAL.items():
+            for tracks in (1, 2, 3, 4, 5):
+                with self.subTest(cell=name, tracks=tracks):
+                    if past is not None and tracks == 5:
+                        assert_place_error(self, self.cfg(name, tracks), name, past)
+                        continue
+                    msg = assert_place_error(self, self.cfg(name, tracks), name,
+                                             f"need {need} channel tracks, config allows {tracks}")
+                    self.assertIn(f"nets {nets} need {need}", msg)
+        assert_place_error(self, self.cfg("s5l_mux2_1"), "s5l_mux2_1",
+                           "need 5 channel tracks, config allows 1", cli=True)
+
+    def test_the_network_alone_is_the_aoi22_shape_that_places(self):
+        """Without its inverters each cell is the two-series-chains network
+        PR #458 routes with one track: `_two_series_chains` accepts it."""
+        vss, vdd = S5L_MUX_XOR["process"]["vss_net"], S5L_MUX_XOR["process"]["vdd_net"]
+        for name in self.CELLS:
+            with self.subTest(cell=name):
+                net_n, net_p, in_n, in_p, out_n, out_p = self.parts(self.cell(name))
+                self.assertEqual((len(net_n), len(net_p)), (4, 4))
+                self.assertIsNotNone(gl._two_series_chains(net_n, net_p, vss, vdd))
+                signal, chains = gl._two_chains(net_n, vss, vdd)
+                inputs, outputs = self.INVERTERS[name]
+                self.assertEqual(signal, "X_i" if outputs else "Y")
+                self.assertEqual([(net_n[a][2], net_n[b][2], j) for a, b, j in chains], self.CHAINS[name])
+                self.assertEqual(sorted((d[1], d[2]) for d in in_n), sorted(inputs))
+                self.assertEqual(sorted((d[1], d[2]) for d in in_p), sorted(inputs))
+                self.assertEqual(sorted((d[1], d[2]) for d in out_n), sorted(outputs))
+                self.assertEqual(sorted((d[1], d[2]) for d in out_p), sorted(outputs))
+
+    def test_each_input_inverter_loads_the_other_chain_than_its_input_drives(self):
+        """The inverter sits between the chains when it is beside its load
+        and the device that shares its gate; beside only one of them, its
+        output needs a run of its own. An input inverter's fingers hold one
+        contact row in each strip. The assertions below read only width and
+        finger count, not orientation; the counted construction starts the
+        fold on the rail, one central output island per strip, and the two
+        outer islands of the opposite orientation are not counted."""
+        vss = S5L_MUX_XOR["process"]["vss_net"]
+        R = S5L_MUX_XOR["layout"]["rules"]
+        for name in self.CELLS:
+            with self.subTest(cell=name):
+                parts = self.parts(self.cell(name))
+                net_n = parts[0]
+                chains = gl._two_chains(net_n, vss, S5L_MUX_XOR["process"]["vdd_net"])[1]
+                chain_of = {net_n[i][2]: ci for ci, (a, b, _) in enumerate(chains) for i in (a, b)}
+                for d in parts[2]:
+                    self.assertEqual({chain_of[x[2]] for x in net_n if x[2] == d[1]}, {1 - chain_of[d[2]]})
+                for d in (*parts[2], *parts[3]):
+                    self.assertEqual(d[5] % 2, 0)
+                    self.assertGreaterEqual(d[5], 2)
+                    self.assertLess(d[4] // d[5], 2 * R["activ_enc_cont_nm"] + 2 * R["cont_nm"] + R["cont_space_nm"])
+
+    def model(self, name):
+        """(`blocks`, `chain_of`): the four chain devices by gate, the input
+        inverters by output and gate, and the output inverter, if any."""
+        parts = self.parts(self.cell(name))
+        vss, vdd = S5L_MUX_XOR["process"]["vss_net"], S5L_MUX_XOR["process"]["vdd_net"]
+        net_n = parts[0]
+        chains = gl._two_chains(net_n, vss, vdd)[1]
+        chain_of = {net_n[i][2]: ci for ci, (a, b, _) in enumerate(chains) for i in (a, b)}
+        blocks = [("dev", g) for g in chain_of] + [("inv", d[1], d[2]) for d in parts[2]]
+        return blocks + ([("out",)] if parts[4] else []), chain_of
+
+    def lanes(self, name, order, gate_rule=True):
+        """(crossing, lanes) of one arrangement `order`, or None when a
+        chain's two devices are not side by side or, with `gate_rule`, when an
+        input inverter is not beside the device that shares its gate. The
+        stage output's run joins its chains (and the output inverter's gate);
+        an inverter strictly between them crosses it; an inverter not beside
+        its load adds a run to the nearest load. Lanes are counted at every
+        boundary between blocks, where two runs of disjoint spans could
+        share a height."""
+        chain_of = self.model(name)[1]
+        pos = {b: k for k, b in enumerate(order)}
+        for ci in (0, 1):
+            at = sorted(pos[b] for b in order if b[0] == "dev" and chain_of[b[1]] == ci)
+            if at[1] - at[0] != 1:
+                return None
+        stage = [pos[b] for b in order if b[0] in ("dev", "out")]
+        lo, hi = min(stage), max(stage)
+        runs, crossing = [(lo, hi)], False
+        for b in order:
+            if b[0] != "inv":
+                continue
+            _, out, gate = b
+            shared = [pos[x] for x in order if x[0] == "dev" and x[1] == gate]
+            loads = [pos[x] for x in order if x[0] == "dev" and x[1] == out]
+            if gate_rule and min(abs(pos[b] - p) for p in shared) != 1:
+                return None
+            crossing = crossing or lo < pos[b] < hi
+            if min(abs(pos[b] - p) for p in loads) != 1:
+                runs.append((min([pos[b]] + loads), max([pos[b]] + loads)))
+        return crossing, max(sum(1 for a, z in runs if a <= k < z) for k in range(len(order) - 1))
+
+    def test_no_arrangement_under_the_gate_rule_fits_one_channel_track(self):
+        for name in self.CELLS:
+            with self.subTest(cell=name):
+                blocks, _ = self.model(name)
+                found, free = Counter(), Counter()
+                for order in itertools.permutations(blocks):
+                    for gate_rule, into in ((True, found), (False, free)):
+                        verdict = self.lanes(name, order, gate_rule)
+                        if verdict is not None:
+                            into[verdict] += 1
+                self.assertEqual(found, self.BOUND[name][0])
+                self.assertNotIn((False, 1), found)
+                self.assertEqual(min(lanes for crossing, lanes in found if not crossing), self.BOUND[name][1])
+                # Only an arrangement that splits an input gate reaches one lane without crossing.
+                self.assertEqual([lanes for crossing, lanes in free if not crossing and lanes == 1], [1])
+
+    def test_the_generator_refuses_the_split_input_gate(self):
+        """The one-lane arrangements without a crossing put an input inverter
+        away from the device that shares its gate; the generator refuses
+        that pairing by name, before any routing."""
+        proc, lay = S5L_MUX_XOR["process"], S5L_MUX_XOR["layout"]
+
+        def strip(devs, kind, want):
+            """`want` -- (gate, drain) pairs -- as the strip's order: the device of `kind` with that gate and drain, by its index among its kind, and the breaks that order needs (where a device does not start on the net its predecessor ends on)."""
+            kind_devs = [x for x in devs if x[0] == kind]
+            order = []
+            for gate, drain in want:
+                i, d = next((i, x) for i, x in enumerate(kind_devs) if x[2] == gate and x[1] == drain)
+                order.append((i, d[1], d[3]))
+            self.assertEqual(sorted(i for i, _, _ in order), list(range(len(kind_devs))))  # every device, once
+            breaks = tuple(k for k in range(1, len(order)) if order[k][1] != gl._tail(order[:k], kind_devs))
+            return order, breaks
+        for name, want_n, want_p, split in (
+                ("s5l_mux2_1", [("S", "S_b"), ("S_b", "X_i"), ("A0", "n1"), ("S", "X_i"), ("A1", "n2"), ("X_i", "X")],
+                 [("S", "S_b"), ("S_b", "X_i"), ("A0", "X_i"), ("S", "n3"), ("A1", "n3"), ("X_i", "X")], "S"),
+                ("s5l_xnor2_1", [("A", "A_b"), ("A_b", "Y"), ("B", "n2"), ("B_b", "n1"), ("A", "Y"), ("B", "B_b")],
+                 [("A", "A_b"), ("A_b", "n3"), ("B", "n3"), ("B_b", "Y"), ("A", "Y"), ("B", "B_b")], "A")):
+            with self.subTest(cell=name):
+                devs = gl.gn.build(self.cell(name), proc, gl.gn.contact_floor_nm(lay)).devices
+                (n_order, n_brk), (p_order, p_brk) = strip(devs, "n", want_n), strip(devs, "p", want_p)
+                pairing = (n_order, n_brk, p_order, p_brk)
+                with patch.object(gl, "order_strips", return_value=[pairing]):
+                    assert_place_error(self, self.cfg(name), name,
+                                       f"gate net {split} drives the columns of devices that are not adjacent in the gate order")
+
+    def test_the_tallest_devices_leave_room_for_two_wires_and_no_third(self):
+        """Read from the drawn AOI22 cell, which has the family's 740 nm NMOS
+        and 1120 nm PMOS fingers: beside its lowest PMOS contact row the
+        channel takes two Metal1 wires and not a third, and beside a gate
+        pad row, which is where the generator puts its pads, one."""
+        cell = next(c for c in S5L_A22OI["cells"] if c["name"] == "s5l_a22oi_1")
+        lay = S5L_A22OI["layout"]
+        R, H = lay["rules"], lay["row_height_nm"]
+        S, _, _ = gl.layout_cell(cell, S5L_A22OI["process"], lay)
+        conts = [b[1:] for b in S.boxes if b[0] == "cont"]
+        activ = [b[1:] for b in S.boxes if b[0] == "activ"]
+        n_top = max(r[3] for r in activ if r[3] < H // 2)
+        p_bottom = min(r[1] for r in activ if r[1] > H // 2)
+        p_rows = sorted({r[1] for r in conts if r[1] >= p_bottom})  # the PMOS diffusion's, not the gate pads'
+        self.assertEqual((n_top, p_bottom, p_rows[0]), (1090, 1910, 2050))
+        step = R["m1_width_nm"] + R["m1_space_nm"]
+        floor = n_top - R["activ_enc_cont_nm"] + R["m1_space_nm"]
+        wires = [floor + k * step for k in range(3)]
+        self.assertEqual([y for y in wires if y + R["m1_width_nm"] + R["m1_space_nm"] <= p_rows[0]], [1200, 1540])
+        pad_y = p_bottom - R["poly_to_activ_nm"] - R["poly_enc_cont_nm"] - R["cont_nm"]
+        self.assertEqual([y for y in wires if y + R["m1_width_nm"] + R["m1_space_nm"] <= pad_y], [1200])
 
 
 class FakeProcess(unittest.TestCase):
