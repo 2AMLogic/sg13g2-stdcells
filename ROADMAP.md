@@ -132,7 +132,13 @@ of `layout/example_config.json` — the #169 diffusion-break and #170
 unequal-finger-count probe, re-run after #256, #349, #385, #386 and #387,
 and at `464a8d5` with issue #384's two-series-chain change (2026-12-18),
 which parts a pin's strap where a rail drop takes its row across a break:
-`nor4_1` moved to the placing row. The 23 cell definitions are the committed catalog
+`nor4_1` moved to the placing row. The single-stage two-input change of
+issue #384, re-measured on `186e8c0` (2026-12-19), moves none of the 23:
+`nand2_2` has the shape there but its channel is 620 nm shorter than the
+sibling's and the strap drawing finds no Metal1-clean spot for the gate
+contact of `A`, and `nor2_1` and `nor2_2` keep single-finger NMOS beside
+folded PMOS, so their strips do not share one fold. The 23 cell definitions
+are the committed catalog
 `layout/tests/fixtures/roadmap_placement_census.json`; `RoadmapPlacementCensus`
 in `layout/tests/test_gen_layouts.py` reads this table back from the
 generator under the same blocks — the nine placements, and for each of the
@@ -195,7 +201,11 @@ bodies `verified`; `layout/README.md`, "Three-input folded stacks with a
 folded output inverter"), and `s5l_a22oi_1` and `s5l_a221oi_1` by two series
 chains with the pin's strap parted at the rail drops (`clean`, LVS `match`,
 bodies `verified`; `layout/README.md`, "Two series chains on the SG13CMOS5L
-row"). On the SG13G2 config of the table, `nand4_1` still stops
+row"), and `s5l_nand2_1`, `s5l_nand2_2`, `s5l_nor2_1` and `s5l_nor2_2`, the
+shapes row 0004-R1 of `spec/0004` names, by its single-stage two-input form
+on Metal1 alone, so no cell is drawn on a second layer (`clean`, LVS
+`match`, bodies `verified`; `layout/README.md`, "Single-stage two-input
+stacks on the SG13CMOS5L row"). On the SG13G2 config of the table, `nand4_1` still stops
 at 4 channel tracks, `nor4_1` places since issue #384 parted the pin's strap
 at the rail drops across the breaks, and `s5l_mux4_1` stays blocked on its
 own row.
@@ -250,10 +260,14 @@ gone.
   cells are generated, DRC-clean and LVS-matched.
 - **`nor2` placement.** Done when `nor2_1` and `nor2_2` generate without
   relaxing a rule; the PR states whether the fix is sizing or geometry. On
-  the example config both stop at `nets ['Y', 'n1'] need 2 channel tracks`,
-  and the folded `nand2`/`nor2` shapes are named by ratified row 0004-R1 of
-  `spec/0004-second-intra-cell-routing-layer.md` (`Status: RATIFIED`), whose
-  implementing issue is not filed yet — no cell is drawn on a second layer.
+  the example config both still stop at `nets ['Y', 'n1'] need 2 channel
+  tracks`: their NMOS parallel devices keep one finger there beside folded
+  PMOS, and the single-stage two-input construction of issue #384 needs one
+  fold on both strips. Under the sibling's blocks the folded `nand2`/`nor2`
+  shapes named by ratified row 0004-R1 of
+  `spec/0004-second-intra-cell-routing-layer.md` (`Status: RATIFIED`) place
+  since issue #384, by geometry and on Metal1 alone -- no cell is drawn on a
+  second layer, and the row's Metal2 trial has not been needed.
 - **Cell area in the Liberty view** (row 10 needs it). Done when each cell
   in the `.lib` has an `area` derived from the generated layout.
 - **LEF abstracts in `views/`** with the 0.42 um track definition the
@@ -297,8 +311,10 @@ gone.
   #79/#83/#84/#85, and what they left undone is the Now list above, not a
   waiting item. #82, which once blocked the T1 item-8 citation, closed on
   2026-11-16 with PR #98; the citation is on `main` (see the note under
-  Now). Apart from the implementing issue of row 0004-R1 (`nor2` placement
-  under Next), nothing in this roadmap is waiting on an issue being filed.
+  Now). Nothing in this roadmap is waiting on an issue being filed: the four
+  shapes row 0004-R1 of `spec/0004` names place on Metal1 alone since issue
+  #384, so the row's second-layer trial has no cell waiting for it (`nor2`
+  placement under Next stays open for the example config only).
 - #59, #62 and #69 were simplification proposals awaiting maintainer
   approval; all three have since closed as completed, so nothing here waits
   on them. #3 stays open as the tracker and #56 is an automated hold digest.
