@@ -3522,12 +3522,15 @@ class SeriesChainCheck(unittest.TestCase):
         # channel-facing one), in the links' order. A two-input chain is two devices:
         # alone on the strip in the single-stage cell, before the output inverter in
         # the AND/OR cell, after the input inverter build() emits first in the NAND2B
-        # cell.
+        # cell. A three-input chain is three: alone on the strip in the single-stage
+        # cell, before the output inverter in the AND3 cell, after the input inverter
+        # build() emits first in the NAND3B cell.
         shapes = ((cell_named("s5l_nand2_1", S5L_NAND2_NOR2["cells"]), (0, 1), ("Y", "n1", "VSS"), (False, True, False)),
                   (cell_named("s5l_and2_1", S5L_AND_OR["cells"]), (0, 1), ("X_i", "n1", "VSS"), (False, True, False)),
                   (cell_named("s5l_nand2b_1", S5L_NAND2B_NOR2B["cells"]), (1, 2), ("Y", "n1", "VSS"), (False, True, False)),
                   (cell_named("s5l_and3_1", S5L_AND_OR3["cells"]), (0, 1, 2), ("X_i", "n1", "n2", "VSS"), (True, False, True, False)),
                   (cell_named("s5l_nand3_1", S5L_NAND_NOR3["cells"]), (0, 1, 2), ("Y", "n1", "n2", "VSS"), (True, False, True, False)),
+                  (cell_named("s5l_nand3b_1", S5L_NAND3B["cells"]), (1, 2, 3), ("Y", "n1", "n2", "VSS"), (True, False, True, False)),
                   (nand4, (0, 1, 2, 3), ("Y", "n1", "n2", "n3", "VSS"), (False, True, False, True, False)))
         for cell, chain, links, rows in shapes:
             with self.subTest(cell=cell["name"]):
@@ -3550,6 +3553,27 @@ class SeriesChainCheck(unittest.TestCase):
                             for i, d in enumerate(nd)]
                 for stack in (broken, repeated):
                     self.assertIsNone(gl._folded_stack(stack, pd, proc))
+
+
+class RailAnchoredContactRows(unittest.TestCase):
+    """Issue #463: the contact rows of every simple series stack come from
+    one rule, `_series_stack_edges`, which reads each net's row off its
+    distance from the rail."""
+
+    def test_each_link_takes_the_row_its_distance_from_the_rail_gives_it(self):
+        for links, rows in ((("Y", "n1", "VSS"), (False, True, False)),
+                            (("Y", "n1", "n2", "VSS"), (True, False, True, False)),
+                            (("Y", "n1", "n2", "n3", "VSS"), (False, True, False, True, False))):
+            with self.subTest(links=links):
+                stack = dict(zip(links, rows))
+                # Without a parallel rail the parallel strip's map stays empty: its
+                # folded devices alternate their output with the rail in one row.
+                self.assertEqual(gl._series_stack_edges("n", links, "p"), {"n": stack, "p": {}})
+                # With one it straps the stage output and that rail.
+                self.assertEqual(gl._series_stack_edges("n", links, "p", "VDD"),
+                                 {"n": stack, "p": {"Y": True, "VDD": False}})
+                self.assertEqual(gl._series_stack_edges("p", links, "n", "VSS"),
+                                 {"p": stack, "n": {"Y": True, "VSS": False}})
 
 
 class FoldedInputInverter(unittest.TestCase):
