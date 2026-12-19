@@ -3498,10 +3498,13 @@ class SeriesChainCheck(unittest.TestCase):
                 self.assertEqual(signal, links[0])
                 self.assertEqual({net: edges["n"][net] for net in links}, dict(zip(links, rows)))
                 # A stack that does not chain -- its second device starting on another
-                # net -- or that puts one net on the chain twice, the rail at the end
-                # of every device, is none of the shapes.
+                # net -- or that chains but puts one net on it twice, is none of the
+                # shapes. The repeated-net stack stays contiguous (each device starts
+                # where the last ended) so only the uniqueness check can refuse it:
+                # output -> VSS -> ... -> VSS.
                 broken = [(d[0], "other", *d[2:]) if i == chain[1] else d for i, d in enumerate(nd)]
-                repeated = [(d[0], d[1], d[2], "VSS", *d[4:]) if i in chain else d for i, d in enumerate(nd)]
+                repeated = [(d[0], d[1] if i == chain[0] else "VSS", d[2], "VSS", *d[4:]) if i in chain else d
+                            for i, d in enumerate(nd)]
                 for stack in (broken, repeated):
                     self.assertIsNone(gl._folded_stack(stack, pd, proc))
 
