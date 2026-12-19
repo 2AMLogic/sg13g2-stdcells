@@ -2314,6 +2314,140 @@ passes every stage with 612 tests.
   names as unmeasured; re-measure `T1Fixture` and both interleave tests.
 - [ ] Re-run the downstream census and assess T1 item 2 against the 40-cell target.
 
+#### Why the mux and XOR family stays blocked on the Metal1-only one-track row (issue #384)
+
+Appended 2026-12-19; the sections above are the earlier record and are not
+rewritten. On `origin/main` at `d46b38b` the one-track generator places 35
+of the 40 catalog cells pinned at `2AMLogic/sg13cmos5l-stdcells`
+`d4fe5b8f60238898c6cf8c7bc3c349a50c7a5f90`, at every setting from 1 through
+5. The five others are the mux and XOR family: `s5l_mux2_1`, `s5l_mux2_2`,
+`s5l_mux4_1`, `s5l_xnor2_1` and `s5l_xor2_1`. Every cell of the census's 25
+places, so this section measures what holds the last four; MUX4 is the next
+section's (issue #385). Nothing is placed here. No generator code changes,
+so no placed cell's drawing moves, and no cell is drawn on a second layer:
+row 0004-R1 of [`spec/0004`](../spec/0004-second-intra-cell-routing-layer.md)
+names only the four folded `nand2`/`nor2` cells, and a cell it does not name
+stays unplaced until a later record names it. The
+[fixture](tests/fixtures/s5l_mux_xor.json) preserves the five catalog
+entries, process values, layers and rules of the pinned row, and
+`MuxXorMetal1Limit` in `layout/tests/test_gen_layouts.py` pins everything
+below.
+
+**The refusals, unchanged.** Each cell exits 3 at every setting from 1
+through 5, writing no GDS:
+
+| Cell | Settings 1 through 4 | Setting 5 |
+|---|---|---|
+| `s5l_mux2_1`, `s5l_mux2_2` | `nets ['n1', 'n2', 'n3', 'S_b', 'X_i'] need 5 channel tracks, config allows K` | `channel too short for track 2 of net n2` |
+| `s5l_xor2_1` | `nets ['n1', 'n2', 'n3', 'A_b', 'B_b', 'X_i'] need 6 channel tracks, config allows K` | the same |
+| `s5l_xnor2_1` | `nets ['Y', 'n1', 'n2', 'n3', 'A_b', 'B_b'] need 6 channel tracks, config allows K` | the same |
+| `s5l_mux4_1` | `nets ['X', 'n1', 'n10', 'n11', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8', 'n9', 'S0_b', 'S1_b', 'X_i'] need 15 channel tracks, config allows K` | the same |
+
+**The shape.** Without its inverters each of the four cells is the AOI22
+network of "Two series chains on the SG13CMOS5L row": `_two_series_chains`
+accepts the eight network devices of each and returns PR #458's plan, the one
+that places with a single track. Each cell adds input inverters and, but for
+XNOR2, an output inverter:
+
+| Cell | Chains, pin-side gate → rail-side gate | Input inverters | Output inverter |
+|---|---|---|---|
+| `s5l_mux2_1`, `s5l_mux2_2` | `S` → `A1` over `n2`; `S_b` → `A0` over `n1` | `S` → `S_b` | `X_i` → `X` |
+| `s5l_xor2_1` | `A` → `B_b` over `n1`; `A_b` → `B` over `n2` | `A` → `A_b`, `B` → `B_b` | `X_i` → `X` |
+| `s5l_xnor2_1` | `A` → `B_b` over `n1`; `A_b` → `B` over `n2` | `A` → `A_b`, `B` → `B_b` | none; `Y` is the stage output |
+
+In every cell each input inverter loads one chain -- its output drives a
+device of that chain -- while its own gate drives a device of the other
+chain. An input inverter's fingers are 370 nm in NMOS and 560 nm in PMOS,
+under the 640 nm two contact rows need, so each strip holds its two output
+islands, one at each end of the even fold, on one row with the rail drop
+between them: each island rises on its own.
+
+**The bound.** An exact count over every arrangement of a cell's blocks --
+the four chain devices, its input inverters and its output inverter -- under
+the generator's own rules: a chain's two devices are side by side, because
+the junction strap crosses only their break; a gate net's devices are side
+by side, because the generator refuses a gate net over devices that are not
+adjacent in the gate order; the stage output has a node in each chain and
+one run joins them, because the rail drops part its straps; and an
+inverter's output reaches its load without a run only from the block next to
+it, the gap pad of "Two-input folded stacks with an input inverter". An
+inverter has a drain node in each strip, so where one sits between the two
+chains the stage output's run has to pass its block, and on one Metal1 layer
+the two nets cross. An inverter that is not next to its load adds a run of
+its own to the nearest load. Lanes are counted at every boundary between
+blocks, so two runs of disjoint spans may share a height.
+
+| Cell | Arrangements under the rules | Of those, one where the stage output crosses an inverter | Fewest lanes in an arrangement that crosses nothing |
+|---|---:|---:|---:|
+| `s5l_mux2_1`, `s5l_mux2_2` | 24 | 16 | 2 |
+| `s5l_xor2_1` | 24 | 22 | 3 |
+| `s5l_xnor2_1` | 8 | 6 | 3 |
+
+The row configures one channel track, so every arrangement refuses: it
+crosses, or it needs two tracks (MUX2) or three (XOR2, XNOR2). Dropping the
+gate rule admits a one-lane arrangement without a crossing for each cell,
+and each one moves an input inverter away from the device that shares its
+gate; the generator refuses that pairing by name, `gate net S drives the
+columns of devices that are not adjacent in the gate order` for `s5l_mux2_1`
+and the same for gate `A` of `s5l_xnor2_1`, before any routing.
+
+**The channel's capacity, read from the drawn geometry.** The family's
+network devices are the AOI22 cell's, 740 nm NMOS and 1120 nm PMOS fingers,
+between which the channel is `1090..1910 nm`. From the drawn `s5l_a22oi_1`:
+its lowest PMOS contact row starts at `2050 nm`, and beside it two 160 nm
+wires fit, at `1200..1360 nm` and `1540..1700 nm`; a third, at
+`1880..2040 nm`, would sit 10 nm from that row. Beside a gate pad row at pad
+height, `1610..1770 nm`, where the generator puts its pads, one wire fits --
+that is the `channel too short for track 2` the MUX2 cells report at setting
+5.
+
+**What is established:** under the generator's rules no arrangement of these
+blocks places on the one-track row; XOR2 and XNOR2 need three lanes, more
+than the channel holds between these devices at any setting; MUX2 needs two,
+which the channel holds only with every gate pad off the tallest devices'
+columns. **What is not established:** that no Metal1 routing places any of
+them -- MUX2's two-lane arrangement, with its pads in the diffusion breaks,
+has not been drawn, and neither has any cell on a second layer; DRC or LVS
+of anything drawn that way; MUX4 beyond the next section; and the downstream
+`sg13cmos5l-stdcells` census and its T1 item 2, which were not re-run in
+that repository. A second channel track changes the row's `channel_tracks`,
+which the pinned config sets to one on its specification's authority, and a
+taller row, another netlist decomposition or a second layer change the
+ratified specification: each is a `spec/` decision record, not a generator
+change, and none is made here.
+
+To reproduce from the repository root, use a scratch directory because the
+generators prune their output directories. Every invocation below exits 3
+with the message in the first table and writes no GDS, so run them without
+`set -e`.
+
+```sh
+probe=$(mktemp -d)
+fixture=layout/tests/fixtures/s5l_mux_xor.json
+for cell in s5l_mux2_1 s5l_mux2_2 s5l_mux4_1 s5l_xnor2_1 s5l_xor2_1; do
+  jq --arg cell "$cell" '.cells |= map(select(.name == $cell))' "$fixture" > "$probe/$cell.json"
+  for tracks in 1 2 3 4 5; do
+    jq --argjson tracks "$tracks" '.layout.channel_tracks = $tracks' "$probe/$cell.json" > "$probe/$cell-$tracks.json"
+    python3 layout/gen_layouts.py --config "$probe/$cell-$tracks.json" --out "$probe/gds-$cell-$tracks"
+  done
+done
+python3 -m pytest layout/tests design/tests
+```
+
+For the catalog comparison, use the one-cell `jq` filter from the earlier
+sections on the pinned `design/cells.json` and
+`layout/sg13cmos5l-cells.config.json`, with the generator at each setting
+from 1 through 5: 35 cells place at each setting, and the five above refuse
+with the diagnostics in the table.
+
+- [x] Measure and pin the limit of the mux and XOR family on the one-track
+  row (`MuxXorMetal1Limit`).
+- [ ] MUX2 on two channel tracks, if a decision record permits the second
+  track: the arrangement is named above and not drawn.
+- [ ] XOR2 and XNOR2: a taller row, another netlist decomposition or a
+  second-layer decision record.
+- [ ] Re-run the downstream census and assess T1 item 2 against the 40-cell target.
+
 #### Why `s5l_mux4_1` stays blocked on the Metal1-only one-track row (issue #385)
 
 `_greedy_pairing` now sub-buckets a repeated gate by finger count when both
