@@ -2095,6 +2095,223 @@ subtests and `./check-ci.sh tests` 600 tests; this change alone at
   [spec 0004](../spec/0004-second-intra-cell-routing-layer.md).
 - [ ] Re-run the downstream census and assess T1 item 2 against the 40-cell target.
 
+#### Single-stage two-input stacks on the SG13CMOS5L row (issue #384)
+
+Appended 2026-12-19; the sections above are the earlier record and are not
+rewritten. On `origin/main` at `186e8c0` the one-track generator count rose
+from **31 to 35 of 40** on the catalog and row config pinned at
+`2AMLogic/sg13cmos5l-stdcells` `d4fe5b8f60238898c6cf8c7bc3c349a50c7a5f90`.
+The [fixture](tests/fixtures/s5l_nand2_nor2.json) preserves the four folded
+two-input catalog entries, process values, layers and rules: 3360 nm row,
+420 nm pitch, 350/330 nm diffusion margins, 440 nm rails, `channel_tracks` 1.
+
+**Row 0004-R1 of [`spec/0004`](../spec/0004-second-intra-cell-routing-layer.md), measured.**
+The four cells are the shapes that row names, and it permits Metal2 over
+Via1 inside them only where Metal1 alone does not place them. The record
+lists one Metal1 construction as not measured for them: the alternating-edge
+straps of the four-input path on "a two-device chain with folded parallel
+devices". This section is that measurement. All four place on Metal1 alone,
+so by the row's own definition ("a cell that places on Metal1 alone is never
+drawn with a second layer, whatever its name") no cell is drawn on a second
+layer, and the row's second-layer requirements (its 2, 3, 5 and 6) are not
+exercised. The Metal2 trial stays what the record calls it: a permission,
+not a result.
+
+The cells are the single-stage two-input gates whose series devices fold:
+`s5l_nand2_1` and `s5l_nand2_2` draw NMOS `A`, `B` in series as 2 and 4
+fingers of 740 nm over PMOS `A`, `B` in parallel as 2 and 4 fingers of
+560 nm; `s5l_nor2_1` and `s5l_nor2_2` are the mirror (PMOS in series as 2
+and 4 fingers of 1120 nm, NMOS in parallel as 2 and 4 fingers of 370 nm).
+Before this change each refused at every setting: at one track
+`nets ['Y', 'n1'] need 2 channel tracks, config allows 1`; from two tracks
+on `Metal1 of Y overlaps n1` for the NAND cells and `no Metal1-clean spot
+for the gate contact of A on a grid point` for the NOR cells.
+
+**The shape.** It is the two-input AND/OR construction without the inverter,
+so the stage output is the cell pin `Y`. Four rules place it:
+
+* An even fold ends on the net it started on, so the stack parts between its
+  two devices at one break, while the parallel devices, which end on the
+  pin, carry on.
+* The stack straps in the two-input stack's phase: the pin's series nodes on
+  the rail-facing contact row of the stack strip, the junction on its
+  channel-facing one, the rail's nodes on the rail-facing one. The
+  junction's strap runs across the break.
+* The folded parallel devices alternate the pin with the rail in one contact
+  row, so no strap passes there: every pin node of that strip is a terminal
+  of the pin's one channel run. The pin drives no gate, so the run takes the
+  channel side holding the most of them and the input pads take the other
+  side: pad height for the NAND cells, whose parallel strip is the PMOS, the
+  floor track for the NOR cells, whose parallel strip is the NMOS.
+* A strap on the parallel strip is refused by the drawing. Tried in the
+  session with the three-input stack's edge map there: the rail nodes'
+  risers cross the strap in that strip's single contact row, and the gate
+  of `A` finds no Metal1-clean spot. That is why the two-input AND/OR shape
+  leaves that strip without one.
+
+The generator reaches this drawing by the same route as the other folded
+stacks -- after every ordinary pairing and the shared-track retry refuse --
+and only for the shape `_single_stage_two_input` accepts: two series devices
+from the pin to the rail and two parallel devices from the pin to the other
+rail, all with one even fold. An odd or a mixed fold is not the shape: the
+cell keeps its track refusal. No cell that placed before this change is the
+shape -- a buffer's two stages do not run from a signal to the rail, and the
+example config's `nand2_1` has single-finger series devices -- so none of
+their bytes changes.
+
+| Cell | Width | Stack strip | Pin strap (nm) | Junction strap (nm) | Pin run (nm) | Input pad labels at y | DRC, curated `sg13cmos5l` deck | LVS against `design/gen_netlists.py` |
+|---|---:|---|---|---|---|---:|---|---|
+| `s5l_nand2_1` | 3,780 nm (9 pitches) | NMOS | `340..1340` at `470..630` | `760..3440` at `810..970` | `340..3440` at `2170..2330` | 1680 nm | [clean, 0 violations, 21 rules](drc/folded-stack/s5l_nand2_1.json) | [match](lvs/folded-stack/s5l_nand2_1.json), 6 nets, 4 devices, 5 pins by name |
+| `s5l_nand2_2` | 5,460 nm (13 pitches) | NMOS | `340..2180` at `470..630` | `760..5120` at `810..970` | `340..5120` at `2170..2330` | 1680 nm | [clean, 0 violations, 21 rules](drc/folded-stack/s5l_nand2_2.json) | [match](lvs/folded-stack/s5l_nand2_2.json), 6 nets, 4 devices, 5 pins by name |
+| `s5l_nor2_1` | 3,780 nm (9 pitches) | PMOS | `340..1340` at `2730..2890` | `760..3440` at `2050..2210` | `340..3440` at `830..990` | 1680 nm | [clean, 0 violations, 21 rules](drc/folded-stack/s5l_nor2_1.json) | [match](lvs/folded-stack/s5l_nor2_1.json), 6 nets, 4 devices, 5 pins by name |
+| `s5l_nor2_2` | 5,460 nm (13 pitches) | PMOS | `340..2180` at `2730..2890` | `760..5120` at `2050..2210` | `340..5120` at `830..990` | 1680 nm | [clean, 0 violations, 21 rules](drc/folded-stack/s5l_nor2_2.json) | [match](lvs/folded-stack/s5l_nor2_2.json), 6 nets, 4 devices, 5 pins by name |
+
+Read from the drawn geometry of `s5l_nand2_1`. NMOS: the `Y` strap spans
+`340..1340 nm` at `470..630 nm` over its two series nodes; the `n1` strap
+`760..3440 nm` at `810..970 nm` joins its three nodes across the break and
+runs over the `VSS` drop at `2940 nm`, whose top at `630 nm` is exactly
+`m1_space` under it -- the tightest clearance of this construction. One
+riser climbs the first column, `340..500 nm`, from the strap up to the run.
+PMOS: the strip's fingers are 560 nm and hold one contact row,
+`2670..2830 nm`; the `Y` nodes at `420`, `1260` and `3360 nm` rise from it to
+the run at pad height, `2170..2330 nm`, and the `VDD` nodes at `840` and
+`2940 nm` rise to the rail. The input pads sit on the channel floor, their
+contacts at `1230 nm`, each with a bar to the grid: `A` at (840, 1680), `B`
+at (2520, 1680). `Y` is labelled at (420, 840).
+
+Read from the drawn geometry of `s5l_nor2_1`. The mirror, about the
+channel's middle. PMOS: the `Y` strap `340..1340 nm` at `2730..2890 nm`,
+the `n1` strap `760..3440 nm` at `2050..2210 nm`, and the `VDD` node at
+`2940 nm` dropping from `2730 nm` to the rail, `520 nm` above the strap.
+NMOS: 370 nm fingers, one contact row `455..615 nm`; the `Y` nodes rise to
+the run on the floor track, `830..990 nm`, the `VSS` nodes at `840` and
+`2940 nm` drop to the rail. The riser `340..500 nm` joins the run up to the
+`Y` strap. The input pads sit at pad height, their contacts at `1610 nm`:
+`A` at (840, 1680), `B` at (2520, 1680). `Y` is labelled at (420, 840).
+
+The drive-2 cells repeat each drawing at four fingers. The pin strap reaches
+`2180 nm`, the junction strap `5120 nm`, the stack strip drops two rail
+nodes (at `3780` and `4620 nm`), five pin nodes of the parallel strip rise
+to the run (`420`, `1260`, `2100`, `4200` and `5040 nm`), and the labels are
+`A` at (840, 1680), `B` at (3360, 1680) and `Y` at (420, 840). `VSS` and
+`VDD` sit at (420, 0) and (420, 3360) in all four. All are on the 420 nm
+routing grid.
+
+**Measured on the pinned inputs.** Three independent generations per cell
+gave the committed GDS byte for byte, and so did settings 1 through 5
+(`sha256:a456ad94...` for `s5l_nand2_1`, `sha256:1b830b98...` for
+`s5l_nand2_2`, `sha256:a56d9b63...` for `s5l_nor2_1`, `sha256:d7d02d57...`
+for `s5l_nor2_2`). Tool: klt `0.10.7.dev147+g8a1ee24b5fdf` (git
+`8a1ee24b5fdf22708cbf9d7b023400a63a01fc27`), KLayout `0.30.14`, the build
+on the host that ran it. Deck `sg13cmos5l`, content hash
+`sha256:fabcfa5293acf50dcf62c6212dc74ad5af1a0830143e93a93615b0a19a63690d`,
+the hash the committed `s5l_nand4_1.json` carries, and its 21 rules: the
+deck models no `cont`, GatPoly-to-Activ or implant rule, so `clean` is a
+result against those 21, not a sign-off. LVS matched every device and net
+with verified bodies, zero errors and zero mismatches. Each of the five
+ports (`A`, `B`, `Y`, `VDD`, `VSS`) pairs by name, and the unlabelled
+junction, which carries no label in the layout, pairs structurally with the
+reference's `N1`: `Y` and the junction are separate conductors in the
+drawing and separate nets in the correspondence. No net is a layout-only
+pin. `klt drc --check --rerun` and `klt lvs --check --rerun` answer
+`status: match` on all eight reports, and fresh reports are byte-identical
+to the committed ones. Supplementary, not a record: all four GDS are also
+`clean` with 0 violations on the `sg13g2` deck's 30 rules, which include
+the contact, GatPoly-to-Activ and `psd` rules.
+
+The four shapes of `t1_row3360.json` -- `fx_nand2_1`, `fx_nand2_2`,
+`fx_nor2_1`, `fx_nor2_2` -- are these cells under their fixture names and
+place with the same drawings at every setting. All seven shapes of that
+fixture now place, and `T1Fixture` pins the placements.
+
+**The interleave measurements, re-measured in the same change** (the
+record's requirement 1). With the strap constructions switched off, the
+channel-track router's counts over its whole pairing space are unchanged,
+and they remain the record's evidence for the crossing: per track order each
+nand2 still loses 8 candidates on `Metal1 of Y overlaps n1` and 24 at the
+gate contact, each nor2 all 32 at the gate contact; at the 1260 nm pitch all
+32 per order reach the crossing; taller rows (4200 and 4620 nm) place
+nothing. With the strap constructions on, all 32 pairings of each cell
+place at the fixture geometry, and the first pairing also places at three
+tracks, on both taller rows, at the 1260 nm pitch and under either spelling
+of the internal net: the drawing does not depend on the pairing the search
+offers. `FoldedSeriesFingerInterleave` needed no change: its split fingers
+are single-finger devices, which are not this shape.
+
+**Cohort re-measured on the pinned 40-cell catalog** at settings 1 through
+5, against the generator at `186e8c0`: 35 cells place where 31 did. All 31
+earlier GDS are byte-identical at every setting (155 runs). The 5 others
+refuse as before, with unchanged diagnostics (25 runs): `s5l_mux2_1`,
+`s5l_mux2_2`, `s5l_mux4_1`, `s5l_xor2_1` and `s5l_xnor2_1`, the mux and XOR
+family cells outside the original cohort. Every cell of the census's 25 now
+places, the 21-cell Metal1 cohort and these four.
+
+**Not established:** DRC or LVS of these cells abutted with a neighbour,
+router pin access (the `Y` label sits on the first riser at `(420, 840)`,
+inside the cell), parasitics or timing, and the downstream
+`sg13cmos5l-stdcells` census and its T1 item 2, which were not re-run in
+that repository.
+
+**The construction, not the pinned folds.** With every finger keeping its
+drawn width, each cell places at one even fold of 2, 4 or 6 fingers on both
+strips (9, 13 and 17 pitches); the four-finger drawing of a drive-1 cell is
+its drive-2 counterpart's. The six-finger NAND2 and NOR2 also measured
+`clean` on the curated deck's 21 rules and on the `sg13g2` deck's 30, and
+`match` in LVS with verified bodies, in the session that drew them; no
+report is committed for them. The factor order does not matter
+(`!(B*A)` places like `!(A*B)`, the output-side device's gate second), nor
+an input's name.
+
+**The same rule on the SG13G2 example config.** Under the blocks of
+`layout/example_config.json` none of the 23 roadmap cells moves
+(`RoadmapPlacementCensus` still places 9). `nand2_2` has the shape there
+(1000 nm NMOS and 800 nm PMOS fingers, two each), but its channel is 620 nm
+shorter than the sibling's (760 nm against 1380 nm) and the strap drawing
+finds no Metal1-clean spot for the gate contact of `A`; `nor2_1` and
+`nor2_2` keep single-finger NMOS beside folded PMOS there, so their strips
+do not share one fold. Each keeps its 2-track refusal, and `nand2_1` places
+by its ordinary pairing as before.
+
+To reproduce from the repository root, use separate scratch directories
+because the generators prune their output directories.
+
+```sh
+set -e
+probe=$(mktemp -d)
+fixture=layout/tests/fixtures/s5l_nand2_nor2.json
+python3 design/gen_netlists.py --config "$fixture" --out "$probe/netlists"
+for cell in s5l_nand2_1 s5l_nand2_2 s5l_nor2_1 s5l_nor2_2; do
+  drc=layout/drc/folded-stack/$cell
+  lvs=layout/lvs/folded-stack/$cell
+  cmp "$probe/netlists/$cell.spice" "$lvs.spice"
+  jq --arg cell "$cell" '.cells |= map(select(.name == $cell))' "$fixture" > "$probe/$cell.json"
+  for run in 1 2; do
+    python3 layout/gen_layouts.py --config "$probe/$cell.json" --out "$probe/$cell-$run"
+    cmp "$probe/$cell-$run/$cell.gds" "$drc.gds"
+  done
+  klt drc "$drc.gds" --deck sg13cmos5l --format json -o "$probe/$cell.drc.json"
+  klt lvs "$lvs.request.json" --format json -o "$probe/$cell.lvs.json"
+  cmp "$probe/$cell.drc.json" "$drc.json"
+  cmp "$probe/$cell.lvs.json" "$lvs.json"
+  klt drc --check "$drc.json" --rerun
+  klt lvs --check "$lvs.json" --rerun
+done
+python3 -m pytest layout/tests design/tests
+```
+
+For the catalog comparison, use the one-cell `jq` filter from the earlier
+sections on the pinned `design/cells.json` and
+`layout/sg13cmos5l-cells.config.json`, with both generators at each setting
+from 1 through 5. On `186e8c0`, `python3 -m pytest layout/tests design/tests`
+passes 358 tests and 366 subtests with this change, and 347 and 310 without
+it.
+
+- [x] Route and verify `s5l_nand2_1`, `s5l_nand2_2`, `s5l_nor2_1` and
+  `s5l_nor2_2` on Metal1 alone, the construction row
+  [0004-R1 of spec 0004](../spec/0004-second-intra-cell-routing-layer.md)
+  names as unmeasured; re-measure `T1Fixture` and both interleave tests.
+- [ ] Re-run the downstream census and assess T1 item 2 against the 40-cell target.
+
 #### Why `s5l_mux4_1` stays blocked on the Metal1-only one-track row (issue #385)
 
 `_greedy_pairing` now sub-buckets a repeated gate by finger count when both
@@ -2185,6 +2402,19 @@ diagnostic and zero partial GDS. They are the cells named by row 0004-R1 of
 (decided in #348, closed). The record carries its own status. Drawing these
 cells under that row is the implementing issue filed after the record's
 ratification.
+
+**Re-measured 2026-12-19 (issue #384): 9 of the 9 cells place** at one
+channel track. The four folded shapes place on Metal1 alone by the
+single-stage two-input construction, the one row 0004-R1 names as unmeasured
+for them, so no cell is drawn on a second layer
+([section](#single-stage-two-input-stacks-on-the-sg13cmos5l-row-issue-384);
+their catalog counterparts `s5l_nand2_1/2` and `s5l_nor2_1/2` carry the
+committed DRC and LVS evidence, clean and matched). They also place at two
+and three tracks, on taller rows and at the 1260 nm pitch. The table keeps,
+for these four, the refusals the channel-track router alone still gives
+them, now read with the strap constructions switched off
+(`FoldedSeriesInterleave`): they are the record's evidence for the crossing,
+no longer the cells' outcome.
 `fx_buf_1` places at `channel_tracks` 1, 2 and 3 (byte-identical across all
 three and across two independent CLI runs: 3834 bytes,
 `sha256:51363191ac173da205a2d5b74b0009548b78c6e6ca48e8636f897e96192bb9d1`),
@@ -2214,8 +2444,8 @@ under `--check`.
 | `demo_buf_2` | **places**, 8 pitches | places, 8 pitches | attempt 3, one gap (#349) |
 | `demo_and2_1` | **places**, 8 pitches | identical GDS | attempt 9, one gap (#349) |
 | `fx_buf_4` | **places** (DRC clean, LVS match) | **places** (identical GDS) | placed (#347): shared horizontal track height (`y = 1230..1390`, `X_i` on `x = 180..2660`, `X` on `x = 2860..3860`, 200 nm gap vs 180 nm minimum) over a 1-break strip pairing (4620 × 3360 nm) |
-| `fx_nand2_1`, `fx_nand2_2` | `nets ['Y', 'n1'] need 2 channel tracks, config allows 1` | `Metal1 of Y overlaps n1` | planarity of a folded series stack (below); named by row 0004-R1 of [spec/0004](../spec/0004-second-intra-cell-routing-layer.md) (#348, closed); drawing follows ratification |
-| `fx_nor2_1`, `fx_nor2_2` | `nets ['Y', 'n1'] need 2 channel tracks, config allows 1` | `no Metal1-clean spot for the gate contact of A on a grid point` | planarity of a folded series stack (below); named by row 0004-R1 of [spec/0004](../spec/0004-second-intra-cell-routing-layer.md) (#348, closed); drawing follows ratification |
+| `fx_nand2_1`, `fx_nand2_2` | **places** (as `s5l_nand2_1`, `s5l_nand2_2`: 9 and 13 pitches, DRC clean, LVS match), since #384; router alone: `nets ['Y', 'n1'] need 2 channel tracks, config allows 1` | **places** (identical GDS); router alone: `Metal1 of Y overlaps n1` | placed (#384): the single-stage two-input stack, the pin's series nodes and the junction on alternating contact rows of the NMOS strip across the break, the PMOS strip's pin nodes on the pin's one run at pad height. Named by row 0004-R1 of [spec/0004](../spec/0004-second-intra-cell-routing-layer.md) (#348, closed) and drawn on Metal1 alone; the crossing stands as the channel-track router's limit (below) |
+| `fx_nor2_1`, `fx_nor2_2` | **places** (as `s5l_nor2_1`, `s5l_nor2_2`: 9 and 13 pitches, DRC clean, LVS match), since #384; router alone: `nets ['Y', 'n1'] need 2 channel tracks, config allows 1` | **places** (identical GDS); router alone: `no Metal1-clean spot for the gate contact of A on a grid point` | placed (#384): the mirror, PMOS stack over NMOS parallel devices, the run on the floor track. Same row and record; the gate-contact limit stands as the channel-track router's (below) |
 
 The three new routes each have three finger columns, two pitches for the cell
 edges, and a 1260 nm break gap. At 420 nm pitch this gives 3360 nm total.
@@ -2362,6 +2592,17 @@ Findings, in the order the issue asked for:
   under row 0004-R1 is the implementing issue, filed after the record's
   ratification (see the record for its status and that issue's
   requirements).
+* **What places them (measured 2026-12-19, issue #384).** The alternating-edge
+  Metal1 straps of the four-input path, generalised to the two-device chain
+  with folded parallel devices -- the one construction the record names as
+  unmeasured, and tried there before the second layer its row permits only
+  where Metal1 alone does not place a cell. All four place on Metal1 alone
+  at the fixture geometry, and none is drawn on a second layer. The
+  previous bullet's list of unplaced cells is therefore empty.
+  [`Single-stage two-input stacks on the SG13CMOS5L row`](#single-stage-two-input-stacks-on-the-sg13cmos5l-row-issue-384)
+  has the drawings, the committed DRC and LVS of the catalog counterparts,
+  and the interleave counts re-measured with the strap constructions off and
+  on. The limits above stand as statements about the channel-track router.
 
 ### Pin placement on the routing grid (issue #225)
 
