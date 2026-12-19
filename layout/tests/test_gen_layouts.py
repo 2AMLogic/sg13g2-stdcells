@@ -3496,8 +3496,9 @@ class SeriesChainCheck(unittest.TestCase):
     """Issue #446: the folded-stack recognizers share one definition of a
     series stage. `_series_links` names its nets from the stage output to the
     rail, or rejects it; the two-input AND/OR and NAND2B shapes (#459), the
-    three-input AND/OR shape, the single-stage three-input shape and the
-    four-input construction each ask it."""
+    single-stage two-input shape, the three-input AND/OR shape, the
+    single-stage three-input shape and the four-input construction each ask
+    it."""
 
     def test_series_links_needs_a_contiguous_distinct_chain_to_the_rail(self):
         def dev(start, end):
@@ -3518,9 +3519,11 @@ class SeriesChainCheck(unittest.TestCase):
         # Each cell's series strip is its NMOS: where its chain's devices sit in that
         # strip, the chain's links, and the contact row each one takes (True: the
         # channel-facing one), in the links' order. A two-input chain is two devices:
-        # before the output inverter in the AND/OR cell, after the input inverter
-        # build() emits first in the NAND2B cell.
-        shapes = ((cell_named("s5l_and2_1", S5L_AND_OR["cells"]), (0, 1), ("X_i", "n1", "VSS"), (False, True, False)),
+        # alone on the strip in the single-stage cell, before the output inverter in
+        # the AND/OR cell, after the input inverter build() emits first in the NAND2B
+        # cell.
+        shapes = ((cell_named("s5l_nand2_1", S5L_NAND2_NOR2["cells"]), (0, 1), ("Y", "n1", "VSS"), (False, True, False)),
+                  (cell_named("s5l_and2_1", S5L_AND_OR["cells"]), (0, 1), ("X_i", "n1", "VSS"), (False, True, False)),
                   (cell_named("s5l_nand2b_1", S5L_NAND2B_NOR2B["cells"]), (1, 2), ("Y", "n1", "VSS"), (False, True, False)),
                   (cell_named("s5l_and3_1", S5L_AND_OR3["cells"]), (0, 1, 2), ("X_i", "n1", "n2", "VSS"), (True, False, True, False)),
                   (cell_named("s5l_nand3_1", S5L_NAND_NOR3["cells"]), (0, 1, 2), ("Y", "n1", "n2", "VSS"), (True, False, True, False)),
