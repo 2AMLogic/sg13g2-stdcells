@@ -540,18 +540,6 @@ def _two_input_stage(d0, d1, p0, p1, rail, other_rail):
             and p1[1:4] == (signal, d1[2], other_rail))
 
 
-def _two_input_stack_edges(strip, signal, junction, rail, other):
-    """Contact rows of a two-input stack beside folded parallel devices
-    (issue #384), for a stack of kind `strip` from `signal` over `junction`
-    to `rail`, and parallel devices of kind `other`: the stage output on the
-    stack strip's rail-facing row, the junction on its channel-facing one and
-    the rail back on the rail-facing one. The folded parallel devices
-    alternate their output with the rail in one contact row, so no strap
-    passes there: that strip takes no entry and every output node of it is a
-    terminal of the output's channel run."""
-    return {strip: {signal: False, junction: True, rail: False}, other: {}}
-
-
 def _folded_two_input(stack, parallel, rail, other_rail):
     """The two-input AND/OR shape (issue #384): a series chain of two folded
     devices from the stage output to the rail, its output inverter, and
@@ -984,6 +972,26 @@ def _two_series_chains_direct(stack, parallel, rail, other_rail):
     return None
 
 
+def _series_stack_edges(stack, links, parallel, parallel_rail=None):
+    """Contact rows of a simple series stack (issue #463), anchored at the
+    rail. `links` names the nets of the `stack` strip in chain order from
+    the stage output to the rail; each takes the row its distance from the
+    rail gives it, so successive nets alternate between the two rows and
+    the rail always sits on the rail-facing one (True: the channel-facing
+    row): (False, True, False) for two devices, (True, False, True, False)
+    for three and (False, True, False, True, False) for four. Returns the
+    strip-to-net map `_layout_pairing` reads. Given `parallel_rail`, the
+    `parallel` strip straps the stage output on its channel-facing row and
+    that rail on its rail-facing one; without it the strip takes no entry,
+    as beside a two-input stack its folded parallel devices alternate
+    their output with the rail in one contact row, so no strap passes
+    there and every output node of it is a terminal of the output's
+    channel run."""
+    edges = {stack: {net: bool((len(links) - 1 - i) % 2) for i, net in enumerate(links)}}
+    edges[parallel] = {links[0]: True, parallel_rail: False} if parallel_rail is not None else {}
+    return edges
+
+
 def _folded_stack(ndevs, pdevs, proc):
     """Group a folded series chain in electrical order, with its optional
     output inverter first or an input inverter beside its load: four
@@ -995,14 +1003,14 @@ def _folded_stack(ndevs, pdevs, proc):
     `_series_parallel` (issue #384), the last of those beside an output
     inverter, `_series_parallel_output_inverter`, and two series chains,
     alone or beside a direct device: `_two_series_chains` and
-    `_two_series_chains_direct`. Across the stack,
-    successive nets alternate between the rail-facing and channel-facing
-    edges of the diffusion, the rail net on the rail-facing edge. Each
-    internal net then spans just its two incident devices on one edge. The
-    output inverter of either AND/OR shape alternates its output with the
-    rail the same way when it is folded, so its output islands strap on the
-    channel-facing edge of each strip and the inverter's rail nodes keep the
-    rail-facing one.
+    `_two_series_chains_direct`. Across the stack, successive nets
+    alternate between the rail-facing and channel-facing edges of the
+    diffusion, the rail net on the rail-facing edge (`_series_stack_edges`).
+    Each internal net then spans just its two incident devices on one edge.
+    The output inverter of either AND/OR shape alternates its output with
+    the rail the same way when it is folded, so its output islands strap on
+    the channel-facing edge of each strip and the inverter's rail nodes keep
+    the rail-facing one.
     """
     for stack, parallel, rail, other_rail in (
             (ndevs, pdevs, proc["vss_net"], proc["vdd_net"]),
@@ -1016,8 +1024,8 @@ def _folded_stack(ndevs, pdevs, proc):
                 # cell pin here: it drives no gate, so its one run is free to
                 # take the channel side holding most of the parallel strip's
                 # pin nodes.
-                return (pairing, _two_input_stack_edges(stack[0][0], sord[0][1], sord[0][2], rail, parallel[0][0]),
-                        sord[0][1])
+                links = (sord[0][1], sord[0][2], rail)
+                return (pairing, _series_stack_edges(stack[0][0], links, parallel[0][0]), sord[0][1])
             continue
         if len(stack) == 3:
             plan = _folded_two_input(stack, parallel, rail, other_rail)
@@ -1031,7 +1039,7 @@ def _folded_stack(ndevs, pdevs, proc):
             if plan:
                 sord, sbrk, pord, pbrk = plan
                 pairing = (sord, sbrk, pord, pbrk) if stack[0][0] == "n" else (pord, pbrk, sord, sbrk)
-                edges = _two_input_stack_edges(stack[0][0], signal, junction, rail, parallel[0][0])
+                edges = _series_stack_edges(stack[0][0], (signal, junction, rail), parallel[0][0])
                 if folded_output:
                     # A folded inverter alternates its output with the rail
                     # across its fingers (X, rail, X, ... per `end_net`), so
@@ -1051,12 +1059,8 @@ def _folded_stack(ndevs, pdevs, proc):
                 sord, sbrk, pord, pbrk = plan
                 signal = stack[0][1]
                 pairing = (sord, sbrk, pord, pbrk) if stack[0][0] == "n" else (pord, pbrk, sord, sbrk)
-                # The alternation starts on the channel-facing edge, so the
-                # rail net still takes the rail-facing one.
                 links = (signal, stack[0][3], stack[1][3], rail)
-                edges = {stack[0][0]: {net: not i % 2 for i, net in enumerate(links)},
-                         parallel[0][0]: {signal: True, other_rail: False}}
-                return pairing, edges, signal
+                return pairing, _series_stack_edges(stack[0][0], links, parallel[0][0], other_rail), signal
             plan = _series_parallel(stack, parallel, rail, other_rail)
             if plan:
                 sord, sbrk, pord, pbrk, junctions = plan
@@ -1077,11 +1081,8 @@ def _folded_stack(ndevs, pdevs, proc):
                 sord, sbrk, pord, pbrk = plan
                 signal = stack[0][1]
                 pairing = (sord, sbrk, pord, pbrk) if stack[0][0] == "n" else (pord, pbrk, sord, sbrk)
-                # An odd fold starts the alternation on the channel-facing
-                # edge, so the rail net still takes the rail-facing one.
-                links = (signal, stack[0][3], stack[1][3], rail)
-                edges = {stack[0][0]: {net: not i % 2 for i, net in enumerate(links)},
-                         parallel[0][0]: {signal: True, other_rail: False}}
+                edges = _series_stack_edges(stack[0][0], (signal, stack[0][3], stack[1][3], rail),
+                                            parallel[0][0], other_rail)
                 if stack[3][5] > 1:
                     # A folded output inverter alternates its output with the
                     # rail as the two-input shape's does, so its output takes
@@ -1096,9 +1097,7 @@ def _folded_stack(ndevs, pdevs, proc):
                 plan, signal, junctions = inverted
                 sord, sbrk, pord, pbrk = plan
                 pairing = (sord, sbrk, pord, pbrk) if stack[0][0] == "n" else (pord, pbrk, sord, sbrk)
-                links = (signal, *junctions, rail)
-                edges = {stack[0][0]: {net: not i % 2 for i, net in enumerate(links)},
-                         parallel[0][0]: {signal: True, other_rail: False}}
+                edges = _series_stack_edges(stack[0][0], (signal, *junctions, rail), parallel[0][0], other_rail)
                 return pairing, edges, signal
             inverted = _series_parallel_output_inverter(stack, parallel, rail, other_rail)
             if inverted:
@@ -1173,9 +1172,8 @@ def _folded_stack(ndevs, pdevs, proc):
         nord = [(i, ndevs[i][1], ndevs[i][3]) for i in indices]
         pord = [(i, pdevs[i][1], pdevs[i][3]) for i in indices]
         # True selects the contacts on the channel side of each strip.
-        edges = {stack[0][0]: {net: bool(i % 2) for i, net in enumerate(links)},
-                 parallel[0][0]: {signal: True, other_rail: False}}
-        return (nord, breaks, pord, breaks), edges, signal
+        return ((nord, breaks, pord, breaks),
+                _series_stack_edges(stack[0][0], links, parallel[0][0], other_rail), signal)
 
 
 def layout_cell(cell, proc, lay):
