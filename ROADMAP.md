@@ -214,7 +214,9 @@ bound (`MuxXorMetal1Limit`): under the generator's rules every arrangement
 of their blocks, in the fixed inverter-block construction (each input inverter
 one block holding both its devices), either crosses the stage output with an input inverter or
 needs two channel tracks (MUX2) or three (XOR2, XNOR2), where the row
-configures one (`layout/README.md`, "Why the mux and XOR family stays blocked
+configures one. For MUX2 no pairing the generator orders packs under three
+lane heights, so that arrangement takes a plan that straps the junctions
+beside the inverters (`layout/README.md`, "Why the mux and XOR family stays blocked
 on the Metal1-only one-track row").
 
 ## Now
