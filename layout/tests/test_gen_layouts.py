@@ -3495,8 +3495,9 @@ class SingleStageThreeInputStack(unittest.TestCase):
 class SeriesChainCheck(unittest.TestCase):
     """Issue #446: the folded-stack recognizers share one definition of a
     series stage. `_series_links` names its nets from the stage output to the
-    rail, or rejects it; the three-input AND/OR shape, the single-stage
-    three-input shape and the four-input construction each ask it."""
+    rail, or rejects it; the two-input AND/OR and NAND2B shapes (#459), the
+    three-input AND/OR shape, the single-stage three-input shape and the
+    four-input construction each ask it."""
 
     def test_series_links_needs_a_contiguous_distinct_chain_to_the_rail(self):
         def dev(start, end):
@@ -3514,25 +3515,37 @@ class SeriesChainCheck(unittest.TestCase):
     def test_every_folded_series_shape_asks_the_one_chain_check(self):
         proc, lay = T1_FIXTURE["process"], T1_FIXTURE["layout"]
         nand4 = dict(name="s5l_nand4_1", family="nand4", drive=1, inputs=list("ABCD"), outputs={"Y": "!(A*B*C*D)"})
-        # Each cell's series strip is its NMOS: its stack's links, and the contact row
-        # each one takes (True: the channel-facing one), in the links' order.
-        shapes = ((cell_named("s5l_and3_1", S5L_AND_OR3["cells"]), ("X_i", "n1", "n2", "VSS"), (True, False, True, False)),
-                  (cell_named("s5l_nand3_1", S5L_NAND_NOR3["cells"]), ("Y", "n1", "n2", "VSS"), (True, False, True, False)),
-                  (nand4, ("Y", "n1", "n2", "n3", "VSS"), (False, True, False, True, False)))
-        for cell, links, rows in shapes:
+        # Each cell's series strip is its NMOS: where its chain's devices sit in that
+        # strip, the chain's links, and the contact row each one takes (True: the
+        # channel-facing one), in the links' order. A two-input chain is two devices:
+        # before the output inverter in the AND/OR cell, after the input inverter
+        # build() emits first in the NAND2B cell.
+        shapes = ((cell_named("s5l_and2_1", S5L_AND_OR["cells"]), (0, 1), ("X_i", "n1", "VSS"), (False, True, False)),
+                  (cell_named("s5l_nand2b_1", S5L_NAND2B_NOR2B["cells"]), (1, 2), ("Y", "n1", "VSS"), (False, True, False)),
+                  (cell_named("s5l_and3_1", S5L_AND_OR3["cells"]), (0, 1, 2), ("X_i", "n1", "n2", "VSS"), (True, False, True, False)),
+                  (cell_named("s5l_nand3_1", S5L_NAND_NOR3["cells"]), (0, 1, 2), ("Y", "n1", "n2", "VSS"), (True, False, True, False)),
+                  (nand4, (0, 1, 2, 3), ("Y", "n1", "n2", "n3", "VSS"), (False, True, False, True, False)))
+        for cell, chain, links, rows in shapes:
             with self.subTest(cell=cell["name"]):
                 devices = gl.gn.build(cell, proc, gl.gn.contact_floor_nm(lay)).devices
                 nd, pd = ([d for d in devices if d[0] == k] for k in ("n", "p"))
                 with patch.object(gl, "_series_links", wraps=gl._series_links) as check:
                     _, edges, signal = gl._folded_stack(nd, pd, proc)
-                self.assertEqual((check.call_count, list(check.call_args.args[0]), check.call_args.args[1]),
-                                 (1, nd[:len(links) - 1], "VSS"))
+                self.assertEqual(check.call_count, 1)
+                self.assertEqual((list(check.call_args.args[0]), check.call_args.args[1]),
+                                 ([nd[i] for i in chain], "VSS"))
                 self.assertEqual(signal, links[0])
                 self.assertEqual({net: edges["n"][net] for net in links}, dict(zip(links, rows)))
                 # A stack that does not chain -- its second device starting on another
-                # net -- is none of the shapes.
-                broken = [(d[0], "other", *d[2:]) if i == 1 else d for i, d in enumerate(nd)]
-                self.assertIsNone(gl._folded_stack(broken, pd, proc))
+                # net -- or that chains but puts one net on it twice, is none of the
+                # shapes. The repeated-net stack stays contiguous (each device starts
+                # where the last ended) so only the uniqueness check can refuse it:
+                # output -> VSS -> ... -> VSS.
+                broken = [(d[0], "other", *d[2:]) if i == chain[1] else d for i, d in enumerate(nd)]
+                repeated = [(d[0], d[1] if i == chain[0] else "VSS", d[2], "VSS", *d[4:]) if i in chain else d
+                            for i, d in enumerate(nd)]
+                for stack in (broken, repeated):
+                    self.assertIsNone(gl._folded_stack(stack, pd, proc))
 
 
 class FoldedInputInverter(unittest.TestCase):

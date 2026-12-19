@@ -535,7 +535,7 @@ def _two_input_stage(d0, d1, p0, p1, rail, other_rail):
     all with the same even fold. The two strips share the gate order."""
     signal, f = d0[1], d0[5]
     return (f >= 2 and f % 2 == 0 and {d1[5], p0[5], p1[5]} == {f}
-            and len({signal, d0[3], rail}) == 3 and d1[1] == d0[3] and d1[3] == rail
+            and _series_links((d0, d1), rail) is not None
             and p0[1:4] == (signal, d0[2], other_rail)
             and p1[1:4] == (signal, d1[2], other_rail))
 
