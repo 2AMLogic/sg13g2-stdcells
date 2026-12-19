@@ -377,6 +377,14 @@ def order_strips(ndevs, pdevs):
             return
 
 
+def _channel_capacity(track_base, gate_pad_y, R):
+    """The number of horizontal Metal1 track heights the channel holds between
+    the track floor `track_base` and the gate pads at `gate_pad_y`: each track
+    is a wire of m1_width_nm cleared by m1_space_nm above it, so the pitch is
+    width plus spacing. 0 when even the first track does not fit."""
+    return max(0, (gate_pad_y - track_base) // (R["m1_width_nm"] + R["m1_space_nm"]))
+
+
 def _shared_tracks(need, driven, net_m1, track_base, gate_pad_y, lay, R):
     """Assign horizontal tracks allowing nets with disjoint diffusion spans to
     share one track height (separated by at least m1_space_nm). Returns a
@@ -384,11 +392,7 @@ def _shared_tracks(need, driven, net_m1, track_base, gate_pad_y, lay, R):
     and height, else None."""
     mw, ms = R["m1_width_nm"], R["m1_space_nm"]
     step = mw + ms
-    max_fit = 0
-    for t in range(lay["channel_tracks"]):
-        if track_base + t * step + mw + ms > gate_pad_y:
-            break
-        max_fit += 1
+    max_fit = min(lay["channel_tracks"], _channel_capacity(track_base, gate_pad_y, R))
     if max_fit == 0:
         return None
     spans = {}
@@ -1644,7 +1648,7 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     track_base = n_y1 - R["activ_enc_cont_nm"] + R["m1_space_nm"]  # clear the NMOS contact stubs
     direct = set()
     tracks_tight = (len(need) > lay["channel_tracks"]
-                    or (len(need) > 1 and track_base + (len(need) - 1) * (mw + R["m1_space_nm"]) + mw + R["m1_space_nm"] > gate_pad_y))
+                    or (len(need) > 1 and len(need) > _channel_capacity(track_base, gate_pad_y, R)))
     if tracks_tight or strip_m1:
         direct = {n for n in need if n not in driven and len({(r[0] + r[2]) // 2 for r, _ in net_m1[n]}) == 1}
         need = [n for n in need if n not in direct]
@@ -1697,14 +1701,14 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
             input_pad_y = low_pad_y
         need = []
     fit_err = None
+    capacity = _channel_capacity(track_base, gate_pad_y, R)
     if len(need) > lay["channel_tracks"]:
         fit_err = f"nets {need} need {len(need)} channel tracks, config allows {lay['channel_tracks']}"
+    elif len(need) > capacity:
+        fit_err = f"channel too short for track {capacity + 1} of net {need[capacity]}"
     else:
         for t, net in enumerate(need):
             y0 = track_base + t * (mw + R["m1_space_nm"])
-            if y0 + mw + R["m1_space_nm"] > gate_pad_y:
-                fit_err = f"channel too short for track {t + 1} of net {net}"
-                break
             tracks[net] = (y0, y0 + mw)
     if fit_err is not None:
         if allow_shared:

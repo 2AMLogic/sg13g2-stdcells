@@ -3576,6 +3576,149 @@ class RailAnchoredContactRows(unittest.TestCase):
                                  {"p": stack, "n": {"Y": True, "VSS": False}})
 
 
+class ChannelCapacity(unittest.TestCase):
+    """Issue #466: how many horizontal Metal1 track heights the channel
+    holds, between its track floor and the gate pads, is one calculation,
+    `_channel_capacity`, and the direct-join guard, the dedicated plan and
+    the shared packer each read it."""
+
+    @staticmethod
+    def channel(cell, cfg):
+        """The channel of `cell` drawn alone on `cfg`: (track floor, gate pad
+        row, rules). The floor clears the contact stubs of the tallest NMOS
+        finger, the pad row hangs under the tallest PMOS finger."""
+        lay, proc = cfg["layout"], cfg["process"]
+        built = gl.gn.build(cell, proc, gl.gn.contact_floor_nm(lay))
+        n_y1 = lay["n_diff_y0_nm"] + max(d[4] // d[5] for d in built.devices if d[0] == "n")
+        p_y0 = lay["row_height_nm"] - lay["p_diff_top_margin_nm"] - max(d[4] // d[5] for d in built.devices if d[0] == "p")
+        R = lay["rules"]
+        return (n_y1 - R["activ_enc_cont_nm"] + R["m1_space_nm"],
+                p_y0 - R["poly_to_activ_nm"] - R["poly_enc_cont_nm"] - R["cont_nm"], R)
+
+    @staticmethod
+    def drawn(cell, base, tracks, capacity=None):
+        """The GDS of `cell` generated alone on `base` at `tracks` configured
+        tracks, the channel's capacity forced to `capacity` when given."""
+        cfg = one_cell_cfg(cell, base)
+        cfg["layout"]["channel_tracks"] = tracks
+        if capacity is None:
+            return gl.generate(cfg)[cell["name"] + ".gds"]
+        with patch.object(gl, "_channel_capacity", return_value=capacity):
+            return gl.generate(cfg)[cell["name"] + ".gds"]
+
+    def test_counts_each_track_height_that_clears_the_gate_pads(self):
+        """Track t fits while `track_base + t * pitch + m1_width_nm +
+        m1_space_nm <= gate_pad_y`, the pitch the width plus the spacing. The
+        helper counts the tracks that fit, for every width, spacing and pair
+        of levels, and none once the pad row is at or below the floor."""
+        for mw, ms in itertools.product(range(1, 6), repeat=2):
+            R = {"m1_width_nm": mw, "m1_space_nm": ms}
+            pitch = mw + ms
+            for track_base in (0, 5, 1010):
+                fits = {gate_pad_y: sum(1 for t in range(8) if track_base + t * pitch + mw + ms <= gate_pad_y)
+                        for gate_pad_y in range(track_base - 2 * pitch, track_base + 6 * pitch + 1)}
+                wrong = [gate_pad_y for gate_pad_y, n in fits.items()
+                         if gl._channel_capacity(track_base, gate_pad_y, R) != n]
+                with self.subTest(mw=mw, ms=ms, track_base=track_base):
+                    self.assertEqual(wrong, [])
+
+    def test_direct_join_guard_reads_the_capacity(self):
+        """`buf_1` needs two tracks, for X_i and X. One configured track joins
+        X directly in its one column (issue #256); two or more leave each net
+        its own track when the channel holds both heights, which is the
+        guard's physical test. The example row holds two beside `buf_1`'s
+        strips, so two and three configured tracks draw X_i and X a track
+        each; the capacity read as one keeps the one-track layout at both
+        settings, byte for byte. Beside `fx_buf_1` the T1 row holds one, so
+        two and three configured tracks keep the direct join; read as two,
+        the guard stands aside and X takes a track of its own."""
+        cell = cell_named("buf_1", ROADMAP_CENSUS)
+        self.assertEqual(gl._channel_capacity(*self.channel(cell, one_cell_cfg(cell))), 2)
+        joined = self.drawn(cell, CFG, 1)
+        self.assertNotEqual(self.drawn(cell, CFG, 2), joined)
+        self.assertEqual(self.drawn(cell, CFG, 2), self.drawn(cell, CFG, 3))
+        for tracks in (2, 3):
+            with self.subTest(cell="buf_1", tracks=tracks):
+                self.assertEqual(self.drawn(cell, CFG, tracks, capacity=1), joined)
+                self.assertEqual(self.drawn(cell, CFG, tracks, capacity=2), self.drawn(cell, CFG, tracks))
+        cell = cell_named("fx_buf_1", T1_FIXTURE["cells"])
+        self.assertEqual(gl._channel_capacity(*self.channel(cell, one_cell_cfg(cell, T1_FIXTURE))), 1)
+        joined = self.drawn(cell, T1_FIXTURE, 1)
+        self.assertEqual([self.drawn(cell, T1_FIXTURE, t) for t in (2, 3)], [joined, joined])
+        for tracks in (2, 3):
+            with self.subTest(cell="fx_buf_1", tracks=tracks):
+                self.assertEqual(self.drawn(cell, T1_FIXTURE, tracks, capacity=1), joined)
+                self.assertNotEqual(self.drawn(cell, T1_FIXTURE, tracks, capacity=2), joined)
+
+    def test_dedicated_plan_names_the_first_track_past_the_capacity(self):
+        """The plan gives the nets a track each, in order, and refuses at the
+        first track the channel is too short for: number `capacity + 1`, of
+        net `need[capacity]`. The configured limit keeps its own diagnostic
+        and its precedence: at one track `nand2_2` names the config limit
+        whatever the channel holds. The example row holds one height beside
+        `nand2_2`'s strips, so its unforced plan at two tracks refuses the
+        second track, of n1; read as two, the plan fits and the pairing
+        fails further on, on a gate contact."""
+        cell = cell_named("nand2_2", ROADMAP_CENSUS)
+        cfg = one_cell_cfg(cell)
+        self.assertEqual(gl._channel_capacity(*self.channel(cell, cfg)), 1)
+        built = gl.gn.build(cell, cfg["process"], gl.gn.contact_floor_nm(cfg["layout"]))
+        ndevs = [d for d in built.devices if d[0] == "n"]
+        pdevs = [d for d in built.devices if d[0] == "p"]
+        pairing = next(gl.order_strips(ndevs, pdevs))
+        config_limit = "nets ['Y', 'n1'] need 2 channel tracks, config allows 1"
+        too_short = "channel too short for track 2 of net n1"
+        for tracks, capacity, refusal in ((1, 0, config_limit), (1, 2, config_limit), (2, 0, "channel too short for track 1 of net Y"),
+                                          (2, 1, too_short), (5, 1, too_short)):
+            with self.subTest(tracks=tracks, capacity=capacity):
+                cfg["layout"]["channel_tracks"] = tracks
+                with patch.object(gl, "_channel_capacity", return_value=capacity):
+                    with self.assertRaises(gl._TrackFitError) as cm:
+                        gl._layout_pairing(cell, cfg["process"], cfg["layout"], ndevs, pdevs, pairing)
+                self.assertEqual(str(cm.exception), refusal)
+        cfg["layout"]["channel_tracks"] = 2
+        with self.assertRaises(gl._TrackFitError) as cm:
+            gl._layout_pairing(cell, cfg["process"], cfg["layout"], ndevs, pdevs, pairing)
+        self.assertEqual(str(cm.exception), too_short)
+        with patch.object(gl, "_channel_capacity", return_value=2):
+            with self.assertRaises(gl.PlaceError) as cm:
+                gl._layout_pairing(cell, cfg["process"], cfg["layout"], ndevs, pdevs, pairing)
+        self.assertNotIsInstance(cm.exception, gl._TrackFitError)
+        self.assertIn("no Metal1-clean spot for the gate contact of A", str(cm.exception))
+
+    def test_shared_packer_offers_heights_up_to_the_capacity(self):
+        """The packer lays its groups on at most `channel_tracks` heights and
+        at most `capacity` of them: two nets whose spans overlap take a height
+        each, two with disjoint spans share one, and with no height on offer
+        it packs nothing. At two configured tracks `fx_buf_4`'s X and X_i,
+        whose spans are disjoint, pack on the one height the T1 row holds
+        beside its strips (issue #347); with the capacity read as zero the
+        packer has nothing to offer and the plan's refusal stands."""
+        R = {"m1_width_nm": 160, "m1_space_nm": 180}
+
+        def attachments(x):
+            return [((x, 900, x + 160, 1060), "below")]
+
+        overlapping = {"a": attachments(1000), "b": attachments(1100)}
+        disjoint = {"a": attachments(1000), "b": attachments(2000)}
+        for tracks, capacity in ((1, 1), (2, 1), (2, 2), (5, 2), (3, 4), (1, 5), (4, 0)):
+            with self.subTest(tracks=tracks, capacity=capacity):
+                with patch.object(gl, "_channel_capacity", return_value=capacity):
+                    laid = gl._shared_tracks(["a", "b"], set(), overlapping, 1010, 1860, {"channel_tracks": tracks}, R)
+                    shared = gl._shared_tracks(["a", "b"], set(), disjoint, 1010, 1860, {"channel_tracks": tracks}, R)
+                offered = min(tracks, capacity)
+                self.assertEqual(laid, {"a": (1010, 1170), "b": (1350, 1510)} if offered >= 2 else None)
+                self.assertEqual(shared, {"a": (1010, 1170), "b": (1010, 1170)} if offered >= 1 else None)
+        cell = cell_named("fx_buf_4", T1_FIXTURE["cells"])
+        self.assertEqual(gl._channel_capacity(*self.channel(cell, one_cell_cfg(cell, T1_FIXTURE))), 1)
+        self.assertEqual(self.drawn(cell, T1_FIXTURE, 2), self.drawn(cell, T1_FIXTURE, 1))
+        self.assertNotEqual(self.drawn(cell, T1_FIXTURE, 2, capacity=2), self.drawn(cell, T1_FIXTURE, 1))
+        cfg = one_cell_cfg(cell, T1_FIXTURE)
+        cfg["layout"]["channel_tracks"] = 2
+        with patch.object(gl, "_channel_capacity", return_value=0):
+            assert_place_error(self, cfg, "fx_buf_4", "channel too short for track 1 of net X")
+
+
 class FoldedInputInverter(unittest.TestCase):
     """Issue #384: a single-finger inverter drives one gate of the folded pair."""
 
