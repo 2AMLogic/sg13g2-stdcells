@@ -2463,6 +2463,111 @@ an existing pairing. This measures the generator's generic pairings under
 its interval packer; it is not a clearance check of a strap plan, none being
 drawn. `MuxXorMetal1Limit` pins the counts.
 
+**Appended 2026-12-22, measured on `origin/main` at `dfc6027`: one two-lane
+candidate for `s5l_mux2_1`, with the `S_b` gate contact in the break beside
+the output inverter. The contact places; its wire cannot reach it.** No
+generator code changes and nothing is placed. The candidate is the strap plan
+the paragraphs above call missing, in one block order: the output inverter
+(`X_i` → `X`), the network gates `S_b`, `A0`, `A1`, `S`, then the select
+inverter (`S` → `S_b`), its fold starting on the rail. The bound counts that
+order on two lanes without a crossing. The network's contact rows are the
+ones `_two_series_chains` gives it alone: `X_i` on each strip's rail-facing
+row, `n1`, `n2` and `n3` on the channel-facing one. Every device keeps the
+fold it has in that plan; the second chain's two devices swap places, so `S`
+sits beside the inverter that shares its gate.
+
+Handed that plan with shared heights allowed
+(`_layout_pairing(..., allow_shared=True)`), the generator places every strap
+and wants a track for two nets where each pairing `order_strips` yields wants
+five. It gets through the track fit. At settings 1, 2 and 3 its packer
+(`_shared_tracks`) puts both nets on the one height the channel holds, the
+floor lane `1200..1360 nm`, because their terminals do not overlap along the
+row: `X_i`'s span `2020..9320 nm`, and `S_b`'s are both in the select
+inverter's drain column at `10840..11000 nm`. It refuses at gate access, with
+`no Metal1-clean riser from the track of internal net S_b up to its gate pad
+(neighbouring stubs/tracks in the way)` at all three settings. The `S_b` gate
+lies inside `X_i`'s span, so `S_b`'s track, grown from the drain column to a
+pad on that gate's stripes, lies on `X_i`'s run. The generator does not try
+the two lanes apart; they are measured below by a clearance check and through
+a stand-in for the packer.
+
+It draws no Metal1 before that refusal. What it had drawn and counted by
+then gives the span's geometry: the output inverter's finger at
+`565..695 nm`, the `S_b` gate's two at `2245..2375` and `2665..2795 nm`, and
+a break `840..2100 nm` between the node columns. The candidate's two lanes
+are the track floor, `1200..1360 nm`, for `X_i`, as in the AOI22 cell, and
+pad height, `1610..1770 nm`, for `S_b`. The contact is the gap pad of
+"Two-input folded stacks with an input inverter", in the middle of the break
+with its poly drawn out from the gate's first finger. Each wire is the track
+the generator draws for a driven gate on its lane.
+
+| Net | Shape | Rectangle `(x0, y0, x1, y1)`, nm |
+|---|---|---|
+| `VSS`, `VDD` | The output inverter's rail drops, at the break's left edge | `(760, -220, 920, 630)`, `(760, 2730, 920, 3580)` |
+| `X` | The cell pin's bar in the first column | `(340, 470, 500, 2890)` |
+| `X_i` | Gate contact and its poly beside the output inverter's finger | `(700, 1610, 860, 1770)`, poly `(565, 1540, 930, 1840)` |
+| `X_i` | Run on the floor lane, from that contact to its last strap end | `(700, 1200, 9320, 1360)` |
+| `X_i` | Its two strap ends in the network's first node column, grown to the run | `(2020, 470, 2180, 1360)`, `(2020, 1200, 2180, 2890)` |
+| `S_b` | Gate contact in the break and its poly | `(1390, 1610, 1550, 1770)`, poly `(1320, 1540, 2375, 1840)` |
+| `S_b` | Wire at pad height, from the contact to the select inverter's drain column | `(1390, 1610, 11000, 1770)` |
+
+The same rectangles are in cells the generator draws on this row: the gap
+pad's contact and poly in `s5l_nand2b_1`, and the output inverter's pad, both
+rail drops, the pin's bar and both halves of the `X_i` bar in `s5l_a21o_1`,
+whose first columns hold the same blocks. Between the output inverter's
+finger and the `S_b` gate's second finger the strips hold six diffusion
+contacts: the two rail drops, the two `X_i` strap ends, and the first
+contact of the `n1` and `n3` straps at `2440..2600 nm`, 260 nm right of the
+strap ends. No junction strap enters the break.
+
+- **The contact places.** Its Metal1 landing is 250 nm above `X_i`'s run and
+  470 nm left of the bar, against `m1_space` of 180 nm. Its poly is 390 nm
+  from the other pad and 290 nm from the gate's second finger, against
+  `poly_space` of 180 nm; 450 nm above the NMOS diffusion and 70 nm under
+  the PMOS one, against `poly_to_activ` of 70 nm. No other contact is within
+  `cont_space` of 180 nm.
+- **The wire does not reach it.** `S_b` is driven from the select inverter,
+  right of the network. Its wire `(1390, 1610, 11000, 1770)` and the PMOS
+  half of `X_i`'s bar `(2020, 1200, 2180, 2890)` overlap over
+  `(2020, 1610, 2180, 1770)`, 160 nm in each direction, where `m1_space`
+  asks for 180 nm between them. On its lane `S_b`'s Metal1 comes no nearer
+  than `x = 2360 nm`, 810 nm short of the landing.
+- **Neither lane, and no other height, passes the bar.** Both of `X_i`'s
+  strap ends are in that column, the NMOS one on the rail-facing row at
+  `470..630 nm` and the PMOS one at `2730..2890 nm`, and `X_i`'s run joins
+  them whichever lane it takes. So `X_i`'s Metal1 there spans
+  `470..2890 nm`. That leaves 250 nm to each rail, and a wire with its two
+  spaces takes 520 nm.
+
+So the first obstruction of this candidate is the stage output's own bar,
+not the pad. `S_b`'s poly crosses that column; its Metal1 cannot.
+
+**Handed the two lanes, the generator's own pad placer stops at an input
+gate.** With the packer's one lane replaced by the two (a test stand-in,
+not a configuration), `place_gates` runs on the plan with the lanes apart.
+It tries the driven gates first, each on its own stripes, then the inputs in
+gate order. With `X_i` on the floor and `S_b` at pad height it gets past
+both driven gates and refuses with `no Metal1-clean spot for the gate
+contact of A0 on a grid point (neighbouring stubs/tracks in the way)`: an
+input pad sits at pad height, where `S_b`'s wire now runs. With the lanes
+swapped it refuses with `no Metal1-clean riser from the track of internal
+net S_b up to its gate pad (neighbouring stubs/tracks in the way)`: `S_b`'s
+floor wire meets `X_i`'s risers.
+
+**What is established:** for this one candidate, the `S_b` gate contact in
+that break is legal by itself and unreachable in Metal1, by a clearance
+check of the rectangles above. **What is not established:** a pad on the
+`S_b` gate's own stripes, right of the bar, which the placer's refusal at
+`A0` reaches past but which is not drawn here; where the pads of `A0`,
+`A1` and `S` go beside two occupied lanes; DRC or LVS of anything; the plan
+inside the generator; drive 2, XOR2, XNOR2 and MUX4; and the downstream
+census. `MuxXorMetal1Limit` pins every rectangle, clearance and refusal in
+this note:
+
+```sh
+python3 -m unittest layout.tests.test_gen_layouts.MuxXorMetal1Limit
+```
+
 To reproduce from the repository root, use a scratch directory because the
 generators prune their output directories. Every invocation below exits 3
 with the message in the first table and writes no GDS, so run them without
@@ -2492,7 +2597,11 @@ with the diagnostics in the table.
 - [ ] MUX2 on two channel tracks, as an experiment beyond the one-track
   baseline: the arrangement is named above and not drawn. It takes a plan
   that straps `n1`, `n2` and `n3` as `_two_series_chains` does while holding
-  the inverters; no ordered pairing packs under three heights.
+  the inverters; no ordered pairing packs under three heights. Measured
+  2026-12-22 on one such plan: it counts two nets, and the `S_b` gate
+  contact in the break beside the output inverter is closed off by `X_i`'s
+  bar. Still open: a pad on the `S_b` gate's own stripes, and the input pads
+  beside two occupied lanes.
 - [ ] XOR2 and XNOR2: a taller row or a second-layer decision record, or,
   as unmeasured follow-up, a different upstream netlist decomposition.
 - [ ] Re-run the downstream census and assess T1 item 2 against the 40-cell target.
