@@ -4,8 +4,28 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-21
+
+- **Issue #178** (closed): T1 item 9 analog: attest the cell characterization testbench with a cold-start command and a recorded, pinned PDK revision
+
+### 2026-12-19
+
+- **PR #467**: refactor(layout): compute the channel's track capacity in one place
+- **PR #465**: test(layout): pin that no ordered MUX2 pairing packs under three lane heights
+- **PR #464**: refactor(layout): anchor series-stack contact rows at the rail
+- **PR #462**: test(layout): bound the mux and XOR family on the one-track row
+- **PR #461**: feat(layout): route folded NAND2 and NOR2 on one Metal1 track
+- **PR #460**: refactor(layout): reuse the chain validator in two-input stages
+- **Issue #317** (closed): Loom config-resolver passes the 203 KiB defaults tier as one jq argv entry (Argument list too long)
+- **Issue #466** (closed): Use one vertical-capacity calculation for Metal1 channel tracks
+- **Issue #463** (closed): Compute folded-series contact rows from the rail endpoint
+- **Issue #459** (closed): Reuse the shared chain validator in folded two-input stages
+
 ### 2026-12-18
 
+- **PR #458**: feat(layout): route AOI22 and AOI221 on one Metal1 track
+- **PR #457**: refactor(layout): share the single-stage plan for three-input AND/OR
+- **Issue #456** (closed): Reuse the single-stage strip plan for three-input AND/OR
 - **PR #121**: docs(spec): add decision record on attestation pin granularity (0002)
 - **Issue #110** (closed): T1 item 10's hygiene envelope pins high-churn files, so every merge of main silently overstates the signoff count
 - **PR #453**: feat(layout): route AO21 with an output inverter on one Metal1 track
