@@ -6191,14 +6191,15 @@ class MuxXorMetal1Limit(unittest.TestCase):
                        ("S", "n3", "VDD"), ("S", "VDD", "S_b")]}
     CANDIDATE_BLOCKS = [("out",), ("dev", "S_b"), ("dev", "A0"), ("dev", "A1"), ("dev", "S"), ("inv", "S_b", "S")]
 
-    def candidate(self):
+    def candidate(self, name="s5l_mux2_1"):
         """(cell, NMOS devices, PMOS devices, pairing, strap rows, stage
-        output) of `CANDIDATE` on the drive-1 fixture entry. The strap rows
+        output) of `CANDIDATE` on the drive-1 fixture entry, or on the MUX2
+        entry `name`. The strap rows
         are the generator's own for the network alone (`_two_series_chains`
         through `_folded_stack`): the pin on each strip's rail-facing contact
         row, every junction on the channel-facing one."""
         proc, lay = S5L_MUX_XOR["process"], S5L_MUX_XOR["layout"]
-        cell = self.cell("s5l_mux2_1")
+        cell = self.cell(name)
         devs = gl.gn.build(cell, proc, gl.gn.contact_floor_nm(lay)).devices
         pairing, by_kind = [], {}
         for kind in "np":
@@ -6212,16 +6213,20 @@ class MuxXorMetal1Limit(unittest.TestCase):
         _, rows, signal = gl._folded_stack(net_n, net_p, proc)
         return cell, by_kind["n"], by_kind["p"], tuple(pairing), rows, signal
 
-    def draw_candidate(self, tracks, lanes=None):
-        """Hand `candidate()` to `_layout_pairing`, shared heights allowed,
+    def draw_candidate(self, tracks, lanes=None, name="s5l_mux2_1"):
+        """Hand `candidate(name)` to `_layout_pairing`, shared heights allowed,
         and return (its refusal, what it had drawn and counted when it
         reached the track fit): the shapes below Metal1, each net's diffusion
         terminals, the nets it wants a track for, the track floor, the gate
         pad height and the lanes the packer answered with. The packer is the
         generator's own `_shared_tracks` unless `lanes`, a net -> (y0, y1)
         map, stands in for its answer, so the generator's own pad placer runs
-        on heights the row does not configure."""
-        cell, ndevs, pdevs, pairing, rows, signal = self.candidate()
+        on heights the row does not configure. A refusal of the pad placer
+        also leaves `metal1`, the (net, rectangle) list it checks a pad
+        against: the generator's own `build_base_m1` on those lanes -- the
+        straps, the rail drops, each net's terminals grown to its run -- and
+        its rails, read from `_layout_pairing`'s frame where it refused."""
+        cell, ndevs, pdevs, pairing, rows, signal = self.candidate(name)
         lay = {**S5L_MUX_XOR["layout"], "channel_tracks": tracks}
         seen = {}
         real = gl._shared_tracks
@@ -6238,10 +6243,20 @@ class MuxXorMetal1Limit(unittest.TestCase):
             return packed
 
         with patch.object(gl, "Shapes", Recorder), patch.object(gl, "_shared_tracks", packer):
-            with self.assertRaises(gl.PlaceError) as caught:
+            try:
                 gl._layout_pairing(cell, S5L_MUX_XOR["process"], lay, ndevs, pdevs, pairing, allow_shared=True,
                                    strip_edges_by_net=rows, stack_signal=signal)
-        return str(caught.exception), seen
+            except gl.PlaceError as refusal:
+                # `assertRaises` clears the frames it catches, so catch here.
+                tb, local = refusal.__traceback__, {}
+                while tb is not None:
+                    if tb.tb_frame.f_code is gl._layout_pairing.__code__:
+                        local = tb.tb_frame.f_locals
+                    tb = tb.tb_next
+                if "rails" in local:  # past the track fit: the pad placer refused
+                    seen["metal1"] = local["build_base_m1"](local["tracks"], {}) + local["rails"]
+                return str(refusal), seen
+        self.fail(f"_layout_pairing drew {name} where every caller expects a refusal")
 
     def test_the_strap_plan_in_the_named_order_is_the_two_lane_arrangement(self):
         """The plan PR #465 found missing, in the order the increment names:
@@ -6455,6 +6470,306 @@ class MuxXorMetal1Limit(unittest.TestCase):
             with self.subTest(lanes=lanes):
                 msg, handed = self.draw_candidate(2, lanes)
                 self.assertEqual((msg, handed["packed"]), (refusal, lanes))
+
+    def two_lane_plan(self):
+        """`candidate()` as `_layout_pairing` had it when the pad placer
+        refused at `A0`, handed `X_i` on the track floor and `S_b` at pad
+        height: (the two lanes, the boxes below Metal1, the Metal1 as (net,
+        rectangle), each gate's stripes). The Metal1 is the generator's own,
+        the list its pad placer checks a pad against (`draw_candidate`'s
+        `metal1`): the straps, the rail drops, the pin's bar, each lane's
+        terminals grown to its run, and the rails. A junction's strap joins
+        its net's contacts across the diffusion breaks of its chain, so it is
+        read from the generator and not rebuilt here."""
+        proc, lay = S5L_MUX_XOR["process"], S5L_MUX_XOR["layout"]
+        H, mw = lay["row_height_nm"], lay["rules"]["m1_width_nm"]
+        seen = self.draw_candidate(2)[1]
+        lanes = {"X_i": (seen["track_base"], seen["track_base"] + mw),
+                 "S_b": (seen["gate_pad_y"], seen["gate_pad_y"] + mw)}
+        refusal, seen = self.draw_candidate(2, lanes)
+        self.assertEqual(refusal, "no Metal1-clean spot for the gate contact of A0 on a grid point "
+                                  "(neighbouring stubs/tracks in the way)")
+        boxes, metal = seen["shapes"].boxes, seen["metal1"]
+        self.assertEqual(sorted({net for net, _ in metal}),
+                         sorted(["S_b", proc["vdd_net"], proc["vss_net"], "X", "X_i", "n1", "n2", "n3"]))
+        _, ndevs, _, pairing, _, _ = self.candidate()
+        gates = [ndevs[i][2] for i, _, _ in pairing[0] for _ in range(ndevs[i][5])]
+        stripes = sorted({(b[1], b[3]) for b in boxes if b[0] == "gatpoly" and b[4] - b[2] > H // 2})
+        self.assertEqual(len(gates), len(stripes))
+        by_gate = defaultdict(list)
+        for gate, stripe in zip(gates, stripes):
+            by_gate[gate].append(stripe)
+        return lanes, boxes, metal, dict(by_gate)
+
+    def test_on_two_lanes_the_inputs_have_no_site_on_their_stripes_and_one_break_serves_one_of_them(self):
+        """The two questions PR #476 left open, on the same candidate with
+        `X_i` on the track floor and `S_b` at pad height. Every site is
+        checked with the generator's own predicate against poly_space,
+        poly_to_activ, cont_space and m1_space, as `place_gates` checks a
+        pad, and against the generator's own Metal1 for those lanes, its
+        straps included; poly of one gate may merge, and may not come nearer
+        than poly_space to a stripe it does not touch.
+
+        A pad on the `S_b` gate's own stripes, right of `X_i`'s bar: none on
+        the first finger, the pad astride the second one is legal, and
+        `S_b`'s wire leaves it on the lane at pad height.
+
+        The input pads: both lanes pass every finger of `A0` and `A1`, 250 nm
+        apart, so no pad on those stripes is Metal1-clean at any height from
+        the floor pad to the pad row. Below the lanes the NMOS strip parts at
+        every block, three pitches wide. The straps of the junctions `n1` and
+        `n2` each cross the break inside their chain, on the one grid row
+        between the rail and the floor lane. So a contact on a routing-grid
+        point, on poly drawn up from the gate's own finger bridge, is legal
+        for `A0` and for `A1` only in the break between the two chains: the
+        same two grid points for both. Together no pair of them is legal. On
+        one point the contacts coincide; on the two, a pitch apart, the pads
+        leave 120 nm where poly_space asks for 180 nm. This contact serves
+        one of the two inputs, and the other is left with none of the sites
+        measured here. `S` keeps a pad on the select inverter's last finger,
+        right of where `S_b`'s wire ends. So four of the five gate nets have
+        a site together, not five. This is a clearance check of rectangles,
+        not DRC or LVS; the generator draws no pad below the channel, and
+        nothing is drawn."""
+        proc, lay = S5L_MUX_XOR["process"], S5L_MUX_XOR["layout"]
+        R, H, P, grid = lay["rules"], lay["row_height_nm"], lay["gate_pitch_nm"], proc["grid_nm"]
+        mw, space, cont, pw = R["m1_width_nm"], R["m1_space_nm"], R["cont_nm"], R["poly_width_nm"]
+        enc = R["poly_enc_cont_nm"]
+        pad_half = enc + cont // 2
+        lanes, boxes, metal, by_gate = self.two_lane_plan()
+        floor, high = lanes["X_i"], lanes["S_b"]
+        self.assertEqual((floor, high), ((1200, 1360), (1610, 1770)))
+        self.assertEqual(by_gate, {"X_i": [(565, 695)], "S_b": [(2245, 2375), (2665, 2795)],
+                                   "A0": [(4345, 4475), (4765, 4895)], "A1": [(6445, 6575), (6865, 6995)],
+                                   "S": [(8545, 8675), (8965, 9095), (10645, 10775), (11065, 11195)]})
+        poly = [b[1:] for b in boxes if b[0] == "gatpoly"]
+        conts = [b[1:] for b in boxes if b[0] == "cont"]
+        activ = [b[1:] for b in boxes if b[0] == "activ"]
+        placed = []  # (gate, contact, its poly rectangles, its Metal1 rectangles)
+
+        def broken(gate, cut, polys, pieces, among=None):
+            """The rules a contact site of `gate` breaks against what is
+            drawn and against the sites `among`: those placed so far, unless
+            given."""
+            among = placed if among is None else among
+            x0, x1 = by_gate[gate][0][0], by_gate[gate][-1][1]
+            drawn = [(o, x0 <= o[0] and o[2] <= x1) for o in poly]
+            drawn += [(o, g == gate) for g, _, ps, _ in among for o in ps]
+            other_m1 = [r for net, r in metal if net != gate] + [r for g, _, _, ms in among if g != gate for r in ms]
+            why = set()
+            if any(gl._overlap_or_close(p, o, R["poly_space_nm"]) and not (mine and gl._overlap_or_close(p, o, 0))
+                   for p in polys for o, mine in drawn):
+                why.add("poly_space")
+            if any(gl._overlap_or_close(p, a, R["poly_to_activ_nm"]) for p in polys for a in activ):
+                why.add("poly_to_activ")
+            if any(gl._overlap_or_close(cut, c, R["cont_space_nm"]) for c in conts + [c for _, c, _, _ in among]):
+                why.add("cont_space")
+            if any(gl._overlap_or_close(m, r, space) for m in pieces for r in other_m1):
+                why.add("m1_space")
+            return why
+
+        def stripe_pad(stripe, cx, py):
+            """`place_gates`'s pad on a stripe: its contact and its poly."""
+            return ((cx - cont // 2, py, cx + cont // 2, py + cont),
+                    (min(cx - pad_half, stripe[0]), py - enc, max(cx + pad_half, stripe[1]), py + cont + enc))
+
+        def candidates(stripe):
+            """The contact centres `place_gates` tries on a stripe: astride
+            it on the grid, and beside it on either flank, nearest first."""
+            gx, straddle = (stripe[0] + stripe[1]) // 2, pad_half - pw // 2
+            xs = set(range(-(-(gx - straddle) // grid) * grid, (gx + straddle) // grid * grid + 1, grid))
+            return sorted(xs | {gx - pad_half, gx + pad_half}, key=lambda x: (abs(x - gx), x))
+
+        # `X_i`: the pad beside the output inverter's finger and its riser to
+        # the floor run, the rectangles `s5l_a21o_1` draws (PR #476).
+        x_cut, x_poly = stripe_pad(by_gate["X_i"][0], sum(by_gate["X_i"][0]) // 2 + pad_half, high[0])
+        x_run = (x_cut[0], floor[0], max(r[2] for net, r in metal if net == "X_i"), floor[1])
+        x_m1 = [x_cut, (x_cut[0], floor[0], x_cut[2], x_cut[3]), x_run]
+        self.assertEqual((x_cut, x_poly, x_run), ((700, 1610, 860, 1770), (565, 1540, 930, 1840), (700, 1200, 9320, 1360)))
+        self.assertEqual(broken("X_i", x_cut, [x_poly], x_m1), set())
+        placed.append(("X_i", x_cut, [x_poly], x_m1))
+
+        # `S_b` on its own stripes. Its wire is its lane, grown from the
+        # select inverter's drain column to the landing, as `driven_route`
+        # grows a track that covers the contact.
+        s_end = max(r[2] for net, r in metal if net == "S_b")
+        bar = next(r for net, r in metal if net == "X_i" and r[1] == floor[0] and r[3] > high[1])
+        self.assertEqual((s_end, bar), (11000, (2020, 1200, 2180, 2890)))
+
+        def s_b_site(stripe, cx):
+            cut, pad = stripe_pad(stripe, cx, high[0])
+            return cut, pad, (cut[0], high[0], s_end, high[1])
+        first, second = by_gate["S_b"]
+        why_first = {cx: broken("S_b", cut, [pad], [wire])
+                     for cx in candidates(first) for cut, pad, wire in [s_b_site(first, cx)]}
+        # Astride the first finger the landing is within m1_space of the bar;
+        # beside it, clear of the bar, the pad's poly is 55 nm from the
+        # second finger.
+        self.assertTrue(all(why_first.values()))
+        self.assertEqual(why_first[sum(first) // 2 + pad_half], {"poly_space"})
+        self.assertEqual({cx for cx, why in why_first.items() if "m1_space" not in why}, {sum(first) // 2 + pad_half})
+        self.assertEqual(second[0] - (sum(first) // 2 + 2 * pad_half), 55)
+        s_cx = candidates(second)[0]
+        s_cut, s_poly, s_wire = s_b_site(second, s_cx)
+        self.assertEqual((s_cx, s_cut, s_poly, s_wire),
+                         (2730, (2650, 1610, 2810, 1770), (2580, 1540, 2880, 1840), (2650, 1610, 11000, 1770)))
+        self.assertEqual(broken("S_b", s_cut, [s_poly], [s_wire]), set())
+        self.assertEqual((s_wire[0] - bar[2], s_wire[1] - x_run[3], s_poly[0] - first[1]), (470, 250, 205))
+        placed.append(("S_b", s_cut, [s_poly], [s_wire]))
+
+        # The input pads on their own stripes: no site for `A0` or `A1` at
+        # any height. Both wires pass all four fingers, and the 250 nm
+        # between them is less than a landing with its two spaces.
+        low_pad_y = -(-(max(a[3] for a in activ if a[1] == lay["n_diff_y0_nm"])
+                        + R["poly_to_activ_nm"] + enc) // grid) * grid
+        self.assertEqual((low_pad_y, high[0] - floor[1], space + cont + space), (1230, 250, 520))
+        for gate in ("A0", "A1"):
+            tried = [broken(gate, cut, [pad], [cut]) for stripe in by_gate[gate] for cx in candidates(stripe)
+                     for py in range(low_pad_y, high[0] + 1, grid) for cut, pad in [stripe_pad(stripe, cx, py)]]
+            self.assertEqual(len(tried), 2 * 37 * 77)
+            self.assertTrue(all("m1_space" in why for why in tried), gate)
+            for stripe in by_gate[gate]:
+                self.assertTrue(max(x_run[0], s_wire[0]) < stripe[0] - pad_half
+                                and stripe[1] + pad_half < min(x_run[2], s_wire[2]))
+
+        # The NMOS strip's breaks, and a contact in one: on a routing-grid
+        # point, its poly a pad-wide stem up from the gate's finger bridge,
+        # which is drawn out under the gate's own diffusion to meet it.
+        n_islands = sorted(a for a in activ if a[1] == lay["n_diff_y0_nm"])
+        breaks = [(a[2], b[0]) for a, b in zip(n_islands, n_islands[1:])]
+        self.assertEqual(breaks, [(990, 1950), (3090, 4050), (5190, 6150), (7290, 8250), (9390, 10350)])
+        # Three gate pitches from the last node column before a break to the first one after it.
+        self.assertEqual({x1 - x0 + cont + 2 * R["activ_enc_cont_nm"] for x0, x1 in breaks}, {3 * P})
+        bridge = {gate: next(p for p in poly if (p[0], p[2], p[3] - p[1]) == (fingers[0][0], fingers[-1][1], pw))
+                  for gate, fingers in by_gate.items() if len(fingers) > 1}
+        self.assertEqual({(b[1], b[3]) for b in bridge.values()}, {(150, 280)})
+
+        def break_pad(gate, gx, gy):
+            cut = (gx - cont // 2, gy - cont // 2, gx + cont // 2, gy + cont // 2)
+            b = bridge[gate]
+            stem = (gx - pad_half, b[1], gx + pad_half, cut[3] + enc)
+            return cut, [stem, (min(stem[0], b[0]), b[1], max(stem[2], b[2]), b[3])]
+
+        def break_sites(gate, among=None):
+            return [(gx, gy) for x0, x1 in breaks for gx in range(-(-x0 // P) * P, x1 + 1, P)
+                    for gy in range(P, H // 2, P)
+                    for cut, polys in [break_pad(gate, gx, gy)] if not broken(gate, cut, polys, [cut], among)]
+        # The junction straps, the generator's own. Each joins its net's
+        # contacts on the strip's channel-facing row across the break inside
+        # its chain: `n1` from the `S_b` gate to `A0`, `n2` from `A1` to `S`.
+        # That row holds the one grid row between the rail and the floor
+        # lane, so under a strap a landing on it overlaps the strap: in the
+        # break left of `A0`'s gate, and in the one right of `A1`'s, which is
+        # also the one left of `S`'s network gate.
+        straps = [(net, r) for net, r in metal if net in ("n1", "n2")]
+        self.assertEqual(straps, [("n1", (2440, 810, 5120, 970)), ("n2", (6220, 810, 8900, 970))])
+        (_, n1), (_, n2) = straps
+        self.assertEqual([[k for k, (x0, x1) in enumerate(breaks) if r[0] < x0 and x1 < r[2]] for r in (n1, n2)],
+                         [[1], [3]])
+        for gate, strap, columns in (("A0", n1, (3360, 3780)), ("A1", n2, (7560, 7980)), ("S", n2, (7560, 7980))):
+            for gx in columns:
+                with self.subTest(gate=gate, gx=gx):
+                    cut, polys = break_pad(gate, gx, 2 * P)
+                    self.assertEqual(broken(gate, cut, polys, [cut]), {"m1_space"})
+                    self.assertEqual((min(cut[2], strap[2]) - max(cut[0], strap[0]),
+                                      min(cut[3], strap[3]) - max(cut[1], strap[1])), (160, 110))
+        # Legal for either input only in the break between the two chains,
+        # which no strap crosses, on that row: the same two grid points for
+        # both. (`S`'s bridge already crosses the break before the select
+        # inverter, where `X_i`'s run has ended and a channel-height row is
+        # clear too.)
+        sites = [(5460, 840), (5880, 840)]
+        self.assertEqual((break_sites("A0"), break_sites("A1")), (sites, sites))
+        self.assertEqual(break_sites("S"), [(9660, 840), (9660, 1260), (10080, 840), (10080, 1260)])
+        in_break = {}
+        for gate, point, cut, stem, arm in (
+                ("A0", sites[0], (5380, 760, 5540, 920), (5310, 150, 5610, 990), (4345, 150, 5610, 280)),
+                ("A0", sites[1], (5800, 760, 5960, 920), (5730, 150, 6030, 990), (4345, 150, 6030, 280)),
+                ("A1", sites[0], (5380, 760, 5540, 920), (5310, 150, 5610, 990), (5310, 150, 6995, 280)),
+                ("A1", sites[1], (5800, 760, 5960, 920), (5730, 150, 6030, 990), (5730, 150, 6995, 280))):
+            with self.subTest(gate=gate, point=point):
+                self.assertEqual(break_pad(gate, *point), (cut, [stem, arm]))
+                self.assertEqual(broken(gate, cut, [stem, arm], [cut]), set())
+                self.assertEqual((point[0] % P, point[1] % P), (0, 0))
+                # Landing: over the rail, under `X_i`'s run, between the two
+                # straps. Poly: between the two gates' diffusions, and the
+                # bridge's own 70 nm under its gate's.
+                left = point == sites[0]
+                self.assertEqual((cut[1] - R["rail_width_nm"] // 2, floor[0] - cut[3]), (540, 280))
+                self.assertEqual((cut[0] - n1[2], n2[0] - cut[2]), (260, 680) if left else (680, 260))
+                self.assertEqual((stem[0] - breaks[2][0], breaks[2][1] - stem[2]), (120, 540) if left else (540, 120))
+                self.assertEqual((lay["n_diff_y0_nm"] - arm[3], R["poly_to_activ_nm"]), (70, 70))
+                in_break[gate, point] = (gate, cut, [stem, arm], [cut])
+        # The obstruction is the pitch, not the break: two pads a pitch apart
+        # leave 120 nm of poly space, and the break has room for two pads and
+        # their space between its diffusions' clearances. Off the routing
+        # grid is not measured.
+        self.assertEqual((sites[1][0] - sites[0][0] - 2 * pad_half, R["poly_space_nm"]), (120, 180))
+        self.assertEqual((breaks[2][1] - breaks[2][0] - 2 * R["poly_to_activ_nm"], 4 * pad_half + R["poly_space_nm"]),
+                         (820, 780))
+
+        # `S`: a pad at pad height on the select inverter's last finger, with
+        # the bar `input_routes` draws to a grid point on the node column
+        # beside it. No candidate on its other three fingers is clean at that
+        # height; they lie under `S_b`'s wire.
+        last = by_gate["S"][-1]
+        for stripe in by_gate["S"][:-1]:
+            self.assertTrue(all("m1_space" in broken("S", cut, [pad], [cut])
+                                for cx in candidates(stripe) for cut, pad in [stripe_pad(stripe, cx, high[0])]))
+        cut, pad = stripe_pad(last, sum(last) // 2 + pad_half, high[0])
+        node_x, grid_y = sum(last) // 2 + P // 2, 4 * P
+        pieces = [(min(cut[0], node_x - mw // 2), cut[1], max(cut[2], node_x + mw // 2), cut[3]),
+                  (node_x - mw // 2, min(cut[1], grid_y - mw // 2), node_x + mw // 2, max(cut[3], grid_y + mw // 2))]
+        self.assertEqual((cut, pad, pieces), ((11200, 1610, 11360, 1770), (11065, 1540, 11430, 1840),
+                                              [(11200, 1610, 11420, 1770), (11260, 1600, 11420, 1770)]))
+        self.assertEqual(broken("S", cut, [pad], pieces), set())
+        self.assertEqual((cut[0] - s_wire[2], (node_x % P, grid_y % P)), (200, (0, 0)))
+        placed.append(("S", cut, [pad], pieces))
+
+        # The inputs together. Beside the three sites placed, either input is
+        # clear on either point of the break, and then the other input has
+        # neither: on the same point the two contacts coincide, on the other
+        # one the pads are those 120 nm apart. With no site on its stripes
+        # either, that input has none of the sites measured here: four of the
+        # five gate nets have a site together.
+        self.assertEqual([gate for gate, _, _, _ in placed], ["X_i", "S_b", "S"])
+        self.assertEqual(sorted(by_gate), sorted([gate for gate, _, _, _ in placed] + ["A0", "A1"]))
+        for (gate, point), site in in_break.items():
+            other = "A1" if gate == "A0" else "A0"
+            with self.subTest(gate=gate, point=point):
+                self.assertEqual(broken(*site), set())
+                self.assertEqual({at: broken(*in_break[other, at], placed + [site]) for at in sites},
+                                 {at: {"poly_space"} if at != point else {"poly_space", "cont_space", "m1_space"}
+                                  for at in sites})
+                self.assertEqual(break_sites(other, placed + [site]), [])
+
+    def test_at_drive_2_the_same_plan_counts_the_cell_pin_as_a_third_net(self):
+        """`s5l_mux2_2` has the drive-1 network and select inverter; only its
+        output inverter folds. In the same block order its network sits one
+        pitch further right, and the plan wants a track for a third net: the
+        cell pin `X`, whose output islands are now in two columns. Handed the
+        two lanes for `X_i` and `S_b`, the placer stops at `A0` as at drive
+        1. The join of `X` beside two lanes is not measured."""
+        lay = S5L_MUX_XOR["layout"]
+        P, H, mw = lay["gate_pitch_nm"], lay["row_height_nm"], lay["rules"]["m1_width_nm"]
+        drawn = {}
+        for name in ("s5l_mux2_1", "s5l_mux2_2"):
+            _, ndevs, pdevs, pairing, rows, signal = self.candidate(name)
+            seen = self.draw_candidate(2, name=name)[1]
+            lanes = {"X_i": (seen["track_base"], seen["track_base"] + mw),
+                     "S_b": (seen["gate_pad_y"], seen["gate_pad_y"] + mw)}
+            stripes = sorted({(b[1], b[3]) for b in seen["shapes"].boxes if b[0] == "gatpoly" and b[4] - b[2] > H // 2})
+            drawn[name] = (pairing, rows, signal, [d[5] for d in ndevs + pdevs if d[2] != "X_i"], seen["need"], stripes,
+                           {net: seen["net_m1"][net] for net in ("S_b", "X_i")},
+                           self.draw_candidate(2, lanes, name)[0])
+        one, two = drawn["s5l_mux2_1"], drawn["s5l_mux2_2"]
+        self.assertEqual(one[:4], two[:4])  # one plan, and the same fold on every device but the output inverter's
+        self.assertEqual((one[4], two[4]), (["S_b", "X_i"], ["X", "S_b", "X_i"]))
+        self.assertEqual(two[5][2:], [(x0 + P, x1 + P) for x0, x1 in one[5][1:]])
+        self.assertEqual(two[6], {net: [((x0 + P, y0, x1 + P, y1), side) for (x0, y0, x1, y1), side in att]
+                                  for net, att in one[6].items()})
+        self.assertEqual(one[7], two[7])
+        self.assertIn("gate contact of A0", two[7])
 
 
 class FakeProcess(unittest.TestCase):
