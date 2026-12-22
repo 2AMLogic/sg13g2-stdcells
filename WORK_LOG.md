@@ -19,7 +19,7 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 - **Issue #317** (closed): Loom config-resolver passes the 203 KiB defaults tier as one jq argv entry (Argument list too long)
 - **Issue #466** (closed): Use one vertical-capacity calculation for Metal1 channel tracks
 - **Issue #463** (closed): Compute folded-series contact rows from the rail endpoint
-- **Issue #459** (closed): Reuse the shared chain validator in folded two-input stages
+- **Issue #459** (closed): Reuse the shared chain validator for folded two-input stages
 
 ### 2026-12-18
 
