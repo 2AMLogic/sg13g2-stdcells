@@ -2568,6 +2568,85 @@ this note:
 python3 -m unittest layout.tests.test_gen_layouts.MuxXorMetal1Limit
 ```
 
+**Appended 2026-12-22, measured on `origin/main` at `b01857a`: the same
+candidate with its two lanes apart. Each gate has a contact site, once `A0`
+and `A1` take theirs in the NMOS strip's breaks.** No generator code changes
+and nothing is placed. This takes up the two questions the note above leaves
+open, on the same plan with `X_i` on the floor lane, `1200..1360 nm`, and
+`S_b` at pad height, `1610..1770 nm`. Each site is checked with the
+generator's spacing predicate against `poly_space` (180 nm), `poly_to_activ`
+(70 nm), `cont_space` (180 nm) and `m1_space` (180 nm), as `place_gates`
+checks a pad: poly of one gate may merge, and may not come nearer than
+`poly_space` to a stripe it does not touch. The Metal1 it is checked against
+is what `build_base_m1` draws for those lanes: the rails, the rail drops, the
+pin's bar, and each lane's terminals grown to its run. The generator refuses
+before it draws the straps, so they are not read back; a strap joins contacts
+of one row of one diffusion island, and the box of each island's contacts
+stands in for its straps.
+
+| Gate | Site | Contact `(x0, y0, x1, y1)`, nm | Poly | Metal1 |
+|---|---|---|---|---|
+| `X_i` | Beside the output inverter's finger, as in the note above | `(700, 1610, 860, 1770)` | `(565, 1540, 930, 1840)` | Riser `(700, 1200, 860, 1770)` to the run `(700, 1200, 9320, 1360)` |
+| `S_b` | Astride its second finger | `(2650, 1610, 2810, 1770)` | `(2580, 1540, 2880, 1840)` | Its wire, `(2650, 1610, 11000, 1770)` |
+| `A0` | The NMOS break left of its gate, grid point `(3780, 840)` | `(3700, 760, 3860, 920)` | Stem `(3630, 150, 3930, 990)`, on the finger bridge drawn out to `(3630, 150, 4895, 280)` | The contact's own landing |
+| `A1` | The NMOS break left of its gate, grid point `(5880, 840)` | `(5800, 760, 5960, 920)` | Stem `(5730, 150, 6030, 990)`, on the finger bridge drawn out to `(5730, 150, 6995, 280)` | The contact's own landing |
+| `S` | Beside the select inverter's last finger | `(11200, 1610, 11360, 1770)` | `(11065, 1540, 11430, 1840)` | `(11200, 1610, 11420, 1770)` and a bar `(11260, 1600, 11420, 1770)` to grid point `(11340, 1680)` |
+
+- **A pad on the `S_b` gate's own stripes, right of the bar: the second
+  finger takes it.** On the first finger none of the 37 contact centres
+  `place_gates` tries is legal. Astride the finger the landing is within
+  `m1_space` of `X_i`'s bar `(2020, 1200, 2180, 2890)`; beside it, clear of
+  the bar, the pad's poly is 55 nm from the second finger. Astride the second
+  finger the pad is legal. `S_b`'s wire is its lane, grown from the select
+  inverter's drain column to that landing: it starts 470 nm right of the bar
+  and runs 250 nm above `X_i`'s run, and the pad's poly is 205 nm from the
+  first finger.
+- **`A0` and `A1` have no site on their own stripes, at any height.**
+  `X_i`'s run and `S_b`'s wire both pass all four fingers. Tried on each
+  finger: the same 37 centres at every height on the 5 nm grid from the floor
+  pad at `1230 nm` to the pad row at `1610 nm`, 2,849 sites a finger. Each
+  has its landing within `m1_space` of a wire. The wires are 250 nm apart,
+  and a landing with its two spaces takes 520 nm.
+- **The NMOS strip's breaks hold a site for each.** In this plan the NMOS
+  strip parts at every block. Each break is three gate pitches wide and
+  leaves 960 nm between diffusion edges: `990..1950`, `3090..4050`,
+  `5190..6150`, `7290..8250` and `9390..10350 nm`. Between the rail and the
+  floor lane a break holds no Metal1. The site is a contact on a routing-grid
+  point there. Its poly is a pad-wide stem up from the gate's finger bridge,
+  the bridge at `150..280 nm` drawn out under the gate's own diffusion to
+  meet it. It is legal on the one grid row between the rail and the lane,
+  `y = 840 nm`, in both grid columns of each break beside the gate: for `A0`
+  at `x = 3360`, `3780`, `5460` and `5880 nm`, for `A1` at `5460`, `5880`,
+  `7560` and `7980 nm`, and in no break further off. For the two in the
+  table, placed together: the landing is 540 nm above the rail, 280 nm under
+  `X_i`'s run and 260 nm from the next strap; the stem is 120 nm from the
+  gate's diffusion, and the bridge keeps its 70 nm under it.
+- **`S` keeps a channel pad.** At pad height on the select inverter's last
+  finger its landing is 200 nm right of where `S_b`'s wire ends; its other
+  three fingers lie under that wire. The breaks beside its gate hold sites
+  for it too, at `x = 7560`, `7980`, `9660` and `10080 nm`.
+- **Drive 2 is the same network one pitch to the right, with a third net.**
+  `s5l_mux2_2` has the drive-1 network and select inverter, with the same
+  fold on every device; only its output inverter folds. In the same block
+  order the stripes and the terminals of `X_i` and `S_b` sit 420 nm further
+  right, and the plan wants a track for `X`, `S_b` and `X_i`: the cell pin's
+  output islands are in two columns. Handed the two lanes, the placer stops
+  at `A0` as at drive 1.
+
+**What is established:** by a clearance check of rectangles, each of the
+five gate nets of this drive-1 candidate has a contact site with `X_i` and
+`S_b` on separate lanes, `A0` and `A1` have none on their own stripes, and
+the sites in the table are mutually clear. **What is not established:** DRC
+or LVS of anything, no layout being drawn. The break contact is not a shape
+the generator draws: its gap pad sits in a break at pad height on poly drawn
+out from a finger, and it puts no contact below the channel. Also open: the
+plan and that contact inside the generator; the straps' own rectangles
+against these sites, beyond the boxes that stand in for them; how a router
+reaches a pin on the `840 nm` row; the join of `X` at drive 2; XOR2, XNOR2
+and MUX4; and the downstream census. `MuxXorMetal1Limit` pins every
+rectangle, count and clearance in this note with the command above, which
+runs 13 tests.
+
 To reproduce from the repository root, use a scratch directory because the
 generators prune their output directories. Every invocation below exits 3
 with the message in the first table and writes no GDS, so run them without
@@ -2602,6 +2681,11 @@ with the diagnostics in the table.
   contact in the break beside the output inverter is closed off by `X_i`'s
   bar. Still open: a pad on the `S_b` gate's own stripes, and the input pads
   beside two occupied lanes.
+  Both measured in the second 2026-12-22 note: a pad astride the `S_b`
+  gate's second finger is legal, `A0` and `A1` have no site on their own
+  stripes, and each has one in the NMOS breaks beside its gate. Open now:
+  the plan and the break contact inside the generator, then a drawn cell
+  with DRC and LVS; and at drive 2 the join of `X`, a third net.
 - [ ] XOR2 and XNOR2: a taller row or a second-layer decision record, or,
   as unmeasured follow-up, a different upstream netlist decomposition.
 - [ ] Re-run the downstream census and assess T1 item 2 against the 40-cell target.
