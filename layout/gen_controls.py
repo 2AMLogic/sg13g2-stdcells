@@ -104,18 +104,25 @@ def _base_cell(cfg, base):
 
 
 @contextlib.contextmanager
-def forced_strip_profile(strip, profile, notch_off=False):
+def forced_strip_profile(strip, profile, notch_off=False, control="forced profile"):
     """Force `gl._strip_profile` to hand back `profile` for `strip`'s devices.
 
     The control measures the preferred pairing. A retry could introduce a
     diffusion break across the forced valley. The notch check stays live
-    unless `notch_off` (drawing a refused control)."""
+    unless `notch_off` (drawing a refused control). A `profile` whose length
+    is not the strip's column count (a resized cell folds differently) is a
+    `gl.PlaceError` naming `control`."""
     real_prof, real_hit = gl._strip_profile, gl._notch_violation
     real_order = gl.order_strips
 
     def patched_prof(order, devs_, cols_):
         p = real_prof(order, devs_, cols_)
-        return list(profile) if devs_[0][0] == strip else p
+        if devs_[0][0] != strip:
+            return p
+        if len(p) != len(profile):
+            raise gl.PlaceError(f"control {control!r}: the {strip.upper()}MOS strip needs {len(p)} columns, "
+                                f"the recorded forced profile supplies {len(profile)}")
+        return list(profile)
 
     gl._strip_profile = patched_prof
     gl._notch_violation = (lambda *a, **k: None) if notch_off else real_hit
@@ -154,11 +161,18 @@ def forced_break(strip, at):
 def regenerate(row, config):
     """One control as {committed filename: bytes}, via the shared forcing.
 
-    The forcing context wraps `gl.generate`, so a failed row cannot leave
-    the generator patched for the next one."""
+    The whole config is validated first, and a `sizing.output_stage` override
+    is resolved for the row's base cell: the selectors name catalog cells, not
+    the renamed one-cell config drawn here. The forcing context wraps
+    `gl.generate`, so a failed row cannot leave the generator patched for the
+    next one."""
+    gl.validate(config)
     cfg = copy.deepcopy(config)
     cfg["layout"].update(row["layout"])
     cell = _base_cell(cfg, row["cell"])
+    # an inline base cell has no name, so only a family selector can apply
+    out_units = gn.output_stage_units(config, {"name": None, **cell})
+    cfg.pop("sizing", None)
     if "breaks" in row:
         strip = row["breaks"][0]
         # The naming rule every committed stream follows: the config's cell
@@ -168,8 +182,11 @@ def regenerate(row, config):
     else:
         strip, profile = row["force"]
         cell["name"] = f"notch_{strip}_p{cfg['layout']['gate_pitch_nm']}"
-        forcing = forced_strip_profile(strip, profile, notch_off=row["notch_off"])
+        forcing = forced_strip_profile(strip, profile, notch_off=row["notch_off"], control=row["stem"])
     cfg["cells"] = [cell]
+    if out_units:
+        rule = {f"unit_{kind}_nm": width for kind, width in out_units.items() if width is not None}
+        cfg["sizing"] = {"output_stage": {"cells": {cell["name"]: rule}}}
     with forcing:
         files = gl.generate(cfg)
     (name,) = files  # one control cell in, one stream out
@@ -212,10 +229,13 @@ def regenerate_erc(row, config):
     `erc.missing_tie` (layout/run_erc.py grades that direction)."""
     gl.validate(config)
     cell = _base_cell(config, row["cell"])
+    # an inline base cell may omit its name (the row supplies `top`), so only a
+    # family selector can apply to it
+    out_units = gn.output_stage_units(config, {"name": None, **cell})
     cell["name"] = row["top"]
     lay = config["layout"]
     layers = {k: tuple(v) for k, v in lay["layers"].items()}
-    shapes, _, _ = gl.layout_cell(cell, config["process"], lay)
+    shapes, _, _ = gl.layout_cell(cell, config["process"], lay, out_units)
     p_y1 = lay["row_height_nm"] - lay["p_diff_top_margin_nm"]
     n_y0 = lay["n_diff_y0_nm"]
 

@@ -509,5 +509,173 @@ class DeterminismAndCheckTest(unittest.TestCase):
             self.assertEqual(list(pathlib.Path(td).glob("*.spice")), [])
 
 
+class OutputStageSizingTest(unittest.TestCase):
+    """`sizing.output_stage`: the unit width of the stage that drives an output
+    pin, selected per cell or per family (issue #469). The fixture is the
+    consumer's case: the 40-cell SG13CMOS5L catalog with its process values,
+    the output PMOS of NAND3, NAND3B and NAND4 taken to 1680 nm."""
+
+    FIXTURE = DESIGN / "tests" / "fixtures" / "s5l_output_pmos.json"
+    S5L = json.loads(FIXTURE.read_text())
+    PMOS = S5L["process"]["pmos_model"]
+    # consumer cell -> (its output PMOS devices, the finger count they fold to)
+    RESIZED = {"s5l_nand3_1": (3, 3), "s5l_nand3b_1": (3, 3), "s5l_nand4_1": (4, 4)}
+
+    def plain(self):
+        cfg = copy.deepcopy(self.S5L)
+        del cfg["sizing"]
+        return cfg
+
+    def run_cli(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = gn.main(list(args))
+        return types.SimpleNamespace(returncode=rc, stdout=out.getvalue(), stderr=err.getvalue())
+
+    def test_a_non_string_family_matters_only_to_a_families_selector(self):
+        """`family` is looked up only for a `families` selector: without one a
+        non-string value generates as before, with one it is a config error."""
+        cfg = self.plain()
+        cfg["cells"][0]["family"] = []
+        name = cfg["cells"][0]["name"]
+        self.assertEqual(len(gn.generate(cfg)), 40)
+        cfg["sizing"] = {"output_stage": {"cells": {name: {"unit_p_nm": 1680}}}}
+        self.assertEqual(len(gn.generate(cfg)), 40)
+        cfg["sizing"] = {"output_stage": {"families": {"nand4": {"unit_p_nm": 1680}}}}
+        with self.assertRaisesRegex(ValueError, "family must be a string"):
+            gn.generate(cfg)
+
+    def test_fixture_resizes_the_three_cells_and_nothing_else(self):
+        """1680 nm reaches the output PMOS of the three cells only: the other 37
+        netlists are byte-identical, and in the three that change exactly their
+        output PMOS lines do -- NAND3B's input inverter keeps the process width."""
+        name = self.FIXTURE.name
+        sized, plain = gn.generate(self.S5L, name), gn.generate(self.plain(), name)
+        self.assertEqual((len(sized), len(plain)), (40, 40))
+        self.assertEqual({n for n in sized if sized[n] != plain[n]}, {f"{c}.spice" for c in self.RESIZED})
+        for cell, (count, _) in self.RESIZED.items():
+            before, after = plain[f"{cell}.spice"].splitlines(), sized[f"{cell}.spice"].splitlines()
+            self.assertEqual(len(before), len(after), cell)
+            changed = [(old, new) for old, new in zip(before, after) if old != new]
+            self.assertEqual(len(changed), count, cell)
+            for old, new in changed:
+                self.assertEqual(old.split()[:6], new.split()[:6], cell)
+                self.assertTrue(old.startswith("XMP") and old.split()[1] == "Y" and old.split()[6] == "w=1120n", old)
+                self.assertEqual((new.split()[1], new.split()[6]), ("Y", "w=1680n"), new)
+        nand3b = sized["s5l_nand3b_1.spice"]
+        self.assertIn("XMP0 A_N_b A_N VDD VDD sg13_lv_pmos w=1120n l=130n ng=1 m=1", nand3b)
+        self.assertEqual(nand3b.count("w=1680n"), 3)
+
+    def test_resized_devices_fold_within_the_finger_cap(self):
+        """A 1680 nm device under the 1200 nm cap is at least two fingers on the
+        5 nm grid; the count is the one its gate shares with the NMOS (3 / 3 / 4)."""
+        proc = self.S5L["process"]
+        for cell, (_, ng) in self.RESIZED.items():
+            _, devs = parse_netlist(gn.generate(self.S5L, self.FIXTURE.name)[f"{cell}.spice"])
+            out_p = [prm for m, d, _, _, prm in devs if m == self.PMOS and d == "Y"]
+            self.assertEqual({(p["w"], p["ng"]) for p in out_p}, {("1680n", str(ng))}, cell)
+            self.assertGreaterEqual(ng, 2)
+            self.assertLessEqual(1680 // ng, proc["finger_max_p"], cell)
+            self.assertEqual(1680 % (ng * proc["grid_nm"]), 0, cell)
+
+    def test_both_selector_forms_reach_their_cells(self):
+        cells = {c["name"]: c for c in self.S5L["cells"]}
+        self.assertEqual(gn.output_stage_units(self.S5L, cells["s5l_nand3_1"]), {"n": None, "p": 1680})
+        self.assertEqual(gn.output_stage_units(self.S5L, cells["s5l_nand4_1"]), {"n": None, "p": 1680})
+        self.assertIsNone(gn.output_stage_units(self.S5L, cells["s5l_inv_1"]))
+        self.assertIsNone(gn.output_stage_units(self.plain(), cells["s5l_nand3_1"]))
+
+    def sized_demo(self, forms):
+        cfg = copy.deepcopy(CFG)
+        cfg["sizing"] = {"output_stage": forms}
+        return gn.generate(cfg, CONFIG.name)
+
+    def test_output_inverter_takes_the_override_not_the_internal_stage(self):
+        """A non-inverting cell drives its pin through an output inverter: that
+        inverter alone takes the override -- the internal stage, and an
+        inverted input's unit inverter, keep the process width."""
+        files = self.sized_demo({"families": {"and2": {"unit_p_nm": 1700}, "mux2": {"unit_p_nm": 1700}}})
+        plain = gn.generate(CFG, CONFIG.name)
+        for cell, kept in (("demo_and2_1", {("X_i", 800)}), ("demo_mux2_1", {("S_b", 800), ("X_i", 1600), ("n3", 1600)})):
+            before, after = plain[f"{cell}.spice"].splitlines(), files[f"{cell}.spice"].splitlines()
+            changed = [(o.split(), n.split()) for o, n in zip(before, after) if o != n]
+            self.assertEqual({(n[1], n[2], n[5]) for _, n in changed}, {("X", "X_i", "demo_nmos"), ("X", "X_i", "demo_pmos")}, cell)
+            self.assertEqual([(o[6], n[6]) for o, n in changed if n[5] == "demo_pmos"], [("w=800n", "w=1700n")], cell)
+            self.assertEqual([o[6] for o, n in changed if n[5] == "demo_nmos"], ["w=500n"], cell)  # shares the gate: fingers only
+            devs = parse_netlist(files[f"{cell}.spice"])[1]
+            self.assertEqual({(d, int(p["w"][:-1])) for m, d, _, _, p in devs if m == "demo_pmos"}, kept | {("X", 1700)}, cell)
+
+    def test_nmos_override_applies_to_the_output_stage_only(self):
+        files = self.sized_demo({"cells": {"demo_buf_2": {"unit_n_nm": 900, "unit_p_nm": 1700}}})
+        devs = parse_netlist(files["demo_buf_2.spice"])[1]
+        self.assertEqual({(m, d, int(p["w"][:-1])) for m, d, _, _, p in devs},
+                         {(PROC["nmos_model"], "X_i", PROC["unit_n_nm"]), (PROC["pmos_model"], "X_i", PROC["unit_p_nm"]),
+                          (PROC["nmos_model"], "X", 1800), (PROC["pmos_model"], "X", 3400)})
+
+    def test_fixture_scale_applies_after_the_override(self):
+        text = gn.generate(self.S5L, self.FIXTURE.name, HALF, FIXTURE_HEADER)["s5l_nand3_1.spice"]
+        self.assertEqual({(p["w"], p["ng"]) for m, d, _, _, p in parse_netlist(text)[1] if m == self.PMOS and d == "Y"},
+                         {("840n", "3")})
+
+    def test_invalid_and_unmatched_selectors_are_refused(self):
+        """Named, never silent: a width that is not a positive int on the grid,
+        a cell or family the config does not have, a misspelt key at any level,
+        an empty override (it would size nothing), and a cell both selector
+        forms name."""
+        nand3 = {"unit_p_nm": 1680}
+
+        def stage(**forms):
+            return {"output_stage": forms}
+
+        cells = stage(cells={"s5l_nand3_1": nand3})
+        for bad, msg in [
+            (stage(cells={"s5l_nand3_1": {"unit_p_nm": 1683}}), "unit_p_nm must be a multiple of the 5 nm grid, got 1683"),
+            (stage(cells={"s5l_nand3_1": {"unit_p_nm": 1680.0}}), "unit_p_nm must be a positive int, got 1680.0"),
+            (stage(cells={"s5l_nand3_1": {"unit_p_nm": "1680"}}), "unit_p_nm must be a positive int, got '1680'"),
+            (stage(cells={"s5l_nand3_1": {"unit_p_nm": True}}), "unit_p_nm must be a positive int, got True"),
+            (stage(cells={"s5l_nand3_1": {"unit_p_nm": 0}}), "unit_p_nm must be a positive int, got 0"),
+            (stage(cells={"s5l_nand3_1": {"unit_n_nm": -740}}), "unit_n_nm must be a positive int, got -740"),
+            (stage(cells={"s5l_nand9_1": nand3}), "the config has no cell 's5l_nand9_1'"),
+            (stage(families={"nand9": nand3}), "the config has no family 'nand9'"),
+            (stage(cells={"s5l_nand3_1": {}}), "an empty one sizes nothing"),
+            (stage(cells={"s5l_nand3_1": [1680]}), "an empty one sizes nothing"),
+            (stage(cells={}), "an empty one sizes no cell"),
+            (stage(), "an empty one sizes no cell"),
+            ({}, "sizing must be a non-empty object"),
+            (None, "sizing must be a non-empty object"),
+            ([], "sizing must be a non-empty object"),
+            ({"cells": cells["output_stage"]["cells"]}, "sizing: unknown key 'cells'"),
+            ({"outputstage": cells["output_stage"]}, "sizing: unknown key 'outputstage'"),
+            (stage(cell=cells["output_stage"]["cells"]), "sizing.output_stage: unknown key 'cell'"),
+            (stage(cells={"s5l_nand3_1": {"unitp_nm": 1680}}), "unknown key 'unitp_nm'"),
+            (stage(cells={"s5l_nand3_1": nand3}, families={"nand3": nand3}), "may not name one cell"),
+        ]:
+            with self.subTest(sizing=bad), self.assertRaises(ValueError) as cm:
+                cfg = self.plain()
+                cfg["sizing"] = bad
+                gn.validate(cfg)
+            self.assertIn(msg, str(cm.exception))
+        good = stage(cells={"s5l_nand3_1": {"unit_n_nm": 1480, "unit_p_nm": 1680}}, families={"buf": {"unit_p_nm": 1120}})
+        cfg = self.plain()
+        cfg["sizing"] = good
+        self.assertIs(gn.validate(cfg), cfg)
+
+    def test_cli_exit_2_names_the_bad_selector_before_writing(self):
+        with tempfile.TemporaryDirectory() as td:
+            cfg = pathlib.Path(td) / self.FIXTURE.name
+            bad = self.plain()
+            bad["sizing"] = {"output_stage": {"families": {"nand4": {"unit_p_nm": 1683}}}}
+            cfg.write_text(json.dumps(bad))
+            r = self.run_cli("--config", str(cfg), "--out", td)
+            self.assertEqual((r.returncode, r.stdout), (2, ""))
+            self.assertIn("sizing.output_stage.families['nand4'].unit_p_nm must be a multiple of the 5 nm grid, got 1683", r.stderr)
+            self.assertEqual(list(pathlib.Path(td).glob("*.spice")), [])
+            cfg.write_text(self.FIXTURE.read_text())
+            r = self.run_cli("--config", str(cfg), "--out", td)
+            self.assertEqual((r.returncode, r.stdout.strip()), (0, "gen_netlists: wrote 40 netlists to " + td))
+            r = self.run_cli("--config", str(cfg), "--out", td, "--check")
+            self.assertEqual((r.returncode, r.stdout.strip()), (0, "gen_netlists: 40 netlists fresh"))
+
+
 if __name__ == "__main__":
     unittest.main()

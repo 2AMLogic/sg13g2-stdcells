@@ -11,10 +11,10 @@ ordering), so the check is a byte compare. Exit 2 means the config is invalid;
 exit 3 means a cell cannot be placed (the reason is named, and no partial GDS
 is written for any cell).
 
-The devices come from design/gen_netlists.py (`build`), so layout and netlist
-agree by construction. The engine holds no PDK constants: row height, pitch,
-layer map and every design rule come from the config's `layout` object
-(contract in layout/README.md).
+The devices come from design/gen_netlists.py (`build`), a `sizing.output_stage`
+override included, so layout and netlist agree by construction. The engine
+holds no PDK constants: row height, pitch, layer map and every design rule come
+from the config's `layout` object (contract in layout/README.md).
 
 Placement model (deliberately small; anything outside it is a named failure):
   * one NMOS diffusion strip (bottom) and one PMOS strip (top), one gate
@@ -1180,9 +1180,12 @@ def _folded_stack(ndevs, pdevs, proc):
                 _series_stack_edges(stack[0][0], links, parallel[0][0], other_rail), signal)
 
 
-def layout_cell(cell, proc, lay):
-    """Return (Shapes, width_nm, height_nm) for one config cell, or raise PlaceError."""
-    c = gn.build(cell, proc, gn.contact_floor_nm(lay))
+def layout_cell(cell, proc, lay, out_units=None):
+    """Return (Shapes, width_nm, height_nm) for one config cell, or raise PlaceError.
+    `out_units` is the cell's `sizing.output_stage` override (gn.output_stage_units),
+    passed to `build` only when the cell has one."""
+    floor = gn.contact_floor_nm(lay)
+    c = gn.build(cell, proc, floor) if out_units is None else gn.build(cell, proc, floor, out_units)
     ndevs = [d for d in c.devices if d[0] == "n"]
     pdevs = [d for d in c.devices if d[0] == "p"]
     first_error = None
@@ -2128,7 +2131,7 @@ def generate(config):
     files = {}
     for cell in config["cells"]:
         try:
-            shapes, _, _ = layout_cell(cell, proc, lay)
+            shapes, _, _ = layout_cell(cell, proc, lay, gn.output_stage_units(config, cell))
         except (PlaceError, ValueError) as e:
             raise PlaceError(f"cell {cell['name']!r}: {e}")
         files[f"{cell['name']}.gds"] = gds_bytes(cell["name"], shapes, layers)

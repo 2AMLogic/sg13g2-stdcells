@@ -78,6 +78,7 @@ default directory is the library's.
     "vdd_net": "VDD", "vss_net": "VSS",          // rails; also the bulk nets
     "device_params": "w={w} l={l} ng={ng} m=1"   // only {w} {l} {ng} placeholders
   },
+  // "sizing": optional output-stage override -- "Output-stage sizing override" below
   "cells": [{
     "name": "demo_a21oi_1", "family": "a21oi", "drive": 1,   // drive: int >= 1
     "inputs": ["A1", "A2", "B1"],                            // port order
@@ -104,13 +105,59 @@ selects use literal-complement structure, with one shared unit inverter per
 inverted input. A `!g` output is one inverting stage; a non-inverting output is
 an inverting stage (drive `max(1, drive // 2)`) plus an output inverter (full
 drive). Device width = unit × stage scale × longest series path through that
-device, split into the fewest equal fingers within the finger cap. Devices on
-one gate net share its largest finger count if every width divides into that
-many fingers on the process grid. Otherwise each device keeps its own count.
-The layout draws the resulting netlist finger counts and total widths.
+device, split into the fewest equal fingers within the finger cap. `unit` is
+the process unit width, except for the stage that drives the pin where a
+[`sizing.output_stage`](#output-stage-sizing-override-sizingoutput_stage)
+override names the cell. Devices on one gate net share its largest finger
+count if every width divides into that many fingers on the process grid.
+Otherwise each device keeps its own count. The layout draws the resulting
+netlist finger counts and total widths.
 
 **Netlist shape.** `.subckt <name> <inputs> <sorted outputs> <vdd> <vss>`; one
 device line per transistor: `<prefix><i> d g s bulk model <device_params>`.
+
+### Output-stage sizing override (`sizing.output_stage`)
+
+Optional. `process.unit_p_nm` sizes every PMOS in the library; the override
+replaces it for **the stage that drives an output pin** of the cells it
+selects, and for nothing else, so one family's pull-up can be widened without
+touching its input inverters or any other cell.
+
+```jsonc
+"sizing": {
+  "output_stage": {
+    "cells":    { "s5l_nand3_1": { "unit_p_nm": 1680 } },   // selected by cell name
+    "families": { "nand4":       { "unit_p_nm": 1680 } }    // selected by family
+  }
+}
+```
+
+- **Which device.** A `!g` output is driven by its inverting stage, and that
+  stage's PMOS takes the width. A non-inverting output is driven by its
+  output inverter: the override applies to that inverter's PMOS, while the
+  internal stage (the `<pin>_i` stage) keeps the process unit width. An
+  inverted input's inverter (the `<pin>_b` one) always keeps it. `unit_n_nm`
+  does the same for the selected stage's NMOS; each key is optional and at
+  least one is required.
+- **Scaling.** The drive and stack compensation apply on top (width =
+  override × stage scale × longest series path), and the result is
+  finger-split and gate-reconciled like any other width. A `--scale-w`
+  fixture set scales the overridden widths too, after the fold.
+- **Validation**, in `validate()`, so both generators refuse the same way
+  (exit `2`): the width is a positive integer on the process grid; a `cells`
+  key names a cell of the config and a `families` key a family of it. Every
+  level accepts only its own keys, so a misspelt key, an empty override, an
+  empty selector map or an empty `output_stage` is refused rather than sizing
+  nothing silently.
+- **Both forms naming one cell is a conflict, refused.** A cell is sized by a
+  cell selector or by a family selector, never by both.
+
+`layout/gen_layouts.py` reads the same devices through `build()`: a resized
+cell is drawn with the wider pull-up, or refuses naming the limit as any
+other cell does (exit `3`). `layout/gen_controls.py` validates the whole
+config and resolves the override for each control's base cell before renaming
+it; a resize that changes the column count of a strip drawn with a recorded
+forced profile is also refused (exit `3`), naming the control and both counts.
 
 ### Scope
 
@@ -127,3 +174,11 @@ together with the two fixture sets derived from them, every `w=` halved: the
 full campaign's four cells (`sim/yield/full/dut-knownbad/`) and the pilot
 campaign's two (`sim/yield/dut-knownbad/`, a `--cells` subset). Nothing here
 states an area or energy result.
+
+`design/tests/fixtures/s5l_output_pmos.json` is a second fixture, for the
+output-stage override: the 40-cell catalog of 2AMLogic/sg13cmos5l-stdcells
+(`design/cells.json` at `d4fe5b8`) with that library's process and one-track
+row, and the `sizing.output_stage` override that takes the output PMOS of its
+NAND3, NAND3B and NAND4 to 1680 nm. Its `_source` names the upstream revision.
+Both generators' tests read it, so the netlist and the layout are checked
+against the same override.
