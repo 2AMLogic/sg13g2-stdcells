@@ -4,6 +4,11 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-22
+
+- **PR #470**: feat: add per-cell output-stage PMOS width override to gen_netlists
+- **Issue #469** (closed): design: support a per-cell output-stage PMOS width in gen_netlists.py
+
 ### 2026-12-21
 
 - **Issue #178** (closed): T1 item 9 analog: attest the cell characterization testbench with a cold-start command and a recorded, pinned PDK revision
