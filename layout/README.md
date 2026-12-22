@@ -2476,18 +2476,30 @@ row, `n1`, `n2` and `n3` on the channel-facing one. Every device keeps the
 fold it has in that plan; the second chain's two devices swap places, so `S`
 sits beside the inverter that shares its gate.
 
-Handed that plan, `_layout_pairing` places every strap and wants a track for
-two nets where each pairing `order_strips` yields wants five. It refuses at
-the track fit: `nets ['S_b', 'X_i'] need 2 channel tracks, config allows 1`
-at setting 1 and `channel too short for track 2 of net X_i` at settings 2
-and 3. What it had drawn and counted by then gives the span's geometry: the
-output inverter's finger at `565..695 nm`, the `S_b` gate's two at
-`2245..2375` and `2665..2795 nm`, and a break `840..2100 nm` between the
-node columns. The lanes are the track floor, `1200..1360 nm`, for `X_i`, as
-in the AOI22 cell, and pad height, `1610..1770 nm`, for `S_b`. The contact
-is the gap pad of "Two-input folded stacks with an input inverter", in the
-middle of the break with its poly drawn out from the gate's first finger.
-Each wire is the track the generator draws for a driven gate on its lane.
+Handed that plan with shared heights allowed
+(`_layout_pairing(..., allow_shared=True)`), the generator places every strap
+and wants a track for two nets where each pairing `order_strips` yields wants
+five. It gets through the track fit. At settings 1, 2 and 3 its packer
+(`_shared_tracks`) puts both nets on the one height the channel holds, the
+floor lane `1200..1360 nm`, because their terminals do not overlap along the
+row: `X_i`'s span `2020..9320 nm`, and `S_b`'s are both in the select
+inverter's drain column at `10840..11000 nm`. It refuses at gate access, with
+`no Metal1-clean riser from the track of internal net S_b up to its gate pad
+(neighbouring stubs/tracks in the way)` at all three settings. The `S_b` gate
+lies inside `X_i`'s span, so `S_b`'s track, grown from the drain column to a
+pad on that gate's stripes, lies on `X_i`'s run. The generator does not try
+the two lanes apart; they are measured below by a clearance check and through
+a stand-in for the packer.
+
+It draws no Metal1 before that refusal. What it had drawn and counted by
+then gives the span's geometry: the output inverter's finger at
+`565..695 nm`, the `S_b` gate's two at `2245..2375` and `2665..2795 nm`, and
+a break `840..2100 nm` between the node columns. The candidate's two lanes
+are the track floor, `1200..1360 nm`, for `X_i`, as in the AOI22 cell, and
+pad height, `1610..1770 nm`, for `S_b`. The contact is the gap pad of
+"Two-input folded stacks with an input inverter", in the middle of the break
+with its poly drawn out from the gate's first finger. Each wire is the track
+the generator draws for a driven gate on its lane.
 
 | Net | Shape | Rectangle `(x0, y0, x1, y1)`, nm |
 |---|---|---|
@@ -2531,22 +2543,22 @@ So the first obstruction of this candidate is the stage output's own bar,
 not the pad. `S_b`'s poly crosses that column; its Metal1 cannot.
 
 **Handed the two lanes, the generator's own pad placer stops at an input
-gate.** With the packer's answer replaced by the two lanes (a test
-stand-in, not a configuration), `place_gates` runs on the plan. It tries the
-driven gates first, each on its own stripes, then the inputs in gate order.
-With `X_i` on the floor and `S_b` at pad height it gets past both driven
-gates and refuses with `no Metal1-clean spot for the gate contact of A0 on a
-grid point (neighbouring stubs/tracks in the way)`: an input pad sits at pad
-height, where `S_b`'s wire now runs. With the lanes swapped it refuses with
-`no Metal1-clean riser from the track of internal net S_b up to its gate pad
-(neighbouring stubs/tracks in the way)`: `S_b`'s floor wire meets `X_i`'s
-risers.
+gate.** With the packer's one lane replaced by the two (a test stand-in,
+not a configuration), `place_gates` runs on the plan with the lanes apart.
+It tries the driven gates first, each on its own stripes, then the inputs in
+gate order. With `X_i` on the floor and `S_b` at pad height it gets past
+both driven gates and refuses with `no Metal1-clean spot for the gate
+contact of A0 on a grid point (neighbouring stubs/tracks in the way)`: an
+input pad sits at pad height, where `S_b`'s wire now runs. With the lanes
+swapped it refuses with `no Metal1-clean riser from the track of internal
+net S_b up to its gate pad (neighbouring stubs/tracks in the way)`: `S_b`'s
+floor wire meets `X_i`'s risers.
 
 **What is established:** for this one candidate, the `S_b` gate contact in
 that break is legal by itself and unreachable in Metal1, by a clearance
 check of the rectangles above. **What is not established:** a pad on the
-`S_b` gate's own stripes, right of the bar, which the placer's first
-refusal reaches past but which is not drawn here; where the pads of `A0`,
+`S_b` gate's own stripes, right of the bar, which the placer's refusal at
+`A0` reaches past but which is not drawn here; where the pads of `A0`,
 `A1` and `S` go beside two occupied lanes; DRC or LVS of anything; the plan
 inside the generator; drive 2, XOR2, XNOR2 and MUX4; and the downstream
 census. `MuxXorMetal1Limit` pins every rectangle, clearance and refusal in

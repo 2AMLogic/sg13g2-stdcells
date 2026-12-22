@@ -6213,16 +6213,18 @@ class MuxXorMetal1Limit(unittest.TestCase):
         return cell, by_kind["n"], by_kind["p"], tuple(pairing), rows, signal
 
     def draw_candidate(self, tracks, lanes=None):
-        """Hand `candidate()` to `_layout_pairing` and return (its refusal,
-        what it had drawn and counted when it reached the track fit): the
-        shapes below Metal1, each net's diffusion terminals, the nets it
-        wants a track for, the track floor and the gate pad height. `lanes`,
-        a net -> (y0, y1) map, stands in for the packer's answer, so the
-        generator's own pad placer runs on heights the row does not
-        configure; without it the track fit refuses."""
+        """Hand `candidate()` to `_layout_pairing`, shared heights allowed,
+        and return (its refusal, what it had drawn and counted when it
+        reached the track fit): the shapes below Metal1, each net's diffusion
+        terminals, the nets it wants a track for, the track floor, the gate
+        pad height and the lanes the packer answered with. The packer is the
+        generator's own `_shared_tracks` unless `lanes`, a net -> (y0, y1)
+        map, stands in for its answer, so the generator's own pad placer runs
+        on heights the row does not configure."""
         cell, ndevs, pdevs, pairing, rows, signal = self.candidate()
         lay = {**S5L_MUX_XOR["layout"], "channel_tracks": tracks}
         seen = {}
+        real = gl._shared_tracks
 
         class Recorder(gl.Shapes):
             def __init__(self):
@@ -6230,9 +6232,10 @@ class MuxXorMetal1Limit(unittest.TestCase):
                 seen["shapes"] = self
 
         def packer(need, driven, net_m1, track_base, gate_pad_y, lay_, R):
+            packed = real(need, driven, net_m1, track_base, gate_pad_y, lay_, R) if lanes is None else lanes
             seen.update(need=list(need), driven=set(driven), net_m1=net_m1, track_base=track_base,
-                        gate_pad_y=gate_pad_y)
-            return lanes
+                        gate_pad_y=gate_pad_y, packed=packed)
+            return packed
 
         with patch.object(gl, "Shapes", Recorder), patch.object(gl, "_shared_tracks", packer):
             with self.assertRaises(gl.PlaceError) as caught:
@@ -6246,9 +6249,11 @@ class MuxXorMetal1Limit(unittest.TestCase):
         with both inverters in the strips. The bound counts that order on two
         lanes without a crossing, and `_layout_pairing`, handed the plan,
         wants a track for two nets, `S_b` and `X_i`, where every pairing
-        `order_strips` yields wants five. It still refuses at every setting:
-        one track is configured, and beside a gate pad at pad height one
-        fits."""
+        `order_strips` yields wants five. With shared heights allowed it
+        gets through the track fit at every setting: the two nets' terminals
+        do not overlap along the row, so its packer puts both on the one
+        height the channel holds, the floor lane. It refuses at gate access
+        instead, at `S_b`'s riser, and never has the two lanes apart."""
         self.assertEqual(sorted(self.CANDIDATE_BLOCKS), sorted(self.model("s5l_mux2_1")[0]))
         self.assertEqual(self.lanes("s5l_mux2_1", self.CANDIDATE_BLOCKS), (False, 2))
         for kind in "np":
@@ -6266,13 +6271,21 @@ class MuxXorMetal1Limit(unittest.TestCase):
                              [self.CANDIDATE[kind][k] for k in (1, 2, 4, 3)])
         self.assertEqual(rows, {"n": {"X_i": False, "n1": True, "n2": True, "VSS": False},
                                 "p": {"X_i": False, "n3": True, "VDD": False}})
-        for tracks, refusal in ((1, "nets ['S_b', 'X_i'] need 2 channel tracks, config allows 1"),
-                                (2, "channel too short for track 2 of net X_i"),
-                                (3, "channel too short for track 2 of net X_i")):
+        R = S5L_MUX_XOR["layout"]["rules"]
+        for tracks in (1, 2, 3):
             with self.subTest(tracks=tracks):
                 msg, seen = self.draw_candidate(tracks)
-                self.assertEqual(msg, refusal)
                 self.assertEqual((seen["need"], seen["driven"]), (["S_b", "X_i"], {"S_b", "X_i"}))
+                # One height fits under the pad row, and the packer gives it
+                # to both: `S_b`'s terminals, in the select inverter's drain
+                # column, are 1520 nm right of `X_i`'s last.
+                self.assertEqual(gl._channel_capacity(seen["track_base"], seen["gate_pad_y"], R), 1)
+                span = {net: (min(r[0] for r, _ in seen["net_m1"][net]), max(r[2] for r, _ in seen["net_m1"][net]))
+                        for net in seen["need"]}
+                self.assertEqual(span, {"S_b": (10840, 11000), "X_i": (2020, 9320)})
+                self.assertEqual(seen["packed"], {"S_b": (1200, 1360), "X_i": (1200, 1360)})
+                self.assertEqual(msg, "no Metal1-clean riser from the track of internal net S_b up to its gate pad "
+                                      "(neighbouring stubs/tracks in the way)")
 
     def test_the_s_b_gate_contact_in_the_break_is_closed_off_by_the_stage_output_bar(self):
         """The increment's one candidate: the `S_b` gate contact in the break
@@ -6296,9 +6309,13 @@ class MuxXorMetal1Limit(unittest.TestCase):
         vss, vdd = proc["vss_net"], proc["vdd_net"]
         mw, space, cont, rail = R["m1_width_nm"], R["m1_space_nm"], R["cont_nm"], R["rail_width_nm"]
         refusal, seen = self.draw_candidate(1)
-        # No earlier obstruction: the straps place, and the refusal is the track count.
-        self.assertEqual(refusal, "nets ['S_b', 'X_i'] need 2 channel tracks, config allows 1")
+        # No earlier obstruction: the straps place and the track fit passes,
+        # both nets on the floor lane. The generator's refusal is `S_b`'s
+        # riser on that shared lane, and it draws no Metal1 before it.
+        self.assertEqual(refusal, "no Metal1-clean riser from the track of internal net S_b up to its gate pad "
+                                  "(neighbouring stubs/tracks in the way)")
         boxes, ends = seen["shapes"].boxes, seen["net_m1"]
+        self.assertFalse([b for b in boxes if b[0] == "metal1"])
 
         # Finger positions: the full-height poly stripes of the output
         # inverter's one finger and of the `S_b` gate's two.
@@ -6312,6 +6329,11 @@ class MuxXorMetal1Limit(unittest.TestCase):
         self.assertEqual(strap_end, {"below": (2020, 470, 2180, 630), "above": (2020, 2730, 2180, 2890)})
         self.assertEqual([r for r, _ in ends["X"]], [(340, 470, 500, 970), (340, 2050, 500, 2890)])
         self.assertEqual([r for r, _ in ends["S_b"]], [(10840, 455, 11000, 615), (10840, 2670, 11000, 2830)])
+        # Why the lane the packer shares fails: the `S_b` gate lies inside
+        # `X_i`'s span and `S_b`'s terminals right of it, so a floor track
+        # from them to a pad on the gate's stripes lies on `X_i`'s run.
+        x_span = (min(r[0] for r, _ in ends["X_i"]), max(r[2] for r, _ in ends["X_i"]))
+        self.assertTrue(x_span[0] < sb_first[0] < sb_second[1] < x_span[1] < ends["S_b"][0][0][0])
         # Diffusion contacts between the output inverter's gate and the `S_b`
         # gate's second finger: the two rail drops, `X_i`'s two strap ends,
         # and the first contact of each strip's junction strap (`n1`, `n3`),
@@ -6412,24 +6434,27 @@ class MuxXorMetal1Limit(unittest.TestCase):
         self.assertEqual((bar_n[1] - rail // 2, H - rail // 2 - bar_p[3], space + mw + space), (250, 250, 520))
 
     def test_handed_two_lanes_the_pad_placer_stops_at_the_first_input_gate(self):
-        """What the generator's own placer does with the plan once the track
-        fit is answered for it (`draw_candidate`'s `lanes`): it places driven
-        gates first, on their own stripes, then the inputs in gate order.
-        With `X_i` on the floor and `S_b` at pad height it places both driven
-        pads and names `A0`: an input pad sits at pad height, under `S_b`'s
-        wire. Swapped, `S_b`'s floor wire meets `X_i`'s risers and it names
-        `S_b`. Neither draws a cell."""
+        """What the generator's own placer does with the plan on two lanes,
+        which its packer does not give it: `draw_candidate`'s `lanes` stand
+        in for the packer's answer. It places driven gates first, on their
+        own stripes, then the inputs in gate order. With `X_i` on the floor
+        and `S_b` at pad height it places both driven pads and names `A0`: an
+        input pad sits at pad height, under `S_b`'s wire. Swapped, `S_b`'s
+        floor wire meets `X_i`'s risers and it names `S_b`. Neither draws a
+        cell."""
         seen = self.draw_candidate(2)[1]
         mw = S5L_MUX_XOR["layout"]["rules"]["m1_width_nm"]
         floor = (seen["track_base"], seen["track_base"] + mw)
         high = (seen["gate_pad_y"], seen["gate_pad_y"] + mw)
+        self.assertEqual(set(seen["packed"].values()), {floor})  # the packer's own answer: one lane
         for lanes, refusal in (
                 ({"X_i": floor, "S_b": high}, "no Metal1-clean spot for the gate contact of A0 on a grid point "
                                               "(neighbouring stubs/tracks in the way)"),
                 ({"S_b": floor, "X_i": high}, "no Metal1-clean riser from the track of internal net S_b up to its "
                                               "gate pad (neighbouring stubs/tracks in the way)")):
             with self.subTest(lanes=lanes):
-                self.assertEqual(self.draw_candidate(2, lanes)[0], refusal)
+                msg, handed = self.draw_candidate(2, lanes)
+                self.assertEqual((msg, handed["packed"]), (refusal, lanes))
 
 
 class FakeProcess(unittest.TestCase):
