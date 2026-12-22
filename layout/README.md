@@ -2569,27 +2569,28 @@ python3 -m unittest layout.tests.test_gen_layouts.MuxXorMetal1Limit
 ```
 
 **Appended 2026-12-22, measured on `origin/main` at `b01857a`: the same
-candidate with its two lanes apart. Each gate has a contact site, once `A0`
-and `A1` take theirs in the NMOS strip's breaks.** No generator code changes
-and nothing is placed. This takes up the two questions the note above leaves
-open, on the same plan with `X_i` on the floor lane, `1200..1360 nm`, and
-`S_b` at pad height, `1610..1770 nm`. Each site is checked with the
-generator's spacing predicate against `poly_space` (180 nm), `poly_to_activ`
-(70 nm), `cont_space` (180 nm) and `m1_space` (180 nm), as `place_gates`
-checks a pad: poly of one gate may merge, and may not come nearer than
-`poly_space` to a stripe it does not touch. The Metal1 it is checked against
-is what `build_base_m1` draws for those lanes: the rails, the rail drops, the
-pin's bar, and each lane's terminals grown to its run. The generator refuses
-before it draws the straps, so they are not read back; a strap joins contacts
-of one row of one diffusion island, and the box of each island's contacts
-stands in for its straps.
+candidate with its two lanes apart. Four of its five gate nets have a
+contact site together. `A0` and `A1` have the same two sites, and those hold
+one contact.** No generator code changes and nothing is placed. This takes
+up the two questions the note above leaves open, on the same plan with `X_i`
+on the floor lane, `1200..1360 nm`, and `S_b` at pad height,
+`1610..1770 nm`. Each site is checked with the generator's spacing predicate
+against `poly_space` (180 nm), `poly_to_activ` (70 nm), `cont_space`
+(180 nm) and `m1_space` (180 nm), as `place_gates` checks a pad: poly of one
+gate may merge, and may not come nearer than `poly_space` to a stripe it
+does not touch. The Metal1 it is checked against is the generator's own, the
+list its pad placer starts from on those lanes: what `build_base_m1` returns
+(the straps, the rail drops, the pin's bar, and each lane's terminals grown
+to its run) and the rails. The test reads that list from `_layout_pairing`
+where the placer refuses at `A0`. It holds the two junction straps the input
+sites turn on, both on the NMOS strip's channel-facing contact row: `n1` at
+`(2440, 810, 5120, 970)` and `n2` at `(6220, 810, 8900, 970)`.
 
 | Gate | Site | Contact `(x0, y0, x1, y1)`, nm | Poly | Metal1 |
 |---|---|---|---|---|
 | `X_i` | Beside the output inverter's finger, as in the note above | `(700, 1610, 860, 1770)` | `(565, 1540, 930, 1840)` | Riser `(700, 1200, 860, 1770)` to the run `(700, 1200, 9320, 1360)` |
 | `S_b` | Astride its second finger | `(2650, 1610, 2810, 1770)` | `(2580, 1540, 2880, 1840)` | Its wire, `(2650, 1610, 11000, 1770)` |
-| `A0` | The NMOS break left of its gate, grid point `(3780, 840)` | `(3700, 760, 3860, 920)` | Stem `(3630, 150, 3930, 990)`, on the finger bridge drawn out to `(3630, 150, 4895, 280)` | The contact's own landing |
-| `A1` | The NMOS break left of its gate, grid point `(5880, 840)` | `(5800, 760, 5960, 920)` | Stem `(5730, 150, 6030, 990)`, on the finger bridge drawn out to `(5730, 150, 6995, 280)` | The contact's own landing |
+| `A0` or `A1`, not both | The NMOS break between their gates, grid point `(5460, 840)` or `(5880, 840)` | `(5380, 760, 5540, 920)` or `(5800, 760, 5960, 920)` | Stem `(5310, 150, 5610, 990)` or `(5730, 150, 6030, 990)`, on the gate's finger bridge drawn out to meet it | The contact's own landing |
 | `S` | Beside the select inverter's last finger | `(11200, 1610, 11360, 1770)` | `(11065, 1540, 11430, 1840)` | `(11200, 1610, 11420, 1770)` and a bar `(11260, 1600, 11420, 1770)` to grid point `(11340, 1680)` |
 
 - **A pad on the `S_b` gate's own stripes, right of the bar: the second
@@ -2607,24 +2608,42 @@ stands in for its straps.
   pad at `1230 nm` to the pad row at `1610 nm`, 2,849 sites a finger. Each
   has its landing within `m1_space` of a wire. The wires are 250 nm apart,
   and a landing with its two spaces takes 520 nm.
-- **The NMOS strip's breaks hold a site for each.** In this plan the NMOS
-  strip parts at every block. Each break is three gate pitches wide and
-  leaves 960 nm between diffusion edges: `990..1950`, `3090..4050`,
-  `5190..6150`, `7290..8250` and `9390..10350 nm`. Between the rail and the
-  floor lane a break holds no Metal1. The site is a contact on a routing-grid
-  point there. Its poly is a pad-wide stem up from the gate's finger bridge,
-  the bridge at `150..280 nm` drawn out under the gate's own diffusion to
-  meet it. It is legal on the one grid row between the rail and the lane,
-  `y = 840 nm`, in both grid columns of each break beside the gate: for `A0`
-  at `x = 3360`, `3780`, `5460` and `5880 nm`, for `A1` at `5460`, `5880`,
-  `7560` and `7980 nm`, and in no break further off. For the two in the
-  table, placed together: the landing is 540 nm above the rail, 280 nm under
-  `X_i`'s run and 260 nm from the next strap; the stem is 120 nm from the
-  gate's diffusion, and the bridge keeps its 70 nm under it.
+- **One NMOS break holds a site for `A0` and for `A1`, the same two grid
+  points.** In this plan the NMOS strip parts at every block. Each break is
+  three gate pitches wide and leaves 960 nm between diffusion edges:
+  `990..1950`, `3090..4050`, `5190..6150`, `7290..8250` and
+  `9390..10350 nm`. The site tried is a contact on a routing-grid point in a
+  break. Its poly is a pad-wide stem up from the gate's finger bridge, the
+  bridge at `150..280 nm` drawn out under the gate's own diffusion to meet
+  it. Under `X_i`'s run a landing clears both the rail and the run on one
+  grid row, `y = 840 nm`, and the junction straps run on that row. `n1`'s
+  strap crosses the break left of `A0`'s gate and `n2`'s the break right of
+  `A1`'s, so a landing there overlaps the strap by 160 nm by 110 nm: at
+  `x = 3360` and `3780 nm` for `A0`, at `7560` and `7980 nm` for `A1`. No
+  strap crosses the break between the two gates, `5190..6150 nm`. There the
+  contact is legal for `A0` and for `A1` at `x = 5460` and `5880 nm`, and
+  for neither at any other grid point of any break. Its landing is 540 nm
+  above the rail, 280 nm under `X_i`'s run, 260 nm from the nearer strap's
+  end and 680 nm from the other's. The stem is 120 nm from the nearer
+  diffusion and 540 nm from the other, and the bridge keeps its 70 nm under
+  its own gate's diffusion.
+- **Together the two inputs do not fit there.** Whichever of the two points
+  one input takes, the other input has neither. On the same point the two
+  contacts coincide. On the other point the two pads, one 420 nm pitch
+  apart and 300 nm wide, leave 120 nm where `poly_space` asks for 180 nm;
+  with `A0` on the right-hand point and `A1` on the left, their drawn-out
+  bridges overlap as well. So this contact serves `A0` or `A1`, and the
+  other input has none of the sites measured here. The obstruction is the
+  pitch, not the break's width: between its two diffusion clearances the
+  break has 820 nm of poly room, and two pads with their space take 780 nm.
+  A contact off the routing grid is not measured.
 - **`S` keeps a channel pad.** At pad height on the select inverter's last
   finger its landing is 200 nm right of where `S_b`'s wire ends; its other
-  three fingers lie under that wire. The breaks beside its gate hold sites
-  for it too, at `x = 7560`, `7980`, `9660` and `10080 nm`.
+  three fingers lie under that wire. The break before the select inverter,
+  right of where `X_i`'s run ends, holds break sites for it too, at
+  `x = 9660` and `10080 nm` on the rows `y = 840` and `1260 nm`. The break
+  left of its network gate holds none: there the `840 nm` row lies under
+  `n2`'s strap.
 - **Drive 2 is the same network one pitch to the right, with a third net.**
   `s5l_mux2_2` has the drive-1 network and select inverter, with the same
   fold on every device; only its output inverter folds. In the same block
@@ -2633,19 +2652,23 @@ stands in for its straps.
   output islands are in two columns. Handed the two lanes, the placer stops
   at `A0` as at drive 1.
 
-**What is established:** by a clearance check of rectangles, each of the
-five gate nets of this drive-1 candidate has a contact site with `X_i` and
-`S_b` on separate lanes, `A0` and `A1` have none on their own stripes, and
-the sites in the table are mutually clear. **What is not established:** DRC
-or LVS of anything, no layout being drawn. The break contact is not a shape
-the generator draws: its gap pad sits in a break at pad height on poly drawn
-out from a finger, and it puts no contact below the channel. Also open: the
-plan and that contact inside the generator; the straps' own rectangles
-against these sites, beyond the boxes that stand in for them; how a router
-reaches a pin on the `840 nm` row; the join of `X` at drive 2; XOR2, XNOR2
-and MUX4; and the downstream census. `MuxXorMetal1Limit` pins every
-rectangle, count and clearance in this note with the command above, which
-runs 13 tests.
+**What is established:** by a clearance check of rectangles on this drive-1
+candidate, with `X_i` and `S_b` on separate lanes: `X_i`, `S_b` and `S` each
+have a contact site; `A0` and `A1` have none on their own stripes; the break
+contact is legal for either of them only at two grid points of one break;
+and with one of them there, the other has neither point. The sites of
+`X_i`, `S_b` and `S` and either input on either point are mutually clear. So
+four of the five gate nets have a site together, and this candidate does not
+yet have one for the fifth. **What is not established:** DRC or LVS of
+anything, no layout being drawn. The break contact is not a shape the
+generator draws: its gap pad sits in a break at pad height on poly drawn out
+from a finger, and it puts no contact below the channel. Also open: a site
+for the second input, whether a contact off the routing grid in that break,
+another pad shape or another plan, none of them measured; the plan and the
+break contact inside the generator; how a router reaches a pin on the
+`840 nm` row; the join of `X` at drive 2; XOR2, XNOR2 and MUX4; and the
+downstream census. `MuxXorMetal1Limit` pins every rectangle, count and
+clearance in this note with the command above, which runs 13 tests.
 
 To reproduce from the repository root, use a scratch directory because the
 generators prune their output directories. Every invocation below exits 3
@@ -2682,10 +2705,13 @@ with the diagnostics in the table.
   bar. Still open: a pad on the `S_b` gate's own stripes, and the input pads
   beside two occupied lanes.
   Both measured in the second 2026-12-22 note: a pad astride the `S_b`
-  gate's second finger is legal, `A0` and `A1` have no site on their own
-  stripes, and each has one in the NMOS breaks beside its gate. Open now:
-  the plan and the break contact inside the generator, then a drawn cell
-  with DRC and LVS; and at drive 2 the join of `X`, a third net.
+  gate's second finger is legal, and `A0` and `A1` have no site on their own
+  stripes. A contact in an NMOS break is legal for either of them only at
+  the two grid points of the break between their gates, and those hold one
+  contact, so four of the five gate nets have a site together. Open now: a
+  site for the second input; then the plan and the break contact inside the
+  generator, and a drawn cell with DRC and LVS; and at drive 2 the join of
+  `X`, a third net.
 - [ ] XOR2 and XNOR2: a taller row or a second-layer decision record, or,
   as unmeasured follow-up, a different upstream netlist decomposition.
 - [ ] Re-run the downstream census and assess T1 item 2 against the 40-cell target.
