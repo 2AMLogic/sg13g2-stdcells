@@ -6,6 +6,7 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-22
 
+- **PR #476**: test(layout): measure the MUX2 S_b gate contact in the break beside the output inverter
 - **PR #474**: refactor(layout): order folded plan strips NMOS-first in one place
 - **Issue #472** (closed): Use one NMOS/PMOS ordering rule for folded layout plans
 - **PR #470**: feat: add per-cell output-stage PMOS width override to gen_netlists
