@@ -229,6 +229,18 @@ class OutputStageSizing(unittest.TestCase):
         self.assertEqual(set(over), set(base))
         self.assertTrue(all(base[k] != over[k] for k in base))
 
+    def test_erc_row_with_an_unnamed_inline_cell_matches_the_named_row(self):
+        row = gc.ERC_TABLE[0]
+        inline = {k: v for k, v in next(c for c in CFG["cells"] if c["name"] == row["cell"]).items() if k != "name"}
+        table = [{**row, "cell": inline}]
+        resized = {**CFG, "sizing": {"output_stage": {"families": {inline["family"]: {"unit_p_nm": 1600}}}}}
+        for label, cfg in (("unsized", CFG), ("family override", resized)):
+            with self.subTest(label):
+                self.assertEqual(gc.generate_erc_controls(cfg, table=table),
+                                 gc.generate_erc_controls(cfg, table=[row]))
+        self.assertNotEqual(gc.generate_erc_controls(resized, table=table),
+                            gc.generate_erc_controls(CFG, table=table))
+
     def _run_sized(self, output_stage):
         """The combined CLI (both control sets) on the shipped config plus
         `output_stage`: (exit code, stderr, {filename: bytes} written)."""

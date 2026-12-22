@@ -229,7 +229,9 @@ def regenerate_erc(row, config):
     `erc.missing_tie` (layout/run_erc.py grades that direction)."""
     gl.validate(config)
     cell = _base_cell(config, row["cell"])
-    out_units = gl.gn.output_stage_units(config, cell)
+    # an inline base cell may omit its name (the row supplies `top`), so only a
+    # family selector can apply to it
+    out_units = gn.output_stage_units(config, {"name": None, **cell})
     cell["name"] = row["top"]
     lay = config["layout"]
     layers = {k: tuple(v) for k, v in lay["layers"].items()}
