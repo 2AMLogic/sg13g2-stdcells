@@ -212,10 +212,11 @@ def regenerate_erc(row, config):
     `erc.missing_tie` (layout/run_erc.py grades that direction)."""
     gl.validate(config)
     cell = _base_cell(config, row["cell"])
+    out_units = gl.gn.output_stage_units(config, cell)
     cell["name"] = row["top"]
     lay = config["layout"]
     layers = {k: tuple(v) for k, v in lay["layers"].items()}
-    shapes, _, _ = gl.layout_cell(cell, config["process"], lay)
+    shapes, _, _ = gl.layout_cell(cell, config["process"], lay, out_units)
     p_y1 = lay["row_height_nm"] - lay["p_diff_top_margin_nm"]
     n_y0 = lay["n_diff_y0_nm"]
 

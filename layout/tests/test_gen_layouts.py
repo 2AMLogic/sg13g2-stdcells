@@ -35,6 +35,7 @@ S5L_A21O = json.loads((LAYOUT / "tests" / "fixtures" / "s5l_a21o.json").read_tex
 S5L_A22OI = json.loads((LAYOUT / "tests" / "fixtures" / "s5l_a22oi.json").read_text())
 S5L_NAND2_NOR2 = json.loads((LAYOUT / "tests" / "fixtures" / "s5l_nand2_nor2.json").read_text())
 S5L_MUX_XOR = json.loads((LAYOUT / "tests" / "fixtures" / "s5l_mux_xor.json").read_text())
+S5L_OUTPUT_PMOS = json.loads((LAYOUT.parent / "design" / "tests" / "fixtures" / "s5l_output_pmos.json").read_text())
 INPUT_INVERTER_NETS = {"s5l_nand2b_1": "A_N_b", "s5l_nor2b_1": "B_N_b"}
 FOLDED_STACK_DRC = LAYOUT / "drc" / "folded-stack"
 FOLDED_STACK_LVS = LAYOUT / "lvs" / "folded-stack"
@@ -6132,6 +6133,101 @@ class FakeProcess(unittest.TestCase):
         self.assertTrue(all(l >= 50 and d == 3 for l, d in layers))
         S, W, H = gl.layout_cell(cfg["cells"][0], cfg["process"], lay)
         self.assertEqual((W, H), (3 * 600, 4800))
+
+
+class OutputStageSizingLayout(unittest.TestCase):
+    """A `sizing.output_stage` override reaches the drawing through the `build`
+    the netlist uses (issue #469), on the fixture that reproduces the consumer's
+    case (design/tests/fixtures/s5l_output_pmos.json: the 40-cell SG13CMOS5L
+    catalog, its process and its one-track row, output PMOS 1680 nm on NAND3,
+    NAND3B and NAND4). Each cell is drawn alone under the fixture's own
+    override and its outcome is recorded: a cell the wider pull-up still fits
+    is drawn with the resized fingers, and the three consumer cells, which
+    place at baseline, refuse naming the channel-track limit. The layout
+    honours the override or names why it cannot; it never falls back to the
+    unresized cell."""
+
+    PROC, LAY = S5L_OUTPUT_PMOS["process"], S5L_OUTPUT_PMOS["layout"]
+    LAYERS = {k: tuple(v) for k, v in LAY["layers"].items()}
+    # cell -> width_nm (baseline, 1680 nm output PMOS): the cells of the catalog the wider pull-up still fits
+    PLACES = {"s5l_inv_1": (1260, 1680), "s5l_nand2_1": (3780, 3780), "s5l_buf_1": (1680, 3360)}
+    # the consumer's three: the exact limit each refuses once resized
+    REFUSES = {
+        "s5l_nand3_1": "nets ['Y', 'n1', 'n2'] need 3 channel tracks, config allows 1",
+        "s5l_nand3b_1": "nets ['Y', 'n1', 'n2', 'A_N_b'] need 4 channel tracks, config allows 1",
+        "s5l_nand4_1": "nets ['Y', 'n1', 'n2', 'n3'] need 4 channel tracks, config allows 1",
+    }
+
+    def alone(self, name, sizing=True):
+        """The fixture reduced to its cell `name`: with `sizing`, the selector
+        that sizes it kept as written (by cell, or by family); else no override."""
+        cfg = copy.deepcopy(S5L_OUTPUT_PMOS)
+        cell = cfg["cells"] = [cell_named(name, cfg["cells"])]
+        if not sizing:
+            del cfg["sizing"]
+            return cfg
+        stage = cfg["sizing"]["output_stage"]
+        for form, key in (("cells", "name"), ("families", "family")):
+            stage[form] = {n: rule for n, rule in stage.get(form, {}).items() if n == cell[0][key]}
+        cfg["sizing"]["output_stage"] = {form: rules for form, rules in stage.items() if rules}
+        return cfg
+
+    def sized(self, name):
+        """The fixture's cell `name` alone with its family's output PMOS at 1680 nm."""
+        cfg = self.alone(name, sizing=False)
+        cfg["sizing"] = {"output_stage": {"families": {cfg["cells"][0]["family"]: {"unit_p_nm": 1680}}}}
+        return cfg
+
+    def pmos_fingers(self, shapes, height):
+        """The drawn PMOS finger widths: the PMOS diffusion's activ heights beyond the tap band's."""
+        floor = gl.gn.contact_floor_nm(self.LAY)
+        return {b[4] - b[2] for b in shapes.boxes if b[0] == "activ" and b[2] > height // 2 and b[4] - b[2] > floor}
+
+    def test_a_resized_cell_that_fits_is_drawn_with_the_resized_fingers(self):
+        """The override reaches the drawing: the GDS differs from the baseline,
+        the cell width grows where the fold needs columns, and the drawn PMOS
+        fingers are the built devices' -- buf_1 grows only its output
+        inverter (1680 nm in two fingers), its internal stage keeping the unit width."""
+        draw = lambda cfg: gl.layout_cell(cfg["cells"][0], self.PROC, self.LAY, gl.gn.output_stage_units(cfg, cfg["cells"][0]))  # noqa: E731
+        for name, widths in self.PLACES.items():
+            with self.subTest(cell=name):
+                base, sized = self.alone(name, sizing=False), self.sized(name)
+                S0, W0, H0 = draw(base)
+                S1, W1, H1 = draw(sized)
+                self.assertEqual(((W0, H0), (W1, H1)), ((widths[0], 3360), (widths[1], 3360)))
+                built = gl.gn.build(sized["cells"][0], self.PROC, gl.gn.contact_floor_nm(self.LAY), gl.gn.output_stage_units(sized, sized["cells"][0]))
+                self.assertEqual(self.pmos_fingers(S1, H1), {w // ng for k, _, _, _, w, ng in built.devices if k == "p"})
+                self.assertIn(840, self.pmos_fingers(S1, H1))
+                self.assertNotIn(840, self.pmos_fingers(S0, H0))
+                gds = gl.generate(sized)
+                self.assertEqual(gds, {f"{name}.gds": gl.gds_bytes(name, S1, self.LAYERS)})
+                self.assertNotEqual(gds[f"{name}.gds"], gl.generate(base)[f"{name}.gds"])
+        S, _, _ = draw(self.sized("s5l_buf_1"))
+        self.assertEqual(self.pmos_fingers(S, 3360), {1120, 840})
+
+    def test_the_consumer_cells_place_at_baseline_and_refuse_once_resized(self):
+        """The recorded layout outcome of the three resized cells: each places
+        unresized on the pinned one-track row, and resized each refuses naming
+        the channel tracks it needs against the one the config allows."""
+        for name, limit in self.REFUSES.items():
+            with self.subTest(cell=name):
+                S, width, _ = gl.layout_cell(self.alone(name, sizing=False)["cells"][0], self.PROC, self.LAY)
+                self.assertGreater(width, 0)
+                cfg = self.alone(name)
+                self.assertEqual(gl.gn.output_stage_units(cfg, cfg["cells"][0]), {"n": None, "p": 1680})
+                msg = assert_place_error(self, cfg, limit, cli=True)
+                self.assertEqual(msg, f"cell {name!r}: {limit}")
+
+    def test_invalid_sizing_exits_2_on_the_shared_validation_path(self):
+        """A selector naming no cell of the config is refused before any GDS is
+        written, with the path the netlist generator refuses it by."""
+        cfg = self.alone("s5l_nand3_1")
+        cfg["sizing"] = {"output_stage": {"cells": {"s5l_nand3_1": {"unit_p_nm": 1680}},
+                                          "families": {"nand9": {"unit_p_nm": 1680}}}}
+        with run_config(cfg) as (r, gds):
+            self.assertEqual((r.returncode, r.stdout), (2, ""))
+            self.assertIn("sizing.output_stage.families['nand9']: the config has no family 'nand9'", r.stderr)
+            self.assertFalse(gds.exists())
 
 
 if __name__ == "__main__":

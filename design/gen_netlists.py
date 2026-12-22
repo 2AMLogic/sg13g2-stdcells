@@ -50,6 +50,13 @@ Sizing rule (numbers injected):
   * stage_scale is the cell's drive for the stage that drives the pin; for the
     first stage of a non-inverting cell it is max(1, drive // 2); input
     inverters for inverted literals are unit size;
+  * unit is the process unit width, except for the stage that drives an
+    output pin (the inverting stage of a `!g` output, the output inverter of
+    a non-inverting one) when the config's `sizing.output_stage` override
+    names the cell or its family: that stage takes the override's unit width
+    per device kind. Every other stage -- input inverters, a non-inverting
+    cell's internal stage -- and a kind the override leaves out keeps the
+    process value;
   * the width is the TOTAL device width, split into `ng` equal fingers, each
     at most finger_max_n / finger_max_p;
   * devices on one gate net share its largest `ng` if every width divides
@@ -244,15 +251,21 @@ class Cell:
             others = sum(ds) - ds[i]
             self.network(k, kind, nodes[i], nodes[i + 1], signal, unit, scale, outside + others)
 
-    def stage(self, g, out, signal, scale):
-        p = self.proc
-        self.network(g, "n", out, p["vss_net"], signal, p["unit_n_nm"], scale)
-        self.network(g, "p", out, p["vdd_net"], signal, p["unit_p_nm"], scale)
+    def unit(self, kind, units):
+        """A device kind's unit width: the stage's override (`units`) when it
+        names the kind, else the process unit width."""
+        w = (units or {}).get(kind)
+        return w if w is not None else self.proc["unit_n_nm" if kind == "n" else "unit_p_nm"]
 
-    def inverter(self, a, y, scale):
+    def stage(self, g, out, signal, scale, units=None):
         p = self.proc
-        self.add("n", y, a, p["vss_net"], p["unit_n_nm"] * scale)
-        self.add("p", y, a, p["vdd_net"], p["unit_p_nm"] * scale)
+        self.network(g, "n", out, p["vss_net"], signal, self.unit("n", units), scale)
+        self.network(g, "p", out, p["vdd_net"], signal, self.unit("p", units), scale)
+
+    def inverter(self, a, y, scale, units=None):
+        p = self.proc
+        self.add("n", y, a, p["vss_net"], self.unit("n", units) * scale)
+        self.add("p", y, a, p["vdd_net"], self.unit("p", units) * scale)
 
 
 def contact_floor_nm(layout):
@@ -264,7 +277,11 @@ def contact_floor_nm(layout):
     return 0
 
 
-def build(cell, proc, min_finger_nm=0):
+def build(cell, proc, min_finger_nm=0, out_units=None):
+    """`cell`'s devices as a `Cell`. `out_units` (`output_stage_units`) holds
+    the unit widths of the stage that drives each output pin -- the inverting
+    stage of a `!g` output, the output inverter of a non-inverting one -- per
+    device kind; None, and every other stage, use the process unit widths."""
     c = Cell(cell["name"], proc, min_finger_nm)
     drive = cell["drive"]
     inverted = {}  # input pin -> inverted-literal node (shared per cell)
@@ -282,11 +299,11 @@ def build(cell, proc, min_finger_nm=0):
         out_neg, inner = split_output_inversion(parse(fn))
         g = nnf(inner)
         if out_neg:
-            c.stage(g, pin, signal, drive)
+            c.stage(g, pin, signal, drive, out_units)
         else:
             mid = f"{pin}_i"
             c.stage(g, mid, signal, max(1, drive // 2))
-            c.inverter(mid, pin, drive)
+            c.inverter(mid, pin, drive, out_units)
     c.reconcile_gate_fingers()
     return c
 
@@ -301,6 +318,74 @@ RESERVED_PIN = re.compile(r"n\d+|.*_b|.*_i", re.DOTALL)
 
 def grid_nm(proc):
     return proc.get("grid_nm", DEFAULT_GRID_NM)
+
+
+def _reject_unknown(obj, allowed, where):
+    """A key under `where` that is not one of `allowed`: a misspelt override
+    key would size nothing, silently, so it is refused."""
+    for key in obj:
+        if key not in allowed:
+            raise ValueError(f"{where}: unknown key {key!r} (accepted: {', '.join(sorted(allowed))})")
+
+
+def _check_sizing(config):
+    """Raise ValueError on a malformed `sizing` object (contract: design/README.md).
+
+    Every level accepts only its own keys: a misspelt key or a name the config
+    does not have would size nothing, silently. For the same reason an empty
+    override, an empty selector map and an empty `output_stage` are refused.
+    A cell that a `cells` selector and a `families` selector both name is a
+    conflict: refused, never resolved in favour of one of them."""
+    if "sizing" not in config:
+        return
+    sizing = config["sizing"]
+    if not isinstance(sizing, dict) or not sizing:
+        raise ValueError("sizing must be a non-empty object holding an 'output_stage' override")
+    _reject_unknown(sizing, {"output_stage"}, "sizing")
+    stage = sizing["output_stage"]
+    if not isinstance(stage, dict) or not stage:
+        raise ValueError("sizing.output_stage must be a non-empty object of 'cells' and/or 'families' selectors: an empty one sizes no cell")
+    _reject_unknown(stage, {"cells", "families"}, "sizing.output_stage")
+    grid = grid_nm(config["process"])
+    known = {"cells": {c["name"] for c in config["cells"]}, "families": {c["family"] for c in config["cells"]}}
+    sized_by = {}  # cell name -> the selector that sized it
+    for form, one in (("cells", "cell"), ("families", "family")):
+        if form not in stage:
+            continue
+        rules = stage[form]
+        if not isinstance(rules, dict) or not rules:
+            raise ValueError(f"sizing.output_stage.{form} must be a non-empty object: an empty one sizes no cell")
+        for name, rule in rules.items():
+            where = f"sizing.output_stage.{form}[{name!r}]"
+            if name not in known[form]:
+                raise ValueError(f"{where}: the config has no {one} {name!r} (it has {', '.join(sorted(known[form]))})")
+            if not isinstance(rule, dict) or not rule:
+                raise ValueError(f"{where} must be a non-empty object of 'unit_n_nm' and/or 'unit_p_nm': an empty one sizes nothing")
+            _reject_unknown(rule, {"unit_n_nm", "unit_p_nm"}, where)
+            for key, width in rule.items():
+                if isinstance(width, bool) or not isinstance(width, int) or width <= 0:
+                    raise ValueError(f"{where}.{key} must be a positive int, got {width!r}")
+                if width % grid:
+                    raise ValueError(f"{where}.{key} must be a multiple of the {grid} nm grid, got {width}")
+            for cell in config["cells"]:
+                if cell["name" if form == "cells" else "family"] != name:
+                    continue
+                if cell["name"] in sized_by:
+                    raise ValueError(f"{where}: cell {cell['name']!r} is already sized by {sized_by[cell['name']]}; "
+                                     "a 'cells' selector and a 'families' selector may not name one cell")
+                sized_by[cell["name"]] = where
+
+
+def output_stage_units(config, cell):
+    """The `sizing.output_stage` selector that names `cell`, as `build`'s
+    `out_units` ({'n': width, 'p': width}, None where the process unit width
+    stays), or None when no selector does. On a config `validate` accepted the
+    two selector forms never both name a cell."""
+    stage = (config.get("sizing") or {}).get("output_stage") or {}
+    rule = stage.get("cells", {}).get(cell["name"]) or stage.get("families", {}).get(cell["family"])
+    if rule is None:
+        return None
+    return {"n": rule.get("unit_n_nm"), "p": rule.get("unit_p_nm")}
 
 
 def _check_pins(cell, proc):
@@ -361,6 +446,7 @@ def validate(config):
             _collect(parse(fn), used)
             if used - set(c["inputs"]):
                 raise ValueError(f"cell {c['name']!r}: {pin} uses undeclared {sorted(used - set(c['inputs']))}")
+    _check_sizing(config)
     return config
 
 
@@ -383,8 +469,8 @@ def scaled_width(w_nm, scale_w, cell):
     return w.numerator
 
 
-def render(cell, proc, config_name, min_finger_nm=0, scale_w=Fraction(1), fixture_header=None):
-    c = build(cell, proc, min_finger_nm)
+def render(cell, proc, config_name, min_finger_nm=0, scale_w=Fraction(1), fixture_header=None, out_units=None):
+    c = build(cell, proc, min_finger_nm, out_units)
     ins = cell["inputs"]
     outs = sorted(cell["outputs"])
     if fixture_header is None:
@@ -466,7 +552,9 @@ def generate(config, config_name="config", scale_w=Fraction(1), fixture_header=N
         if scale_w == 1:
             raise ValueError("scale_w must differ from 1: a scale of 1 is the library, not a fixture set")
         check_fixture_header(fixture_header, "template")
-    return {f"{c['name']}.spice": render(c, config["process"], config_name, contact_floor_nm(config.get("layout")), scale_w, fixture_header)
+    floor = contact_floor_nm(config.get("layout"))
+    return {f"{c['name']}.spice": render(c, config["process"], config_name, floor, scale_w, fixture_header,
+                                         output_stage_units(config, c))
             for c in select_cells(config, cells)}
 
 

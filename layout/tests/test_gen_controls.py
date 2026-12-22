@@ -3,6 +3,7 @@ committed notch DRC controls byte-exactly (each matching its own report's
 pinned content_hash), the --check exit codes, and restoration of the
 patched generator attributes after a failed row (issue #120)."""
 import contextlib
+import copy
 import hashlib
 import io
 import json
@@ -215,6 +216,18 @@ class Validation(unittest.TestCase):
             self.assertFalse(out.exists(), "a refused config must write nothing")
         self.assertEqual(rc, 2, err)
         self.assertIn("invalid config", err)
+
+
+class OutputStageSizing(unittest.TestCase):
+    def test_erc_control_draws_its_base_cell_with_the_output_stage_override(self):
+        """An ERC control is its base cell minus one tap band, so a
+        `sizing.output_stage` override on that cell reaches the control the
+        same way it reaches the library GDS (issue #469)."""
+        sized = copy.deepcopy(CFG)
+        sized["sizing"] = {"output_stage": {"cells": {gc.INV1: {"unit_p_nm": 1600}}}}
+        base, over = gc.generate_erc_controls(CFG), gc.generate_erc_controls(sized)
+        self.assertEqual(set(over), set(base))
+        self.assertTrue(all(base[k] != over[k] for k in base))
 
 
 class PatchRestoration(unittest.TestCase):
