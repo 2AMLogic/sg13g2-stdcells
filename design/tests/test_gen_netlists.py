@@ -532,6 +532,19 @@ class OutputStageSizingTest(unittest.TestCase):
             rc = gn.main(list(args))
         return types.SimpleNamespace(returncode=rc, stdout=out.getvalue(), stderr=err.getvalue())
 
+    def test_a_non_string_family_matters_only_to_a_families_selector(self):
+        """`family` is looked up only for a `families` selector: without one a
+        non-string value generates as before, with one it is a config error."""
+        cfg = self.plain()
+        cfg["cells"][0]["family"] = []
+        name = cfg["cells"][0]["name"]
+        self.assertEqual(len(gn.generate(cfg)), 40)
+        cfg["sizing"] = {"output_stage": {"cells": {name: {"unit_p_nm": 1680}}}}
+        self.assertEqual(len(gn.generate(cfg)), 40)
+        cfg["sizing"] = {"output_stage": {"families": {"nand4": {"unit_p_nm": 1680}}}}
+        with self.assertRaisesRegex(ValueError, "family must be a string"):
+            gn.generate(cfg)
+
     def test_fixture_resizes_the_three_cells_and_nothing_else(self):
         """1680 nm reaches the output PMOS of the three cells only: the other 37
         netlists are byte-identical, and in the three that change exactly their

@@ -229,6 +229,52 @@ class OutputStageSizing(unittest.TestCase):
         self.assertEqual(set(over), set(base))
         self.assertTrue(all(base[k] != over[k] for k in base))
 
+    def _run_sized(self, output_stage):
+        """The combined CLI (both control sets) on the shipped config plus
+        `output_stage`: (exit code, stderr, {filename: bytes} written)."""
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            cfgp = d / "sized.json"
+            cfgp.write_text(json.dumps({**CFG, "sizing": {"output_stage": output_stage}}))
+            rc, _, err = run("--config", str(cfgp), "--out", str(d / "drc"), "--erc-out", str(d / "erc"))
+            return rc, err, {p.name: p.read_bytes() for p in d.glob("*/*.gds")}
+
+    def _unsized(self):
+        return {**gc.generate_controls(CFG), **gc.generate_erc_controls(CFG)}
+
+    def test_cli_accepts_an_override_on_an_erc_base_cell_only(self):
+        rc, err, files = self._run_sized({"cells": {gc.INV1: {"unit_p_nm": 1600}}})
+        self.assertEqual(rc, 0, err)
+        base = self._unsized()
+        self.assertEqual(set(files), set(base))
+        self.assertEqual({k for k in base if base[k] != files[k]},
+                         {f"{r['stem']}.gds" for r in gc.ERC_TABLE})
+
+    def test_cli_applies_an_override_to_a_drc_row(self):
+        rc, err, files = self._run_sized({"families": {"nand2": {"unit_p_nm": 810}}})
+        self.assertEqual(rc, 0, err)
+        base = self._unsized()
+        self.assertEqual({k for k in base if base[k] != files[k]}, {"break-pmos-p420.gds"})
+
+    def test_a_resize_that_changes_the_column_count_is_a_placement_error(self):
+        for width, needed in ((400, 2), (1600, 8)):
+            for row in gc.TABLE:
+                if row["stem"] not in ("notch-nmos-p420-refused", "notch-pmos-p600-merged"):
+                    continue
+                with self.subTest(width=width, control=row["stem"]):
+                    sized = {**CFG, "sizing": {"output_stage": {"families": {"inv": {"unit_p_nm": width}}}}}
+                    with assert_generator_restored(self), self.assertRaises(gl.PlaceError) as ctx:
+                        gc.regenerate(row, sized)
+                    msg = str(ctx.exception)
+                    self.assertIn(row["stem"], msg)
+                    self.assertIn(f"needs {needed} columns", msg)
+                    self.assertIn("supplies 4", msg)
+            rc, err, files = self._run_sized({"families": {"inv": {"unit_p_nm": width}}})
+            self.assertEqual(rc, 3, err)
+            self.assertIn(f"control {'notch-nmos-p420-refused'!r}", err)
+            self.assertIn("cannot place", err)
+            self.assertEqual(files, {}, "a refused run writes nothing")
+
 
 class PatchRestoration(unittest.TestCase):
     def test_attributes_restored_after_a_failed_row(self):

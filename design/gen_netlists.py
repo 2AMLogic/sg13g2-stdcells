@@ -347,7 +347,12 @@ def _check_sizing(config):
         raise ValueError("sizing.output_stage must be a non-empty object of 'cells' and/or 'families' selectors: an empty one sizes no cell")
     _reject_unknown(stage, {"cells", "families"}, "sizing.output_stage")
     grid = grid_nm(config["process"])
-    known = {"cells": {c["name"] for c in config["cells"]}, "families": {c["family"] for c in config["cells"]}}
+    known = {"cells": {c["name"] for c in config["cells"]}}
+    if "families" in stage:
+        for c in config["cells"]:
+            if not isinstance(c["family"], str):
+                raise ValueError(f"cell {c['name']!r}: family must be a string for a 'families' selector, got {c['family']!r}")
+        known["families"] = {c["family"] for c in config["cells"]}
     sized_by = {}  # cell name -> the selector that sized it
     for form, one in (("cells", "cell"), ("families", "family")):
         if form not in stage:
@@ -382,7 +387,9 @@ def output_stage_units(config, cell):
     stays), or None when no selector does. On a config `validate` accepted the
     two selector forms never both name a cell."""
     stage = (config.get("sizing") or {}).get("output_stage") or {}
-    rule = stage.get("cells", {}).get(cell["name"]) or stage.get("families", {}).get(cell["family"])
+    rule = stage.get("cells", {}).get(cell["name"])
+    if rule is None and "families" in stage:  # `family` is only a key when a selector needs it
+        rule = stage["families"].get(cell["family"])
     if rule is None:
         return None
     return {"n": rule.get("unit_n_nm"), "p": rule.get("unit_p_nm")}

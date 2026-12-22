@@ -154,7 +154,10 @@ touching its input inverters or any other cell.
 
 `layout/gen_layouts.py` reads the same devices through `build()`: a resized
 cell is drawn with the wider pull-up, or refuses naming the limit as any
-other cell does (exit `3`).
+other cell does (exit `3`). `layout/gen_controls.py` validates the whole
+config and resolves the override for each control's base cell before renaming
+it; a resize that changes the column count of a strip drawn with a recorded
+forced profile is also refused (exit `3`), naming the control and both counts.
 
 ### Scope
 
