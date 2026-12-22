@@ -996,6 +996,17 @@ def _series_stack_edges(stack, links, parallel, parallel_rail=None):
     return edges
 
 
+def _nmos_first(stack, plan):
+    """The strip pairing `_layout_pairing` draws, (NMOS order, NMOS breaks,
+    PMOS order, PMOS breaks), from a folded plan, which leads with the series
+    strip: (stack_order, stack_breaks, parallel_order, parallel_breaks), then
+    any nets its recognizer names after them. Each order moves with its own
+    breaks as one strip, so a PMOS `stack` swaps the two strips whole."""
+    series, complement = plan[:2], plan[2:4]
+    nmos, pmos = (series, complement) if stack[0][0] == "n" else (complement, series)
+    return (*nmos, *pmos)
+
+
 def _folded_stack(ndevs, pdevs, proc):
     """Group a folded series chain in electrical order, with its optional
     output inverter first or an input inverter beside its load: four
@@ -1022,8 +1033,8 @@ def _folded_stack(ndevs, pdevs, proc):
         if len(stack) == 2:
             plan = _single_stage_two_input(stack, parallel, rail, other_rail)
             if plan:
-                sord, sbrk, pord, pbrk = plan
-                pairing = (sord, sbrk, pord, pbrk) if stack[0][0] == "n" else (pord, pbrk, sord, sbrk)
+                sord = plan[0]
+                pairing = _nmos_first(stack, plan)
                 # The two-input stack's phase, the stage output being the
                 # cell pin here: it drives no gate, so its one run is free to
                 # take the channel side holding most of the parallel strip's
@@ -1041,8 +1052,7 @@ def _folded_stack(ndevs, pdevs, proc):
                 if inverted:
                     plan, signal, junction = inverted
             if plan:
-                sord, sbrk, pord, pbrk = plan
-                pairing = (sord, sbrk, pord, pbrk) if stack[0][0] == "n" else (pord, pbrk, sord, sbrk)
+                pairing = _nmos_first(stack, plan)
                 edges = _series_stack_edges(stack[0][0], (signal, junction, rail), parallel[0][0])
                 if folded_output:
                     # A folded inverter alternates its output with the rail
@@ -1060,16 +1070,15 @@ def _folded_stack(ndevs, pdevs, proc):
                 return pairing, edges, signal
             plan = _single_stage_three_input(stack, parallel, rail, other_rail)
             if plan:
-                sord, sbrk, pord, pbrk = plan
                 signal = stack[0][1]
-                pairing = (sord, sbrk, pord, pbrk) if stack[0][0] == "n" else (pord, pbrk, sord, sbrk)
+                pairing = _nmos_first(stack, plan)
                 links = (signal, stack[0][3], stack[1][3], rail)
                 return pairing, _series_stack_edges(stack[0][0], links, parallel[0][0], other_rail), signal
             plan = _series_parallel(stack, parallel, rail, other_rail)
             if plan:
-                sord, sbrk, pord, pbrk, junctions = plan
+                sord, junctions = plan[0], plan[4]
                 signal = sord[0][1]
-                pairing = (sord, sbrk, pord, pbrk) if stack[0][0] == "n" else (pord, pbrk, sord, sbrk)
+                pairing = _nmos_first(stack, plan)
                 # Each strip straps the pin on its rail-facing row and its
                 # junction on the channel-facing one, over the rail drop in
                 # the middle of the junction's device. The pin's third
@@ -1082,9 +1091,8 @@ def _folded_stack(ndevs, pdevs, proc):
         if len(stack) == 4:
             plan = _folded_three_input(stack, parallel, rail, other_rail)
             if plan:
-                sord, sbrk, pord, pbrk = plan
                 signal = stack[0][1]
-                pairing = (sord, sbrk, pord, pbrk) if stack[0][0] == "n" else (pord, pbrk, sord, sbrk)
+                pairing = _nmos_first(stack, plan)
                 edges = _series_stack_edges(stack[0][0], (signal, stack[0][3], stack[1][3], rail),
                                             parallel[0][0], other_rail)
                 if stack[3][5] > 1:
@@ -1099,15 +1107,14 @@ def _folded_stack(ndevs, pdevs, proc):
             inverted = _single_stage_input_inverter(stack, parallel, rail, other_rail)
             if inverted:
                 plan, signal, junctions = inverted
-                sord, sbrk, pord, pbrk = plan
-                pairing = (sord, sbrk, pord, pbrk) if stack[0][0] == "n" else (pord, pbrk, sord, sbrk)
+                pairing = _nmos_first(stack, plan)
                 edges = _series_stack_edges(stack[0][0], (signal, *junctions, rail), parallel[0][0], other_rail)
                 return pairing, edges, signal
             inverted = _series_parallel_output_inverter(stack, parallel, rail, other_rail)
             if inverted:
                 plan, signal, junctions = inverted
-                sord, sbrk, pord, pbrk = plan
-                pairing = (sord, sbrk, pord, pbrk) if stack[0][0] == "n" else (pord, pbrk, sord, sbrk)
+                sord = plan[0]
+                pairing = _nmos_first(stack, plan)
                 # The network straps as the single-stage shape does: its
                 # output on the rail-facing row of each strip, each junction
                 # on the channel-facing one. The output is the inverter's
@@ -1124,9 +1131,9 @@ def _folded_stack(ndevs, pdevs, proc):
                 return pairing, edges, signal
             plan = _two_series_chains(stack, parallel, rail, other_rail)
             if plan:
-                sord, sbrk, pord, pbrk, junctions = plan
+                sord, junctions = plan[0], plan[4]
                 signal = sord[0][1]
-                pairing = (sord, sbrk, pord, pbrk) if stack[0][0] == "n" else (pord, pbrk, sord, sbrk)
+                pairing = _nmos_first(stack, plan)
                 # Both chains strap as the single-stage shape does: the pin on
                 # the rail-facing row of each strip, each junction on the
                 # channel-facing one. The stack strip's pin has one strap per
@@ -1138,9 +1145,9 @@ def _folded_stack(ndevs, pdevs, proc):
         if len(stack) == 5:
             plan = _two_series_chains_direct(stack, parallel, rail, other_rail)
             if plan:
-                sord, sbrk, pord, pbrk, junctions = plan
-                first, second, near, far = junctions
-                pairing = (sord, sbrk, pord, pbrk) if stack[0][0] == "n" else (pord, pbrk, sord, sbrk)
+                sord = plan[0]
+                first, second, near, far = plan[4]
+                pairing = _nmos_first(stack, plan)
                 # The stack straps as the two series chains do, its
                 # rail-side devices turned rail outward so the rail drops
                 # and the pin's straps alternate on the rail-facing row. The
