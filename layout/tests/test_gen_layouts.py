@@ -3577,6 +3577,69 @@ class RailAnchoredContactRows(unittest.TestCase):
                                  {"p": stack, "n": {"Y": True, "VSS": False}})
 
 
+class NmosFirstPairing(unittest.TestCase):
+    """Issue #472: a folded plan leads with its series strip, and one rule,
+    `_nmos_first`, turns it into the NMOS-first pairing `_layout_pairing`
+    draws. Each strip's order moves with its own breaks, so a PMOS stack swaps
+    the two strips whole. Every shape of `_folded_stack` that plans
+    series-first asks it; the four-device construction builds both orders
+    directly."""
+
+    # One catalog cell per recognizer, its series stack NMOS as build() emits it.
+    SHAPES = ((S5L_NAND2_NOR2, "s5l_nand2_1", "_single_stage_two_input"),
+              (S5L_AND_OR, "s5l_and2_1", "_folded_two_input"),
+              (S5L_NAND2B_NOR2B, "s5l_nand2b_1", "_folded_input_inverter"),
+              (S5L_NAND_NOR3, "s5l_nand3_1", "_single_stage_three_input"),
+              (S5L_SERIES_PARALLEL, "s5l_a21oi_1", "_series_parallel"),
+              (S5L_AND_OR3, "s5l_and3_1", "_folded_three_input"),
+              (S5L_NAND3B, "s5l_nand3b_1", "_single_stage_input_inverter"),
+              (S5L_A21O, "s5l_a21o_1", "_series_parallel_output_inverter"),
+              (S5L_A22OI, "s5l_a22oi_1", "_two_series_chains"),
+              (S5L_A22OI, "s5l_a221oi_1", "_two_series_chains_direct"))
+
+    def test_each_order_moves_with_its_own_breaks(self):
+        sord, sbrk, pord, pbrk = [(0, "Y", "n1"), (1, "n1", "RAIL")], (1,), [(1, "Y", "OTHER"), (0, "Y", "OTHER")], ()
+        nmos, pmos = [("n", "Y", "A", "n1", 740, 2)], [("p", "Y", "A", "n1", 1120, 2)]
+        # The nets a recognizer names after its strips are not part of the pairing.
+        for plan in ((sord, sbrk, pord, pbrk), (sord, sbrk, pord, pbrk, ("n1", "n2"))):
+            with self.subTest(plan=len(plan)):
+                self.assertEqual(gl._nmos_first(nmos, plan), (sord, sbrk, pord, pbrk))
+                self.assertEqual(gl._nmos_first(pmos, plan), (pord, pbrk, sord, sbrk))
+
+    def test_every_series_first_shape_asks_the_one_rule_in_both_polarities(self):
+        for cfg, name, recognizer in self.SHAPES:
+            proc = cfg["process"]
+            vss, vdd = proc["vss_net"], proc["vdd_net"]
+            devices = gl.gn.build(cell_named(name, cfg["cells"]), proc, gl.gn.contact_floor_nm(cfg["layout"])).devices
+            # The same network with the strips' roles swapped -- every NMOS a
+            # PMOS, each rail the other one -- is the shape with a PMOS stack.
+            rails = {vss: vdd, vdd: vss}
+            mirror = [("p" if d[0] == "n" else "n", rails.get(d[1], d[1]), d[2], rails.get(d[3], d[3]), *d[4:])
+                      for d in devices]
+            for kind, devs in (("n", devices), ("p", mirror)):
+                with self.subTest(cell=name, stack=kind):
+                    nd, pd = ([d for d in devs if d[0] == k] for k in ("n", "p"))
+                    stack, parallel, rail, other_rail = (nd, pd, vss, vdd) if kind == "n" else (pd, nd, vdd, vss)
+                    found = getattr(gl, recognizer)(stack, parallel, rail, other_rail)
+                    # The inverter shapes return their plan beside the nets they name.
+                    plan = found[0] if isinstance(found[0], tuple) else found
+                    with patch.object(gl, "_nmos_first", wraps=gl._nmos_first) as rule:
+                        pairing, _, _ = gl._folded_stack(nd, pd, proc)
+                    rule.assert_called_once_with(stack, plan)
+                    self.assertEqual(pairing, plan[:4] if kind == "n" else (*plan[2:4], *plan[:2]))
+                    # Each strip holds its own devices, on their own terminals.
+                    for devs_, order in ((nd, pairing[0]), (pd, pairing[2])):
+                        self.assertEqual([{left, right} for _, left, right in order],
+                                         [{devs_[i][1], devs_[i][3]} for i, _, _ in order])
+        # The four-device construction orders both strips by index itself.
+        nand4 = dict(name="s5l_nand4_1", family="nand4", drive=1, inputs=list("ABCD"), outputs={"Y": "!(A*B*C*D)"})
+        devices = gl.gn.build(nand4, T1_FIXTURE["process"], gl.gn.contact_floor_nm(T1_FIXTURE["layout"])).devices
+        with patch.object(gl, "_nmos_first", wraps=gl._nmos_first) as rule:
+            self.assertIsNotNone(gl._folded_stack(*([d for d in devices if d[0] == k] for k in ("n", "p")),
+                                                  T1_FIXTURE["process"]))
+        rule.assert_not_called()
+
+
 class ChannelCapacity(unittest.TestCase):
     """Issue #466: how many horizontal Metal1 track heights the channel
     holds, between its track floor and the gate pads, is one calculation,
