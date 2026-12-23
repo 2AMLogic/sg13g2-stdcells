@@ -6006,10 +6006,9 @@ class MuxXorMetal1Limit(unittest.TestCase):
                         assert_place_error(self, self.cfg(name, tracks), name, past)
                         continue
                     msg = assert_place_error(self, self.cfg(name, tracks), name,
-                                             f"need {need} channel tracks, config allows {tracks}")
+                                             f"need {need} channel tracks, config allows {tracks}",
+                                             cli=tracks == 1)
                     self.assertIn(f"nets {nets} need {need}", msg)
-        assert_place_error(self, self.cfg("s5l_mux4_1"), "s5l_mux4_1",
-                           "need 15 channel tracks, config allows 1", cli=True)
 
     def test_the_network_alone_is_the_aoi22_shape_that_places(self):
         """Without its inverters each cell is the two-series-chains network
