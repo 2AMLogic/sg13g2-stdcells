@@ -35,7 +35,10 @@ Placement model (deliberately small; anything outside it is a named failure):
     diffusion/implant space-or-notch rules tolerate it only when the shapes
     merge (opening <= 0) or the opening clears that layer's space minimum, so
     a valley that falls into some layer's forbidden band is a named failure
-    rather than a drawn shape;
+    rather than a drawn shape. So is a step whose side edge lies under a
+    gate: the taller run reaches past the node it shares with the shorter
+    one, and where a gate lies within that reach two diffusion heights lie
+    under it, which the finished-drawing check refuses;
   * the strips are ordered so each is one or more chains of devices sharing a
     source/drain net, and both orderings have the same gate-net sequence, with
     aligned column blocks. Neighbouring chains are separated by
@@ -491,9 +494,39 @@ def _closest_facing(a, b, xs, ys):
     return min(found, default=None)
 
 
+def _gate_over_step(gate, diff, xs, ys):
+    """The first side edge of the merged diffusion `diff` that the merged poly
+    `gate` covers, as (x, y0, y1), else None.
+
+    Both are grids of covered cells as `_drawn_rule_violation` builds them:
+    cell [j][i] ends at xs[i] and ys[j]. A gate covers a side edge where it
+    lies over both cells a column boundary parts and the diffusion is under
+    one of them only: two diffusion heights lie under that gate. The y range
+    is the covered part of the edge, in whole rows."""
+    def covered(j, i):
+        return gate[j][i] and gate[j][i + 1] and diff[j][i] != diff[j][i + 1]
+
+    for i in range(1, len(xs)):
+        for j in range(1, len(ys)):
+            if not covered(j, i):
+                continue
+            top = j
+            while top > 1 and covered(top - 1, i):
+                top -= 1
+            bottom = j + 1
+            while bottom < len(ys) and covered(bottom, i):
+                bottom += 1
+            return xs[i], ys[top - 1], ys[bottom - 1]
+    return None
+
+
 def _drawn_rule_violation(boxes, R):
     """The first of DRAWN_RULES the merged shapes of `boxes` break, described,
-    else None. A space is also a notch: two edges of one polygon count."""
+    else None. A space is also a notch: two edges of one polygon count.
+    Refused too, though it is no width or space: a gate covering a side edge
+    of the merged diffusion, where the taller of two neighbouring runs reaches
+    under the gate beside the shorter (issue #495). It is measured with
+    poly_to_activ_nm, on the same merged shapes."""
     for key, layer, other in DRAWN_RULES:
         rects = {name: [b[1:] for b in boxes if b[0] == name] for name in (layer, other)}
         edges = [r for rs in rects.values() for r in rs]
@@ -514,6 +547,11 @@ def _drawn_rule_violation(boxes, R):
         if hit and hit[0] < R[key] ** 2:
             what = f"{layer} width" if other is None else f"{layer} space" + (f" to {other}" if other != layer else "")
             return f"the finished {what} is {hit[0] ** 0.5:.4g} nm at ({hit[1]}, {hit[2]}), under {key}={R[key]} nm"
+        if (layer, other) == ("gatpoly", "activ"):
+            step = _gate_over_step(a, b, xs, ys)
+            if step:
+                return (f"the finished diffusion has a side edge at x {step[0]} nm over y {step[1]}..{step[2]} nm "
+                        "under a gate: two diffusion heights lie under one gate")
     return None
 
 
@@ -1441,7 +1479,10 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     # space rules there are space-*or-notch* rules: legal only when the shapes
     # merge or the notch opening clears the layer's minimum. Refuse only a
     # valley that falls into some layer's forbidden band, and name the rule it
-    # would break; a monotone step or a fully admitted valley is drawn.
+    # would break; a monotone step or a fully admitted valley is drawn, unless
+    # a gate lies over the step's side edge: the taller run's diffusion would
+    # then lie under that gate beside the shorter one, which the finished-drawing
+    # check refuses (issue #495).
     nprof = _strip_profile(nord, ndevs, cols)
     pprof = _strip_profile(pord, pdevs, cols)
     half_c = R["cont_nm"] // 2
