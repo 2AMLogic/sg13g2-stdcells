@@ -1062,6 +1062,19 @@ def _series_stack_edges(stack, links, parallel, parallel_rail=None):
     return edges
 
 
+def _compound_gate_edges(stack, signal, junctions, rail, parallel, other_rail):
+    """Contact rows of a compound-gate network: the series-parallel shape and
+    the two series chains, each alone or beside its inverters. The stage
+    output takes the rail-facing row of each strip, every junction the
+    channel-facing row of its own strip and each strip's rail its
+    rail-facing one (True: the channel-facing row). The recognizers name
+    the `stack` strip's junctions first and the `parallel` strip's last.
+    Returns the strip-to-net map `_layout_pairing` reads, keyed by the
+    strips' kinds, so a PMOS `stack` swaps the two."""
+    return {stack: {signal: False, **dict.fromkeys(junctions[:-1], True), rail: False},
+            parallel: {signal: False, junctions[-1]: True, other_rail: False}}
+
+
 def _nmos_first(stack, plan):
     """The strip pairing `_layout_pairing` draws, (NMOS order, NMOS breaks,
     PMOS order, PMOS breaks), from a folded plan, which leads with the series
@@ -1153,8 +1166,7 @@ def _folded_stack(ndevs, pdevs, proc):
                 # the middle of the junction's device. The pin's third
                 # device in the stack strip sits in shorter columns, whose
                 # contact row is not the strap's: its nodes are islands.
-                edges = {stack[0][0]: {signal: False, junctions[0]: True, rail: False},
-                         parallel[0][0]: {signal: False, junctions[1]: True, other_rail: False}}
+                edges = _compound_gate_edges(stack[0][0], signal, junctions, rail, parallel[0][0], other_rail)
                 return pairing, edges, signal
             continue
         if len(stack) == 4:
@@ -1188,8 +1200,7 @@ def _folded_stack(ndevs, pdevs, proc):
                 # output on the rail-facing row of each strip, each junction
                 # on the channel-facing one. The output is the inverter's
                 # gate now, so its run ends at that gate's pad.
-                edges = {stack[0][0]: {signal: False, junctions[0]: True, rail: False},
-                         parallel[0][0]: {signal: False, junctions[1]: True, other_rail: False}}
+                edges = _compound_gate_edges(stack[0][0], signal, junctions, rail, parallel[0][0], other_rail)
                 if stack[sord[0][0]][5] > 1:
                     # A folded inverter alternates its output with the rail,
                     # so its output islands strap on the channel-facing edge
@@ -1208,8 +1219,7 @@ def _folded_stack(ndevs, pdevs, proc):
                 # channel-facing one. The stack strip's pin has one strap per
                 # chain, parted by the rail drop of the chain's second
                 # device; each strap is a terminal of the pin's one run.
-                edges = {stack[0][0]: {signal: False, junctions[0]: True, junctions[1]: True, rail: False},
-                          parallel[0][0]: {signal: False, junctions[2]: True, other_rail: False}}
+                edges = _compound_gate_edges(stack[0][0], signal, junctions, rail, parallel[0][0], other_rail)
                 return pairing, edges, signal
         if len(stack) == 5:
             plan = _two_series_chains_direct(stack, parallel, rail, other_rail)
@@ -1233,8 +1243,7 @@ def _folded_stack(ndevs, pdevs, proc):
                 plan, signal, junctions, link = select
                 # The network straps as the two series chains do. The select
                 # inverter's contacts take their rows from the poly link.
-                edges = {stack[0][0]: {signal: False, junctions[0]: True, junctions[1]: True, rail: False},
-                         parallel[0][0]: {signal: False, junctions[2]: True, other_rail: False}}
+                edges = _compound_gate_edges(stack[0][0], signal, junctions, rail, parallel[0][0], other_rail)
                 out, output, _ = plan[0][0]
                 if stack[out][5] > 1:
                     # A folded output inverter straps and joins its output as

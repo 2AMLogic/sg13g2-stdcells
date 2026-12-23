@@ -3599,6 +3599,62 @@ class RailAnchoredContactRows(unittest.TestCase):
                                  {"p": stack, "n": {"Y": True, "VSS": False}})
 
 
+class CompoundGateContactRows(unittest.TestCase):
+    """Issue #487: the contact rows of every compound-gate network -- the
+    series-parallel shape alone or beside an output inverter, two series
+    chains and the MUX2 built on them -- come from one rule,
+    `_compound_gate_edges`: the stage output on the rail-facing row of each
+    strip, each junction on the channel-facing row of its own strip and each
+    strip's rail on its rail-facing one. AOI221 keeps its own map."""
+
+    # One catalog cell per recognizer, its series stack NMOS as build() emits it,
+    # and whether the shape's rows are the shared rule's.
+    SHAPES = ((S5L_SERIES_PARALLEL, "s5l_a21oi_1", "_series_parallel", True),
+              (S5L_A21O, "s5l_a21o_1", "_series_parallel_output_inverter", True),
+              (S5L_A22OI, "s5l_a22oi_1", "_two_series_chains", True),
+              (S5L_MUX_XOR, "s5l_mux2_1", "_two_series_chains_select", True),
+              (S5L_A22OI, "s5l_a221oi_1", "_two_series_chains_direct", False))
+
+    def test_each_junction_takes_the_channel_facing_row_of_its_own_strip(self):
+        # The series-parallel network names one junction of each strip, the two
+        # series chains two of the stack strip's before the other strip's.
+        for junctions, stack in ((("n1", "n2"), {"Y": False, "n1": True}),
+                                 (("n1", "n2", "n3"), {"Y": False, "n1": True, "n2": True})):
+            with self.subTest(junctions=junctions):
+                self.assertEqual(gl._compound_gate_edges("n", "Y", junctions, "VSS", "p", "VDD"),
+                                 {"n": {**stack, "VSS": False}, "p": {"Y": False, junctions[-1]: True, "VDD": False}})
+                # Keyed by the strips' kinds: a PMOS stack swaps the two.
+                self.assertEqual(gl._compound_gate_edges("p", "Y", junctions, "VDD", "n", "VSS"),
+                                 {"p": {**stack, "VDD": False}, "n": {"Y": False, junctions[-1]: True, "VSS": False}})
+
+    def test_every_compound_gate_shape_asks_the_one_rule_in_both_polarities(self):
+        for cfg, name, recognizer, shared in self.SHAPES:
+            proc = cfg["process"]
+            vss, vdd = proc["vss_net"], proc["vdd_net"]
+            devices = gl.gn.build(cell_named(name, cfg["cells"]), proc, gl.gn.contact_floor_nm(cfg["layout"])).devices
+            # The same network with the strips' roles swapped -- every NMOS a
+            # PMOS, each rail the other one -- is the shape with a PMOS stack.
+            rails = {vss: vdd, vdd: vss}
+            mirror = [("p" if d[0] == "n" else "n", rails.get(d[1], d[1]), d[2], rails.get(d[3], d[3]), *d[4:])
+                      for d in devices]
+            for kind, devs in (("n", devices), ("p", mirror)):
+                with self.subTest(cell=name, stack=kind):
+                    nd, pd = ([d for d in devs if d[0] == k] for k in ("n", "p"))
+                    stack, parallel, rail, other_rail = (nd, pd, vss, vdd) if kind == "n" else (pd, nd, vdd, vss)
+                    found = getattr(gl, recognizer)(stack, parallel, rail, other_rail)
+                    # The inverter shapes return their plan beside the nets they name.
+                    signal, junctions = ((found[1], found[2]) if isinstance(found[0], tuple)
+                                         else (found[0][0][1], found[4]))
+                    with patch.object(gl, "_compound_gate_edges", wraps=gl._compound_gate_edges) as rule:
+                        self.assertIsNotNone(gl._folded_stack(nd, pd, proc))
+                    if shared:
+                        rule.assert_called_once_with(stack[0][0], signal, junctions, rail, parallel[0][0], other_rail)
+                    else:
+                        # AOI221's complement straps the pin and the junction next
+                        # to the rail on the channel-facing row: its map is its own.
+                        rule.assert_not_called()
+
+
 class NmosFirstPairing(unittest.TestCase):
     """Issue #472: a folded plan leads with its series strip, and one rule,
     `_nmos_first`, turns it into the NMOS-first pairing `_layout_pairing`
