@@ -5874,7 +5874,11 @@ class MuxXorMetal1Limit(unittest.TestCase):
     """Issue #384: the mux and XOR family of the pinned catalog on the sibling
     3360 nm, one-track, Metal1-only row -- `s5l_mux2_1`, `s5l_mux2_2`,
     `s5l_xor2_1` and `s5l_xnor2_1`; `s5l_mux4_1` is `Mux4Metal1Limit` (issue
-    #385). Pins the generator's refusal at every track setting, the shape each
+    #385). The two MUX2 cells place since `SelectInverterPolyLink`, by a plan
+    outside this class's model: their select inverter joins its drains
+    through gate poly, so the stage output's run does pass its block. What is
+    pinned here for them is the ordinary pairings and the Metal1-only model.
+    Pins the generator's refusal at every track setting, the shape each
     cell adds to the AOI22 network that places (PR #458), and an exact bound
     over every arrangement of that shape. The bound is a graph bound under
     the modeled assumptions, not a proof of physical impossibility for every
@@ -5928,6 +5932,13 @@ class MuxXorMetal1Limit(unittest.TestCase):
         cfg["layout"]["channel_tracks"] = tracks
         return cfg
 
+    @staticmethod
+    def ordinary_pairings(name):
+        """For a MUX2 cell, the generator without its fallback plan, which
+        places it (`SelectInverterPolyLink`); the other cells as they are."""
+        return (patch.object(gl, "_folded_stack", return_value=None) if name.startswith("s5l_mux2")
+                else contextlib.nullcontext())
+
     def parts(self, cell):
         """(network NMOS, network PMOS, input-inverter NMOS and PMOS,
         output-inverter NMOS and PMOS): the devices `build()` emits for
@@ -5963,15 +5974,15 @@ class MuxXorMetal1Limit(unittest.TestCase):
     def test_every_cell_refuses_at_every_track_setting(self):
         for name, (nets, need, past) in self.REFUSAL.items():
             for tracks in (1, 2, 3, 4, 5):
-                with self.subTest(cell=name, tracks=tracks):
+                with self.subTest(cell=name, tracks=tracks), self.ordinary_pairings(name):
                     if past is not None and tracks == 5:
                         assert_place_error(self, self.cfg(name, tracks), name, past)
                         continue
                     msg = assert_place_error(self, self.cfg(name, tracks), name,
                                              f"need {need} channel tracks, config allows {tracks}")
                     self.assertIn(f"nets {nets} need {need}", msg)
-        assert_place_error(self, self.cfg("s5l_mux2_1"), "s5l_mux2_1",
-                           "need 5 channel tracks, config allows 1", cli=True)
+        assert_place_error(self, self.cfg("s5l_xor2_1"), "s5l_xor2_1",
+                           "need 6 channel tracks, config allows 1", cli=True)
 
     def test_the_network_alone_is_the_aoi22_shape_that_places(self):
         """Without its inverters each cell is the two-series-chains network
@@ -6155,7 +6166,7 @@ class MuxXorMetal1Limit(unittest.TestCase):
                 devs = gl.gn.build(self.cell(name), proc, gl.gn.contact_floor_nm(lay)).devices
                 (n_order, n_brk), (p_order, p_brk) = strip(devs, "n", want_n), strip(devs, "p", want_p)
                 pairing = (n_order, n_brk, p_order, p_brk)
-                with patch.object(gl, "order_strips", return_value=[pairing]):
+                with patch.object(gl, "order_strips", return_value=[pairing]), self.ordinary_pairings(name):
                     assert_place_error(self, self.cfg(name), name,
                                        f"gate net {split} drives the columns of devices that are not adjacent in the gate order")
 
@@ -6770,6 +6781,279 @@ class MuxXorMetal1Limit(unittest.TestCase):
                                   for net, att in one[6].items()})
         self.assertEqual(one[7], two[7])
         self.assertIn("gate contact of A0", two[7])
+
+
+class SelectInverterPolyLink(unittest.TestCase):
+    """Issue #384: the two MUX2 cells of the pinned catalog on the SG13CMOS5L
+    3360 nm row with one configured channel track. The network is
+    `TwoSeriesChains`'s, with an output inverter first and the select inverter
+    between the chains, beside the device that shares its gate and the device
+    it drives. Its two drains do not meet in Metal1: each has a bar to a
+    contact in the break beside the driven gate, and that gate's poly joins
+    the two contacts. So the stage output's run and the PMOS junction's strap
+    pass over the join, and the stage output's is the only channel run."""
+
+    CELLS = ("s5l_mux2_1", "s5l_mux2_2")
+    PITCHES = {"s5l_mux2_1": 28, "s5l_mux2_2": 29}
+    SHIFT = {"s5l_mux2_1": 0, "s5l_mux2_2": 420}  # the folded output inverter's extra pitch
+    # The network's drawing at drive 1, nm; drive 2 is one pitch to the right.
+    STRAPS = {"n2": (2020, 810, 4700, 970), "n1": (8740, 810, 11420, 970), "n3": (2020, 2050, 11000, 2210)}
+    BARS = [(6640, 760, 7850, 920), (6640, 2460, 7850, 2620)]
+    CUTS = [(7690, 760, 7850, 920), (7690, 2460, 7850, 2620)]
+    STEM, ARM = (7620, 690, 7920, 2690), (7620, 1540, 8675, 1840)
+    RUN_END = 11420
+    # The mirrored network, its chains in the PMOS strip: no catalog cell.
+    MIRROR = {"name": "x_mux2_oai_1", "family": "mux2", "drive": 1, "inputs": ["A0", "A1", "S"],
+              "outputs": {"X": "(S+A0)*(!S+A1)"}}
+
+    @staticmethod
+    def entry(name):
+        return cell_named(name, S5L_MUX_XOR["cells"])
+
+    def cfg(self, cell, tracks=1):
+        cfg = one_cell_cfg(cell, S5L_MUX_XOR)
+        cfg["layout"]["channel_tracks"] = tracks
+        return cfg
+
+    def draw(self, cell):
+        return gl.layout_cell(cell, S5L_MUX_XOR["process"], S5L_MUX_XOR["layout"])
+
+    def strips(self, cell):
+        built = gl.gn.build(cell, S5L_MUX_XOR["process"], gl.gn.contact_floor_nm(S5L_MUX_XOR["layout"]))
+        return [d for d in built.devices if d[0] == "n"], [d for d in built.devices if d[0] == "p"]
+
+    @staticmethod
+    def refold(network, select):
+        """A patch of build() giving the network's devices and the select
+        inverter these finger counts, each finger keeping its drawn width."""
+        build = gl.gn.build
+
+        def refolded(cell, proc, floor):
+            built = build(cell, proc, floor)
+            built.devices = [(k, d, g, s, w // ng * count, count) for k, d, g, s, w, ng in built.devices
+                             for count in [ng if d in cell["outputs"] else select if d == "S_b" else network]]
+            return built
+        return patch.object(gl.gn, "build", side_effect=refolded)
+
+    def test_shape_is_read_from_the_terminals(self):
+        for name in self.CELLS:
+            with self.subTest(cell=name):
+                nd, pd = self.strips(self.entry(name))
+                want_n = [("X_i", "X", "VSS"), ("A1", "n2", "VSS"), ("S", "X_i", "n2"), ("S", "VSS", "S_b"),
+                          ("S_b", "X_i", "n1"), ("A0", "n1", "VSS")]
+                want_p = [("X_i", "X", "VDD"), ("A1", "n3", "VDD"), ("S", "n3", "VDD"), ("S", "VDD", "S_b"),
+                          ("S_b", "X_i", "n3"), ("A0", "X_i", "n3")]
+                # build() may emit the devices in any order: the plan follows the terminals.
+                for turn in range(6):
+                    stack, parallel = nd[turn:] + nd[:turn], pd[-turn:] + pd[:-turn]
+                    (sord, sbrk, pord, pbrk), signal, junctions, link = gl._two_series_chains_select(
+                        stack, parallel, "VSS", "VDD")
+                    self.assertEqual([(stack[i][2], l, r) for i, l, r in sord], want_n)
+                    self.assertEqual([(parallel[i][2], l, r) for i, l, r in pord], want_p)
+                    self.assertEqual((sbrk, pbrk), ((1, 2, 3, 4, 5), (1, 3, 4)))
+                    self.assertEqual((signal, set(junctions[:2]), junctions[2], link), ("X_i", {"n1", "n2"}, "n3", "S_b"))
+                pairing, edges, signal, link = gl._folded_stack(nd, pd, S5L_MUX_XOR["process"])
+                self.assertEqual((pairing[1], pairing[3], signal, link), ((1, 2, 3, 4, 5), (1, 3, 4), "X_i", "S_b"))
+                output = {"X": True} if name == "s5l_mux2_2" else {}
+                self.assertEqual(edges, {"n": {"X_i": False, "n1": True, "n2": True, "VSS": False, **output},
+                                         "p": {"X_i": False, "n3": True, "VDD": False, **output}})
+
+    def test_other_shapes_are_not_taken(self):
+        nd, pd = self.strips(self.entry("s5l_mux2_1"))
+
+        def edit(devs, which, **changes):
+            return [d[:1] + tuple(changes.get(k, d[i + 1]) for i, k in enumerate(("d", "g", "s", "w", "ng")))
+                    if which(d) else d for d in devs]
+
+        def select(d):
+            return d[1] == "S_b"
+
+        def output(d):
+            return d[1] == "X"
+        take = gl._two_series_chains_select
+        self.assertIsNotNone(take(nd, pd, "VSS", "VDD"))
+        self.assertIsNone(take(pd, nd, "VDD", "VSS"))  # the chains are in the NMOS strip
+        self.assertIsNone(take(nd[:-1], pd[:-1], "VSS", "VDD"))
+        self.assertIsNone(take(edit(nd, select, ng=1), pd, "VSS", "VDD"))  # one fold on both strips
+        self.assertIsNone(take(edit(nd, output, ng=3), pd, "VSS", "VDD"))
+        self.assertIsNone(take(edit(nd, select, s="VDD"), pd, "VSS", "VDD"))  # no inverter
+        # A select inverter whose input drives no device of the network.
+        self.assertIsNone(take(edit(nd, select, g="T"), edit(pd, select, g="T"), "VSS", "VDD"))
+        # One whose input drives the chain its output drives: nothing to sit between.
+        self.assertIsNone(take(edit(nd, select, g="A0"), edit(pd, select, g="A0"), "VSS", "VDD"))
+        # XOR2 has two input inverters, XNOR2 two and no output inverter, MUX4 more devices.
+        for name in ("s5l_xor2_1", "s5l_xnor2_1", "s5l_mux4_1"):
+            self.assertIsNone(gl._folded_stack(*self.strips(self.entry(name)), S5L_MUX_XOR["process"]), name)
+
+    def test_the_fallback_runs_once_after_every_ordinary_pairing_refuses(self):
+        with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw:
+            self.draw(self.entry("s5l_mux2_1"))
+        linked = [i for i, call in enumerate(draw.call_args_list) if call.kwargs.get("poly_link")]
+        self.assertGreater(draw.call_count, 1)
+        self.assertEqual(linked, [draw.call_count - 1])
+
+    def test_gds_is_the_evidence_at_every_track_count_and_in_independent_runs(self):
+        for name in self.CELLS:
+            with self.subTest(cell=name):
+                entry, gds = self.entry(name), f"{name}.gds"
+                committed = (FOLDED_STACK_DRC / gds).read_bytes()
+                for tracks in (1, 2, 3, 4, 5):
+                    self.assertEqual(gl.generate(self.cfg(entry, tracks))[gds], committed)
+                with run_config(self.cfg(entry)) as (result, out):
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual((out / gds).read_bytes(), committed)
+
+    def poly_component(self, S, rect):
+        """The gate poly rectangles connected to `rect`, by touch or overlap."""
+        polys = [b[1:] for b in S.boxes if b[0] == "gatpoly"]
+        found, todo = {rect}, [rect]
+        while todo:
+            r = todo.pop()
+            for q in polys:
+                if q not in found and gl._overlap_or_close(r, q, 1):
+                    found.add(q)
+                    todo.append(q)
+        return found
+
+    def assert_linked(self, S):
+        """`S_b` is two Metal1 conductors, one on each strip's drains, joined
+        by one gate poly component and by nothing else: each has one contact
+        on that poly, in the break. Returns (the two contacts, the poly)."""
+        boxes, roots = m1_components(S)
+        assert_m1_spacing(self, boxes, roots, S5L_MUX_XOR["layout"]["rules"]["m1_space_nm"])
+        lower, cuts = m1_route(S, "S_b")
+        cut, = [c[1:] for c in cuts if cont_on_poly(S, c)]
+        poly = self.poly_component(S, next(b[1:] for b in S.boxes if b[0] == "gatpoly"
+                                           and gl._overlap_or_close(b[1:], cut, 0)))
+        on_poly = sorted((c[1:] for c in S.boxes if c[0] == "cont"
+                          and any(gl._overlap_or_close(c[1:], q, 0) for q in poly)), key=lambda c: c[1])
+        self.assertEqual(len(on_poly), 2)
+        self.assertEqual(on_poly[0], cut)
+        other = next(roots[i] for i, b in enumerate(boxes) if gl._overlap_or_close(b, on_poly[1], 0))
+        upper = [b for i, b in enumerate(boxes) if roots[i] == other]
+        self.assertFalse(set(upper) & set(lower))
+        for metal, upper_strip in ((lower, False), (upper, True)):
+            drains = [c for c in S.boxes if c[0] == "cont" and not cont_on_poly(S, c)
+                      and any(gl._overlap_or_close(c[1:], b, 0) for b in metal)]
+            self.assertTrue(drains)
+            self.assertEqual({c[2] > S5L_MUX_XOR["layout"]["row_height_nm"] // 2 for c in drains}, {upper_strip})
+        return on_poly, poly
+
+    def test_the_select_inverter_joins_its_drains_through_the_gate_it_drives(self):
+        lay = S5L_MUX_XOR["layout"]
+        R, H = lay["rules"], lay["row_height_nm"]
+        for name in self.CELLS:
+            with self.subTest(cell=name):
+                S, W, _ = self.draw(self.entry(name))
+                dx = self.SHIFT[name]
+
+                def at(r):
+                    return (r[0] + dx, r[1], r[2] + dx, r[3])
+                self.assertEqual(W, self.PITCHES[name] * lay["gate_pitch_nm"])
+                cuts, poly = self.assert_linked(S)
+                self.assertEqual(cuts, [at(r) for r in self.CUTS])
+                stem, arm = at(self.STEM), at(self.ARM)
+                self.assertLessEqual({stem, arm}, poly)
+                # The driven gate: its two stripes, over both strips, are the
+                # only full-height poly of that component.
+                self.assertEqual(sorted(r[0] for r in poly if r[1] < 350 and r[3] > 3030), [8545 + dx, 8965 + dx])
+                boxes, _ = m1_components(S)
+                for r in (*self.BARS, *self.STRAPS.values()):
+                    self.assertIn(at(r), boxes)
+                # The rail drops beside the drains end one Metal1 space from the bars.
+                drops = sorted(b for b in boxes if b[0] in (6220 + dx, 7060 + dx) and b[2] - b[0] == R["m1_width_nm"])
+                self.assertEqual({b[3] for b in drops if b[3] < H // 2}, {self.BARS[0][1] - R["m1_space_nm"]})
+                self.assertEqual({b[1] for b in drops if b[1] > H // 2}, {self.BARS[1][3] + R["m1_space_nm"]})
+                # Two other nets' wires pass over the stem, between its contacts.
+                run, = [b for b in m1_route(S, "X_i")[0] if b[1] == 1200 and b[0] < 2000 and b[2] - b[0] > 2000]
+                self.assertEqual(run[1:], (1200, self.RUN_END + dx, 1360))
+                for wire in (run, at(self.STRAPS["n3"])):
+                    self.assertTrue(wire[0] < stem[0] and stem[2] < wire[2] and cuts[0][3] < wire[1] and wire[3] < cuts[1][1])
+                # Clear of every diffusion and of every poly it does not join.
+                for r in (stem, arm):
+                    self.assertFalse(any(gl._overlap_or_close(r, b[1:], R["poly_to_activ_nm"])
+                                         for b in S.boxes if b[0] == "activ"))
+                    self.assertFalse(any(gl._overlap_or_close(r, b[1:], R["poly_space_nm"])
+                                         for b in S.boxes if b[0] == "gatpoly" and b[1:] not in poly))
+
+    def test_every_other_net_is_one_metal1_conductor_on_one_channel_run(self):
+        lay = S5L_MUX_XOR["layout"]
+        for name in self.CELLS:
+            with self.subTest(cell=name):
+                S, _, H = self.draw(self.entry(name))
+                self.assertEqual({t for _, _, _, t in S.labels}, {"A0", "A1", "S", "S_b", "X_i", "X", "VSS", "VDD"})
+                boxes, roots = m1_components(S)
+                # Eight labelled nets, `S_b` as two conductors, and three junctions.
+                self.assertEqual(len(set(roots)), 12)
+                self.assertEqual({t for t, *_ in off_grid_labels(S, lay["gate_pitch_nm"])}, {"S_b", "X_i"})  # no pins
+                assert_driven_route(self, S, "X_i", H)
+                self.assertFalse(any(cont_on_poly(S, c) for c in m1_route(S, "X")[1]))
+                for pin in ("A0", "A1", "S"):  # one pad each, at pad height above the run
+                    cut, = m1_route(S, pin)[1]
+                    self.assertTrue(cont_on_poly(S, cut))
+                    self.assertEqual(cut[2], 1610)
+
+    def test_other_folds_and_names_place(self):
+        """The construction, not the pinned folds: the cell grows by one pitch
+        for every finger a block gains, and a one-finger select inverter faces
+        its drain to the break. A renamed data input draws the pinned
+        geometry. With the select's sense swapped the expression puts the
+        other pair on the output side of the PMOS strip, so the stage
+        output's strap there is over the first chain; that places too."""
+        lay, entry = S5L_MUX_XOR["layout"], self.entry("s5l_mux2_1")
+        for network, select in ((2, 1), (2, 4), (4, 2)):
+            with self.subTest(network=network, select=select), self.refold(network, select):
+                S, W, _ = self.draw(entry)
+                self.assertEqual(W, (2 + 15 + 1 + 4 * network + select) * lay["gate_pitch_nm"])
+                self.assert_linked(S)
+        S, width, _ = self.draw(entry)
+        renamed, _, _ = self.draw({**entry, "inputs": ["A1", "S", "Z0"], "outputs": {"X": "(!S*Z0)+(S*A1)"}})
+        self.assertEqual(sorted(renamed.boxes), sorted(S.boxes))
+        swapped, W, _ = self.draw({**entry, "outputs": {"X": "(S*A0)+(!S*A1)"}})
+        self.assertEqual(W, width)
+        self.assert_linked(swapped)
+        for shapes, strap in ((S, (8320, 11420)), (swapped, (2020, 5120))):  # the output's PMOS strap
+            self.assertEqual([(b[0], b[2]) for b in m1_route(shapes, "X_i")[0] if (b[1], b[3]) == (2730, 2890)], [strap])
+
+    def test_the_mirrored_network_keeps_its_refusal(self):
+        """With the chains in the PMOS strip the other junction's strap is in
+        the NMOS strip, on the 740 nm fingers' channel-facing row, and crosses
+        the select inverter there. Its drains' bar has to clear the rail drops
+        below it, which puts it on the strap: the plan is recognized and does
+        not draw, and the cell keeps the ordinary pairings' refusal."""
+        nd, pd = self.strips(self.MIRROR)
+        pairing, edges, signal, link = gl._folded_stack(nd, pd, S5L_MUX_XOR["process"])
+        self.assertEqual((signal, link, edges["n"]), ("X_i", "S_b", {"X_i": False, "n1": True, "VSS": False}))
+        with self.assertRaises(gl.PlaceError):
+            gl._layout_pairing(self.MIRROR, S5L_MUX_XOR["process"], S5L_MUX_XOR["layout"], nd, pd, pairing,
+                               strip_edges_by_net=edges, stack_signal=signal, poly_link=link)
+        bar, strap = self.BARS[0], self.STRAPS["n1"]
+        self.assertTrue(bar[1] < strap[3] and strap[1] < bar[3])  # the two rows overlap in y
+        assert_place_error(self, self.cfg(self.MIRROR), "need 5 channel tracks, config allows 1")
+
+    def test_committed_reports_grade_the_committed_bytes(self):
+        """Tool-free (CI has no klt): the reports beside the evidence GDS
+        grade exactly the committed GDS and reference netlist, and that
+        netlist is the generator's, from the same catalog entry. The two
+        drains' conductors are one net in the match: `S_b` pairs with the
+        reference's internal net and no net is left over on either side."""
+        proc, lay = S5L_MUX_XOR["process"], S5L_MUX_XOR["layout"]
+        for name in self.CELLS:
+            with self.subTest(cell=name):
+                spice, drc, lvs = assert_committed_reports(self, name)
+                self.assertEqual(len(drc["coverage"]["rules_checked"]), 21)
+                self.assertEqual(lvs["counts"]["nets"], {"layout": 11, "reference": 11, "matched": 11})
+                self.assertEqual(lvs["counts"]["devices"], {"layout": 12, "reference": 12, "matched": 12})
+                ports = ["A0", "A1", "S", "X", "VDD", "VSS"]
+                corr = lvs["net_correspondence"]
+                self.assertEqual({(n["layout"], n["reference"]) for n in corr if n["layout"][0] != "\\"},
+                                 {(p, p) for p in ports} | {("X_i", "X_I"), ("S_b", "S_B")})
+                self.assertEqual({n["reference"] for n in corr if n["layout"][0] == "\\"}, {"N1", "N2", "N3"})
+                diff = lvs["pin_set_difference"]
+                self.assertEqual((diff["layout_only_pins"], diff["reference_only_pins"]), (["S_b", "X_i"], []))
+                self.assertEqual(re.search(r"^\.subckt \S+ (.*)$", spice.decode(), re.MULTILINE).group(1).split(), ports)
+                self.assertEqual(spice.decode(), gl.gn.render(self.entry(name), proc, "s5l_mux_xor.json",
+                                                              gl.gn.contact_floor_nm(lay)))
 
 
 class FakeProcess(unittest.TestCase):

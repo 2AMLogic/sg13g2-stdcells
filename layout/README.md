@@ -2316,6 +2316,15 @@ passes every stage with 612 tests.
 
 #### Why the mux and XOR family stays blocked on the Metal1-only one-track row (issue #384)
 
+> **Superseded in part, 2026-12-23: both MUX2 cells place on this one-track
+> row.** See the next section, "MUX2 with its select inverter joined through
+> gate poly". Everything below is the earlier record and is not rewritten. Its
+> counts and refusals hold for what they model, which joins an inverter's two
+> drains in Metal1. That assumption is what made the stage output cross the
+> select inverter, and the plan that places does not make it. The open MUX2
+> item in the checklist below is closed by that section. XOR2, XNOR2 and MUX4
+> stay refused.
+
 Appended 2026-12-19; the sections above are the earlier record and are not
 rewritten. On `origin/main` at `d46b38b` the one-track generator places 35
 of the 40 catalog cells pinned at `2AMLogic/sg13cmos5l-stdcells`
@@ -2714,6 +2723,130 @@ with the diagnostics in the table.
   `X`, a third net.
 - [ ] XOR2 and XNOR2: a taller row or a second-layer decision record, or,
   as unmeasured follow-up, a different upstream netlist decomposition.
+- [ ] Re-run the downstream census and assess T1 item 2 against the 40-cell target.
+
+#### MUX2 with its select inverter joined through gate poly (issue #384)
+
+Appended 2026-12-23; the sections above are the earlier record and are not
+rewritten. On `origin/main` at `518c977` the one-track generator count rose
+from **35 to 37 of 40** on the catalog and row config pinned at
+`2AMLogic/sg13cmos5l-stdcells` `d4fe5b8f60238898c6cf8c7bc3c349a50c7a5f90`.
+The two cells are `s5l_mux2_1` and `s5l_mux2_2`, from the
+[fixture](tests/fixtures/s5l_mux_xor.json) of the section above: 3360 nm row,
+420 nm pitch, 350/330 nm diffusion margins, 440 nm rails, `channel_tracks` 1.
+No second track and no second layer is used.
+
+**What the earlier bound assumed.** It gave the select inverter (`S` → `S_b`)
+a Metal1 join between its NMOS and PMOS drains, so the stage output `X_i`
+could not pass that block, and every arrangement either crossed it or needed
+a second lane. But `S_b` is a gate net. The gate it drives is poly, which
+crosses under Metal1, and that poly can be the join.
+
+**The plan.** From the left the gates are `X_i` (the output inverter), `A1`,
+`S`, `S` (the select inverter), `S_b`, `A0`. The network straps as in "Two
+series chains on the SG13CMOS5L row". The select inverter sits between the
+chains, beside the device that shares its gate and the device it drives.
+
+* Each of its drains has a Metal1 bar into the break beside the `S_b` gate,
+  ending on a contact.
+* A pad-wide poly stem in that break joins the two contacts, and an arm at pad
+  height joins the stem to the gate's first finger.
+* The inverter's rail contacts take the rail edge of each diffusion and its
+  drains the channel edge, so the bars clear the rail drops by `m1_space`.
+* `X_i`'s run on the floor track and the PMOS junction `n3`'s strap both pass
+  over the stem. `X_i` is the only net on a channel track. `A0`, `A1` and `S`
+  keep ordinary pads at pad height above it, so the pad-site problem of the
+  two-lane candidate does not arise.
+
+| Cell | Width | DRC, curated `sg13cmos5l` deck | LVS against `design/gen_netlists.py` |
+|---|---:|---|---|
+| `s5l_mux2_1` | 11,760 nm (28 pitches) | [clean, 0 violations, 21 rules](drc/folded-stack/s5l_mux2_1.json) | [match](lvs/folded-stack/s5l_mux2_1.json), 11 nets, 12 devices, 6 pins by name |
+| `s5l_mux2_2` | 12,180 nm (29 pitches) | [clean, 0 violations, 21 rules](drc/folded-stack/s5l_mux2_2.json) | [match](lvs/folded-stack/s5l_mux2_2.json), 11 nets, 12 devices, 6 pins by name |
+
+Five diffusion breaks take 15 of those pitches. Drive 2 is the drive-1 drawing
+one pitch to the right, with the output inverter folded and its islands joined
+as in `s5l_a21o_2`.
+
+Read from the drawn geometry of `s5l_mux2_1`:
+
+| Net | Shape | Rectangle `(x0, y0, x1, y1)`, nm |
+|---|---|---|
+| `S_b` | NMOS and PMOS drain bars, Metal1 | `(6640, 760, 7850, 920)`, `(6640, 2460, 7850, 2620)` |
+| `S_b` | Their contacts on the stem | `(7690, 760, 7850, 920)`, `(7690, 2460, 7850, 2620)` |
+| `S_b` | Stem and arm, poly | `(7620, 690, 7920, 2690)`, `(7620, 1540, 8675, 1840)` |
+| `X_i` | Run on the floor track, Metal1 | `(700, 1200, 11420, 1360)` |
+| `n3` | PMOS junction strap, Metal1 | `(2020, 2050, 11000, 2210)` |
+
+The stem is 330 nm from the diffusion on either side. The run is 280 nm above
+the lower bar, and the `n3` strap 250 nm under the upper one.
+
+**Measured on the pinned inputs.** Independent generations, and settings 1
+through 5, give the committed GDS byte for byte (`sha256:07291381...` and
+`sha256:fcb760f3...`). Tool: klt `0.10.7.dev147+g8a1ee24b5fdf`, KLayout
+`0.30.14`, the build of the earlier evidence, run in a throwaway environment
+so that the deck is the family's (`sha256:fabcfa52...`). `klt drc --check
+--rerun` and `klt lvs --check --rerun` answer `status: match` on all four
+reports. LVS verified the bodies, with zero errors and zero mismatches. `X_i`
+and `S_b` are layout-only pins, because the extractor reports a labelled
+internal gate net as a pin; each pairs with its reference net. Supplementary,
+not a record: both cells are also clean and matching on the host's klt
+`0.10.11.dev501+g72696387378a`, whose curated deck has moved
+(`sha256:9eb87a73...`), and clean on its `sg13g2` deck's 30 rules, which
+include the contact and GatPoly-to-Activ rules the curated deck lacks.
+
+**LVS does see the join.** On `s5l_mux2_1` with the stem cut between its two
+contacts, or with the upper contact removed, `klt lvs` answers `mismatch`: 12
+layout nets against 11, 8 matched. Scratch runs, not committed.
+
+**Cohort re-measured** on the pinned 40-cell catalog at settings 1 through 5
+against `518c977`, 200 runs: the 35 earlier cells are byte-identical, and
+`s5l_mux4_1`, `s5l_xor2_1` and `s5l_xnor2_1` refuse with unchanged
+diagnostics. The generator reaches this plan only after every ordinary pairing
+refuses.
+
+**The construction, not the pinned folds.** Four other pairs of finger counts
+(network, select inverter), (2, 1), (2, 4), (4, 2) and (4, 4), a renamed data
+input, and the select's sense swapped also placed, clean and matching in
+scratch runs. The tests pin the placement and the join of all but (4, 4), not
+those reports. The mirrored network (chains in the PMOS strip, no catalog
+cell) is recognized and does not draw: its other junction's strap is on the
+NMOS strip at `810..970 nm`, where the drains' bar has to be at
+`760..920 nm`. It keeps its channel-track refusal.
+
+**Not established:** the resistance the poly join adds between either drain
+and the other device's load, or any timing (nothing here was extracted with
+parasitics or simulated); DRC or LVS abutted with a neighbour; router pin
+access; and the downstream census and T1 item 2, which were not re-run there.
+
+**What it changes for XOR2 and XNOR2, not measured.** The bound's three lanes
+are the fewest that cross nothing. The arrangements it counts as crossing need
+two at fewest (`MuxXorMetal1Limit.BOUND`), still one more than the row
+configures. Whether two such joins and two lanes fit has not been drawn or
+checked.
+
+To reproduce from the repository root:
+
+```sh
+set -e
+probe=$(mktemp -d)
+fixture=layout/tests/fixtures/s5l_mux_xor.json
+klt() { uvx --from "git+https://github.com/2AMLogic/klayout-tools@8a1ee24b5fdf22708cbf9d7b023400a63a01fc27" klt "$@"; }
+python3 design/gen_netlists.py --config "$fixture" --out "$probe/netlists"
+jq '.cells |= map(select(.family == "mux2"))' "$fixture" > "$probe/mux2.json"
+python3 layout/gen_layouts.py --config "$probe/mux2.json" --out "$probe/gds"
+for cell in s5l_mux2_1 s5l_mux2_2; do
+  drc=layout/drc/folded-stack/$cell
+  lvs=layout/lvs/folded-stack/$cell
+  cmp "$probe/netlists/$cell.spice" "$lvs.spice"
+  cmp "$probe/gds/$cell.gds" "$drc.gds"
+  klt drc --check "$drc.json" --rerun
+  klt lvs --check "$lvs.json" --rerun
+done
+python3 -m unittest layout.tests.test_gen_layouts.SelectInverterPolyLink
+```
+
+- [x] Route and verify `s5l_mux2_1` and `s5l_mux2_2`.
+- [ ] XOR2 and XNOR2: as in the section above.
 - [ ] Re-run the downstream census and assess T1 item 2 against the 40-cell target.
 
 #### Why `s5l_mux4_1` stays blocked on the Metal1-only one-track row (issue #385)
