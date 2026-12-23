@@ -3,7 +3,7 @@
 This backlog snapshot comes from GitHub labels. The [project roadmap](ROADMAP.md) describes the milestones and their rationale.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-22T16:23:23Z (snapshot; compare against live labels)_
+_Generated: 2026-12-23T05:05:58Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -28,7 +28,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#384**: layout: support multi-track channel routing on 3360 nm SG13CMOS5L rows (25 cells blocked)
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -40,7 +40,10 @@ _None._
 
 Issues currently being built (`loom:building`).
 
+- **#384**: layout: support multi-track channel routing on 3360 nm SG13CMOS5L rows (25 cells blocked)
 - **#419**: spec 0003-R1: resolve the inv_1_tpdhl miss and reconcile the record's evidence table with the full campaign
+- **#483**: layout: gen_layouts.py writes GDS that breaks its own configured rules for some non-default rule values
+- **#484**: Correct the baseline revision for the 37-cell MUX2 result in layout/README.md
 
 ## PRs Awaiting Review
 
@@ -62,10 +65,12 @@ Issues carrying `loom:curated`.
 - **#3**: Gap-to-T1 tracker: sg13g2-stdcells artifact-presence survey *(curated)*
 - **#384**: layout: support multi-track channel routing on 3360 nm SG13CMOS5L rows (25 cells blocked) *(curated)*
 - **#419**: spec 0003-R1: resolve the inv_1_tpdhl miss and reconcile the record's evidence table with the full campaign *(curated)*
+- **#483**: layout: gen_layouts.py writes GDS that breaks its own configured rules for some non-default rule values *(curated)*
+- **#484**: Correct the baseline revision for the 37-cell MUX2 result in layout/README.md *(curated)*
 
 ## Proposed (Architect / Hermit)
 
-_None._
+- **#482**: Share the fallback, evidence-byte and channel-level checks copied across eight folded-stack test classes *(hermit)*
 
 ## Epics
 
@@ -78,12 +83,12 @@ _None._
 | Operator merge-risk holds | 2 |
 | Very important | 1 |
 | Important | 2 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
-| In Progress (`loom:building`) | 1 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| In Progress (`loom:building`) | 4 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 2 |
-| Curated | 3 |
-| Architect / Hermit proposals | 0 |
+| Curated | 5 |
+| Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

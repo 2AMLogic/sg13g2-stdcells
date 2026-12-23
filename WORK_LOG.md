@@ -4,8 +4,15 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-23
+
+- **PR #480**: feat(layout): route MUX2 on one Metal1 track by joining the select inverter in poly
+- **PR #481**: test: share one pairing search per cell in the MUX/XOR limit test
+- **Issue #479** (closed): Share one pairing search per cell in the mux/XOR track-setting test (about 45 s off the test suite)
+
 ### 2026-12-22
 
+- **PR #478**: test(layout): measure the gate contact sites of the MUX2 candidate with its two lanes apart
 - **PR #476**: test(layout): measure the MUX2 S_b gate contact in the break beside the output inverter
 - **PR #474**: refactor(layout): order folded plan strips NMOS-first in one place
 - **Issue #472** (closed): Use one NMOS/PMOS ordering rule for folded layout plans
