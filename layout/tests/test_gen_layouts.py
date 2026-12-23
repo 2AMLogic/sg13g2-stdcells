@@ -6,6 +6,7 @@ import hashlib
 import io
 import itertools
 import json
+import math
 import pathlib
 import re
 import sys
@@ -7014,6 +7015,38 @@ class SelectInverterPolyLink(unittest.TestCase):
         self.assert_linked(swapped)
         for shapes, strap in ((S, (8320, 11420)), (swapped, (2020, 5120))):  # the output's PMOS strap
             self.assertEqual([(b[0], b[2]) for b in m1_route(shapes, "X_i")[0] if (b[1], b[3]) == (2730, 2890)], [strap])
+
+    def test_the_links_contacts_keep_the_contact_space(self):
+        """The link's two contacts sit in the break, off the rows the strips'
+        own contacts share, so the contact space is checked for them. On a
+        980 nm pitch their nearest neighbours, the driven device's rail
+        contacts, are 330 nm away in x and on another row. With a 250 nm
+        contact space both drives place and every pair of contacts is legal;
+        with 375 nm the link refuses by name, and the cells with it."""
+        proc = {**S5L_MUX_XOR["process"], "unit_n_nm": 900}
+
+        def layout(space):
+            lay = copy.deepcopy(S5L_MUX_XOR["layout"])
+            lay.update(gate_pitch_nm=980, row_height_nm=3920)
+            lay["rules"]["cont_space_nm"] = space
+            return lay
+        for name in self.CELLS:
+            with self.subTest(cell=name):
+                entry = self.entry(name)
+                S, _, _ = gl.layout_cell(entry, proc, layout(250))
+                self.assert_linked(S)
+                conts = [b[1:] for b in S.boxes if b[0] == "cont"]
+                self.assertEqual([(a, b) for i, a in enumerate(conts) for b in conts[:i]
+                                  if math.hypot(max(0, a[0] - b[2], b[0] - a[2]), max(0, a[1] - b[3], b[1] - a[3])) < 250],
+                                 [])
+                tight = layout(375)
+                built = gl.gn.build(entry, proc, gl.gn.contact_floor_nm(tight))
+                nd, pd = ([d for d in built.devices if d[0] == kind] for kind in "np")
+                pairing, edges, signal, link = gl._folded_stack(nd, pd, proc)
+                with self.assertRaisesRegex(gl.PlaceError, "contact of the poly link of net S_b is not 375 nm clear"):
+                    gl._layout_pairing(entry, proc, tight, nd, pd, pairing,
+                                       strip_edges_by_net=edges, stack_signal=signal, poly_link=link)
+                assert_place_error(self, {**self.cfg(entry), "process": proc, "layout": tight}, name, cli=True)
 
     def test_the_mirrored_network_keeps_its_refusal(self):
         """With the chains in the PMOS strip the other junction's strap is in

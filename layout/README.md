@@ -2778,7 +2778,11 @@ Read from the drawn geometry of `s5l_mux2_1`:
 | `n3` | PMOS junction strap, Metal1 | `(2020, 2050, 11000, 2210)` |
 
 The stem is 330 nm from the diffusion on either side. The run is 280 nm above
-the lower bar, and the `n3` strap 250 nm under the upper one.
+the lower bar, and the `n3` strap 250 nm under the upper one. The generator
+checks the stem and arm against diffusion and the other gates, and both
+contacts against every other contact, and refuses a setting that breaks one:
+for example a 375 nm contact space with a 900 nm unit NMOS on a 980 nm pitch
+and a 3920 nm row, where a link contact would be 332 nm from its neighbour.
 
 **Measured on the pinned inputs.** Independent generations, and settings 1
 through 5, give the committed GDS byte for byte (`sha256:07291381...` and

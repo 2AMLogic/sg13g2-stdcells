@@ -1778,6 +1778,10 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
                 raise PlaceError(f"the poly link of net {poly_link} is not clear of another gate")
             S.box("gatpoly", *r)
         for r in link_cuts:
+            # Against every diffusion and tap contact, and the link's other one.
+            if any(b[0] == "cont" and _overlap_or_close(r, b[1:], R["cont_space_nm"]) for b in S.boxes):
+                raise PlaceError(f"a contact of the poly link of net {poly_link} is not "
+                                 f"{R['cont_space_nm']} nm clear of another contact")
             S.box("cont", *r)
         S.labels.append(("metal1_label", link_x, link_cuts[0][1] + half_c, poly_link))
 
