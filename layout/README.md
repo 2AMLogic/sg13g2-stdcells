@@ -2728,7 +2728,7 @@ with the diagnostics in the table.
 #### MUX2 with its select inverter joined through gate poly (issue #384)
 
 Appended 2026-12-23; the sections above are the earlier record and are not
-rewritten. On `origin/main` at `518c977` the one-track generator count rose
+rewritten. On `origin/main` at `2b45743` the one-track generator count rose
 from **35 to 37 of 40** on the catalog and row config pinned at
 `2AMLogic/sg13cmos5l-stdcells` `d4fe5b8f60238898c6cf8c7bc3c349a50c7a5f90`.
 The two cells are `s5l_mux2_1` and `s5l_mux2_2`, from the
