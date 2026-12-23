@@ -172,6 +172,48 @@ def assert_committed_reports(tc, cell):
     return spice, drc, lvs
 
 
+def channel_levels(cell, base):
+    """The channel's y levels for `cell`, built from `base`, and the break
+    width: (rules, pitch, n_y1, p_y0, gate_pad_y, low_pad_y, floor, brk_w)."""
+    lay, proc = base["layout"], base["process"]
+    R, H, grid, P = lay["rules"], lay["row_height_nm"], gl.gn.grid_nm(proc), lay["gate_pitch_nm"]
+    built = gl.gn.build(cell, proc, gl.gn.contact_floor_nm(lay))
+    n_y1 = lay["n_diff_y0_nm"] + max(d[4] // d[5] for d in built.devices if d[0] == "n")
+    p_y0 = H - lay["p_diff_top_margin_nm"] - max(d[4] // d[5] for d in built.devices if d[0] == "p")
+    gate_pad_y = p_y0 - R["poly_to_activ_nm"] - R["poly_enc_cont_nm"] - R["cont_nm"]
+    low_pad_y = -(-(n_y1 + R["poly_to_activ_nm"] + R["poly_enc_cont_nm"]) // grid) * grid
+    floor = n_y1 - R["activ_enc_cont_nm"] + R["m1_space_nm"]
+    hang = R["cont_nm"] // 2 + R["activ_enc_cont_nm"]
+    brk_w = max(R["activ_space_nm"] + 2 * hang, R["psd_space_nm"] + 2 * (hang + R["sd_enc_activ_nm"]))
+    return R, P, n_y1, p_y0, gate_pad_y, low_pad_y, floor, -(-brk_w // P) * P
+
+
+def assert_evidence_bytes(tc, cell, base):
+    """`base` generates `cell` as the committed folded-stack GDS, byte for
+    byte, at every track count and in two independent CLI runs."""
+    gds = f"{cell['name']}.gds"
+    committed = (FOLDED_STACK_DRC / gds).read_bytes()
+    cfg = one_cell_cfg(cell, base)
+    for tracks in (1, 2, 3, 4, 5):
+        cfg["layout"]["channel_tracks"] = tracks
+        tc.assertEqual(gl.generate(cfg)[gds], committed, tracks)
+    cfg["layout"]["channel_tracks"] = 1
+    for _ in range(2):
+        with run_config(cfg) as (r, out):
+            tc.assertEqual(r.returncode, 0, r.stderr)
+            tc.assertEqual((out / gds).read_bytes(), committed)
+
+
+def assert_fallback_draws_last(tc, cell, base):
+    """The folded-stack plan is drawn once, after every ordinary pairing of
+    `cell` refused."""
+    with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw:
+        gl.layout_cell(cell, base["process"], {**base["layout"], "channel_tracks": 1})
+    folded = [i for i, call in enumerate(draw.call_args_list) if call.kwargs.get("strip_edges_by_net")]
+    tc.assertGreater(draw.call_count, 1)
+    tc.assertEqual(folded, [draw.call_count - 1])
+
+
 class Validation(unittest.TestCase):
     def test_missing_layout_block(self):
         assert_bad_config(self, lambda c: c.pop("layout"))
@@ -2359,20 +2401,6 @@ class FoldedTwoInputStack(unittest.TestCase):
         cfg["layout"]["channel_tracks"] = tracks
         return cfg
 
-    def levels(self, cell):
-        """The channel's y levels for `cell` on the fixture: (rules, pitch,
-        n_y1, p_y0, gate_pad_y, low_pad_y, track_base)."""
-        lay = T1_FIXTURE["layout"]
-        R, H = lay["rules"], lay["row_height_nm"]
-        built = gl.gn.build(cell_named(cell, S5L_AND_OR["cells"]), T1_FIXTURE["process"],
-                            gl.gn.contact_floor_nm(lay))
-        n_y1 = lay["n_diff_y0_nm"] + max(d[4] // d[5] for d in built.devices if d[0] == "n")
-        p_y0 = H - lay["p_diff_top_margin_nm"] - max(d[4] // d[5] for d in built.devices if d[0] == "p")
-        gate_pad_y = p_y0 - R["poly_to_activ_nm"] - R["poly_enc_cont_nm"] - R["cont_nm"]
-        low_pad_y = n_y1 + R["poly_to_activ_nm"] + R["poly_enc_cont_nm"]
-        track_base = n_y1 - R["activ_enc_cont_nm"] + R["m1_space_nm"]
-        return R, lay["gate_pitch_nm"], n_y1, p_y0, gate_pad_y, low_pad_y, track_base
-
     def test_fixture_is_the_pinned_row_and_the_two_input_family(self):
         self.assertEqual([c["name"] for c in S5L_AND_OR["cells"]],
                          ["s5l_and2_1", "s5l_and2_2", "s5l_or2_1", "s5l_or2_2"])
@@ -2388,19 +2416,10 @@ class FoldedTwoInputStack(unittest.TestCase):
         lay = T1_FIXTURE["layout"]
         for cell in self.PLACED:
             with self.subTest(cell=cell):
-                cfg = self.one(cell)
-                first = gl.generate(cfg)[f"{cell}.gds"]
-                self.assertTrue(read_gds_boxes(first))
-                for tracks in (1, 2, 3, 4, 5):
-                    self.assertEqual(gl.generate(self.one(cell, tracks))[f"{cell}.gds"], first, tracks)
-                for _ in range(2):  # two independent CLI generations
-                    with run_config(cfg) as (r, gds):
-                        self.assertEqual(r.returncode, 0, r.stderr)
-                        self.assertEqual((gds / f"{cell}.gds").read_bytes(), first)
-                S, W, H = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
+                entry = cell_named(cell, S5L_AND_OR["cells"])
+                assert_evidence_bytes(self, entry, T1_FIXTURE)
+                S, W, H = gl.layout_cell(entry, T1_FIXTURE["process"], T1_FIXTURE["layout"])
                 self.assertEqual((W, H), (13 * lay["gate_pitch_nm"], lay["row_height_nm"]))
-                # The committed evidence GDS is this generator's byte.
-                self.assertEqual((FOLDED_STACK_DRC / f"{cell}.gds").read_bytes(), first)
 
     def test_placed_geometry(self):
         H = T1_FIXTURE["layout"]["row_height_nm"]
@@ -2408,7 +2427,8 @@ class FoldedTwoInputStack(unittest.TestCase):
             with self.subTest(cell=cell):
                 cfg = self.one(cell)
                 S, _, _ = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
-                R, pitch, n_y1, p_y0, gate_pad_y, low_pad_y, track_base = self.levels(cell)
+                entry = cell_named(cell, S5L_AND_OR["cells"])
+                R, pitch, n_y1, p_y0, gate_pad_y, low_pad_y, track_base, *_ = channel_levels(entry, T1_FIXTURE)
                 mw = R["m1_width_nm"]
                 boxes, roots = m1_components(S)
                 assert_m1_spacing(self, boxes, roots, R["m1_space_nm"])
@@ -2458,12 +2478,7 @@ class FoldedTwoInputStack(unittest.TestCase):
     def test_the_fallback_runs_once_after_every_ordinary_pairing_refuses(self):
         for cell in ("s5l_and2_1", "s5l_and2_2", "s5l_or2_2"):
             with self.subTest(cell=cell):
-                cfg = self.one(cell)
-                with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw:
-                    gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
-                folded = [i for i, call in enumerate(draw.call_args_list) if call.kwargs.get("strip_edges_by_net")]
-                self.assertGreater(draw.call_count, 1)
-                self.assertEqual(folded, [draw.call_count - 1])
+                assert_fallback_draws_last(self, cell_named(cell, S5L_AND_OR["cells"]), T1_FIXTURE)
 
     def test_folded_output_inverter_joins_its_islands(self):
         lay = T1_FIXTURE["layout"]
@@ -2473,7 +2488,8 @@ class FoldedTwoInputStack(unittest.TestCase):
                 parallel = "p" if series == "n" else "n"
                 cfg = self.one(cell)
                 S, _, _ = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
-                R, pitch, n_y1, p_y0, gate_pad_y, low_pad_y, track_base = self.levels(cell)
+                entry = cell_named(cell, S5L_AND_OR["cells"])
+                R, pitch, n_y1, p_y0, gate_pad_y, low_pad_y, track_base, *_ = channel_levels(entry, T1_FIXTURE)
                 mw, ms, cont = R["m1_width_nm"], R["m1_space_nm"], R["cont_nm"]
                 boxes, roots = m1_components(S)
                 assert_m1_spacing(self, boxes, roots, ms)
@@ -2555,19 +2571,10 @@ class FoldedTwoInputStack(unittest.TestCase):
         lay = T1_FIXTURE["layout"]
         for cell in self.FOLDED_INVERTER:
             with self.subTest(cell=cell):
-                cfg = self.one(cell)
-                first = gl.generate(cfg)[f"{cell}.gds"]
-                self.assertTrue(read_gds_boxes(first))
-                for tracks in (1, 2, 3, 4, 5):
-                    self.assertEqual(gl.generate(self.one(cell, tracks))[f"{cell}.gds"], first, tracks)
-                for _ in range(2):  # two independent CLI generations
-                    with run_config(cfg) as (r, gds):
-                        self.assertEqual(r.returncode, 0, r.stderr)
-                        self.assertEqual((gds / f"{cell}.gds").read_bytes(), first)
-                S, W, H = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
+                entry = cell_named(cell, S5L_AND_OR["cells"])
+                assert_evidence_bytes(self, entry, T1_FIXTURE)
+                S, W, H = gl.layout_cell(entry, T1_FIXTURE["process"], T1_FIXTURE["layout"])
                 self.assertEqual((W, H), (self.INVERTER_PITCHES[2] * lay["gate_pitch_nm"], lay["row_height_nm"]))
-                # The committed evidence GDS is this generator's byte.
-                self.assertEqual((FOLDED_STACK_DRC / f"{cell}.gds").read_bytes(), first)
 
     def test_other_folds_of_the_output_inverter_place(self):
         """The join, not the pinned fold: an output inverter of 3 or 4 fingers
@@ -2773,20 +2780,6 @@ class FoldedThreeInputStack(unittest.TestCase):
         cfg["layout"]["channel_tracks"] = tracks
         return cfg
 
-    def levels(self, cell):
-        """The channel's y levels for `cell` on the fixture: (rules, pitch,
-        n_y1, p_y0, gate_pad_y, low_pad_y, track_base)."""
-        lay = T1_FIXTURE["layout"]
-        R, H = lay["rules"], lay["row_height_nm"]
-        built = gl.gn.build(cell_named(cell, S5L_AND_OR3["cells"]), T1_FIXTURE["process"],
-                            gl.gn.contact_floor_nm(lay))
-        n_y1 = lay["n_diff_y0_nm"] + max(d[4] // d[5] for d in built.devices if d[0] == "n")
-        p_y0 = H - lay["p_diff_top_margin_nm"] - max(d[4] // d[5] for d in built.devices if d[0] == "p")
-        gate_pad_y = p_y0 - R["poly_to_activ_nm"] - R["poly_enc_cont_nm"] - R["cont_nm"]
-        low_pad_y = n_y1 + R["poly_to_activ_nm"] + R["poly_enc_cont_nm"]
-        track_base = n_y1 - R["activ_enc_cont_nm"] + R["m1_space_nm"]
-        return R, lay["gate_pitch_nm"], n_y1, p_y0, gate_pad_y, low_pad_y, track_base
-
     @staticmethod
     def strips(cell):
         """(series strip, parallel strip, rail net, other rail net) of a placed cell."""
@@ -2815,38 +2808,20 @@ class FoldedThreeInputStack(unittest.TestCase):
         lay = T1_FIXTURE["layout"]
         for cell in self.PLACED:
             with self.subTest(cell=cell):
-                cfg = self.one(cell)
-                first = gl.generate(cfg)[f"{cell}.gds"]
-                self.assertTrue(read_gds_boxes(first))
-                for tracks in (1, 2, 3, 4, 5):
-                    self.assertEqual(gl.generate(self.one(cell, tracks))[f"{cell}.gds"], first, tracks)
-                for _ in range(2):  # two independent CLI generations
-                    with run_config(cfg) as (r, gds):
-                        self.assertEqual(r.returncode, 0, r.stderr)
-                        self.assertEqual((gds / f"{cell}.gds").read_bytes(), first)
-                S, W, H = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
+                entry = cell_named(cell, S5L_AND_OR3["cells"])
+                assert_evidence_bytes(self, entry, T1_FIXTURE)
+                S, W, H = gl.layout_cell(entry, T1_FIXTURE["process"], T1_FIXTURE["layout"])
                 self.assertEqual((W, H), (self.PITCHES[1] * lay["gate_pitch_nm"], lay["row_height_nm"]))
-                # The committed evidence GDS is this generator's byte.
-                self.assertEqual((FOLDED_STACK_DRC / f"{cell}.gds").read_bytes(), first)
 
     def test_drive_two_cells_place_deterministically_at_every_track_count(self):
         lay = T1_FIXTURE["layout"]
         for cell in self.FOLDED_INVERTER:
             with self.subTest(cell=cell):
-                cfg = self.one(cell)
-                first = gl.generate(cfg)[f"{cell}.gds"]
-                self.assertTrue(read_gds_boxes(first))
-                for tracks in (1, 2, 3, 4, 5):
-                    self.assertEqual(gl.generate(self.one(cell, tracks))[f"{cell}.gds"], first, tracks)
-                for _ in range(2):  # two independent CLI generations
-                    with run_config(cfg) as (r, gds):
-                        self.assertEqual(r.returncode, 0, r.stderr)
-                        self.assertEqual((gds / f"{cell}.gds").read_bytes(), first)
-                S, W, H = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
+                entry = cell_named(cell, S5L_AND_OR3["cells"])
+                assert_evidence_bytes(self, entry, T1_FIXTURE)
+                S, W, H = gl.layout_cell(entry, T1_FIXTURE["process"], T1_FIXTURE["layout"])
                 # The drive-1 cell's width plus the inverter's second finger.
                 self.assertEqual((W, H), (self.PITCHES[2] * lay["gate_pitch_nm"], lay["row_height_nm"]))
-                # The committed evidence GDS is this generator's byte.
-                self.assertEqual((FOLDED_STACK_DRC / f"{cell}.gds").read_bytes(), first)
 
     def test_placed_geometry(self):
         """The stack, its two junction straps, the rail drops and the stage
@@ -2859,7 +2834,8 @@ class FoldedThreeInputStack(unittest.TestCase):
             with self.subTest(cell=cell):
                 cfg = self.one(cell)
                 S, _, _ = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
-                R, pitch, n_y1, p_y0, gate_pad_y, _, _ = self.levels(cell)
+                entry = cell_named(cell, S5L_AND_OR3["cells"])
+                R, pitch, n_y1, p_y0, gate_pad_y, *_ = channel_levels(entry, T1_FIXTURE)
                 mw, ms, cont = R["m1_width_nm"], R["m1_space_nm"], R["cont_nm"]
                 boxes, roots = m1_components(S)
                 assert_m1_spacing(self, boxes, roots, ms)
@@ -2944,12 +2920,7 @@ class FoldedThreeInputStack(unittest.TestCase):
     def test_the_fallback_runs_once_after_every_ordinary_pairing_refuses(self):
         for cell in {**self.PLACED, **self.FOLDED_INVERTER}:
             with self.subTest(cell=cell):
-                cfg = self.one(cell)
-                with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw:
-                    gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
-                folded = [i for i, call in enumerate(draw.call_args_list) if call.kwargs.get("strip_edges_by_net")]
-                self.assertGreater(draw.call_count, 1)
-                self.assertEqual(folded, [draw.call_count - 1])
+                assert_fallback_draws_last(self, cell_named(cell, S5L_AND_OR3["cells"]), T1_FIXTURE)
 
     def test_the_single_stage_stacks_are_not_this_shape(self):
         proc = T1_FIXTURE["process"]
@@ -2968,7 +2939,8 @@ class FoldedThreeInputStack(unittest.TestCase):
             with self.subTest(cell=cell):
                 cfg = self.one(cell)
                 S, _, _ = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
-                R, pitch, n_y1, p_y0, gate_pad_y, low_pad_y, track_base = self.levels(cell)
+                entry = cell_named(cell, S5L_AND_OR3["cells"])
+                R, pitch, n_y1, p_y0, gate_pad_y, low_pad_y, track_base, *_ = channel_levels(entry, T1_FIXTURE)
                 mw, ms, cont = R["m1_width_nm"], R["m1_space_nm"], R["cont_nm"]
                 boxes, roots = m1_components(S)
                 assert_m1_spacing(self, boxes, roots, ms)
@@ -3269,18 +3241,6 @@ class SingleStageThreeInputStack(unittest.TestCase):
         cfg["layout"]["channel_tracks"] = tracks
         return cfg
 
-    def levels(self, cell):
-        """The channel's y levels for `cell` on the fixture: (rules, pitch,
-        n_y1, p_y0, gate_pad_y)."""
-        lay = T1_FIXTURE["layout"]
-        R, H = lay["rules"], lay["row_height_nm"]
-        built = gl.gn.build(cell_named(cell, S5L_NAND_NOR3["cells"]), T1_FIXTURE["process"],
-                            gl.gn.contact_floor_nm(lay))
-        n_y1 = lay["n_diff_y0_nm"] + max(d[4] // d[5] for d in built.devices if d[0] == "n")
-        p_y0 = H - lay["p_diff_top_margin_nm"] - max(d[4] // d[5] for d in built.devices if d[0] == "p")
-        gate_pad_y = p_y0 - R["poly_to_activ_nm"] - R["poly_enc_cont_nm"] - R["cont_nm"]
-        return R, lay["gate_pitch_nm"], n_y1, p_y0, gate_pad_y
-
     @staticmethod
     def strips(cell):
         """(series strip, parallel strip, rail net, other rail net) of a placed cell."""
@@ -3309,19 +3269,10 @@ class SingleStageThreeInputStack(unittest.TestCase):
         lay = T1_FIXTURE["layout"]
         for cell in self.PLACED:
             with self.subTest(cell=cell):
-                cfg = self.one(cell)
-                first = gl.generate(cfg)[f"{cell}.gds"]
-                self.assertTrue(read_gds_boxes(first))
-                for tracks in (1, 2, 3, 4, 5):
-                    self.assertEqual(gl.generate(self.one(cell, tracks))[f"{cell}.gds"], first, tracks)
-                for _ in range(2):  # two independent CLI generations
-                    with run_config(cfg) as (r, gds):
-                        self.assertEqual(r.returncode, 0, r.stderr)
-                        self.assertEqual((gds / f"{cell}.gds").read_bytes(), first)
-                S, W, H = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
+                entry = cell_named(cell, S5L_NAND_NOR3["cells"])
+                assert_evidence_bytes(self, entry, T1_FIXTURE)
+                S, W, H = gl.layout_cell(entry, T1_FIXTURE["process"], T1_FIXTURE["layout"])
                 self.assertEqual((W, H), (self.PITCHES[cell] * lay["gate_pitch_nm"], lay["row_height_nm"]))
-                # The committed evidence GDS is this generator's byte.
-                self.assertEqual((FOLDED_STACK_DRC / f"{cell}.gds").read_bytes(), first)
 
     def test_placed_geometry(self):
         lay = T1_FIXTURE["layout"]
@@ -3331,7 +3282,8 @@ class SingleStageThreeInputStack(unittest.TestCase):
                 cfg = self.one(cell)
                 S, _, _ = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
                 parallel = self.strips(cell)[1]
-                R, pitch, n_y1, p_y0, gate_pad_y = self.levels(cell)
+                entry = cell_named(cell, S5L_NAND_NOR3["cells"])
+                R, pitch, n_y1, p_y0, gate_pad_y, *_ = channel_levels(entry, T1_FIXTURE)
                 mw, ms, cont = R["m1_width_nm"], R["m1_space_nm"], R["cont_nm"]
                 boxes, roots = m1_components(S)
                 assert_m1_spacing(self, boxes, roots, ms)
@@ -3405,12 +3357,7 @@ class SingleStageThreeInputStack(unittest.TestCase):
                 self.assertEqual(off_grid_labels(S, pitch), [])
 
     def test_the_fallback_runs_once_after_every_ordinary_pairing_refuses(self):
-        cfg = self.one("s5l_nor3_2")
-        with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw:
-            gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
-        folded = [i for i, call in enumerate(draw.call_args_list) if call.kwargs.get("strip_edges_by_net")]
-        self.assertGreater(draw.call_count, 1)
-        self.assertEqual(folded, [draw.call_count - 1])
+        assert_fallback_draws_last(self, cell_named("s5l_nor3_2", S5L_NAND_NOR3["cells"]), T1_FIXTURE)
 
     def test_shape_needs_a_three_device_chain_and_parallel_devices_of_one_fold(self):
         proc = T1_FIXTURE["process"]
@@ -3902,18 +3849,6 @@ class SingleStageInputInverter(unittest.TestCase):
         cfg["layout"]["channel_tracks"] = tracks
         return cfg
 
-    def levels(self, cell):
-        """The channel's y levels for `cell` on the fixture: (rules, pitch,
-        n_y1, p_y0, gate_pad_y, low_pad_y)."""
-        lay, proc = S5L_NAND3B["layout"], S5L_NAND3B["process"]
-        R, H, grid = lay["rules"], lay["row_height_nm"], gl.gn.grid_nm(proc)
-        built = gl.gn.build(cell, proc, gl.gn.contact_floor_nm(lay))
-        n_y1 = lay["n_diff_y0_nm"] + max(d[4] // d[5] for d in built.devices if d[0] == "n")
-        p_y0 = H - lay["p_diff_top_margin_nm"] - max(d[4] // d[5] for d in built.devices if d[0] == "p")
-        gate_pad_y = p_y0 - R["poly_to_activ_nm"] - R["poly_enc_cont_nm"] - R["cont_nm"]
-        low_pad_y = -(-(n_y1 + R["poly_to_activ_nm"] + R["poly_enc_cont_nm"]) // grid) * grid
-        return R, lay["gate_pitch_nm"], n_y1, p_y0, gate_pad_y, low_pad_y
-
     def assert_routed(self, cell, cfg):
         """`cell` places as this shape and returns its shapes, read from the
         drawn geometry: every pin, the inverter net and each of the two
@@ -3927,7 +3862,7 @@ class SingleStageInputInverter(unittest.TestCase):
         mw, ms = lay["rules"]["m1_width_nm"], lay["rules"]["m1_space_nm"]
         S, W, _ = gl.layout_cell(cell, proc, lay)
         self.assertEqual(W, self.PITCHES * pitch)
-        _, pitch, n_y1, p_y0, _, _ = self.levels(cell)
+        _, pitch, n_y1, p_y0, *_ = channel_levels(cell, S5L_NAND3B)
         boxes, roots = m1_components(S)
         assert_m1_spacing(self, boxes, roots, ms)
         inverted, = [p for p in cell["inputs"] if p.endswith("_N")]
@@ -4022,7 +3957,7 @@ class SingleStageInputInverter(unittest.TestCase):
         H = lay["row_height_nm"]
         cell, = S5L_NAND3B["cells"]
         S = self.assert_routed(cell, self.cfg(cell))
-        R, pitch, n_y1, p_y0, gate_pad_y, low_pad_y = self.levels(cell)
+        R, pitch, n_y1, p_y0, gate_pad_y, low_pad_y, *_ = channel_levels(cell, S5L_NAND3B)
         mw, cont, pw = R["m1_width_nm"], R["cont_nm"], R["poly_width_nm"]
         self.assertEqual((n_y1, p_y0, gate_pad_y, low_pad_y), (1090, 1910, 1610, 1230))
         gap_mid = (2 * pitch + 5 * pitch) // 2
@@ -4110,12 +4045,7 @@ class SingleStageInputInverter(unittest.TestCase):
 
     def test_the_fallback_runs_once_after_every_ordinary_pairing_refuses(self):
         cell, = S5L_NAND3B["cells"]
-        cfg = self.cfg(cell)
-        with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw:
-            gl.layout_cell(cell, cfg["process"], cfg["layout"])
-        folded = [i for i, call in enumerate(draw.call_args_list) if call.kwargs.get("strip_edges_by_net")]
-        self.assertGreater(draw.call_count, 1)
-        self.assertEqual(folded, [draw.call_count - 1])
+        assert_fallback_draws_last(self, cell, S5L_NAND3B)
 
     def test_other_folds_of_the_shape_place(self):
         """The shape, not the pinned fold: the stack at 2 to 6 fingers over
@@ -4219,18 +4149,6 @@ class SeriesParallelStack(unittest.TestCase):
         cfg["layout"]["channel_tracks"] = tracks
         return cfg
 
-    def levels(self, cell):
-        """The channel's y levels for `cell` on the fixture: (rules, pitch,
-        n_y1, p_y0, gate_pad_y, low_pad_y)."""
-        lay, proc = S5L_SERIES_PARALLEL["layout"], S5L_SERIES_PARALLEL["process"]
-        R, H, grid = lay["rules"], lay["row_height_nm"], gl.gn.grid_nm(proc)
-        built = gl.gn.build(cell, proc, gl.gn.contact_floor_nm(lay))
-        n_y1 = lay["n_diff_y0_nm"] + max(d[4] // d[5] for d in built.devices if d[0] == "n")
-        p_y0 = H - lay["p_diff_top_margin_nm"] - max(d[4] // d[5] for d in built.devices if d[0] == "p")
-        gate_pad_y = p_y0 - R["poly_to_activ_nm"] - R["poly_enc_cont_nm"] - R["cont_nm"]
-        low_pad_y = -(-(n_y1 + R["poly_to_activ_nm"] + R["poly_enc_cont_nm"]) // grid) * grid
-        return R, lay["gate_pitch_nm"], n_y1, p_y0, gate_pad_y, low_pad_y
-
     def strips(self, cell):
         built = gl.gn.build(cell, S5L_SERIES_PARALLEL["process"], gl.gn.contact_floor_nm(S5L_SERIES_PARALLEL["layout"]))
         return ([d for d in built.devices if d[0] == "n"], [d for d in built.devices if d[0] == "p"])
@@ -4294,24 +4212,12 @@ class SeriesParallelStack(unittest.TestCase):
     def test_the_fallback_runs_once_after_every_ordinary_pairing_refuses(self):
         for cell in S5L_SERIES_PARALLEL["cells"]:
             with self.subTest(cell=cell["name"]):
-                cfg = self.cfg(cell)
-                with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw:
-                    gl.layout_cell(cell, cfg["process"], cfg["layout"])
-                folded = [i for i, call in enumerate(draw.call_args_list) if call.kwargs.get("strip_edges_by_net")]
-                self.assertGreater(draw.call_count, 1)
-                self.assertEqual(folded, [draw.call_count - 1])
+                assert_fallback_draws_last(self, cell, S5L_SERIES_PARALLEL)
 
     def test_gds_is_byte_identical_across_track_counts_and_independent_runs(self):
         for entry in S5L_SERIES_PARALLEL["cells"]:
             with self.subTest(cell=entry["name"]):
-                committed = (FOLDED_STACK_DRC / f"{entry['name']}.gds").read_bytes()
-                for tracks in (1, 2, 3, 4, 5):
-                    self.assertEqual(gl.generate(self.cfg(entry, tracks))[entry["name"] + ".gds"], committed)
-                with run_config(self.cfg(entry)) as (first, gds):
-                    self.assertEqual(first.returncode, 0, first.stderr)
-                    self.assertEqual((gds / f"{entry['name']}.gds").read_bytes(), committed)
-                with run_config(self.cfg(entry)) as (second, gds):
-                    self.assertEqual((gds / f"{entry['name']}.gds").read_bytes(), committed)
+                assert_evidence_bytes(self, entry, S5L_SERIES_PARALLEL)
 
     def assert_routed(self, entry):
         """`entry` places as this shape and returns its shapes, read from the
@@ -4330,7 +4236,7 @@ class SeriesParallelStack(unittest.TestCase):
         stack = self.STACK[name]
         S, W, _ = gl.layout_cell(entry, proc, lay)
         self.assertEqual(W, self.PITCHES[name] * pitch)
-        R, pitch, n_y1, p_y0, gate_pad_y, low_pad_y = self.levels(entry)
+        R, pitch, n_y1, p_y0, gate_pad_y, low_pad_y, *_ = channel_levels(entry, S5L_SERIES_PARALLEL)
         boxes, roots = m1_components(S)
         assert_m1_spacing(self, boxes, roots, ms)
         labels = {*entry["inputs"], "Y", proc["vdd_net"], proc["vss_net"]}
@@ -4478,22 +4384,6 @@ class SeriesParallelOutputInverter(unittest.TestCase):
         cfg["layout"]["channel_tracks"] = tracks
         return cfg
 
-    def levels(self, cell):
-        """The channel's y levels for `cell` on the fixture, and the break
-        width: (rules, pitch, n_y1, p_y0, gate_pad_y, low_pad_y, floor,
-        brk_w)."""
-        lay, proc = S5L_A21O["layout"], S5L_A21O["process"]
-        R, H, grid, P = lay["rules"], lay["row_height_nm"], gl.gn.grid_nm(proc), lay["gate_pitch_nm"]
-        built = gl.gn.build(cell, proc, gl.gn.contact_floor_nm(lay))
-        n_y1 = lay["n_diff_y0_nm"] + max(d[4] // d[5] for d in built.devices if d[0] == "n")
-        p_y0 = H - lay["p_diff_top_margin_nm"] - max(d[4] // d[5] for d in built.devices if d[0] == "p")
-        gate_pad_y = p_y0 - R["poly_to_activ_nm"] - R["poly_enc_cont_nm"] - R["cont_nm"]
-        low_pad_y = -(-(n_y1 + R["poly_to_activ_nm"] + R["poly_enc_cont_nm"]) // grid) * grid
-        floor = n_y1 - R["activ_enc_cont_nm"] + R["m1_space_nm"]
-        hang = R["cont_nm"] // 2 + R["activ_enc_cont_nm"]
-        brk_w = max(R["activ_space_nm"] + 2 * hang, R["psd_space_nm"] + 2 * (hang + R["sd_enc_activ_nm"]))
-        return R, P, n_y1, p_y0, gate_pad_y, low_pad_y, floor, -(-brk_w // P) * P
-
     def strips(self, cell):
         built = gl.gn.build(cell, S5L_A21O["process"], gl.gn.contact_floor_nm(S5L_A21O["layout"]))
         return [d for d in built.devices if d[0] == "n"], [d for d in built.devices if d[0] == "p"]
@@ -4579,24 +4469,12 @@ class SeriesParallelOutputInverter(unittest.TestCase):
     def test_the_fallback_runs_once_after_every_ordinary_pairing_refuses(self):
         for cell in S5L_A21O["cells"]:
             with self.subTest(cell=cell["name"]):
-                cfg = self.cfg(cell)
-                with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw:
-                    gl.layout_cell(cell, cfg["process"], cfg["layout"])
-                folded = [i for i, call in enumerate(draw.call_args_list) if call.kwargs.get("strip_edges_by_net")]
-                self.assertGreater(draw.call_count, 1)
-                self.assertEqual(folded, [draw.call_count - 1])
+                assert_fallback_draws_last(self, cell, S5L_A21O)
 
     def test_gds_is_byte_identical_across_track_counts_and_independent_runs(self):
         for entry in S5L_A21O["cells"]:
             with self.subTest(cell=entry["name"]):
-                gds = entry["name"] + ".gds"
-                committed = (FOLDED_STACK_DRC / gds).read_bytes()
-                for tracks in (1, 2, 3, 4, 5):
-                    self.assertEqual(gl.generate(self.cfg(entry, tracks))[gds], committed)
-                for _ in range(2):  # two independent CLI generations
-                    with run_config(self.cfg(entry)) as (run, out):
-                        self.assertEqual(run.returncode, 0, run.stderr)
-                        self.assertEqual((out / gds).read_bytes(), committed)
+                assert_evidence_bytes(self, entry, S5L_A21O)
 
     def test_each_cell_places_with_one_stage_run_and_a_joined_output(self):
         for entry in S5L_A21O["cells"]:
@@ -4618,7 +4496,7 @@ class SeriesParallelOutputInverter(unittest.TestCase):
         cfg = self.cfg(entry)
         lay, proc = cfg["layout"], cfg["process"]
         H = lay["row_height_nm"]
-        R, pitch, n_y1, p_y0, gate_pad_y, low_pad_y, floor, brk_w = self.levels(entry)
+        R, pitch, n_y1, p_y0, gate_pad_y, low_pad_y, floor, brk_w = channel_levels(entry, S5L_A21O)
         mw, ms, cont = R["m1_width_nm"], R["m1_space_nm"], R["cont_nm"]
         name = entry["name"]
         fingers = self.FINGERS[name]
@@ -4758,7 +4636,7 @@ class SeriesParallelOutputInverter(unittest.TestCase):
                 self.assertEqual({t for _, _, _, t in S.labels}, {"A1", "A2", "B1", "X_i", "X", "VSS", "VDD"})
                 self.assertEqual([item[0] for item in off_grid_labels(S, lay["gate_pitch_nm"])], ["X_i"])
                 assert_driven_route(self, S, "X_i", H)
-                _, pitch, n_y1, p_y0, gate_pad_y, low_pad_y, _, _ = self.levels(cell)
+                _, pitch, n_y1, p_y0, gate_pad_y, low_pad_y, *_ = channel_levels(cell, S5L_A21O)
                 runs = [b for b in m1_route(S, "X_i")[0] if n_y1 <= b[1] and b[3] <= p_y0 and b[2] - b[0] > b[3] - b[1]]
                 self.assertEqual({(b[1], b[3]) for b in runs}, {(gate_pad_y, gate_pad_y + mw)})
                 for pin in cell["inputs"]:
@@ -4912,18 +4790,6 @@ class TwoSeriesChains(unittest.TestCase):
         built = gl.gn.build(cell, S5L_A22OI["process"], gl.gn.contact_floor_nm(S5L_A22OI["layout"]))
         return [d for d in built.devices if d[0] == "n"], [d for d in built.devices if d[0] == "p"]
 
-    def levels(self, cell):
-        """The channel's y levels for `cell` on the fixture: (rules, pitch,
-        n_y1, p_y0, gate_pad_y, low_pad_y, floor)."""
-        lay, proc = S5L_A22OI["layout"], S5L_A22OI["process"]
-        R, H, grid, P = lay["rules"], lay["row_height_nm"], gl.gn.grid_nm(proc), lay["gate_pitch_nm"]
-        built = gl.gn.build(cell, proc, gl.gn.contact_floor_nm(lay))
-        n_y1 = lay["n_diff_y0_nm"] + max(d[4] // d[5] for d in built.devices if d[0] == "n")
-        p_y0 = H - lay["p_diff_top_margin_nm"] - max(d[4] // d[5] for d in built.devices if d[0] == "p")
-        gate_pad_y = p_y0 - R["poly_to_activ_nm"] - R["poly_enc_cont_nm"] - R["cont_nm"]
-        low_pad_y = -(-(n_y1 + R["poly_to_activ_nm"] + R["poly_enc_cont_nm"]) // grid) * grid
-        return R, P, n_y1, p_y0, gate_pad_y, low_pad_y, n_y1 - R["activ_enc_cont_nm"] + R["m1_space_nm"]
-
     def row(self, strip, channel_facing):
         """The contact row of `strip` on the edge `channel_facing` selects."""
         return (self.N_ROWS if strip == "n" else self.P_ROWS)[channel_facing if strip == "n" else not channel_facing]
@@ -5048,24 +4914,12 @@ class TwoSeriesChains(unittest.TestCase):
     def test_the_fallback_runs_once_after_every_ordinary_pairing_refuses(self):
         for cell in S5L_A22OI["cells"]:
             with self.subTest(cell=cell["name"]):
-                cfg = self.cfg(cell)
-                with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw:
-                    gl.layout_cell(cell, cfg["process"], cfg["layout"])
-                folded = [i for i, call in enumerate(draw.call_args_list) if call.kwargs.get("strip_edges_by_net")]
-                self.assertGreater(draw.call_count, 1)
-                self.assertEqual(folded, [draw.call_count - 1])
+                assert_fallback_draws_last(self, cell, S5L_A22OI)
 
     def test_gds_is_byte_identical_across_track_counts_and_independent_runs(self):
         for entry in S5L_A22OI["cells"]:
             with self.subTest(cell=entry["name"]):
-                gds = entry["name"] + ".gds"
-                committed = (FOLDED_STACK_DRC / gds).read_bytes()
-                for tracks in (1, 2, 3, 4, 5):
-                    self.assertEqual(gl.generate(self.cfg(entry, tracks))[gds], committed)
-                for _ in range(2):  # two independent CLI generations
-                    with run_config(self.cfg(entry)) as (run, out):
-                        self.assertEqual(run.returncode, 0, run.stderr)
-                        self.assertEqual((out / gds).read_bytes(), committed)
+                assert_evidence_bytes(self, entry, S5L_A22OI)
 
     def test_each_cell_places_with_one_pin_run_and_strapped_junctions(self):
         for entry in S5L_A22OI["cells"]:
@@ -5085,7 +4939,7 @@ class TwoSeriesChains(unittest.TestCase):
         has one pad above the run, labelled on the grid."""
         cfg = self.cfg(entry)
         lay, proc = cfg["layout"], cfg["process"]
-        R, pitch, n_y1, p_y0, gate_pad_y, _, floor = self.levels(entry)
+        R, pitch, n_y1, p_y0, gate_pad_y, _, floor, *_ = channel_levels(entry, S5L_A22OI)
         mw, ms, cont = R["m1_width_nm"], R["m1_space_nm"], R["cont_nm"]
         name = entry["name"]
         drawn = self.DRAWN[name]
@@ -5163,7 +5017,7 @@ class TwoSeriesChains(unittest.TestCase):
                 self.assertEqual(len(set(roots)), len(self.DRAWN[name]["junctions"]) + len(cell["inputs"]) + 3)
                 self.assertEqual({t for _, _, _, t in S.labels}, {*cell["inputs"], "Y", "VSS", "VDD"})
                 self.assertEqual(off_grid_labels(S, lay["gate_pitch_nm"]), [])
-                _, _, n_y1, p_y0, gate_pad_y, low_pad_y, _ = self.levels(cell)
+                _, _, n_y1, p_y0, gate_pad_y, low_pad_y, *_ = channel_levels(cell, S5L_A22OI)
                 runs = [b for b in m1_route(S, "Y")[0] if n_y1 <= b[1] and b[3] <= p_y0 and b[2] - b[0] > b[3] - b[1]]
                 self.assertEqual({(b[1], b[3]) for b in runs}, {(gate_pad_y, gate_pad_y + mw)})
                 for pin in cell["inputs"]:
@@ -5207,7 +5061,7 @@ class TwoSeriesChains(unittest.TestCase):
                     self.assertEqual(off_grid_labels(S, lay["gate_pitch_nm"]), [])
                     y_boxes, y_cuts = m1_route(S, "Y")
                     self.assertFalse(any(cont_on_poly(S, c) for c in y_cuts))
-                    _, _, n_y1, p_y0, _, _, floor = self.levels(cell)
+                    _, _, n_y1, p_y0, _, _, floor, *_ = channel_levels(cell, S5L_A22OI)
                     self.assertEqual(len([b for b in y_boxes if n_y1 <= b[1] and b[3] <= p_y0]), 1)  # one run
 
     def test_an_input_rename_does_not_change_the_placement(self):
@@ -5354,18 +5208,6 @@ class SingleStageTwoInputStack(unittest.TestCase):
         nd, pd = self.strips(cell)
         return (nd, pd, "VSS", "VDD") if self.STACK[cell["family"]] == "n" else (pd, nd, "VDD", "VSS")
 
-    def levels(self, cell):
-        """The channel's y levels for `cell` on the fixture: (rules, pitch,
-        n_y1, p_y0, gate_pad_y, low_pad_y, floor)."""
-        lay, proc = S5L_NAND2_NOR2["layout"], S5L_NAND2_NOR2["process"]
-        R, H, grid, P = lay["rules"], lay["row_height_nm"], gl.gn.grid_nm(proc), lay["gate_pitch_nm"]
-        built = gl.gn.build(cell, proc, gl.gn.contact_floor_nm(lay))
-        n_y1 = lay["n_diff_y0_nm"] + max(d[4] // d[5] for d in built.devices if d[0] == "n")
-        p_y0 = H - lay["p_diff_top_margin_nm"] - max(d[4] // d[5] for d in built.devices if d[0] == "p")
-        gate_pad_y = p_y0 - R["poly_to_activ_nm"] - R["poly_enc_cont_nm"] - R["cont_nm"]
-        low_pad_y = -(-(n_y1 + R["poly_to_activ_nm"] + R["poly_enc_cont_nm"]) // grid) * grid
-        return R, P, n_y1, p_y0, gate_pad_y, low_pad_y, n_y1 - R["activ_enc_cont_nm"] + R["m1_space_nm"]
-
     def rows(self, cell):
         """(stack rows, parallel row): the stack strip's contact rows as
         (rail-facing, channel-facing) and the parallel strip's one row."""
@@ -5453,24 +5295,12 @@ class SingleStageTwoInputStack(unittest.TestCase):
     def test_the_fallback_runs_once_after_every_ordinary_pairing_refuses(self):
         for cell in S5L_NAND2_NOR2["cells"]:
             with self.subTest(cell=cell["name"]):
-                cfg = self.cfg(cell)
-                with patch.object(gl, "_layout_pairing", wraps=gl._layout_pairing) as draw:
-                    gl.layout_cell(cell, cfg["process"], cfg["layout"])
-                folded = [i for i, call in enumerate(draw.call_args_list) if call.kwargs.get("strip_edges_by_net")]
-                self.assertGreater(draw.call_count, 1)
-                self.assertEqual(folded, [draw.call_count - 1])
+                assert_fallback_draws_last(self, cell, S5L_NAND2_NOR2)
 
     def test_gds_is_byte_identical_across_track_counts_and_independent_runs(self):
         for entry in S5L_NAND2_NOR2["cells"]:
             with self.subTest(cell=entry["name"]):
-                gds = entry["name"] + ".gds"
-                committed = (FOLDED_STACK_DRC / gds).read_bytes()
-                for tracks in (1, 2, 3, 4, 5):
-                    self.assertEqual(gl.generate(self.cfg(entry, tracks))[gds], committed)
-                for _ in range(2):  # two independent CLI generations
-                    with run_config(self.cfg(entry)) as (run, out):
-                        self.assertEqual(run.returncode, 0, run.stderr)
-                        self.assertEqual((out / gds).read_bytes(), committed)
+                assert_evidence_bytes(self, entry, S5L_NAND2_NOR2)
 
     def test_each_cell_places_with_one_pin_run_and_a_strapped_junction(self):
         for entry in S5L_NAND2_NOR2["cells"]:
@@ -5490,7 +5320,7 @@ class SingleStageTwoInputStack(unittest.TestCase):
         side, clear of the run."""
         cfg = self.cfg(entry)
         lay, proc = cfg["layout"], cfg["process"]
-        R, pitch, n_y1, p_y0, gate_pad_y, low_pad_y, floor = self.levels(entry)
+        R, pitch, n_y1, p_y0, gate_pad_y, low_pad_y, floor, *_ = channel_levels(entry, S5L_NAND2_NOR2)
         mw, ms, rail_w = R["m1_width_nm"], R["m1_space_nm"], R["rail_width_nm"]
         name, drawn = entry["name"], self.DRAWN[entry["name"]]
         stack = self.STACK[entry["family"]]
@@ -5590,7 +5420,7 @@ class SingleStageTwoInputStack(unittest.TestCase):
                     self.assertEqual(off_grid_labels(S, lay["gate_pitch_nm"]), [])
                     y_boxes, y_cuts = m1_route(S, "Y")
                     self.assertFalse(any(cont_on_poly(S, c) for c in y_cuts))
-                    _, _, n_y1, p_y0, *_ = self.levels(entry)
+                    _, _, n_y1, p_y0, *_ = channel_levels(entry, S5L_NAND2_NOR2)
                     self.assertEqual(len([b for b in y_boxes if n_y1 <= b[1] and b[3] <= p_y0]), 1)  # one run
 
     def test_the_factor_order_and_the_input_names_do_not_change_the_drawing(self):
@@ -6941,13 +6771,7 @@ class SelectInverterPolyLink(unittest.TestCase):
     def test_gds_is_the_evidence_at_every_track_count_and_in_independent_runs(self):
         for name in self.CELLS:
             with self.subTest(cell=name):
-                entry, gds = self.entry(name), f"{name}.gds"
-                committed = (FOLDED_STACK_DRC / gds).read_bytes()
-                for tracks in (1, 2, 3, 4, 5):
-                    self.assertEqual(gl.generate(self.cfg(entry, tracks))[gds], committed)
-                with run_config(self.cfg(entry)) as (result, out):
-                    self.assertEqual(result.returncode, 0, result.stderr)
-                    self.assertEqual((out / gds).read_bytes(), committed)
+                assert_evidence_bytes(self, self.entry(name), S5L_MUX_XOR)
 
     def poly_component(self, S, rect):
         """The gate poly rectangles connected to `rect`, by touch or overlap."""
