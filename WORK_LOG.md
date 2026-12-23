@@ -6,6 +6,14 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-23
 
+- **PR #427**: feat(sim): add n=1440 inv_1_tpdhl yield campaign, reconcile spec 0003
+- **PR #471**: Bump Repo Skills 0.29.20 -> 0.29.29
+- **PR #500**: test(layout): fold the MUX4 CLI refusal check into the loop
+- **PR #499**: fix(layout): refuse a gate over two diffusion heights
+- **Issue #419** (closed): spec 0003-R1: resolve the inv_1_tpdhl miss and reconcile the record's evidence table with the full campaign
+- **Issue #498** (closed): Fold the MUX4 CLI refusal check into the mux/XOR track-setting loop (about 20 s of CPU off the test suite)
+- **Issue #501** (closed): layout_cell raises IndexError, not a named PlaceError, when order_strips yields no pairing
+- **Issue #495** (closed): layout: a chain that steps in height can put two diffusion heights under one gate, unseen by the drawn-rule check
 - **PR #493**: feat(layout): route XOR2 and XNOR2 on one Metal1 track
 - **PR #492**: refactor: share one input-inverter recognizer between folded stacks
 - **PR #491**: test(layout): share fallback, evidence-byte and channel-level checks
