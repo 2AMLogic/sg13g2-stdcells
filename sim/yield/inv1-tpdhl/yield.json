@@ -1,0 +1,149 @@
+{
+  "samples": "samples.json",
+  "limits": "limits.json",
+  "source": {
+    "kind": "sample-set",
+    "netlist": null,
+    "monte_carlo": null,
+    "provenance": {
+      "seed": 4191440,
+      "draws_per_population": 1440
+    },
+    "sample_count": 1440,
+    "native": {
+      "module": "klt_yield_native",
+      "version": "0.1.0"
+    }
+  },
+  "schema_version": 1,
+  "confidence": 0.95,
+  "target_ci_halfwidth": 0.01,
+  "min_samples": 2,
+  "status": "pass",
+  "measurement_count": 1,
+  "measurements": [
+    {
+      "name": "inv_1_tpdhl",
+      "unit": "s",
+      "n": 1440,
+      "errored": 0,
+      "failed_unmeasurable": 0,
+      "censored": 0,
+      "inconclusive": 0,
+      "limits": {
+        "max": 6.153125e-11,
+        "target_yield": 0.99
+      },
+      "source_corners": [
+        "mos_tt_mismatch/1.200V/25C"
+      ],
+      "distribution": {
+        "model": "normal",
+        "mean": 5.593129840277787e-11,
+        "stddev": 1.8310810823034714e-12,
+        "min": 4.95197e-11,
+        "max": 6.29339e-11,
+        "median": 5.5917500000000004e-11,
+        "skewness": 0.008010018118868647,
+        "excess_kurtosis": 0.08873354660935284,
+        "normality": {
+          "test": "anderson-darling",
+          "statistic": 0.198454616832661,
+          "critical_value": 0.787,
+          "significance": 0.05,
+          "verdict": "consistent"
+        }
+      },
+      "yield": {
+        "empirical": {
+          "method": "clopper-pearson",
+          "estimate": 0.9979166666666667,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9939237974148227,
+            "high": 0.9995701603450791
+          },
+          "n": 1440
+        },
+        "normal": {
+          "method": "normal-delta",
+          "estimate": 0.9988869283483,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9984298100630459,
+            "high": 0.999344046633554
+          },
+          "n": 1440
+        },
+        "variance_reduced": null
+      },
+      "capability": {
+        "cp": null,
+        "cpk": 1.0194253823316015,
+        "cpk_confidence_interval": {
+          "low": 0.978394466817333,
+          "high": 1.06045629784587
+        },
+        "sigma_to_spec": 3.0582761469948045,
+        "sigma_to_spec_confidence_interval": {
+          "low": 2.935183400451999,
+          "high": 3.18136889353761
+        },
+        "limiting_side": "upper"
+      },
+      "sample_size": {
+        "n": 1440,
+        "observed_ci_halfwidth": 0.002823181465128166,
+        "target_ci_halfwidth": 0.01,
+        "required_n": 80,
+        "required_n_for_target": 555,
+        "verdict": "sufficient",
+        "method": "normal-approximation",
+        "variance_reduced": null
+      },
+      "negative_control": {
+        "description": "seeded defect: every DUT channel width halved, finger count retained (drive roughly halved); expected effect: the inv_1_tpdhl arc delay rises far past the 1.10x-nominal limit",
+        "n": 1440,
+        "errored": 0,
+        "failed_unmeasurable": 0,
+        "censored": 0,
+        "yield": {
+          "empirical": {
+            "method": "clopper-pearson",
+            "estimate": 0.0,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 0.002558443433788804
+            },
+            "n": 1440
+          },
+          "normal": {
+            "method": "normal-delta",
+            "estimate": 1.3828557568077666e-09,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 3.266923124219768e-09
+            },
+            "n": 1440
+          },
+          "variance_reduced": null
+        },
+        "nominal_empirical_estimate": 0.9979166666666667,
+        "degradation_detected": true,
+        "verdict": "detected"
+      },
+      "analytic_cross_check": null,
+      "sampling": {
+        "strategy": "plain_random",
+        "replicates": null,
+        "effective_sample_size": null
+      },
+      "status": "pass",
+      "warnings": [],
+      "spec_row": "0003-R1"
+    }
+  ],
+  "warnings": []
+}

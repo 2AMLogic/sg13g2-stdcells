@@ -1,0 +1,15 @@
+* sim/yield/inv1-tpdhl/testbench-cells-knownbad.spice -- record-0003
+* dedicated-campaign negative-control bench. Identical stimulus, load, DUT
+* instance and measurement nodes to testbench-cells.spice, but the DUT is the
+* deliberately defective fixture under dut-knownbad/ (every channel width
+* halved, finger count retained -> roughly half the drive current, so the arc
+* delay rises far past the 1.10x-nominal limit). The measurement keeps the
+* same name and unit as the nominal campaign so `klt yield-samples` can pair
+* the two reports.
+.include "dut-knownbad/sg13g2_inv_1.spice"
+
+VSUP VDD 0 1.2
+
+VA1 a_inv_1 0 PULSE(0 1.2 2n 0.05n 0.05n 4n 10n)
+XDUT1 a_inv_1 y_inv_1 VDD 0 sg13g2_inv_1
+CL1 y_inv_1 0 10f
