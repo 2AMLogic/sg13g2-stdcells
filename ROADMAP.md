@@ -208,16 +208,18 @@ on Metal1 alone, so no cell is drawn on a second layer (`clean`, LVS
 stacks on the SG13CMOS5L row"). On the SG13G2 config of the table, `nand4_1` still stops
 at 4 channel tracks, `nor4_1` places since issue #384 parted the pin's strap
 at the rail drops across the breaks, and `s5l_mux4_1` stays blocked on its
-own row. The pinned catalog's other four mux and XOR cells, `s5l_mux2_1`,
-`s5l_mux2_2`, `s5l_xor2_1` and `s5l_xnor2_1`, stay refused by a measured
-bound (`MuxXorMetal1Limit`): under the generator's rules every arrangement
-of their blocks, in the fixed inverter-block construction (each input inverter
-one block holding both its devices), either crosses the stage output with an input inverter or
-needs two channel tracks (MUX2) or three (XOR2, XNOR2), where the row
-configures one. For MUX2 no pairing the generator orders packs under three
-lane heights, so that arrangement takes a plan that straps the junctions
-beside the inverters (`layout/README.md`, "Why the mux and XOR family stays blocked
-on the Metal1-only one-track row").
+own row. The pinned catalog's two MUX2 cells, `s5l_mux2_1` and `s5l_mux2_2`,
+place there too, by the two-series-chains form with the select inverter
+between the chains and its two drains joined through the gate poly it drives
+(`clean`, LVS `match`, bodies `verified`; `layout/README.md`, "MUX2 with its
+select inverter joined through gate poly"), which brings that catalog to 37 of
+40. Its `s5l_xor2_1` and `s5l_xnor2_1` stay refused by a measured
+bound (`MuxXorMetal1Limit`): with each inverter's drains joined in Metal1,
+every arrangement of their blocks, in the fixed inverter-block construction
+(each input inverter one block holding both its devices), either crosses the
+stage output with an input inverter or needs three channel tracks, where the
+row configures one (`layout/README.md`, "Why the mux and XOR family stays
+blocked on the Metal1-only one-track row").
 
 ## Now
 
