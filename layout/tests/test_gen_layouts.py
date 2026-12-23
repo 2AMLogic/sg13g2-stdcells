@@ -1366,25 +1366,45 @@ def assert_m1_spacing(tc, boxes, roots, space):
                 tc.assertFalse(gl._overlap_or_close(rect, boxes[j], space), (rect, boxes[j]))
 
 
+def merged_runs(boxes, *layers):
+    """For every row and every column between two box edges, the merged
+    [start, end] runs that each of `layers` covers there, one list per layer."""
+    for along, across in ((1, 2), (2, 1)):
+        edges = sorted({b[k] for b in boxes if b[0] in layers for k in (across, across + 2)})
+        for lo, hi in zip(edges, edges[1:]):
+            row = []
+            for layer in layers:
+                runs = []
+                for a, b in sorted((b[along], b[along + 2]) for b in boxes
+                                   if b[0] == layer and b[across] <= lo and hi <= b[across + 2]):
+                    if runs and a <= runs[-1][1]:
+                        runs[-1][1] = max(runs[-1][1], b)
+                    else:
+                        runs.append([a, b])
+                row.append(runs)
+            yield row
+
+
 def min_width(S, layer):
     """The narrowest place of a layer's merged shapes: the shortest run they
     cover along any row or any column. The boxes that draw a shape do not each
     have to be as wide as the layer's minimum, but what they merge into does."""
-    runs = []
-    for along, across in ((1, 2), (2, 1)):
-        boxes = [b for b in S.boxes if b[0] == layer]
-        edges = sorted({b[k] for b in boxes for k in (across, across + 2)})
-        for lo, hi in zip(edges, edges[1:]):
-            end = None
-            for a, b in sorted((b[along], b[along + 2]) for b in boxes if b[across] <= lo and hi <= b[across + 2]):
-                if end is None or a > end:
-                    if end is not None:
-                        runs.append(end - start)
-                    start, end = a, b
-                end = max(end, b)
-            if end is not None:
-                runs.append(end - start)
-    return min(runs)
+    return min(b - a for (runs,) in merged_runs(S.boxes, layer) for a, b in runs)
+
+
+def min_space(S, one, other):
+    """The least distance between the merged shapes of layer `one` and those
+    of `other` (the same layer: its own space). Two shapes side by side are
+    measured along the row or column they share, two that are not, from corner
+    to corner."""
+    gaps = [gap for ones, others in merged_runs(S.boxes, one, other) for p in ones for q in others
+            for gap in (q[0] - p[1], p[0] - q[1]) if gap >= 0]
+    for _, ax0, ay0, ax1, ay1 in (b for b in S.boxes if b[0] == one):
+        for _, bx0, by0, bx1, by1 in (b for b in S.boxes if b[0] == other):
+            dx, dy = max(bx0 - ax1, ax0 - bx1), max(by0 - ay1, ay0 - by1)
+            if dx > 0 and dy > 0:
+                gaps.append(math.hypot(dx, dy))
+    return min(gaps)
 
 
 def m1_route(S, text):
@@ -7218,6 +7238,109 @@ class SelectInverterPolyLink(unittest.TestCase):
                 self.assertEqual(re.search(r"^\.subckt \S+ (.*)$", spice.decode(), re.MULTILINE).group(1).split(), ports)
                 self.assertEqual(spice.decode(), gl.gn.render(self.entry(name), proc, "s5l_mux_xor.json",
                                                               gl.gn.contact_floor_nm(lay)))
+
+
+class DrawnRules(unittest.TestCase):
+    """Issue #483: the finished shapes keep the config's own widths and
+    spaces, or the config is refused by the name of the rule. The five cases
+    are the issue's; each used to exit 0 with the violation in its GDS."""
+
+    # case: (base config, cell, process changes, layout changes, rule changes,
+    #        rule at stake, its measure on the drawing, the violation unchecked,
+    #        exit code)
+    CASES = {
+        "neighbouring tap contacts": (
+            CFG, "sg13g2_inv_1", {}, {}, {"cont_space_nm": 300},
+            "cont_space_nm", lambda S: min_space(S, "cont", "cont"), 230, 3),
+        "contacts on different rows": (
+            CFG, "sg13g2_inv_2", {}, {"gate_pitch_nm": 760}, {"cont_space_nm": 330},
+            "cont_space_nm", lambda S: min_space(S, "cont", "cont"), math.hypot(140, 171.5), 3),
+        "rail lower than the Metal1 width": (
+            CFG, "sg13g2_inv_1", {}, {"gate_pitch_nm": 500}, {"m1_width_nm": 180},
+            "m1_width_nm", lambda S: min_width(S, "metal1"), 160, 3),
+        "odd poly width": (
+            CFG, "sg13g2_inv_1", {"l_nm": 135}, {}, {"poly_width_nm": 135},
+            "poly_width_nm", lambda S: min_width(S, "gatpoly"), 134, 2),
+        "stripe beside a taller diffusion": (
+            S5L_AND_OR, "s5l_and2_2", {"l_nm": 330, "unit_n_nm": 440},
+            {"gate_pitch_nm": 920, "row_height_nm": 6000, "channel_tracks": 4},
+            {"poly_width_nm": 330, "poly_space_nm": 330, "poly_to_activ_nm": 160, "cont_space_nm": 380},
+            "poly_to_activ_nm", lambda S: min_space(S, "gatpoly", "activ"), 145, 0),
+    }
+
+    def config(self, base, cell, process, layout, rules):
+        cfg = one_cell_cfg(cell_named(cell, base["cells"]), base)
+        cfg["process"].update(process)
+        cfg["layout"].update(layout)
+        cfg["layout"]["rules"].update(rules)
+        return cfg
+
+    def test_each_case_is_drawn_to_its_rule_or_refused_by_its_name(self):
+        for case, (*change, rule, measure, unchecked, code) in self.CASES.items():
+            with self.subTest(case=case):
+                cfg = self.config(*change)
+                limit = cfg["layout"]["rules"][rule]
+                # Without the check the preferred drawing has the violation, so
+                # the measure below can see it.
+                with patch.object(gl, "_drawn_rule_violation", return_value=None):
+                    S, _, _ = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
+                self.assertLess(measure(S), limit)
+                self.assertAlmostEqual(measure(S), unchecked, delta=2)
+                with run_config(cfg) as (r, gds):
+                    self.assertEqual(r.returncode, code, r.stderr)
+                    if code:
+                        self.assertIn(rule, r.stderr)
+                        self.assertFalse(gds.exists())
+                        continue
+                    boxes = gds_rectangles((gds / f"{change[1]}.gds").read_bytes(), cfg["layout"])
+                self.assertGreaterEqual(measure(types.SimpleNamespace(boxes=boxes)), limit)
+
+    def test_every_drawn_rule_is_measured_on_the_merged_shapes(self):
+        """(rule, limit, shapes, distance) -- None where the rule holds."""
+        g, m, c, a = "gatpoly", "metal1", "cont", "activ"
+        rows = [
+            ("m1_width_nm", 10, [(m, 0, 0, 5, 40), (m, 5, 0, 10, 40)], None),       # two halves, one wire
+            ("m1_width_nm", 10, [(m, 0, 0, 9, 40)], 9),
+            ("m1_width_nm", 10, [(m, 0, 0, 20, 20), (m, 16, 17, 40, 40)], 5),       # a neck between two corners
+            ("poly_width_nm", 10, [(g, 0, 0, 40, 9)], 9),
+            ("cont_nm", 10, [(c, 0, 0, 10, 9)], 9),
+            ("m1_space_nm", 10, [(m, 0, 0, 20, 20), (m, 30, 0, 50, 20)], None),     # exactly the minimum
+            ("m1_space_nm", 10, [(m, 0, 0, 20, 20), (m, 29, 0, 50, 20)], 9),
+            ("poly_space_nm", 10, [(g, 0, 0, 20, 40), (g, 29, 0, 50, 40), (g, 0, 30, 50, 40)], 9),  # a notch
+            ("cont_space_nm", 10, [(c, 0, 0, 20, 20), (c, 26, 28, 46, 48)], None),  # corner to corner: 6, 8
+            ("cont_space_nm", 10, [(c, 0, 0, 20, 20), (c, 23, 24, 43, 44)], 5),
+            ("cont_space_nm", 10, [(c, 0, 24, 20, 44), (c, 23, 0, 43, 20)], 5),     # the other diagonal
+            ("cont_nm", 10, [(c, 0, 0, 20, 20), (c, 20, 20, 40, 40)], 0),           # touching corners
+            ("m1_space_nm", 30, [(m, 0, 0, 20, 40), (m, 0, 20, 45, 40), (m, 25, 20, 45, 60)], None),  # a filled bend
+            ("activ_space_nm", 10, [(a, 0, 0, 20, 20), (a, 0, 29, 20, 40)], 9),
+            ("psd_space_nm", 10, [("psd", 0, 0, 20, 20), ("psd", 29, 0, 50, 20)], 9),
+            ("nwell_space_nm", 10, [("nwell", 0, 0, 20, 20), ("nwell", 29, 0, 50, 20)], 9),
+            ("poly_to_activ_nm", 10, [(a, 0, 0, 40, 20), (g, 15, -10, 25, 30)], None),  # a gate crosses it
+            ("poly_to_activ_nm", 10, [(a, 0, 0, 40, 20), (g, 49, 0, 60, 20)], 9),
+            ("poly_to_activ_nm", 10, [(g, 0, 0, 40, 20), (a, 49, 0, 60, 20)], 9),
+            ("poly_to_activ_nm", 10, [(a, 0, 0, 40, 20), (g, 43, 24, 60, 40)], 5),
+            # A gate over the low part of a stepped diffusion, beside the high part.
+            ("poly_to_activ_nm", 10, [(a, 0, 0, 60, 20), (a, 0, 0, 16, 40), (g, 25, -10, 35, 50)], 9),
+        ]
+        self.assertEqual({r[0] for r in rows}, {r[0] for r in gl.DRAWN_RULES})
+        for rule, limit, boxes, distance in rows:
+            with self.subTest(rule=rule, boxes=boxes):
+                found = gl._drawn_rule_violation(boxes, {**dict.fromkeys(gl.RULE_KEYS, 1), rule: limit})
+                if distance is None:
+                    self.assertIsNone(found)
+                else:
+                    self.assertIn(f"is {distance} nm at", found)
+                    self.assertIn(f"{rule}={limit} nm", found)
+
+    def test_a_refusal_names_the_rule_even_after_an_unrelated_failure(self):
+        """The first pairing of this cell has no room for a gate contact; a
+        later one is finished, with contacts too close. The contact space is
+        what stands between the config and a drawing."""
+        cfg = self.config(S5L_AND_OR3, "s5l_or3_2", {}, {"row_height_nm": 4960, "channel_tracks": 4},
+                          {"cont_space_nm": 360, "m1_space_nm": 150})
+        with patch.object(gl, "_drawn_rule_violation", return_value=None):
+            gl.generate(cfg)
+        assert_place_error(self, cfg, "s5l_or3_2", "cont_space_nm=360 nm", cli=True)
 
 
 class FakeProcess(unittest.TestCase):

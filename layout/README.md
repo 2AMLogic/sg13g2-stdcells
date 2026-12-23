@@ -22,7 +22,8 @@ klt drc layout/gds/sg13g2_inv_1.gds --deck sg13g2                           # DR
 
 `--out` defaults to `<config dir>/gds`. Exit codes: `0` ok/fresh, `1` `--check`
 found changed, missing or stray `.gds`, `2` invalid config, `3` a cell cannot be
-placed (stderr names the cell and the reason; no GDS is written for any cell).
+placed, or its finished drawing breaks one of the config's own rules (stderr
+names the cell and the reason; no GDS is written for any cell).
 Output is byte-deterministic (own GDSII writer, zero timestamps, sorted shapes),
 so `--check` is a byte compare.
 
@@ -43,7 +44,8 @@ The `process` and `cells` objects are exactly `design/README.md`'s contract. The
     "cont": [..], "metal1": [..], "metal1_label": [..]
   },
   "rules": {                   // minimum rules used to place shapes
-    "poly_width_nm", "poly_space_nm", "poly_endcap_nm", "poly_to_activ_nm",
+    "poly_width_nm",           // even: a gate stripe is centred on its column
+    "poly_space_nm", "poly_endcap_nm", "poly_to_activ_nm",
     "cont_nm", "cont_space_nm", "activ_enc_cont_nm", "poly_enc_cont_nm",
     "m1_width_nm", "m1_space_nm", "rail_width_nm",
     "nwell_enc_pactiv_nm", "nwell_enc_nactiv_nm", "activ_space_nm",
@@ -80,6 +82,16 @@ The two rules the notch predicate added (issue #86):
   wherever `k * gate_pitch_nm` sits between the psd band and 1540 nm.
   Both are required keys: the notch predicate refuses a config that omits one
   (exit `2` naming the key) rather than silently skipping a check.
+
+Before a cell is accepted, its finished shapes are merged per layer and measured
+against the widths and spaces above (`DRAWN_RULES`, issue #483): the width of
+`gatpoly`, `metal1` and `cont`; the space, notches included, of `gatpoly`,
+`metal1`, `cont`, `activ`, `psd` and `nwell`; and `gatpoly` to `activ`.
+Distances are Euclidean, so two shapes that only face each other corner to
+corner count. A pairing that breaks a rule is passed over like one that does
+not fit. If no other pairing places, exit `3` names the rule, the measured
+distance and its position. Enclosures, `poly_endcap_nm` and `rail_width_nm` are
+not measured there.
 
 ### Placement model and its limits
 
