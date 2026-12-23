@@ -36,7 +36,7 @@ The `process` and `cells` objects are exactly `design/README.md`'s contract. The
 "layout": {
   "row_height_nm": 3360,       // cell height; rails are centred on y=0 and y=row height
   "gate_pitch_nm": 420,        // even; poly pitch = node pitch; cell width = (columns+2) * pitch
-  "channel_tracks": 1,         // max Metal1 tracks between the strips (more -> exit 3)
+  "channel_tracks": 1,         // max Metal1 tracks on the channel floor (more -> exit 3); a run on the gate pads' row is not counted
   "n_diff_y0_nm": 400,         // bottom of the NMOS diffusion
   "p_diff_top_margin_nm": 400, // PMOS diffusion top sits this far below the row top
   "layers": {                  // [layer, datatype], all required
@@ -2336,6 +2336,10 @@ passes every stage with 612 tests.
 > select inverter, and the plan that places does not make it. The open MUX2
 > item in the checklist below is closed by that section. XOR2, XNOR2 and MUX4
 > stay refused.
+>
+> **Superseded further, 2026-12-23: XOR2 and XNOR2 place too.** See "XOR2 and
+> XNOR2 with one input inverter joined through gate poly". Their checklist
+> items below are closed by that section. MUX4 stays refused.
 
 Appended 2026-12-19; the sections above are the earlier record and are not
 rewritten. On `origin/main` at `d46b38b` the one-track generator places 35
@@ -2869,6 +2873,132 @@ python3 -m unittest layout.tests.test_gen_layouts.SelectInverterPolyLink
 
 - [x] Route and verify `s5l_mux2_1` and `s5l_mux2_2`.
 - [ ] XOR2 and XNOR2: as in the section above.
+- [ ] Re-run the downstream census and assess T1 item 2 against the 40-cell target.
+
+#### XOR2 and XNOR2 with one input inverter joined through gate poly (issue #384)
+
+Appended 2026-12-23; the sections above are the earlier record and are not
+rewritten. On `origin/main` at `ef7a445` the one-track generator count rose
+from **37 to 39 of 40** on the catalog and row config pinned at
+`2AMLogic/sg13cmos5l-stdcells` `d4fe5b8f60238898c6cf8c7bc3c349a50c7a5f90`.
+The two cells are `s5l_xnor2_1` and `s5l_xor2_1`, from the
+[fixture](tests/fixtures/s5l_mux_xor.json) of the sections above: 3360 nm row,
+420 nm pitch, 350/330 nm diffusion margins, 440 nm rails, `channel_tracks` 1.
+No second layer is used. `s5l_mux4_1` is the one cell left.
+
+**The plan.** From the left the gates are `X_i` (XOR2's output inverter only),
+`B_b`, `A`, `A` (its inverter), `A_b`, `B`, `B` (its inverter). The network
+straps as in "Two series chains on the SG13CMOS5L row".
+
+* The inverter of `A` sits between the chains and joins its drains through the
+  gate of `A_b`, as MUX2's select inverter does.
+* The stage output runs on the floor track, over that join. Its PMOS nodes
+  are at the left end, so it stops at the `A_b` device.
+* The inverter of `B` ends the row. Its output `B_b` joins in Metal1 and runs
+  back to its gate at the left on the row the gate pads use, above the stage
+  output. **So two Metal1 wires share the channel between `B_b` and `A_b`.**
+  `channel_tracks` counts the floor track and not the pads' row, so this
+  draws at the pinned setting of 1; the contract line above now says so.
+* No input can then have a pad on that row. `B`'s contact is on the channel
+  floor, past the end of the stage output. `A`'s is in the NMOS break beside
+  its inverter, under the run, on poly raised from the bridge that joins its
+  fingers.
+
+| Cell | Width | DRC, curated `sg13cmos5l` deck | LVS against `design/gen_netlists.py` |
+|---|---:|---|---|
+| `s5l_xnor2_1` | 12,180 nm (29 pitches) | [clean, 0 violations, 21 rules](drc/folded-stack/s5l_xnor2_1.json) | [match](lvs/folded-stack/s5l_xnor2_1.json), 10 nets, 12 devices, 5 pins by name |
+| `s5l_xor2_1` | 13,860 nm (33 pitches) | [clean, 0 violations, 21 rules](drc/folded-stack/s5l_xor2_1.json) | [match](lvs/folded-stack/s5l_xor2_1.json), 11 nets, 14 devices, 5 pins by name |
+
+Read from the drawn geometry of `s5l_xnor2_1`; `s5l_xor2_1` is the same
+drawing four pitches to the right, its stage output reaching left to the
+output inverter:
+
+| Net | Shape | Rectangle `(x0, y0, x1, y1)`, nm |
+|---|---|---|
+| `Y` | Run on the floor track, Metal1 | `(340, 1200, 6800, 1360)` |
+| `B_b` | Run on the pads' row, Metal1 | `(970, 1610, 11420, 1770)` |
+| `n3` | PMOS junction strap, Metal1 | `(760, 2050, 9740, 2210)` |
+| `A_b` | Stem of the join, poly | `(5940, 690, 6240, 2690)` |
+| `A` | Contact; its poly; its Metal1 | `(3700, 760, 3860, 920)`; `(3630, 150, 3930, 990)`; `(3700, 400, 3860, 1020)` |
+| `B` | Contact | `(8950, 1230, 9110, 1390)` |
+
+The two runs are 250 nm apart and the `n3` strap is 280 nm above the upper one.
+
+**A narrower drawing was tried and rejected.** `B`'s two devices could meet on
+the rail without a break, three pitches narrower. The chain then steps from
+740 nm to 370 nm fingers between two gates a pitch apart. Drawn as the
+generator draws a step, 5 nm of the taller diffusion lay under the next gate:
+DRC was clean and LVS answered `mismatch`. With that diffusion pulled back
+70 nm from the gate LVS matched, but the PDK's maximal deck reported `Act.c`:
+220 nm of diffusion past the gate where the rule asks for 230 nm. Both rules
+together take 300 nm and the gates are 290 nm apart, so both strips part
+there.
+
+**Measured on the pinned inputs.** Independent generations, and settings 1
+through 5, give the committed GDS byte for byte (`sha256:fdf2cfdf...` and
+`sha256:0451f2c2...`). Tool: klt `0.10.7.dev147+g8a1ee24b5fdf`, KLayout
+`0.30.14`, the build of the earlier evidence, run in a throwaway environment
+(deck `sha256:fabcfa52...`). `klt drc --check --rerun` and `klt lvs --check
+--rerun` answer `status: match` on all four reports. LVS verified the bodies,
+with zero errors and zero mismatches; `A_b`, `B_b` and `X_i` are layout-only
+pins, each paired with its reference net.
+
+**LVS does see the new routing.** On both cells, `klt lvs` answers `mismatch`
+with the `B_b` run cut, with `A`'s contact removed, and with the stem of `A_b`
+cut. DRC is clean on all six. Scratch runs, not committed.
+
+**Cohort re-measured** against `ef7a445`: the pinned 40-cell catalog at
+settings 1 through 5 (200 runs) and every other layout config and fixture in
+this directory (41 runs). Only these two cells differ; `s5l_mux4_1` refuses
+with an unchanged diagnostic. The generator reaches this plan only after every
+ordinary pairing refuses.
+
+**The construction, not the pinned folds.** Five other pairs of finger counts
+(network, input inverters), (2, 1), (2, 3), (2, 4), (4, 2) and (4, 4), renamed
+inputs, and `demo_xor2_1` and `demo_xnor2_1` of `design/example_config.json`
+on a 5000 nm row with 1000/1600 nm unit devices also placed, clean and
+matching in scratch runs. The mirrored network (chains in the PMOS strip, no
+catalog cell) is recognized and does not draw; it keeps its channel-track
+refusal.
+
+**The PDK's own decks, supplementary and not a record.** Run with the KLayout
+on this host, the main `sg13cmos5l` deck of the IHP PDK reports nothing on
+either cell. Its `sg13cmos5l_maximal.drc` reports five rules on both: `Cnt.f`,
+`M1.c1`, `M1.d`, `pSD.i` and `pSD.j`. It reports them on all 28 cells already
+in `drc/folded-stack/` too, but for `M1.d` on `s5l_nand2_1`, `s5l_nand2_2` and
+`s5l_nand3b_1`. So this plan adds no rule to that list, and **no cell of that
+directory is clean on the maximal deck.** The curated deck behind the reports
+above does not check these rules.
+
+**Not established:** the resistance the poly join adds, coupling between the
+two parallel runs, or any timing (nothing here was extracted with parasitics
+or simulated); router access to `A`'s pin on the `840 nm` row; DRC or LVS
+abutted with a neighbour; and the downstream census and T1 item 2, which were
+not re-run there.
+
+To reproduce from the repository root:
+
+```sh
+set -e
+probe=$(mktemp -d)
+fixture=layout/tests/fixtures/s5l_mux_xor.json
+klt() { uvx --from "git+https://github.com/2AMLogic/klayout-tools@8a1ee24b5fdf22708cbf9d7b023400a63a01fc27" klt "$@"; }
+python3 design/gen_netlists.py --config "$fixture" --out "$probe/netlists"
+jq '.cells |= map(select(.family == "xor2" or .family == "xnor2"))' "$fixture" > "$probe/xor2.json"
+python3 layout/gen_layouts.py --config "$probe/xor2.json" --out "$probe/gds"
+for cell in s5l_xnor2_1 s5l_xor2_1; do
+  drc=layout/drc/folded-stack/$cell
+  lvs=layout/lvs/folded-stack/$cell
+  cmp "$probe/netlists/$cell.spice" "$lvs.spice"
+  cmp "$probe/gds/$cell.gds" "$drc.gds"
+  klt drc --check "$drc.json" --rerun
+  klt lvs --check "$lvs.json" --rerun
+done
+python3 -m unittest layout.tests.test_gen_layouts.InputInvertersPadRun
+```
+
+- [x] Route and verify `s5l_xnor2_1` and `s5l_xor2_1`.
+- [ ] `s5l_mux4_1`: the next section.
 - [ ] Re-run the downstream census and assess T1 item 2 against the 40-cell target.
 
 #### Why `s5l_mux4_1` stays blocked on the Metal1-only one-track row (issue #385)

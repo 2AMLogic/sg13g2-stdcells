@@ -212,14 +212,11 @@ own row. The pinned catalog's two MUX2 cells, `s5l_mux2_1` and `s5l_mux2_2`,
 place there too, by the two-series-chains form with the select inverter
 between the chains and its two drains joined through the gate poly it drives
 (`clean`, LVS `match`, bodies `verified`; `layout/README.md`, "MUX2 with its
-select inverter joined through gate poly"), which brings that catalog to 37 of
-40. Its `s5l_xor2_1` and `s5l_xnor2_1` stay refused by a measured
-bound (`MuxXorMetal1Limit`): with each inverter's drains joined in Metal1,
-every arrangement of their blocks, in the fixed inverter-block construction
-(each input inverter one block holding both its devices), either crosses the
-stage output with an input inverter or needs three channel tracks, where the
-row configures one (`layout/README.md`, "Why the mux and XOR family stays
-blocked on the Metal1-only one-track row").
+select inverter joined through gate poly"). So do its `s5l_xor2_1` and
+`s5l_xnor2_1`, with one input inverter joined that way and the other's output
+run on the gate pads' row (`clean`, LVS `match`, bodies `verified`;
+`layout/README.md`, "XOR2 and XNOR2 with one input inverter joined through
+gate poly"), which brings that catalog to 39 of 40.
 
 ## Now
 
