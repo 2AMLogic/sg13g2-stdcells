@@ -14,6 +14,7 @@ import tempfile
 import types
 import unittest
 from collections import Counter, defaultdict
+from functools import partial
 from unittest.mock import patch
 
 LAYOUT = pathlib.Path(__file__).resolve().parents[1]
@@ -3631,16 +3632,16 @@ class NmosFirstPairing(unittest.TestCase):
     directly."""
 
     # One catalog cell per recognizer, its series stack NMOS as build() emits it.
-    SHAPES = ((S5L_NAND2_NOR2, "s5l_nand2_1", "_single_stage_two_input"),
-              (S5L_AND_OR, "s5l_and2_1", "_folded_two_input"),
-              (S5L_NAND2B_NOR2B, "s5l_nand2b_1", "_folded_input_inverter"),
-              (S5L_NAND_NOR3, "s5l_nand3_1", "_single_stage_three_input"),
-              (S5L_SERIES_PARALLEL, "s5l_a21oi_1", "_series_parallel"),
-              (S5L_AND_OR3, "s5l_and3_1", "_folded_three_input"),
-              (S5L_NAND3B, "s5l_nand3b_1", "_single_stage_input_inverter"),
-              (S5L_A21O, "s5l_a21o_1", "_series_parallel_output_inverter"),
-              (S5L_A22OI, "s5l_a22oi_1", "_two_series_chains"),
-              (S5L_A22OI, "s5l_a221oi_1", "_two_series_chains_direct"))
+    SHAPES = ((S5L_NAND2_NOR2, "s5l_nand2_1", gl._single_stage_two_input),
+              (S5L_AND_OR, "s5l_and2_1", gl._folded_two_input),
+              (S5L_NAND2B_NOR2B, "s5l_nand2b_1", partial(gl._input_inverter, gl._single_stage_two_input)),
+              (S5L_NAND_NOR3, "s5l_nand3_1", gl._single_stage_three_input),
+              (S5L_SERIES_PARALLEL, "s5l_a21oi_1", gl._series_parallel),
+              (S5L_AND_OR3, "s5l_and3_1", gl._folded_three_input),
+              (S5L_NAND3B, "s5l_nand3b_1", partial(gl._input_inverter, gl._single_stage_three_input)),
+              (S5L_A21O, "s5l_a21o_1", gl._series_parallel_output_inverter),
+              (S5L_A22OI, "s5l_a22oi_1", gl._two_series_chains),
+              (S5L_A22OI, "s5l_a221oi_1", gl._two_series_chains_direct))
 
     def test_each_order_moves_with_its_own_breaks(self):
         sord, sbrk, pord, pbrk = [(0, "Y", "n1"), (1, "n1", "RAIL")], (1,), [(1, "Y", "OTHER"), (0, "Y", "OTHER")], ()
@@ -3665,7 +3666,7 @@ class NmosFirstPairing(unittest.TestCase):
                 with self.subTest(cell=name, stack=kind):
                     nd, pd = ([d for d in devs if d[0] == k] for k in ("n", "p"))
                     stack, parallel, rail, other_rail = (nd, pd, vss, vdd) if kind == "n" else (pd, nd, vdd, vss)
-                    found = getattr(gl, recognizer)(stack, parallel, rail, other_rail)
+                    found = recognizer(stack, parallel, rail, other_rail)
                     # The inverter shapes return their plan beside the nets they name.
                     plan = found[0] if isinstance(found[0], tuple) else found
                     with patch.object(gl, "_nmos_first", wraps=gl._nmos_first) as rule:
@@ -3828,6 +3829,40 @@ class ChannelCapacity(unittest.TestCase):
             assert_place_error(self, cfg, "fx_buf_4", "channel too short for track 1 of net X")
 
 
+class SharedInputInverter(unittest.TestCase):
+    """Issue #490: one recognizer, `_input_inverter`, places the input
+    inverter beside the two- and the three-device stack, so each condition it
+    sets on the inverter and its load holds for both."""
+
+    SHAPES = ((S5L_NAND2B_NOR2B, "s5l_nand2b_1", gl._single_stage_two_input, ("n1",)),
+              (S5L_NAND3B, "s5l_nand3b_1", gl._single_stage_three_input, ("n1", "n2")))
+
+    def test_each_condition_on_the_inverter_refuses_both_stacks(self):
+        def edit(devs, gate, **changes):
+            """`devs` with the device on `gate` having terminals replaced."""
+            return [d[:1] + tuple(changes.get(k, d[i]) for i, k in enumerate("dgs", 1)) + d[4:] if d[2] == gate else d
+                    for d in devs]
+
+        def rename(devs, old, new):
+            return [d[:1] + tuple(new if t == old else t for t in d[1:4]) + d[4:] for d in devs]
+
+        for cfg, name, network, junctions in self.SHAPES:
+            proc = cfg["process"]
+            devices = gl.gn.build(cell_named(name, cfg["cells"]), proc, gl.gn.contact_floor_nm(cfg["layout"])).devices
+            nd, pd = ([d for d in devices if d[0] == k] for k in ("n", "p"))
+            recognize = partial(gl._input_inverter, network)
+            self.assertEqual(recognize(nd, pd, "VSS", "VDD")[1:], ("Y", junctions))
+            for why, stack, parallel in (
+                    ("the inverter ends off the rail", edit(nd, "A_N", s="other"), pd),
+                    ("its complement has another gate", nd, edit(pd, "A_N", g="other")),
+                    ("its complement ends off the other rail", nd, edit(pd, "A_N", s="VSS")),
+                    ("it drives a junction of the stack", rename(nd, "A_N_b", "n1"), rename(pd, "A_N_b", "n1")),
+                    ("it drives its own gate", rename(nd, "A_N", "A_N_b"), rename(pd, "A_N", "A_N_b")),
+                    ("it drives two gates", rename(nd, "B", "A_N_b"), rename(pd, "B", "A_N_b"))):
+                with self.subTest(cell=name, why=why):
+                    self.assertIsNone(recognize(stack, parallel, "VSS", "VDD"))
+
+
 class FoldedInputInverter(unittest.TestCase):
     """Issue #384: a single-finger inverter drives one gate of the folded pair."""
 
@@ -3865,6 +3900,22 @@ class FoldedInputInverter(unittest.TestCase):
                 unloaded = [(k, d, "other" if g == net else g, s, w, f) for k, d, g, s, w, f in devices]
                 self.assertIsNone(gl._folded_stack([d for d in unloaded if d[0] == "n"],
                                                    [d for d in unloaded if d[0] == "p"], proc))
+
+    def test_plan_follows_the_terminals_in_any_device_order(self):
+        """The two-input stack is read from its terminals, so every order of
+        either strip's devices gives the same drawing (issue #490)."""
+        proc = S5L_NAND2B_NOR2B["process"]
+
+        def drawn(nd, pd):
+            (nord, nbrk, pord, pbrk), edges, signal = gl._folded_stack(nd, pd, proc)
+            return ([(nd[i], l, r) for i, l, r in nord], nbrk, [(pd[i], l, r) for i, l, r in pord], pbrk, edges, signal)
+
+        for cell in S5L_NAND2B_NOR2B["cells"]:
+            devices = gl.gn.build(cell, proc).devices
+            nd, pd = ([d for d in devices if d[0] == k] for k in ("n", "p"))
+            for ns, ps in itertools.product(itertools.permutations(nd), itertools.permutations(pd)):
+                with self.subTest(cell=cell["name"], n=[d[2] for d in ns], p=[d[2] for d in ps]):
+                    self.assertEqual(drawn(ns, ps), drawn(nd, pd))
 
     def test_one_track_joins_the_inverter_and_output_separately(self):
         proc, lay = S5L_NAND2B_NOR2B["process"], S5L_NAND2B_NOR2B["layout"]
@@ -5815,7 +5866,7 @@ class MuxXorMetal1Limit(unittest.TestCase):
     (the generator's refusal), the stage output has a node in each chain and
     one run joins them (the pin's straps are parted by the rail drops), an
     inverter's output reaches its load without a run only from the adjacent
-    block (the gap pad of `_folded_input_inverter`), and an inverter has a
+    block (the gap pad of `_input_inverter`), and an inverter has a
     drain node in each strip, so the stage output's run cannot pass its block
     on one Metal1 layer. The arrangements are those of the fixed inverter-block
     construction (each input inverter one block holding both its devices, its
@@ -6251,7 +6302,7 @@ class MuxXorMetal1Limit(unittest.TestCase):
         floor lane and `S_b` on the lane at pad height. Finger positions,
         diffusion contacts, strap ends and rail drops are read from what
         `_layout_pairing` draws for `candidate()`; the contact is the gap pad
-        `_folded_input_inverter` puts in such a break, and each wire is the
+        `_input_inverter` puts in such a break, and each wire is the
         track `driven_route` and `build_base_m1` would draw on its lane.
 
         The contact places with legal spacing. Its wire does not reach it:

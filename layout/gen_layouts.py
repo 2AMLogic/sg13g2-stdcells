@@ -652,42 +652,6 @@ def _folded_two_input(stack, parallel, rail, other_rail):
     return sord, (1, 2), pord, (1,)
 
 
-def _folded_input_inverter(stack, parallel, rail, other_rail):
-    """Place the single-finger input inverter beside the device it drives.
-
-    build() can emit the inverter at different indices in the two strips.
-    Removing it leaves the stack in output-to-rail order on both. Face its
-    drains into the common break, to the left or right of the folded pair.
-    """
-    single_s = [i for i, d in enumerate(stack) if d[5] == 1]
-    single_p = [i for i, d in enumerate(parallel) if d[5] == 1]
-    if len(single_s) != 1 or len(single_p) != 1:
-        return None
-    si, pi = single_s[0], single_p[0]
-    inv, pinv = stack[si], parallel[pi]
-    logic_s = [(i, d) for i, d in enumerate(stack) if i != si]
-    logic_p = [(i, d) for i, d in enumerate(parallel) if i != pi]
-    d0, d1 = (d for _, d in logic_s)
-    p0, p1 = (d for _, d in logic_p)
-    driven = inv[1]
-    if (not _two_input_stage(d0, d1, p0, p1, rail, other_rail)
-            or inv[3] != rail or pinv[1:4] != (driven, inv[2], other_rail)
-            or driven in (d0[1], d0[3], rail, other_rail, inv[2])
-            or (d0[2], d1[2]).count(driven) != 1):
-        return None
-    sord = [(i, d[1], d[3]) for i, d in logic_s]
-    pord = [(i, d[1], d[3]) for i, d in logic_p]
-    if d0[2] == driven:
-        sord.insert(0, (si, rail, driven))
-        pord.insert(0, (pi, other_rail, driven))
-        brk = (1,)
-    else:
-        sord.append((si, driven, rail))
-        pord.append((pi, driven, other_rail))
-        brk = (2,)
-    return (sord, (1, 2), pord, brk), d0[1], d0[3]
-
-
 def _single_stage_two_input(stack, parallel, rail, other_rail):
     """The single-stage two-input NAND/NOR shape (issue #384, row 0004-R1 of
     spec 0004): a series chain of two folded devices from the cell pin to
@@ -785,55 +749,54 @@ def _single_stage_three_input(stack, parallel, rail, other_rail):
     return sord, () if f % 2 else (1, 2), pord, ()
 
 
-def _single_stage_input_inverter(stack, parallel, rail, other_rail):
-    """The three-input stack with an input inverter (issue #384): the
-    single-stage shape of `_single_stage_three_input` beside a single-finger
-    inverter that drives the gate of the stack's first or last device.
+def _input_inverter(network, stack, parallel, rail, other_rail):
+    """A folded series stack with an input inverter (issue #384): the
+    single-stage shape `network` recognizes (`_single_stage_two_input` or
+    `_single_stage_three_input`) beside a single-finger inverter that drives
+    the gate of the stack's first or last device.
 
-    build() emits the inverter at any index of either strip. Removing it
-    leaves the stack in pin-to-rail order on both, so the plan is that
-    shape's -- its breaks, and one more beside the inverter -- with the
-    inverter at the end its load is, its drains facing the stack across the
-    break both strips share. Returns ((stack_order, stack_breaks,
-    parallel_order, parallel_breaks), pin, (first junction, second
-    junction)), else None.
+    build() emits the inverter at any index of either strip. Without it both
+    strips are that shape's, so the plan is that shape's -- its breaks, and
+    one more beside the inverter -- with the inverter at the end its load is,
+    its drains facing the stack across the break both strips share. Both
+    strips must hold their gates in one order, which `network` need not
+    check. Returns ((stack_order, stack_breaks, parallel_order,
+    parallel_breaks), pin, junctions from the pin to the rail), else None.
     """
     single_s = [i for i, d in enumerate(stack) if d[5] == 1]
     if len(single_s) != 1:
         return None
-    si = single_s[0]
-    inv = stack[si]
-    single_p = [i for i, p in enumerate(parallel) if p[5] == 1 and p[1] == inv[1]]
+    si, = single_s
+    driven, gate = stack[si][1:3]
+    single_p = [i for i, p in enumerate(parallel) if p[5] == 1 and p[1] == driven]
     if len(single_p) != 1:
         return None
-    pi = single_p[0]
-    pinv = parallel[pi]
-    logic_s = [(i, d) for i, d in enumerate(stack) if i != si]
-    logic_p = [(i, d) for i, d in enumerate(parallel) if i != pi]
-    d0, d1, d2 = (d for _, d in logic_s)
-    p0, p1, p2 = (d for _, d in logic_p)
-    plan = _single_stage_three_input((d0, d1, d2), (p0, p1, p2), rail, other_rail)
+    pi, = single_p
+    keep_s = [i for i in range(len(stack)) if i != si]
+    keep_p = [i for i in range(len(parallel)) if i != pi]
+    plan = network([stack[i] for i in keep_s], [parallel[i] for i in keep_p], rail, other_rail)
     if not plan:
         return None
-    driven, gates = inv[1], (d0[2], d1[2], d2[2])
-    if (inv[3] != rail or pinv[1:4] != (driven, inv[2], other_rail)
-            or driven in (d0[1], d0[3], d1[3], rail, other_rail, inv[2])
-            or (p0[2], p1[2], p2[2]) != gates or gates.count(driven) != 1):
-        return None
     sord, sbrk, pord, pbrk = plan
-    sord = [(logic_s[i][0], l, r) for i, l, r in sord]
-    pord = [(logic_p[i][0], l, r) for i, l, r in pord]
+    sord = [(keep_s[i], l, r) for i, l, r in sord]
+    pord = [(keep_p[i], l, r) for i, l, r in pord]
+    signal, junctions = sord[0][1], tuple(r for _, _, r in sord[:-1])
+    gates = [stack[i][2] for i, _, _ in sord]
+    if (stack[si][3] != rail or parallel[pi][2:4] != (gate, other_rail)
+            or driven in (signal, *junctions, rail, other_rail, gate)
+            or [parallel[i][2] for i, _, _ in pord] != gates or gates.count(driven) != 1):
+        return None
     if gates[0] == driven:
         sord.insert(0, (si, rail, driven))
         pord.insert(0, (pi, other_rail, driven))
         sbrk, pbrk = (1,) + tuple(b + 1 for b in sbrk), (1,) + tuple(b + 1 for b in pbrk)
-    elif gates[2] == driven:
+    elif gates[-1] == driven:
+        sbrk, pbrk = sbrk + (len(sord),), pbrk + (len(pord),)
         sord.append((si, driven, rail))
         pord.append((pi, driven, other_rail))
-        sbrk, pbrk = sbrk + (3,), pbrk + (3,)
     else:
         return None
-    return (sord, sbrk, pord, pbrk), d0[1], (d0[3], d1[3])
+    return (sord, sbrk, pord, pbrk), signal, junctions
 
 
 def _series_parallel(stack, parallel, rail, other_rail):
@@ -1165,12 +1128,11 @@ def _nmos_first(stack, plan):
 def _folded_stack(ndevs, pdevs, proc):
     """Group a folded series chain in electrical order, with its optional
     output inverter first or an input inverter beside its load: four
-    devices of four fingers (issue #385), the two-input shapes of
-    `_folded_two_input` and `_folded_input_inverter`, and
-    `_single_stage_two_input`, which has no inverter; the three-input
-    shape of `_folded_three_input`, or the single-stage shapes of
-    `_single_stage_three_input`, `_single_stage_input_inverter` and
-    `_series_parallel` (issue #384), the last of those beside an output
+    devices of four fingers (issue #385), the two- and three-input shapes
+    of `_folded_two_input` and `_folded_three_input`, or the single-stage
+    shapes of `_single_stage_two_input`, `_single_stage_three_input` and
+    `_series_parallel` (issue #384), either of the first two beside an
+    input inverter, `_input_inverter`, the last beside an output
     inverter, `_series_parallel_output_inverter`, and two series chains,
     alone or beside a direct device: `_two_series_chains` and
     `_two_series_chains_direct`, or beside a select inverter and an output
@@ -1204,14 +1166,14 @@ def _folded_stack(ndevs, pdevs, proc):
             plan = _folded_two_input(stack, parallel, rail, other_rail)
             folded_output = plan is not None and stack[2][5] > 1
             if plan:
-                signal, junction = stack[0][1], stack[0][3]
+                signal, junctions = stack[0][1], (stack[0][3],)
             else:
-                inverted = _folded_input_inverter(stack, parallel, rail, other_rail)
+                inverted = _input_inverter(_single_stage_two_input, stack, parallel, rail, other_rail)
                 if inverted:
-                    plan, signal, junction = inverted
+                    plan, signal, junctions = inverted
             if plan:
                 pairing = _nmos_first(stack, plan)
-                edges = _series_stack_edges(stack[0][0], (signal, junction, rail), parallel[0][0])
+                edges = _series_stack_edges(stack[0][0], (signal, *junctions, rail), parallel[0][0])
                 if folded_output:
                     # A folded inverter alternates its output with the rail
                     # across its fingers (X, rail, X, ... per `end_net`), so
@@ -1261,7 +1223,7 @@ def _folded_stack(ndevs, pdevs, proc):
                     for strip_edges in edges.values():
                         strip_edges[stack[3][1]] = True
                 return pairing, edges, signal
-            inverted = _single_stage_input_inverter(stack, parallel, rail, other_rail)
+            inverted = _input_inverter(_single_stage_three_input, stack, parallel, rail, other_rail)
             if inverted:
                 plan, signal, junctions = inverted
                 pairing = _nmos_first(stack, plan)
