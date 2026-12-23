@@ -93,6 +93,15 @@ not fit. If no other pairing places, exit `3` names the rule, the measured
 distance and its position. Enclosures, `poly_endcap_nm` and `rail_width_nm` are
 not measured there.
 
+Also refused there, though it is no width or space (issue #495): a gate over
+a side edge of the merged diffusion, so that two diffusion heights lie under
+one gate. The device extracted there is neither of the two drawn -- no DRC
+rule sees it, and LVS reports its `l` and `w` as wrong. Exit `3` says that two
+diffusion heights lie under one gate and where the edge is, and the pairing is
+passed over like one that breaks a rule. It is measured on the merged shapes:
+a gate over two diffusion rectangles that merge into one height under it is
+not refused.
+
 ### Placement model and its limits
 
 One NMOS and one PMOS diffusion strip, Metal1 only. A device of F fingers (the
@@ -208,9 +217,16 @@ Two limits the step brings with it:
   the n-well, at 1000 (`notch-pmos-p1000-bridged`: n-well bridged, `clean`),
   and refused controls at 840 (PMOS, one
   `psd.space.1`) and at the shipped 420 (NMOS, one `activ.space.1`). A
-  monotone step is a single concave corner and is fine. Each candidate
-  pairing gets its own profile and notch check. The recorded notch controls
-  force the preferred pairing so the measurement uses the specified valley.
+  monotone step is a single concave corner, so no notch rule refuses it, but
+  it is not always drawable: the taller run reaches `cont_nm / 2 +
+  activ_enc_cont_nm` past the node it shares with the shorter one, and where
+  a gate lies within that reach two diffusion heights lie under it. At the
+  shipped 420 nm pitch the gate beside the step starts
+  `gate_pitch_nm / 2 - poly_width_nm / 2` = 145 nm from the node, against a
+  150 nm reach, so the finished-drawing check refuses that pairing (issue
+  #495, under "Config contract"). Each candidate pairing gets its own profile
+  and notch check. The recorded notch controls force the preferred pairing so
+  the measurement uses the specified valley.
 * **A contact needs `2 * activ_enc_cont_nm + cont_nm` of diffusion height
   (300 nm as shipped), per device.** A device folded below it is refused even
   when the strip's tallest run is far above it, because the contact has to fit

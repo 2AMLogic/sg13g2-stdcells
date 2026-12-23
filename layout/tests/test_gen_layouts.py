@@ -7467,6 +7467,136 @@ class DrawnRules(unittest.TestCase):
         assert_place_error(self, cfg, "s5l_or3_2", "cont_space_nm=360 nm", cli=True)
 
 
+def stepped_buf_cfg():
+    """Issue #495's config: the committed one on a 4200 nm row with
+    `finger_max_p` 1600, drawing only a drive-2 buffer. Its input inverter
+    draws 500/800 nm fingers beside the 1000/1600 nm ones of its output
+    inverter, so the preferred pairing steps each strip inside one chain, at
+    the node the two devices share."""
+    cfg = copy.deepcopy(CFG)
+    cfg["layout"]["row_height_nm"] = 4200
+    cfg["process"]["finger_max_p"] = 1600
+    cfg["cells"] = [{"name": "x_buf_2", "family": "buf", "drive": 2, "inputs": ["A"], "outputs": {"X": "A"}}]
+    return cfg
+
+
+def gates_crossing_both_strips(S, lay):
+    """A drawing's gate stripes, left to right: the gatpoly boxes that cross
+    the NMOS and the PMOS strip alike."""
+    low, high = lay["n_diff_y0_nm"], lay["row_height_nm"] - lay["p_diff_top_margin_nm"]
+    return sorted((b for b in S.boxes if b[0] == "gatpoly" and b[2] <= low and b[4] >= high), key=lambda b: b[1])
+
+
+def diffusion_heights(S, lay, gate, strip):
+    """The heights the *merged* diffusion of `strip` has under `gate`: one per
+    span of the gate between diffusion edges, the tallest run covering that
+    span. A gate crossing one height gives a set of one."""
+    edge = lay["n_diff_y0_nm"] if strip == "n" else lay["row_height_nm"] - lay["p_diff_top_margin_nm"]
+    runs = [b for b in strip_runs(S, lay, strip) if b[1] < gate[3] and gate[1] < b[3]]
+    xs = sorted({x for b in runs for x in (b[1], b[3]) if gate[1] < x < gate[3]} | {gate[1], gate[3]})
+    return {max(b[4] - edge if strip == "n" else edge - b[2] for b in runs if b[1] <= x0 and x1 <= b[3])
+            for x0, x1 in zip(xs, xs[1:])}
+
+
+class GateOverDiffusionStep(unittest.TestCase):
+    """Issue #495: where a chain steps from a taller device to a shorter one,
+    the taller run reaches `cont_nm / 2 + activ_enc_cont_nm` (150 nm as
+    shipped) past the node they share, and the next gate starts
+    `gate_pitch_nm / 2 - poly_width_nm / 2` (145 nm) from it: 5 nm of the
+    taller diffusion lie under that gate. No width or space measures it and
+    DRC is clean; only LVS reports the device it makes. The finished-drawing
+    check refuses it by name, on the merged diffusion, and the next pairing
+    is tried."""
+
+    STEP = "two diffusion heights lie under one gate"
+
+    def test_buf_2_places_with_one_diffusion_height_under_every_gate(self):
+        """The CLI draws the cell: two gates, the two columns its four
+        one-finger devices share, each over one height in each strip."""
+        cfg = stepped_buf_cfg()
+        lay = cfg["layout"]
+        with run_config(cfg) as (r, gds):
+            self.assertEqual(r.returncode, 0, r.stderr)
+            S = types.SimpleNamespace(boxes=gds_rectangles((gds / "x_buf_2.gds").read_bytes(), lay))
+        self.assertEqual([((g[1], g[3]), sorted(diffusion_heights(S, lay, g, "n")), sorted(diffusion_heights(S, lay, g, "p")))
+                          for g in gates_crossing_both_strips(S, lay)],
+                         [((565, 695), [500], [800]), ((2245, 2375), [1000], [1600])])
+
+    def test_without_the_check_the_preferred_pairing_draws_the_step(self):
+        """The drawing the check refuses, seen with the check stubbed off the
+        way `gen_controls.forced_strip_profile` stubs it: the issue's gate at
+        x 565..695, with the taller diffusion under its last 5 nm. The next
+        gate overlaps the same two rectangles too, but the shorter one lies
+        inside the taller there, so one height is under it."""
+        cfg = stepped_buf_cfg()
+        with patch.object(gl, "_drawn_rule_violation", return_value=None):
+            files = gl.generate(cfg)
+        S = types.SimpleNamespace(boxes=gds_rectangles(files["x_buf_2.gds"], cfg["layout"]))
+        gates = gates_crossing_both_strips(S, cfg["layout"])
+        heights = [diffusion_heights(S, cfg["layout"], g, "n") for g in gates]
+        self.assertEqual([((g[1], g[3]), sorted(h)) for g, h in zip(gates, heights)],
+                         [((565, 695), [500, 1000]), ((985, 1115), [1000])])
+        self.assertEqual(diffusion_heights(S, cfg["layout"], gates[0], "p"), {800, 1600})
+        self.assertEqual(diffusion_heights(S, cfg["layout"], gates[1], "p"), {1600})
+
+    def test_the_step_is_refused_by_name_and_the_next_pairing_places(self):
+        """The NMOS step edge is x 690 nm, over y 900..1400 nm (400 + 500 to
+        400 + 1000). The pairing that then places keeps the two inverters
+        apart with a diffusion break: a refusal costs width, not placement."""
+        cfg = stepped_buf_cfg()
+        cell, proc, lay = cfg["cells"][0], cfg["process"], cfg["layout"]
+        built = gl.gn.build(cell, proc, gl.gn.contact_floor_nm(lay))
+        ndevs, pdevs = [d for d in built.devices if d[0] == "n"], [d for d in built.devices if d[0] == "p"]
+        with self.assertRaises(gl._DrawnRuleError) as cm:
+            gl._layout_pairing(cell, proc, lay, ndevs, pdevs, next(gl.order_strips(ndevs, pdevs)))
+        self.assertIn(self.STEP, str(cm.exception))
+        self.assertIn("at x 690 nm over y 900..1400 nm", str(cm.exception))
+        self.assertEqual(gl.layout_cell(cell, proc, lay)[1], 7 * 420)
+
+    def test_the_check_measures_the_merged_diffusion(self):
+        """(what, shapes, where the message puts the edge) -- None where no
+        gate covers a side edge. Every width and space is switched off: the
+        table is about the step alone. The diffusion steps up at x = 40, its
+        edge over y 20..40, unless the row says otherwise."""
+        a, g = "activ", "gatpoly"
+        low, high = [(a, 0, 0, 40, 20)], [(a, 40, 0, 90, 40)]
+        rows = [
+            ("a gate crosses the short run", low + high + [(g, 10, -10, 30, 50)], None),
+            ("a gate crosses the tall one", low + high + [(g, 50, -10, 70, 50)], None),
+            ("the gate begins on the edge, so does not cross it", low + high + [(g, 40, -10, 60, 50)], None),
+            ("the gate clears the diffusion in y", low + high + [(g, 30, 45, 50, 60)], None),
+            ("the short box lies inside the tall one", [(a, 0, 0, 90, 40), (a, 0, 0, 40, 20), (g, 30, -10, 50, 50)], None),
+            ("a gate covers the edge", low + high + [(g, 30, -10, 50, 50)], "at x 40 nm over y 20..40 nm"),
+            ("two gate boxes stacked: one gate", low + high + [(g, 30, -10, 50, 30), (g, 30, 30, 50, 50)],
+             "at x 40 nm over y 20..40 nm"),
+            ("two gate boxes side by side: one gate", low + high + [(g, 30, -10, 40, 50), (g, 40, -10, 50, 50)],
+             "at x 40 nm over y 20..40 nm"),
+            ("a PMOS strip, its outer edge on top", [(a, 0, 20, 40, 60), (a, 40, 0, 90, 60), (g, 30, -10, 50, 70)],
+             "at x 40 nm over y 0..20 nm"),
+        ]
+        for what, boxes, edge in rows:
+            with self.subTest(what):
+                found = gl._drawn_rule_violation(boxes, dict.fromkeys(gl.RULE_KEYS, 0))
+                if edge is None:
+                    self.assertIsNone(found)
+                else:
+                    self.assertIn(self.STEP, found)
+                    self.assertIn(edge, found)
+
+    def test_a_step_clear_of_the_gates_is_still_drawn(self):
+        """and2's mixed-width NMOS strip at pitch 840 is a monotone step that
+        ends clear of every gate: the step is drawn, and each of the three
+        gates crosses one height."""
+        cfg = wide_cfg()
+        S, _, _ = gl.layout_cell(cfg["cells"][0], cfg["process"], cfg["layout"])
+        self.assertEqual([b[4] - b[2] for b in strip_runs(S, cfg["layout"], "n")], [1000, 500])
+        gates = gates_crossing_both_strips(S, cfg["layout"])
+        self.assertEqual(len(gates), 3)
+        for gate in gates:
+            for strip in ("n", "p"):
+                self.assertEqual(len(diffusion_heights(S, cfg["layout"], gate, strip)), 1, (gate[1], gate[3], strip))
+
+
 class FakeProcess(unittest.TestCase):
     """A second process (different names, layers, geometry) needs no code change."""
 
