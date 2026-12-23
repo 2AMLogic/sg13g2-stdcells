@@ -1752,22 +1752,33 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
             for rect, _ in off_row:
                 net_m1.setdefault(net, []).append((rect, side))
 
-    # Gate contacts: a poly pad in the channel, on the column's poly.
-    pad_h = R["cont_nm"] + 2 * R["poly_enc_cont_nm"]
+    # Gate contacts: a poly pad in the channel, on the column's poly. It
+    # encloses the contact and, where it leaves the stripe, is itself a poly
+    # line, so it is no lower than the minimum poly width.
+    pad_h = max(R["cont_nm"] + 2 * R["poly_enc_cont_nm"], pw)
     gate_pad_y = p_y0 - R["poly_to_activ_nm"] - R["poly_enc_cont_nm"] - R["cont_nm"]
     # The same pad on the channel floor, as high as the NMOS strip allows.
     low_pad_y = -(-(n_y1 + R["poly_to_activ_nm"] + R["poly_enc_cont_nm"]) // grid) * grid
-    if gate_pad_y - R["poly_enc_cont_nm"] < n_y1 + R["poly_to_activ_nm"]:
+    if p_y0 - R["poly_to_activ_nm"] - pad_h < n_y1 + R["poly_to_activ_nm"]:
         raise PlaceError("channel too short for a gate contact pad")
+
+    def pad_y0(py):
+        """Bottom of the poly pad of a gate contact at `py`. A pad taller than
+        its contact needs grows away from the strip its contact is placed
+        against: up from the channel floor, down from under the PMOS strip."""
+        return (py if py == low_pad_y else py + cont + 2 * R["poly_enc_cont_nm"] - pad_h) - R["poly_enc_cont_nm"]
 
     if poly_link is not None:
         # The link: a pad-wide stem in the break over both contacts, and an
         # arm at pad height to the driven gate's nearest finger, whose bridge
         # joins the others. It carries the net past every Metal1 wire between
-        # the two contacts.
-        arm_y = gate_pad_y - R["poly_enc_cont_nm"]
-        stem = (link_x - half_c - R["poly_enc_cont_nm"], min(r[1] for r in link_cuts) - R["poly_enc_cont_nm"],
-                link_x + half_c + R["poly_enc_cont_nm"], max(r[3] for r in link_cuts) + R["poly_enc_cont_nm"])
+        # the two contacts. Like the pad, the stem encloses its contacts and
+        # is no narrower than the minimum poly width, rounded up to the grid;
+        # it spans the arm, so neither is it shorter.
+        arm_y = pad_y0(gate_pad_y)
+        stem_half = max(half_c + R["poly_enc_cont_nm"], -(-pw // (2 * grid)) * grid)
+        stem = (link_x - stem_half, min(arm_y, *(r[1] - R["poly_enc_cont_nm"] for r in link_cuts)),
+                link_x + stem_half, max(arm_y + pad_h, *(r[3] + R["poly_enc_cont_nm"] for r in link_cuts)))
         finger = link_block.stop
         link_poly = [stem, (stem[0], arm_y, gate_x[finger] + pw // 2, arm_y + pad_h)]
         for r in link_poly:
@@ -2071,8 +2082,8 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
                 for cx, node_cols in cx_items:
                     if cx - pad_half < 0 or cx + pad_half > W:
                         continue
-                    ppad = (min(cx - pad_half, gate_x[j] - pw // 2), py - R["poly_enc_cont_nm"],
-                            max(cx + pad_half, gate_x[j] + pw // 2), py - R["poly_enc_cont_nm"] + pad_h)
+                    ppad = (min(cx - pad_half, gate_x[j] - pw // 2), pad_y0(py),
+                            max(cx + pad_half, gate_x[j] + pw // 2), pad_y0(py) + pad_h)
                     # The pad merges with its own column's stripe, but the space
                     # rule is blind to nets, so every *other* stripe -- including
                     # the other fingers of the same gate, which the pad only sits
@@ -2164,7 +2175,7 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
             track_h = max(mw, cont)
             if (low_pad_y >= tracks[top_g][0]
                     and low_pad_y + track_h + R["m1_space_nm"] <= gate_pad_y
-                    and low_pad_y + cont + R["poly_enc_cont_nm"] + R["poly_to_activ_nm"] <= p_y0):
+                    and pad_y0(low_pad_y) + pad_h + R["poly_to_activ_nm"] <= p_y0):
                 low_tracks = dict(tracks)
                 top_band = tracks[top_g]
                 for net, band in tracks.items():

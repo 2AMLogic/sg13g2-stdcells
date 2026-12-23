@@ -2784,6 +2784,12 @@ contacts against every other contact, and refuses a setting that breaks one:
 for example a 375 nm contact space with a 900 nm unit NMOS on a 980 nm pitch
 and a 3920 nm row, where a link contact would be 332 nm from its neighbour.
 
+The stem's width and the arm's height are the gate pad's, 300 nm here: the
+contact and its two enclosures, or `poly_width_nm` where that is more. The
+height of every cell's gate pads follows the same rule, and the extra goes
+into the channel. No committed config sets `poly_width_nm` above 300 nm, so no
+committed cell changes.
+
 **Measured on the pinned inputs.** Independent generations, and settings 1
 through 5, give the committed GDS byte for byte (`sha256:07291381...` and
 `sha256:fcb760f3...`). Tool: klt `0.10.7.dev147+g8a1ee24b5fdf`, KLayout

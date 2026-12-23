@@ -1366,6 +1366,27 @@ def assert_m1_spacing(tc, boxes, roots, space):
                 tc.assertFalse(gl._overlap_or_close(rect, boxes[j], space), (rect, boxes[j]))
 
 
+def min_width(S, layer):
+    """The narrowest place of a layer's merged shapes: the shortest run they
+    cover along any row or any column. The boxes that draw a shape do not each
+    have to be as wide as the layer's minimum, but what they merge into does."""
+    runs = []
+    for along, across in ((1, 2), (2, 1)):
+        boxes = [b for b in S.boxes if b[0] == layer]
+        edges = sorted({b[k] for b in boxes for k in (across, across + 2)})
+        for lo, hi in zip(edges, edges[1:]):
+            end = None
+            for a, b in sorted((b[along], b[along + 2]) for b in boxes if b[across] <= lo and hi <= b[across + 2]):
+                if end is None or a > end:
+                    if end is not None:
+                        runs.append(end - start)
+                    start, end = a, b
+                end = max(end, b)
+            if end is not None:
+                runs.append(end - start)
+    return min(runs)
+
+
 def m1_route(S, text):
     """(Metal1 boxes, contacts under them) of the component carrying a
     net label: reading the drawn geometry, not the generator's bookkeeping."""
@@ -6784,6 +6805,26 @@ class MuxXorMetal1Limit(unittest.TestCase):
         self.assertIn("gate contact of A0", two[7])
 
 
+class GatePadPolyWidth(unittest.TestCase):
+    """A gate pad that leaves its stripe is a poly line as high as the pad, so
+    the pad is no lower than `poly_width_nm` even where its contact needs
+    less. The extra height goes into the channel, on either side of it, and
+    each pad keeps its clearance from the strip it is placed against."""
+
+    def test_a_pad_is_as_high_as_the_poly_is_wide(self):
+        # An input pad on the channel floor and one under the PMOS strip.
+        entry, floor, roof = cell_named("s5l_nor2b_1", S5L_NAND2B_NOR2B["cells"]), 1160, 1840
+        for width, height in ((290, 300), (300, 300), (320, 320), (360, 360)):
+            with self.subTest(width=width):
+                lay = copy.deepcopy(S5L_NAND2B_NOR2B["layout"])
+                lay["gate_pitch_nm"] = 560
+                lay["rules"]["poly_width_nm"] = width
+                S, _, _ = gl.layout_cell(entry, {**S5L_NAND2B_NOR2B["process"], "l_nm": width}, lay)
+                self.assertEqual(min_width(S, "gatpoly"), width)
+                pads = {(b[2], b[4]) for b in S.boxes if b[0] == "gatpoly" and floor <= b[2] and b[4] <= roof}
+                self.assertEqual(pads, {(floor, floor + height), (roof - height, roof)})
+
+
 class SelectInverterPolyLink(unittest.TestCase):
     """Issue #384: the two MUX2 cells of the pinned catalog on the SG13CMOS5L
     3360 nm row with one configured channel track. The network is
@@ -7044,6 +7085,36 @@ class SelectInverterPolyLink(unittest.TestCase):
                 nd, pd = ([d for d in built.devices if d[0] == kind] for kind in "np")
                 pairing, edges, signal, link = gl._folded_stack(nd, pd, proc)
                 with self.assertRaisesRegex(gl.PlaceError, "contact of the poly link of net S_b is not 375 nm clear"):
+                    gl._layout_pairing(entry, proc, tight, nd, pd, pairing,
+                                       strip_edges_by_net=edges, stack_signal=signal, poly_link=link)
+                assert_place_error(self, {**self.cfg(entry), "process": proc, "layout": tight}, name, cli=True)
+
+    def test_the_link_and_the_gate_pads_keep_the_poly_width(self):
+        """The link's stem and arm and the gate pads are sized by the contact
+        they enclose, 300 nm, and by the poly width where that is more. At
+        320 nm, on a 560 nm pitch, both drives place and no merged poly is
+        narrower. The wider stem needs its room: on a 3920 nm row it just
+        clears the diffusion beside the break at 250 nm poly to Activ. At
+        260 nm, where a 300 nm stem still would, the link refuses by name,
+        and the cells with it."""
+        def layout(width, clear=70, row=3360):
+            lay = copy.deepcopy(S5L_MUX_XOR["layout"])
+            lay.update(gate_pitch_nm=560, row_height_nm=row)
+            lay["rules"].update(poly_width_nm=width, poly_to_activ_nm=clear)
+            return {**S5L_MUX_XOR["process"], "l_nm": width}, lay
+        for name in self.CELLS:
+            entry = self.entry(name)
+            for width, *where in ((300,), (320,), (320, 250, 3920), (300, 260, 3920)):
+                with self.subTest(cell=name, width=width, where=where):
+                    S, _, _ = gl.layout_cell(entry, *layout(width, *where))
+                    self.assert_linked(S)
+                    self.assertEqual(min_width(S, "gatpoly"), width)
+            with self.subTest(cell=name, refused=True):
+                proc, tight = layout(320, 260, 3920)
+                built = gl.gn.build(entry, proc, gl.gn.contact_floor_nm(tight))
+                nd, pd = ([d for d in built.devices if d[0] == kind] for kind in "np")
+                pairing, edges, signal, link = gl._folded_stack(nd, pd, proc)
+                with self.assertRaisesRegex(gl.PlaceError, "poly link of net S_b is not clear of the diffusion"):
                     gl._layout_pairing(entry, proc, tight, nd, pd, pairing,
                                        strip_edges_by_net=edges, stack_signal=signal, poly_link=link)
                 assert_place_error(self, {**self.cfg(entry), "process": proc, "layout": tight}, name, cli=True)
