@@ -6,6 +6,18 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-23
 
+- **PR #493**: feat(layout): route XOR2 and XNOR2 on one Metal1 track
+- **PR #492**: refactor: share one input-inverter recognizer between folded stacks
+- **PR #491**: test(layout): share fallback, evidence-byte and channel-level checks
+- **PR #488**: fix(layout): measure finished drawings against the config's rules
+- **PR #489**: refactor(layout): put compound-gate contact rows in one place
+- **PR #486**: docs(layout): fix the revision cited for the 37-cell MUX2 result
+- **Issue #384** (closed): layout: support multi-track channel routing on 3360 nm SG13CMOS5L rows (25 cells blocked)
+- **Issue #490** (closed): Share one input-inverter recognizer between the folded two- and three-device stacks
+- **Issue #482** (closed): Share the fallback, evidence-byte and channel-level checks copied across eight folded-stack test classes
+- **Issue #483** (closed): layout: gen_layouts.py writes GDS that breaks its own configured rules for some non-default rule values
+- **Issue #487** (closed): Share the compound-gate contact-row rule used by AOI and MUX2 placement
+- **Issue #484** (closed): Correct the baseline revision for the 37-cell MUX2 result in layout/README.md
 - **PR #480**: feat(layout): route MUX2 on one Metal1 track by joining the select inverter in poly
 - **PR #481**: test: share one pairing search per cell in the MUX/XOR limit test
 - **Issue #479** (closed): Share one pairing search per cell in the mux/XOR track-setting test (about 45 s off the test suite)
