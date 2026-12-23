@@ -8,8 +8,9 @@ Default mode (re)writes one `<cell>.gds` per config cell under --out (default:
 difference against the files on disk (changed, missing, or stray `.gds`).
 Output is byte-deterministic (own GDSII writer, zero timestamps, fixed
 ordering), so the check is a byte compare. Exit 2 means the config is invalid;
-exit 3 means a cell cannot be placed (the reason is named, and no partial GDS
-is written for any cell).
+exit 3 means a cell cannot be placed, or that its finished drawing would break
+one of the config's own width or space rules (the reason is named, and no
+partial GDS is written for any cell).
 
 The devices come from design/gen_netlists.py (`build`), a `sizing.output_stage`
 override included, so layout and netlist agree by construction. The engine
@@ -136,6 +137,10 @@ class _TrackFitError(PlaceError):
     alternative strip pairing may resolve."""
 
 
+class _DrawnRuleError(PlaceError):
+    """A finished drawing that breaks one of the config's own rules."""
+
+
 # ---------------------------------------------------------------- config
 def _posint(v):
     return isinstance(v, int) and not isinstance(v, bool) and v > 0
@@ -165,6 +170,8 @@ def validate_layout(config):
             raise ValueError(f"layout.rules.{k} missing or not a positive int")
     if lay["gate_pitch_nm"] % 2:
         raise ValueError("layout.gate_pitch_nm must be even (node centres sit on half pitches)")
+    if rules["poly_width_nm"] % 2:
+        raise ValueError("layout.rules.poly_width_nm must be even (a gate stripe is centred on its column)")
     return lay
 
 
@@ -439,6 +446,75 @@ class Shapes:
 
 def _overlap_or_close(a, b, gap):
     return not (a[2] + gap <= b[0] or b[2] + gap <= a[0] or a[3] + gap <= b[1] or b[3] + gap <= a[1])
+
+
+# The rules a finished drawing is measured against: (rule key, layer, the layer
+# its edges face). None faces the layer's own far edge: a width.
+DRAWN_RULES = (
+    ("poly_width_nm", "gatpoly", None), ("m1_width_nm", "metal1", None), ("cont_nm", "cont", None),
+    ("poly_space_nm", "gatpoly", "gatpoly"), ("m1_space_nm", "metal1", "metal1"),
+    ("cont_space_nm", "cont", "cont"), ("activ_space_nm", "activ", "activ"),
+    ("psd_space_nm", "psd", "psd"), ("nwell_space_nm", "nwell", "nwell"),
+    ("poly_to_activ_nm", "gatpoly", "activ"),
+)
+
+
+def _closest_facing(a, b, xs, ys):
+    """The least distance from an edge of `a` to an edge of `b` that faces it
+    from the right or from above, as (squared distance, x, y), else None.
+
+    `a` and `b` are rows of covered cells: cell [j][i] ends at xs[i] and ys[j],
+    and the outermost cells are open-ended. Edges that overlap along their
+    length are a run apart in some row or column; the others are nearest at
+    their corners."""
+    found = []
+    for turned, rows_a, rows_b, us, vs in ((False, a, b, xs, ys), (True, list(zip(*a)), list(zip(*b)), ys, xs)):
+        for v, ra, rb in zip(vs, rows_a, rows_b):
+            end = None
+            for i, u in enumerate(us):
+                if ra[i] and not ra[i + 1]:
+                    end = u
+                if end is not None and rb[i + 1] and not rb[i]:
+                    found.append(((u - end) ** 2, *((v, end) if turned else (end, v))))
+    # A corner of `a` and the opposite corner of `b`, up to the right of it
+    # and, with the rows read downwards, down to the right.
+    for rows_a, rows_b, vs in ((a, b, ys), (a[::-1], b[::-1], ys[::-1])):
+        tops, bottoms = [], []
+        for j, v in enumerate(vs):
+            for i, u in enumerate(xs):
+                if rows_a[j][i] and not rows_a[j][i + 1] and not rows_a[j + 1][i]:
+                    tops.append((u, v))
+                if rows_b[j + 1][i + 1] and not rows_b[j + 1][i] and not rows_b[j][i + 1]:
+                    bottoms.append((u, v))
+        found.extend(((u2 - u) ** 2 + (v2 - v) ** 2, u, v) for u, v in tops for u2, v2 in bottoms
+                     if u <= u2 and (v <= v2 if vs is ys else v2 <= v))
+    return min(found, default=None)
+
+
+def _drawn_rule_violation(boxes, R):
+    """The first of DRAWN_RULES the merged shapes of `boxes` break, described,
+    else None. A space is also a notch: two edges of one polygon count."""
+    for key, layer, other in DRAWN_RULES:
+        rects = {name: [b[1:] for b in boxes if b[0] == name] for name in (layer, other)}
+        edges = [r for rs in rects.values() for r in rs]
+        xs, ys = (sorted({r[k] for r in edges for k in (axis, axis + 2)}) for axis in (0, 1))
+        col, row = ({v: i for i, v in enumerate(vs, 1)} for vs in (xs, ys))
+        cover = {}
+        for name, rs in rects.items():
+            cover[name] = grid = [[False] * (len(xs) + 1) for _ in range(len(ys) + 1)]
+            for x0, y0, x1, y1 in rs:
+                for j in range(row[y0], row[y1]):
+                    grid[j][col[x0]:col[x1]] = [True] * (col[x1] - col[x0])
+        a = cover[layer]
+        if other is None:  # a width is the space between the uncovered sides
+            a = [[not c for c in cells] for cells in a]
+        b = a if other in (None, layer) else cover[other]
+        hits = [_closest_facing(a, b, xs, ys)] + ([] if b is a else [_closest_facing(b, a, xs, ys)])
+        hit = min((h for h in hits if h), default=None)
+        if hit and hit[0] < R[key] ** 2:
+            what = f"{layer} width" if other is None else f"{layer} space" + (f" to {other}" if other != layer else "")
+            return f"the finished {what} is {hit[0] ** 0.5:.4g} nm at ({hit[1]}, {hit[2]}), under {key}={R[key]} nm"
+    return None
 
 
 def _dev_at(order, devs_, cols_, c):
@@ -1279,22 +1355,21 @@ def layout_cell(cell, proc, lay, out_units=None):
     c = gn.build(cell, proc, floor) if out_units is None else gn.build(cell, proc, floor, out_units)
     ndevs = [d for d in c.devices if d[0] == "n"]
     pdevs = [d for d in c.devices if d[0] == "p"]
-    first_error = None
+    errors = []
     track_fit_failures = []
     for pairing in order_strips(ndevs, pdevs):
         try:
             return _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing)
         except PlaceError as e:
-            if first_error is None:
-                first_error = e
+            errors.append(e)
             if isinstance(e, _TrackFitError):
                 track_fit_failures.append(pairing)
 
     for pairing in track_fit_failures:
         try:
             return _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, allow_shared=True)
-        except PlaceError:
-            continue
+        except PlaceError as e:
+            errors.append(e)
     folded = _folded_stack(ndevs, pdevs, proc)
     if folded:
         # A fourth entry names the net joined through its own gate poly.
@@ -1302,9 +1377,11 @@ def layout_cell(cell, proc, lay, out_units=None):
         try:
             return _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, strip_edges_by_net=edges,
                                    stack_signal=signal, poly_link=link[0] if link else None)
-        except PlaceError:
-            pass  # keep the preferred pairing's diagnostic when every draw fails
-    raise first_error
+        except PlaceError as e:
+            errors.append(e)
+    # When every draw fails, a rule that stopped a finished one is what stands
+    # in the way; otherwise keep the preferred pairing's diagnostic.
+    raise next((e for e in errors if isinstance(e, _DrawnRuleError)), errors[0])
 
 
 def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=False,
@@ -2235,6 +2312,11 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
         for net_b, rb in m1:
             if net_a != net_b and (ra[0] < rb[2] and rb[0] < ra[2] and ra[1] < rb[3] and rb[1] < ra[3]):
                 raise PlaceError(f"Metal1 of {net_a} overlaps {net_b} (routing model cannot separate them)")
+    # Each step above checks what it draws against the shapes it knows of. This
+    # measures what they merge into, whichever path drew them (issue #483).
+    broken = _drawn_rule_violation(S.boxes, R)
+    if broken:
+        raise _DrawnRuleError(broken)
     return S, W, H
 
 
