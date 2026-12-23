@@ -5994,9 +5994,13 @@ class MuxXorMetal1Limit(unittest.TestCase):
         self.assertEqual([c["family"] for c in S5L_MUX_XOR["cells"]], ["mux2", "mux2", "mux4", "xnor2", "xor2"])
 
     def test_every_cell_refuses_at_every_track_setting(self):
+        proc, lay = S5L_MUX_XOR["process"], S5L_MUX_XOR["layout"]
         for name, (nets, need, past) in self.REFUSAL.items():
+            devs = gl.gn.build(self.cell(name), proc, gl.gn.contact_floor_nm(lay)).devices
+            pairings = list(gl.order_strips([d for d in devs if d[0] == "n"], [d for d in devs if d[0] == "p"]))
             for tracks in (1, 2, 3, 4, 5):
-                with self.subTest(cell=name, tracks=tracks), self.ordinary_pairings(name):
+                with (self.subTest(cell=name, tracks=tracks), self.ordinary_pairings(name),
+                      patch.object(gl, "order_strips", return_value=pairings)):
                     if past is not None and tracks == 5:
                         assert_place_error(self, self.cfg(name, tracks), name, past)
                         continue
