@@ -3,7 +3,7 @@
 This backlog snapshot comes from GitHub labels. The [project roadmap](ROADMAP.md) describes the milestones and their rationale.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-23T05:05:58Z (snapshot; compare against live labels)_
+_Generated: 2026-12-23T10:06:13Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -15,7 +15,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
-- **#384**: layout: support multi-track channel routing on 3360 nm SG13CMOS5L rows (25 cells blocked)
+_None._
 
 ## Important
 
@@ -23,6 +23,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 
 - **#286**: Measure the three add8 benchmark ratios against re-characterized sg13g2_stdcell *(held)*
 - **#419**: spec 0003-R1: resolve the inv_1_tpdhl miss and reconcile the record's evidence table with the full campaign
+- **#494**: layout: no folded-stack cell passes the PDK's maximal DRC deck; decide whether the library targets it *(held)*
 
 ## Ready
 
@@ -40,10 +41,8 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#384**: layout: support multi-track channel routing on 3360 nm SG13CMOS5L rows (25 cells blocked)
 - **#419**: spec 0003-R1: resolve the inv_1_tpdhl miss and reconcile the record's evidence table with the full campaign
-- **#483**: layout: gen_layouts.py writes GDS that breaks its own configured rules for some non-default rule values
-- **#484**: Correct the baseline revision for the 37-cell MUX2 result in layout/README.md
+- **#495**: layout: a chain that steps in height can put two diffusion heights under one gate, unseen by the drawn-rule check
 
 ## PRs Awaiting Review
 
@@ -63,14 +62,12 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 Issues carrying `loom:curated`.
 
 - **#3**: Gap-to-T1 tracker: sg13g2-stdcells artifact-presence survey *(curated)*
-- **#384**: layout: support multi-track channel routing on 3360 nm SG13CMOS5L rows (25 cells blocked) *(curated)*
 - **#419**: spec 0003-R1: resolve the inv_1_tpdhl miss and reconcile the record's evidence table with the full campaign *(curated)*
-- **#483**: layout: gen_layouts.py writes GDS that breaks its own configured rules for some non-default rule values *(curated)*
-- **#484**: Correct the baseline revision for the 37-cell MUX2 result in layout/README.md *(curated)*
+- **#495**: layout: a chain that steps in height can put two diffusion heights under one gate, unseen by the drawn-rule check *(curated)*
 
 ## Proposed (Architect / Hermit)
 
-- **#482**: Share the fallback, evidence-byte and channel-level checks copied across eight folded-stack test classes *(hermit)*
+_None._
 
 ## Epics
 
@@ -81,14 +78,14 @@ _None._
 | Bucket | Count |
 |------|-------|
 | Operator merge-risk holds | 2 |
-| Very important | 1 |
-| Important | 2 |
+| Very important | 0 |
+| Important | 3 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 4 |
-| Held, no other bucket | 2 |
+| In Progress (`loom:building`) | 2 |
+| Held, no other bucket | 3 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 2 |
-| Curated | 5 |
-| Architect / Hermit proposals | 1 |
+| Curated | 3 |
+| Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
