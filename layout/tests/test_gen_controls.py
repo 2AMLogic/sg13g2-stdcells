@@ -36,10 +36,12 @@ def run(*args):
 def assert_generator_restored(tc):
     """Assert the generator attributes the forcing patches are the same objects on exit."""
     prof0, hit0, order0 = gl._strip_profile, gl._notch_violation, gl.order_strips
+    drawn0 = gl._drawn_rule_violation
     yield
     tc.assertIs(gl._strip_profile, prof0)
     tc.assertIs(gl._notch_violation, hit0)
     tc.assertIs(gl.order_strips, order0)
+    tc.assertIs(gl._drawn_rule_violation, drawn0)
 
 
 class Table(unittest.TestCase):

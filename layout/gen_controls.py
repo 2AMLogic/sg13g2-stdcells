@@ -14,8 +14,8 @@ invalid; exit 3 means a control's forcing cannot be placed.
 
 Each control is the shipped generator's own drawing engine inside the
 shared `forced_strip_profile` context manager: one strip's devices are handed
-the forced height profile and, for the refused rows, `_notch_violation` is
-stubbed to None so the notch is drawn -- the same forcing
+the forced height profile and, for the refused rows, `_notch_violation` and
+the finished-drawing check are stubbed to None so the notch is drawn -- the same forcing
 `layout/tests/test_gen_layouts.py::ForcedNotch` exercises. The table below
 is the recipe the recorded controls were produced with (issue #120): the
 config cell is renamed to `notch_<strip>_p<pitch>` (the committed streams'
@@ -113,7 +113,7 @@ def forced_strip_profile(strip, profile, notch_off=False, control="forced profil
     is not the strip's column count (a resized cell folds differently) is a
     `gl.PlaceError` naming `control`."""
     real_prof, real_hit = gl._strip_profile, gl._notch_violation
-    real_order = gl.order_strips
+    real_order, real_drawn = gl.order_strips, gl._drawn_rule_violation
 
     def patched_prof(order, devs_, cols_):
         p = real_prof(order, devs_, cols_)
@@ -125,13 +125,15 @@ def forced_strip_profile(strip, profile, notch_off=False, control="forced profil
         return list(profile)
 
     gl._strip_profile = patched_prof
-    gl._notch_violation = (lambda *a, **k: None) if notch_off else real_hit
+    if notch_off:
+        gl._notch_violation = gl._drawn_rule_violation = lambda *a, **k: None
     gl.order_strips = lambda nd, pd: (next(real_order(nd, pd)),)
     try:
         yield
     finally:
         gl._strip_profile = real_prof
         gl._notch_violation = real_hit
+        gl._drawn_rule_violation = real_drawn
         gl.order_strips = real_order
 
 
