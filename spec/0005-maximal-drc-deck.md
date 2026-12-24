@@ -124,8 +124,8 @@ inside a cell.
 settings. Before it, the generator has to draw rails and taps so that the four
 abutted placements are clean: either the tap geometry is made to survive the
 mirror about its rail, or the taps leave the logic cells for dedicated tap
-cells. `pSD.i` must also stop setting the tap implant's reach, which
-`sd_enc_activ_nm` does today. Side by side, the p-implants of neighbouring
+cells. The tap implant's reach also has to be set apart from
+`sd_enc_activ_nm`, which `pSD.i` holds at 300 nm and which sets both today. Side by side, the p-implants of neighbouring
 cells sit 260 nm apart (`pSD.b`), so they must reach the cell edges or stand
 further inside them. None of these redraws has been drawn or measured; this
 record does not choose one.
@@ -221,7 +221,8 @@ recorded here so the reversal it allows has a starting point:
 
 - The regeneration of the other shipped and folded-stack cells, and the
   re-running of their LVS, extraction, Liberty and simulation evidence. That
-  is a later issue, and it starts with the pilot's settings.
+  is a later issue, and it starts with the tap redraw above; only the pilot's
+  settings inside the cell carry over.
 - A tap redraw that makes abutted placements clean; LVS of abutted cells; and
   abutment against any neighbour other than the cell itself.
 - The outcome of row 10 on redrawn cells.
