@@ -9,6 +9,7 @@ import json
 import math
 import pathlib
 import re
+import subprocess
 import sys
 import tempfile
 import types
@@ -7827,6 +7828,34 @@ class MaximalDeckKeys(unittest.TestCase):
         self.assertIn("is 77000 nm2, under m1_min_area_nm2=90000", gl._m1_area_violation(S.boxes, 90000))
         S, _, _ = layout_of(PILOT["cells"][0], PILOT)
         self.assertIsNone(gl._m1_area_violation(S.boxes, 90000))
+
+
+class AbuttedPilot(unittest.TestCase):
+    """Issue #494: the abutted placements `layout/pilot/abut.py` composes, and
+    the DRC reports on them. Tool-free. The pilot FAILS every placement; spec
+    0005 records that, so a later clean result must be a new record."""
+
+    # (curated, maximal) violation counts per GDS
+    COUNTS = {"pilot_row": (2, 2), "pilot_row_my": (2, 2), "pilot_vss": (5, 2), "pilot_vdd": (6, 5),
+              "shipped_row": (2, 76), "shipped_row_my": (2, 76), "shipped_vss": (0, 76), "shipped_vdd": (0, 74)}
+
+    def test_the_committed_placements_are_fresh(self):
+        r = subprocess.run([sys.executable, str(PILOT_ROOT / "abut.py"), "--check"], capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout), (0, "abut: 8 GDS fresh\n"), r.stderr)
+
+    def test_each_report_grades_its_gds_and_reads_as_recorded(self):
+        for name, counts in self.COUNTS.items():
+            gds = (PILOT_ROOT / "abut" / f"{name}.gds").read_bytes()
+            sha = "sha256:" + hashlib.sha256(gds).hexdigest()
+            for suffix, count in zip((".json", ".maximal.json"), counts):
+                with self.subTest(report=name + suffix):
+                    d = json.loads((PILOT_ROOT / "abut" / "drc" / (name + suffix)).read_text())
+                    self.assertEqual(d["provenance"]["input"]["content_hash"], sha)
+                    self.assertEqual((d["status"], d["violation_count"]),
+                                     ("violations" if count else "clean", count))
+                    if suffix == ".maximal.json":
+                        self.assertEqual(d["provenance"]["deck"]["content_hash"], MaximalDeckPilot.MAXIMAL_DECK)
+                        self.assertTrue(d["coverage_assertion"]["satisfied"])
 
 
 class MaximalDeckPilot(unittest.TestCase):

@@ -47,11 +47,15 @@ and are re-derived from those files rather than restated here where they move.
   `layout/pilot/drc/sg13g2_nand2_1.maximal.json`). The same goes for the
   `sg13cmos5l` cells under `layout/drc/folded-stack/`, on
   `sg13cmos5l_maximal.drc` (`layout/README.md`).
-- **One pilot cell clean on both decks**: `layout/pilot/` holds a generator-drawn
+- **Those verdicts are standalone.** Two shipped-settings `sg13g2_nand2_1` cells
+  side by side fail the curated deck (`psd.space.1`,
+  `layout/pilot/abut/drc/shipped_row.json`).
+- **One pilot cell clean standalone on both decks, not abutted**: `layout/pilot/` holds a generator-drawn
   `sg13g2_nand2_1` that reads `status: "clean"` under `klt drc --deck sg13g2`
   and, through `klt drc --engine klayout`, under `sg13g2_maximal.drc`
   (`sha256:9516612355c2...`, KLayout 0.30.12), and `status: "match"` under
-  `klt lvs`. It is 2320 nm wide, against 1680 nm shipped, and nothing else was
+  `klt lvs`. Placed against a copy of itself it fails both decks
+  (`layout/pilot/abut/drc/`). It is 2320 nm wide, against 1680 nm shipped, and nothing else was
   redrawn: spec 0005 (proposed, #494) is the decision record for regenerating
   the rest, and it is not ratified.
 - **LVS matched**, `klt lvs`: every report in `layout/lvs/` reads

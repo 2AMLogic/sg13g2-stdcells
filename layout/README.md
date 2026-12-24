@@ -3655,14 +3655,17 @@ width and the pilot 1.21. That is one cell's width, not a benchmark: spec 0001
 row 10 is still unmeasured, and this is the pressure the ruling expected it
 to come under.
 
-**Not established:** DRC or LVS of the pilot abutted with a neighbour, as for
-every cell here. The pilot makes that question more urgent, not less: its tap
-implants reach further past the row edges than the shipped cell's, and two
-rows sharing a rail must be mirrored, which puts each row's tap implants
-under the other's device implants unless the taps are re-drawn. ERC,
-extraction, Liberty and simulation were not run on the pilot. The other
-shipped cells were not drawn at the pilot settings; that is the regeneration
-step #494 leaves for a later issue.
+**Abutted, the pilot fails.** `layout/pilot/abut.py` places it against a copy of
+itself (side by side, side by side mirrored, and mirrored across each rail), and
+every placement reports violations on both decks: the p-implants of side-by-side
+cells are 260 nm apart, and across the VSS rail a mirrored tap implant covers the
+NFET channel by 170 nm. The shipped cells also fail side by side on the curated
+deck (`psd.space.1`), so their `clean` reports are standalone verdicts. Proposed
+spec 0005 requires the abutted placements, so the taps must be redrawn before
+any regeneration. LVS of abutted cells is not established; ERC, extraction,
+Liberty and simulation were not run on the pilot. The other shipped cells were
+not drawn at the pilot settings; that is the regeneration step #494 leaves for a
+later issue.
 
 ### Recorded notch and break controls (issues #86, #169)
 

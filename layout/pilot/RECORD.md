@@ -19,6 +19,7 @@ unedited.
 | `layout/pilot/drc/sg13g2_nand2_1.maximal.request.json` | the maximal-deck run as a `klt.drc.request/1` document |
 | `layout/pilot/drc/sg13g2_nand2_1.maximal.json` | maximal deck: `status: clean`, 0 violations; the shipped cell as negative control |
 | `layout/pilot/drc/sg13g2_maximal.categories.txt` | the maximal deck's 272 rule categories (`klt drc --list-rule-categories` on an empty layout) |
+| `layout/pilot/abut.py`, `layout/pilot/abut/` | the abutted placements and their DRC reports on both decks |
 | `layout/pilot/lvs/sg13g2_nand2_1.json`, `layout/pilot/lvs/netlists/sg13g2_nand2_1.spice` | `klt lvs` report, `status: match`, and the reference netlist it was compared with |
 
 Nothing under `layout/gds/`, `layout/drc/` or `layout/lvs/` was touched:
@@ -60,6 +61,33 @@ control's 37 is the issue's baseline, re-measured in the same run as the
 clean verdict (`Cnt.f` 20, `M1.c1` 9, `pSD.i` 4, `pSD.j` 2, `M1.d` 2, as
 `klayout -b -r` reported on this host before the pilot was drawn).
 
+Curated-deck coverage, beyond the unmodelled count: 38 `rules_skipped`
+(`no_applicable_geometry`), 1 `layers_in_stream_without_rules` (`8/25`, the pin
+labels) against 7 `layers_checked`, `deck_scope` 25 chapters. The maximal
+report has `rules_skipped`, `layers_in_stream_without_rules` and `deck_scope`
+empty.
+
+## Abutted placements: FAIL
+
+`layout/pilot/abut.py` places the cell against a copy of itself, for the pilot
+settings and the shipped ones, and both decks were run on each (klt
+`0.10.11.dev1159+gdfacaa51dee3`; maximal deck by the same sha256, KLayout
+`0.30.12`, 272 categories asserted; no negative control in these runs, and each
+reports violations except the two curated `shipped` rail cases). **The pilot
+fails all four placements on both decks.** The counts are tabulated in
+`spec/0005-maximal-drc-deck.md`, Evidence item 6, and in the reports.
+
+- `row`, `row_my`: the two cells' p-implants are 260 nm apart (`pSD.b`).
+- `vss`: the mirrored tap p-implant reaches +570 nm, 470 nm into the n-implant
+  and 170 nm over the NFET channel (`pSD.e`). The curated deck reports `cont.space.1`
+  between the two rows' tap contacts, because the bands are off the rail, and
+  `activ.space.1` between each tap band and the other row's NMOS diffusion.
+- `vdd`: `pSD.b`, `pSD.e`, `pSD.f`; curated `psd.space.1`, `cont.space.1`,
+  `activ.space.1`.
+
+The shipped settings fail side by side on the curated deck too
+(`psd.space.1`, 180 nm), and in `vss` on the maximal deck (`pSD.d`).
+
 ## The cell
 
 2320 nm x 3360 nm, against 1680 nm x 3360 nm shipped. Node columns at x =
@@ -79,12 +107,8 @@ and the channel-crossing stub of the next column where 180 nm are asked. At
 
 ## What is not established
 
-- **Abutment.** DRC or LVS of the pilot next to another cell, as for every
-  cell in this repo. The pilot adds a reason to measure it: its tap implants
-  reach further past the row edges than the shipped cell's, and two rows that
-  share a rail must be mirrored, which places each row's tap implants where
-  the other row's device implants are drawn. Nothing here says whether that
-  is a violation; nothing here says it is not.
+- **Abutment is not clean** (above). The tap redraw that would fix it, LVS of
+  abutted cells, and neighbours other than the cell itself are not established.
 - **The other cells.** Only `sg13g2_nand2_1` was drawn at these settings.
 - **ERC, extraction, Liberty and simulation** were not run on the pilot.
 - **Row 10 of spec 0001** stays unmeasured: this is one cell's width, not the
@@ -104,6 +128,7 @@ From the repository root on the klt build above:
 | `klt drc --check layout/pilot/drc/sg13g2_nand2_1.maximal.json` | `status: match`, exit 0 |
 | `klt drc --check layout/pilot/drc/sg13g2_nand2_1.maximal.json --rerun` | `status: match`, exit 0 (the negative control replays) |
 | `python3 layout/run_lvs.py --config layout/pilot/config.json --out layout/pilot/lvs --check` | exit 0 |
+| `python3 layout/pilot/abut.py --check` | `8 GDS fresh`, exit 0 |
 | `python3 -m unittest layout.tests.test_gen_layouts.MaximalDeckPilot layout.tests.test_gen_layouts.MaximalDeckKeys` | OK (tool-free: the reports are read and hashed against the bytes they graded) |
 
 ## Reproduce
@@ -121,6 +146,14 @@ klt drc --engine klayout --deck-file "$deck" --list-rule-categories \
   > layout/pilot/drc/sg13g2_maximal.categories.txt
 klt drc layout/pilot/drc/sg13g2_nand2_1.maximal.request.json --format json
 python3 layout/run_lvs.py --config layout/pilot/config.json --out layout/pilot/lvs
+python3 layout/pilot/abut.py
+for n in pilot_row pilot_row_my pilot_vss pilot_vdd shipped_row shipped_row_my shipped_vss shipped_vdd; do
+  klt drc layout/pilot/abut/$n.gds --deck sg13g2 --top $n --format json -o layout/pilot/abut/drc/$n.json
+  klt drc layout/pilot/abut/$n.gds --engine klayout --deck-file "$deck" --top $n --deck-var topcell=$n \
+    --expect-deck-hash sha256:9516612355c2d96aaffd15281727816b52cda43beffbcc54df42488aaac812db \
+    --expect-rule-categories-file layout/pilot/drc/sg13g2_maximal.categories.txt \
+    --portable-paths --format json -o layout/pilot/abut/drc/$n.maximal.json
+done
 ```
 
 A later record supersedes this one by naming it and saying why; nothing here
