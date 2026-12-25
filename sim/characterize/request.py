@@ -57,6 +57,7 @@ class CellSpec:
     netlist: str  # relative to the PDK dir unless absolute
     vdd: str = "VDD"
     gnd: str = "VSS"
+    area: float | None = None
 
 
 def _axis(values, label: str) -> list[float]:
@@ -88,10 +89,11 @@ def _cell_entry(cell: CellSpec, pdk: Path) -> dict:
         "netlist": str(netlist),
         "pins": pins,
         "power_pins": {"vdd": cell.vdd, "gnd": cell.gnd},
+        **({"area": cell.area} if cell.area is not None else {}),
     }
 
 
-def library_view_name(corner: str) -> str:
+def library_view_name(corner: str, *, family: str = "sg13g2_stdcells") -> str:
     """The Liberty view name for characterization corner ``corner``.
 
     Derived from ``CHAR_CORNER_PVT`` -- supply and temperature are read from the
@@ -106,7 +108,7 @@ def library_view_name(corner: str) -> str:
     _, supply_v, temperature_c = CHAR_CORNER_PVT[corner]
     supply = f"{supply_v:.2f}".replace(".", "p")
     sign = "m" if temperature_c < 0 else ""
-    return f"sg13g2_stdcells_{corner}_{supply}v_{sign}{abs(temperature_c):.0f}c"
+    return f"{family}_{corner}_{supply}v_{sign}{abs(temperature_c):.0f}c"
 
 
 #: Name of the committed library view's Liberty library (the default corner's
@@ -178,6 +180,9 @@ def build_library_request(
         "options": {
             "osdi_preload": osdi_preload,
             "keep_artifacts": False,
+            # At 100 fF sg13g2_a221oi_1 exceeds the 1.8 ns margin of klt's
+            # default window. Keep both libraries on the same longer window.
+            "settle_ns": 3.0,
         },
         "library": {"name": library_name},
         "cells": [_cell_entry(c, pdk) for c in cells],

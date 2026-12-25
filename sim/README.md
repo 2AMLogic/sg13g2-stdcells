@@ -61,9 +61,13 @@ at FF; negative temperatures spell `m` for minus) — so a non-default corner
 never needs an explicit `--lib` to keep the committed TT view safe; pass
 `--lib` only to write somewhere other than the default per-corner path.
 
-**Status**: eight records (one historical bootstrap record; the library view was characterized
-seven times — six refreshes); the library-view record is the one the committed
-view cites. `cold_start.sh` is the tool-free T1 item 9 cold start
+The [matched add8 baseline](../views/README.md#matched-add8-baseline)
+uses the same request builder with the PDK schematic and its own config.
+The two views share a 3 ns settling window on regeneration. Each sidecar
+identifies the record for its own view.
+
+**Status**: nine records covering one historical bootstrap, seven runs of
+the four-cell library and one matched baseline. `cold_start.sh` is the tool-free T1 item 9 cold start
 (request-construction tests plus the freshness checker; see the root README's
 "Reproducing the characterization" for the full re-measurement invocation).
 
@@ -131,6 +135,11 @@ view cites. `cold_start.sh` is the tool-free T1 item 9 cold start
   (`cell_fall`, worst +4.81 %) and `sg13g2_inv_4` by mean -1.07 %
   (`cell_rise`, worst -5.35 %) / +3.84 % (`cell_fall`, worst +7.81 %). This
   is the record id cited by `views/sg13g2_stdcells_tt_1p20v_25c.lib.provenance`.
+- The [matched add8 baseline record](characterize/records/20261225-182208-26ff124.md)
+  covers 14 PDK cells and 32 arcs at TT on the 5×5 grid. It uses the same
+  klt, ngspice and PDK revisions as the four-cell view, with the local
+  backend and 3 ns settling. The record includes the PDK comparison and
+  the equivalence-checked synthesis result for the restricted set.
 
 The local run needs ngspice >= 44 for the OSDI v0.4 PSP103 models. The request
 preloads `psp103.osdi` (the module the PDK's `psp103va` model cards bind to),

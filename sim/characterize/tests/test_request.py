@@ -154,6 +154,12 @@ class LibraryRequestTests(unittest.TestCase):
         entry = build_library_request([rel], DEFAULT_CORNER, "/pdk")["cells"][0]
         self.assertEqual(entry["netlist"], "/pdk/libs.ref/c.spice")
 
+    def test_area_only_for_cells_with_area_data(self):
+        self.assertTrue(all("area" not in c for c in self.req["cells"]))
+        cell = CellSpec("inv", ("A",), {"Y": "!A"}, "pdk.spice", area=5.4432)
+        req = build_library_request([cell], DEFAULT_CORNER, "/pdk")
+        self.assertEqual(req["cells"][0]["area"], 5.4432)
+
     def test_corner_comes_from_harness(self):
         for name, (process, vdd, temp) in CHAR_CORNER_PVT.items():
             c = build_library_request(self.cells, name, "/pdk")["corner"]

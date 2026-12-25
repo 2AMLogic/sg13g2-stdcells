@@ -281,9 +281,6 @@ gone.
 - **LEF abstracts in `views/`** with the 0.42 um track definition the
   benchmark basis requires. No longer blocked on LVS: the four committed
   cells are matched (row 8).
-- **Baseline Liberty:** re-characterize the `sg13g2_stdcell` cells that
-  `add8` maps to through the same `klt characterize` flow (benchmark basis,
-  item 1). Done when the baseline `.lib` and its record are committed.
 
 ## Later
 
@@ -297,7 +294,8 @@ gone.
   Metal1 tracks between the strips under the ratified geometry — and the
   stubs-over-track crossings more nets bring — or do these cells need a
   different topology?
-- **Rows 10-12 benchmark** against the re-characterized baseline. Which
+- **Rows 10-12 benchmark** against the [restricted, re-characterized
+  add8 baseline](views/README.md#matched-add8-baseline) (#506). Which
   combinational designs beyond `add8`? The spec leaves that to the benchmark issue.
 - **T1 items 6-7** (statistical evidence, post-layout verification). Item 7's
   evidence question is answered for this library: four per-cell `klt pex`

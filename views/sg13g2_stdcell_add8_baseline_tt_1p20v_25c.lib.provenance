@@ -1,0 +1,35 @@
+{
+  "cells": [
+    "sg13g2_a21oi_1",
+    "sg13g2_a221oi_1",
+    "sg13g2_and2_1",
+    "sg13g2_buf_4",
+    "sg13g2_inv_1",
+    "sg13g2_nand2_1",
+    "sg13g2_nand2b_1",
+    "sg13g2_nor2_1",
+    "sg13g2_nor2b_1",
+    "sg13g2_nor3_1",
+    "sg13g2_o21ai_1",
+    "sg13g2_or2_1",
+    "sg13g2_xnor2_1",
+    "sg13g2_xor2_1"
+  ],
+  "config": "sim/characterize/baseline.json",
+  "config_sha256": "47fe241cd04ee7a2b177a0832ebc52600a4268d1d3d3ff31f072d0ace51dd3e7",
+  "corner": {
+    "name": "tt",
+    "process": "mos_tt",
+    "supply_v": 1.2,
+    "temperature_c": 25.0
+  },
+  "evidence_record": "20261225-182208-26ff124",
+  "klt_version": "klt 0.10.4.dev57+gc10ca4b5f898",
+  "library": "sg13g2_stdcell_add8_baseline_tt_1p20v_25c",
+  "pdk": {
+    "name": "IHP-Open-PDK",
+    "revision": "5cccb161f7492697cfa52eb14dc03beb00bdca9e"
+  },
+  "repo_commit": "26ff124495ba0657b78a4bbe35247aa8f6f7b877",
+  "simulator": "ngspice-47"
+}

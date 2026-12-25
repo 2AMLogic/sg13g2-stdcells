@@ -84,9 +84,9 @@ T1: 19/22 items met, 1 not_applicable
         cite: manifests/envelopes/item8.digital.attest.json (kind=generic, status=pass, content_hash=sha256:08735f860f673c4d92524fbc500bdcb055a38c1a4177d9ce39bc584774329f07, exit_status=0)
         input: re-hashed the artifact this envelope names -- matches
 [MET  ] T1 #9 [analog] Testbenches shipped
-        cite: manifests/envelopes/item9.analog.attest.json (kind=generic, status=pass, content_hash=sha256:3ee0ac9286aac40eef80571c7b7c3e76a359320ecbcf0a3da49ce80a23213ccf, exit_status=0)
+        cite: manifests/envelopes/item9.analog.attest.json (kind=generic, status=pass, content_hash=sha256:c5d95650e4cfd78c41eb3d806f855a3af49cd49a41588fbe6c3b95ebc3e1ece3, exit_status=0)
         input: re-hashed the artifact this envelope names -- matches
-        bound: T1 item #9 -> manifests/inventories/item9.analog.json (content_hash=sha256:3ee0ac9286aac40eef80571c7b7c3e76a359320ecbcf0a3da49ce80a23213ccf)
+        bound: T1 item #9 -> manifests/inventories/item9.analog.json (content_hash=sha256:c5d95650e4cfd78c41eb3d806f855a3af49cd49a41588fbe6c3b95ebc3e1ece3)
 [MET  ] T1 #9 [digital] Testbenches shipped
         cite: manifests/envelopes/item9.digital.attest.json (kind=generic, status=pass, content_hash=sha256:4bd2c9878210e148c0e5d5ee31f893de1a0c92ab230afc5908ead1cb34004f85, exit_status=0)
         input: re-hashed the artifact this envelope names -- matches

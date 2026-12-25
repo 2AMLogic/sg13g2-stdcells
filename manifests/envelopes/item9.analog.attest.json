@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 44/44 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 50/50 attestation checks passed (klt signoff --attest)",
   "source": "manifests/inventories/item9.analog.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 44,
-    "passed_count": 44,
+    "check_count": 50,
+    "passed_count": 50,
     "checks": [
       {
         "check": "present",
@@ -36,37 +36,58 @@
       {
         "check": "present",
         "role": "testbench",
+        "path": "sim/characterize/baseline.json",
+        "passed": true,
+        "content_hash": "sha256:47fe241cd04ee7a2b177a0832ebc52600a4268d1d3d3ff31f072d0ace51dd3e7"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/characterize/baseline.py",
+        "passed": true,
+        "content_hash": "sha256:0f451ef7243c13c7a88ae989fdca96ca6fff0e5a2996632cf249ff21317bddd0"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
         "path": "sim/characterize/check_library.py",
         "passed": true,
-        "content_hash": "sha256:60c8f790902f7395d707f166dadee75a36ad159f11c4cdcce4bb5f17565b832d"
+        "content_hash": "sha256:ae95adc58cc603a766fe9efa58f775670439f487eecb8eff7f4ac86ee8e4a799"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/characterize/cold_start.sh",
         "passed": true,
-        "content_hash": "sha256:df5e9a92f2678cf51d7a035f4f3e6acbf948d358b953ca95cc468004275de416"
+        "content_hash": "sha256:7319760cbd5a0f5243b04fefaef27b8c4e629ffd8edbf079d979faccbf1f57d2"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/characterize/request.py",
         "passed": true,
-        "content_hash": "sha256:0954eeee92a3cfce320482f16d0f4a4a988b8e8a4028d472b4341adcc88323f5"
+        "content_hash": "sha256:ebedf8d5b37d3c93beb57a8ea5cdb01708d7c627a529f8e0140f776caed29da7"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/characterize/runner.py",
         "passed": true,
-        "content_hash": "sha256:f6abbd9a626c64494918453a8ab3813fadad94a98f43fa8698b8208d530f32e9"
+        "content_hash": "sha256:075a816bee055fcc3e04906818e88a28a19ba4398dd9a0d785157596073ccaa5"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/characterize/tests/test_baseline.py",
+        "passed": true,
+        "content_hash": "sha256:24b4292ff4f3d6646cdce2b3c2635e3e78e66f0c7bb5f08cb44e5f4303e8b909"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/characterize/tests/test_request.py",
         "passed": true,
-        "content_hash": "sha256:f39448d4756ee9eb408e94d4e600e6cdabbdd53b4f8239eca8c519d7754f3276"
+        "content_hash": "sha256:e963ec8735eba1f5aec082b18b0ee83449ef414ff203383b5e33f8f5fa6784c8"
       },
       {
         "check": "present",
@@ -195,6 +216,20 @@
       {
         "check": "dependency_binding",
         "role": "testbench",
+        "testbench": "sim/characterize/baseline.json",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/characterize/baseline.py",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
         "testbench": "sim/characterize/check_library.py",
         "declared": 0,
         "passed": true
@@ -217,6 +252,13 @@
         "check": "dependency_binding",
         "role": "testbench",
         "testbench": "sim/characterize/runner.py",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/characterize/tests/test_baseline.py",
         "declared": 0,
         "passed": true
       },
@@ -337,7 +379,7 @@
         "value": "0.10.4.dev57+gc10ca4b5f898"
       }
     ],
-    "description": "Analog partition testbenches: (1) the characterization bench behind the committed TT/1.20V/25C Liberty view -- the pure klt characterize request builder, the runner that drives klt and appends the append-only evidence record (capturing the IHP-Open-PDK revision of the --pdk-dir checkout before anything is written), the freshness checker that re-derives the committed view's provenance claims, the harness modules they import, the netlist generator and the config every measurement is made from; and (2) the T1 item 5 klt sim corner testbenches (sim/item5/, #180 -- pure function/timing request and netlist builders, runner, and builder tests) covering spec row 9 at TT/1.20V/25C for the four committed cells; and (3) the T1 item 7 klt pex post-layout bench (sim/item7/, #413 -- pure pin-order, input-pairing and command builders, the runner that claims a fresh append-only record and refuses a taken id, and tool-free tests) that extracts each committed GDS and re-runs that cell's item 5 timing and function requests on the extracted netlist and on the schematic, grading the delta against the testbenches' own limits. The attested cold start (sh sim/characterize/cold_start.sh) is honestly lighter than the full benches: it runs the characterization request-construction tests (python3 -m unittest sim.characterize.tests.test_request) and the freshness checker (python3 -m sim.characterize.check_library) -- both tool-free, stdlib Python only, and the checker fails on any stale or tampered committed artifact (config bytes, record, PDK pin, provenance stamps); the item 5 and item 7 builder tests do not run in the cold start but in CI (python3 -m pytest sim/item5/tests sim/item7/tests), stdlib-only and equally tool-free. It does NOT re-run the SPICE characterization, the item 5 klt sim sweeps or the item 7 klt pex extractions themselves: those need klt, ngspice and an IHP-Open-PDK git checkout at the pinned commit (characterization recorded in documented_argv below and in README.md 'Reproducing the characterization'; item 5 in sim/item5/README.md; item 7 in sim/item7/README.md). The item 7 klt pex bench (issue #181) extends this inventory instead of adding a second one."
+    "description": "The analog testbenches cover the TT characterization of this library and the restricted add8 baseline, the item 5 corner checks for row 9 and the item 7 post-layout comparison. The characterization runner captures the clean IHP-Open-PDK revision and appends a measurement record. The baseline uses the PDK schematic and checks its pins, logic and areas against the shipped Liberty before measurement. The item 5 checks exercise logic and timing for the four committed cells. The item 7 bench runs the timing and function checks on both extracted and schematic netlists. The tool-free cold start runs the characterization unit tests and verifies both committed Liberty views against their provenance and records. CI also runs the item 5 and item 7 builder tests. For live characterization, see the root README and views/README.md. The baseline also needs Yosys for mapping and equivalence. The item 5 and item 7 procedures are in sim/item5/README.md and sim/item7/README.md."
   },
   "provenance": {
     "klt_version": "0.10.4.dev57+gc10ca4b5f898",
@@ -351,7 +393,7 @@
         "path": "manifests/inventories/item9.analog.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:3ee0ac9286aac40eef80571c7b7c3e76a359320ecbcf0a3da49ce80a23213ccf"
+      "content_hash": "sha256:c5d95650e4cfd78c41eb3d806f855a3af49cd49a41588fbe6c3b95ebc3e1ece3"
     }
   }
 }
