@@ -3,7 +3,7 @@
 This backlog snapshot comes from GitHub labels. The [project roadmap](ROADMAP.md) describes the milestones and their rationale.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T13:15:32Z (snapshot; compare against live labels)_
+_Generated: 2026-12-25T04:16:02Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -22,12 +22,13 @@ _None._
 
 - **#286**: Measure the three add8 benchmark ratios against re-characterized sg13g2_stdcell *(held)*
 - **#494**: layout: target the PDK's maximal DRC deck — amend spec row 7 and draw one pilot cell clean on both decks
+- **#506**: Characterize the sg13g2_stdcell cells used by add8 as the matched baseline Liberty
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#506**: Characterize the sg13g2_stdcell cells used by add8 as the matched baseline Liberty
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -59,6 +60,7 @@ Issues carrying `loom:curated`.
 
 - **#3**: Gap-to-T1 tracker: sg13g2-stdcells artifact-presence survey *(curated)*
 - **#494**: layout: target the PDK's maximal DRC deck — amend spec row 7 and draw one pilot cell clean on both decks *(curated)*
+- **#506**: Characterize the sg13g2_stdcell cells used by add8 as the matched baseline Liberty *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -74,13 +76,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 1 |
 | Very important | 0 |
-| Important | 2 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| Important | 3 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
 | In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 3 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 2 |
+| Curated | 3 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
