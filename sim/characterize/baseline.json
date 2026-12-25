@@ -1,0 +1,18 @@
+{
+  "cells": [
+    {"name": "sg13g2_a21oi_1", "inputs": ["A1", "A2", "B1"], "outputs": {"Y": "!((A1*A2)+B1)"}, "area": 9.072},
+    {"name": "sg13g2_a221oi_1", "inputs": ["A1", "A2", "B1", "B2", "C1"], "outputs": {"Y": "!((A1*A2)+(B1*B2)+C1)"}, "area": 14.5152},
+    {"name": "sg13g2_and2_1", "inputs": ["A", "B"], "outputs": {"X": "(A*B)"}, "area": 9.072},
+    {"name": "sg13g2_buf_4", "inputs": ["A"], "outputs": {"X": "A"}, "area": 14.5152},
+    {"name": "sg13g2_inv_1", "inputs": ["A"], "outputs": {"Y": "!(A)"}, "area": 5.4432},
+    {"name": "sg13g2_nand2_1", "inputs": ["A", "B"], "outputs": {"Y": "!(A*B)"}, "area": 7.2576},
+    {"name": "sg13g2_nand2b_1", "inputs": ["A_N", "B"], "outputs": {"Y": "!(!A_N*B)"}, "area": 9.072},
+    {"name": "sg13g2_nor2_1", "inputs": ["A", "B"], "outputs": {"Y": "!(A+B)"}, "area": 7.2576},
+    {"name": "sg13g2_nor2b_1", "inputs": ["A", "B_N"], "outputs": {"Y": "!(A+!B_N)"}, "area": 9.072},
+    {"name": "sg13g2_nor3_1", "inputs": ["A", "B", "C"], "outputs": {"Y": "!(A+B+C)"}, "area": 9.072},
+    {"name": "sg13g2_o21ai_1", "inputs": ["A1", "A2", "B1"], "outputs": {"Y": "!((A1+A2)*B1)"}, "area": 9.072},
+    {"name": "sg13g2_or2_1", "inputs": ["A", "B"], "outputs": {"X": "(A+B)"}, "area": 9.072},
+    {"name": "sg13g2_xnor2_1", "inputs": ["A", "B"], "outputs": {"Y": "!(A^B)"}, "area": 14.5152},
+    {"name": "sg13g2_xor2_1", "inputs": ["A", "B"], "outputs": {"X": "(A^B)"}, "area": 14.5152}
+  ]
+}

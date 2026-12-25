@@ -24,6 +24,7 @@ from pathlib import Path
 from ..harness.evidence import CharacterizationExtensions
 from ..harness.klt import BATCH_CAPACITY_WAIT_S, klt_version
 from ..harness.report import allocate_record_id, commit_stamp, git_provenance
+from . import baseline
 from .request import (DEFAULT_CORNER, CellSpec, build_library_request, cells_from_config,
                       library_view_name)
 
@@ -331,9 +332,26 @@ def render(record_id: str, git: dict, data: dict, exts: list[CharacterizationExt
     if data.get("supersedes"):
         lines.insert(-1, f"**Supersedes**: {data['supersedes']}")
     klt_ver = str(data['klt']['version']).removeprefix("klt ")
-    lines += [f"**Notes**: klt {klt_ver}, backend {data['backend']}, "
-              f"simulator {simulator_str(data)}; "
-              "delay/transition = worse of rise/fall, energy = rise + fall internal energy.", ""]
+    lines += [(f"**Notes**: klt {klt_ver}, backend {data['backend']}, "
+               f"simulator {simulator_str(data)}; "
+               "delay/transition = worse of rise/fall, energy = rise + fall internal energy."), ""]
+    if "synthesis" in data:
+        synth = data["synthesis"]
+        counts = synth["instance_counts_by_type"]
+        lines += [
+            "## Restricted add8 baseline", "",
+            f"Mapping was restricted to the {len(data['cells'])} cells in `{synth['liberty']}`.",
+            "These are the 12 cell types in the previous add8 maps plus sg13g2_inv_1",
+            "for ABC inversion and sg13g2_buf_4 for the built-in driving constraint.",
+            "Successful mapping does not establish that the subset is sufficient for a benchmark.",
+            "Use the same drive, load and delay target on both legs.", "",
+            f"Yosys proved the {synth['instance_count']}-instance netlist equivalent to add8.",
+            "The synthesis report in Data includes the Liberty digest and ABC constraints.", "",
+            "| Mapped cell | Instances |", "| --- | ---: |",
+            *(f"| {name} | {n} |" for name, n in sorted(counts.items())), "",
+            *data["comparison"], "",
+        ]
+        data = {key: value for key, value in data.items() if key != "comparison"}
     for ext in exts:
         lines += [f"### {ext.cell} {ext.arc_related_pin} slew {ext.input_slew_ns} ns, load {ext.output_load_pf} pF",
                   *ext.render_lines(), ""]
@@ -389,7 +407,7 @@ def provenance_for(config: Path, corner: dict, data: dict, git: dict | None = No
     git = git or git_provenance(REPO_ROOT)
     rel = os.path.relpath(config, REPO_ROOT)
     prov = {
-        "library": library_view_name(corner["name"]),
+        "library": data.get("library") or library_view_name(corner["name"]),
         "klt_version": data["klt"]["version"],
         "simulator": simulator_str(data),
         "repo_commit": commit_stamp(git),
@@ -406,7 +424,7 @@ def provenance_for(config: Path, corner: dict, data: dict, git: dict | None = No
 
 def characterize_library(config: Path, corner: str, pdk_dir, lib_path: Path | None = None,
                          backend: str = "local", records_dir: Path = RECORDS_DIR,
-                         supersedes: str | None = None) -> Path:
+                         supersedes: str | None = None, *, is_baseline: bool = False) -> Path:
     """Characterize every cell of ``config`` into one committed ``.lib`` + sidecar + record.
 
     The view defaults to the corner-named path under ``views/``
@@ -420,25 +438,40 @@ def characterize_library(config: Path, corner: str, pdk_dir, lib_path: Path | No
     pdk = pdk_provenance(pdk_dir)
     if backend == "batch":
         expected_worker_version(pdk)  # refuse before any paid fleet submission
-    lib_path = lib_path or default_lib_path(corner)
+    lib_path = lib_path or (baseline.LIB if is_baseline else default_lib_path(corner))
+    name = baseline.NAME if is_baseline else library_view_name(corner)
     git = git_provenance(REPO_ROOT)
     with tempfile.TemporaryDirectory(prefix="sg13g2-lib-") as tmp:
         tmp = Path(tmp)
-        generate_netlists(config, tmp / "netlists")
-        cells = cells_from_config(config, tmp / "netlists")
+        if is_baseline:
+            if corner != DEFAULT_CORNER or lib_path.resolve() == DEFAULT_LIB:
+                raise CharacterizeFailed("baseline requires TT and a separate output view")
+            if pdk != json.loads(Path(str(DEFAULT_LIB) + ".provenance").read_text())["pdk"]:
+                raise CharacterizeFailed("baseline must use the committed TT view's PDK revision")
+            vendor = (Path(pdk_dir) / baseline.VENDOR).read_text()
+            cells = baseline.config_cells(config, vendor)
+            netlist = baseline.SPICE
+        else:
+            generate_netlists(config, tmp / "netlists")
+            cells = cells_from_config(config, tmp / "netlists")
+            netlist = f"design/gen_netlists.py --config {os.path.relpath(config, REPO_ROOT)}"
         request = build_library_request(cells, corner, pdk_dir,
-                                        library_name=library_view_name(corner),
-                                        backend=backend)
+                                        library_name=name, backend=backend)
         staged_lib = tmp / "staged.lib"  # klt writes here; published only after verification
         response = run_klt(request, backend=backend, workdir=tmp / "work", lib_path=staged_lib)
         if backend == "batch":
             verify_worker_pdk(response, pdk, tmp / "work")
+        data = {**build_run_data(response, backend), "pdk": pdk,
+                "netlist_provenance": netlist,
+                "cells": [build_cell_data(response, c) for c in cells]}
+        if is_baseline:
+            baseline.validate(cells, staged_lib.read_text())
+            data["library"] = name
+            data["comparison"] = baseline.comparison(vendor, data)
+            data["synthesis"] = baseline.synthesize(staged_lib, cells, tmp)
         if staged_lib.exists():
             lib_path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(staged_lib, lib_path)
-    data = {**build_run_data(response, backend), "pdk": pdk,
-            "netlist_provenance": f"design/gen_netlists.py --config {os.path.relpath(config, REPO_ROOT)}",
-            "cells": [build_cell_data(response, c) for c in cells]}
     if supersedes:
         data["supersedes"] = supersedes
     path = record(data, records_dir=records_dir, git=git)
@@ -453,21 +486,23 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python3 -m sim.characterize")
     ap.add_argument("--pdk-dir", default=os.environ.get("SG13G2_PDK_PATH") or
                     os.path.join(os.environ.get("PDK_ROOT", ""), "ihp-sg13g2"))
-    ap.add_argument("--backend", default="local", choices=["local", "batch"])
+    ap.add_argument("--baseline", action="store_true",
+                    help="characterize the restricted add8 PDK baseline at TT (default backend: batch)")
+    ap.add_argument("--backend", choices=["local", "batch"])
     from ..harness.corners import CHAR_CORNER_PVT
     ap.add_argument("--corner", default=DEFAULT_CORNER, choices=list(CHAR_CORNER_PVT),
                     help="characterization corner (default: %(default)s)")
-    ap.add_argument("--config", type=Path, default=DEFAULT_CONFIG,
-                    help=f"cell config (default: {DEFAULT_CONFIG.relative_to(REPO_ROOT)})")
+    ap.add_argument("--config", type=Path, help="override the selected library's cell config")
     ap.add_argument("--lib", type=Path, default=None,
                     help="Liberty output path (default: the corner-named view path "
                          "under views/)")
     ap.add_argument("--supersedes", default=None,
                     help="optional supersession reason recorded in the record header")
     args = ap.parse_args(argv)
-    lib = args.lib or default_lib_path(args.corner)
-    kwargs = {"lib_path": lib.resolve(), "backend": args.backend}
+    config = args.config or (baseline.CONFIG if args.baseline else DEFAULT_CONFIG)
+    backend = args.backend or ("batch" if args.baseline else "local")
+    kwargs = {"lib_path": args.lib, "backend": backend, "is_baseline": args.baseline}
     if args.supersedes:
         kwargs["supersedes"] = args.supersedes
-    print(characterize_library(args.config.resolve(), args.corner, args.pdk_dir, **kwargs))
+    print(characterize_library(config.resolve(), args.corner, Path(args.pdk_dir).resolve(), **kwargs))
     return 0
