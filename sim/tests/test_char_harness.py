@@ -194,6 +194,17 @@ def test_cli_default_corner_uses_default_lib_and_config(monkeypatch):
     assert seen["lib"][0][0] == runner.DEFAULT_CONFIG.resolve()
 
 
+def test_cli_baseline_selects_separate_view_config_and_batch(monkeypatch):
+    from sim.characterize import baseline
+
+    rc, seen = _main_capture(monkeypatch, ["--baseline"])
+    assert rc == 0
+    args, kwargs = seen["lib"]
+    assert args[:2] == (baseline.CONFIG, "tt")
+    assert kwargs["is_baseline"] and kwargs["backend"] == "batch"
+    assert kwargs["lib_path"] == baseline.LIB != runner.DEFAULT_LIB
+
+
 def test_cli_nondefault_corner_defaults_to_corner_named_lib(monkeypatch):
     # The default view path is corner-named (issue #143), so --corner ff needs
     # no explicit --lib to avoid overwriting the committed TT view.

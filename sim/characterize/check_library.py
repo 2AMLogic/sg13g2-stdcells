@@ -41,7 +41,12 @@ another PDK's measurement. A sidecar or record with no PDK pin at all is
 the same finding as a missing commit stamp: it names no PDK revision the
 tables are reproducible against.
 
-What it deliberately does not catch: a hand-edited `.lib` whose library name,
+For the restricted add8 baseline the config also pins each cell's area,
+pins and function. Every input must have a timing arc to the output. Its
+record identifies the common PDK schematic and the digest of the Liberty
+actually consumed by synthesis.
+
+What it deliberately does not catch for the original view: a hand-edited `.lib` whose library name,
 cell set and declared corner still agree with the sidecar. The sidecar
 records no hash of the `.lib` itself, so the delay tables are not pinned and
 a tampered table passes. Pinning the bytes needs `klt characterize` to record
@@ -62,7 +67,14 @@ import sys
 from pathlib import Path
 
 from ..harness.report import is_dirty_stamp
-from .request import LIBRARY_NAME, RequestError, library_view_name
+from . import baseline
+from .request import (
+    DEFAULT_CORNER,
+    LIBRARY_NAME,
+    RequestError,
+    corner_block,
+    library_view_name,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 DEFAULT_LIB = REPO_ROOT / "views" / f"{LIBRARY_NAME}.lib"
@@ -230,6 +242,7 @@ def check(lib_path: Path, repo_root: Path = REPO_ROOT,
 
     # 1. The .lib declares the library the sidecar names.
     declared = library_name_in_lib(lib_text)
+    is_baseline = lib_path.name == baseline.LIB.name or prov["library"] == baseline.NAME
     if declared != prov["library"]:
         problems.append(
             f"{_rel(lib_path, repo_root)}: declares library {declared!r}, "
@@ -240,7 +253,10 @@ def check(lib_path: Path, repo_root: Path = REPO_ROOT,
     #     stamped from the writer's own name choice. A view whose data says ff
     #     while its name still says tt_1p20v_25c is a mislabel either way.
     corner = prov["corner"]
-    if isinstance(corner, dict) and corner.get("name") is not None:
+    if is_baseline:
+        if declared != baseline.NAME or corner != corner_block(DEFAULT_CORNER):
+            problems.append(f"expected the TT baseline {baseline.NAME!r}")
+    elif isinstance(corner, dict) and corner.get("name") is not None:
         try:
             expected = library_view_name(corner["name"])
         except RequestError:
@@ -318,6 +334,11 @@ def check(lib_path: Path, repo_root: Path = REPO_ROOT,
                 f"{prov['config']}: sha256 {actual} but the sidecar pins "
                 f"{prov['config_sha256']} -- the config changed since this view "
                 f"was characterized; regenerate it")
+        if is_baseline:
+            try:
+                baseline.validate(baseline.config_cells(config_path), lib_text)
+            except (KeyError, TypeError, ValueError) as exc:
+                problems.append(f"{_rel(lib_path, repo_root)}: {exc}")
 
     # 5. The evidence record still exists and still speaks for these cells and corner.
     record_id = prov["evidence_record"]
@@ -327,6 +348,12 @@ def check(lib_path: Path, repo_root: Path = REPO_ROOT,
             f"{_rel(record_path, repo_root)}: evidence record named by the sidecar is missing")
     else:
         record_text = record_path.read_text()
+        if is_baseline:
+            try:
+                data = json.loads(record_text.split("```json\n", 1)[1].split("```", 1)[0])
+                baseline.validate_synthesis(data["synthesis"], lib_path, set(in_lib))
+            except (IndexError, KeyError, TypeError, ValueError, AttributeError) as exc:
+                problems.append(f"{record_id}: invalid add8 synthesis report ({exc})")
 
         # The record's own stamp is checked in this branch rather than in the
         # next step because the record text is already read here. Without the
@@ -384,6 +411,10 @@ def check(lib_path: Path, repo_root: Path = REPO_ROOT,
                 problems.append(
                     f"{_rel(record_path, repo_root)}: no measurement of cell "
                     f"{cell!r}{where}")
+                continue
+            if is_baseline:
+                if any(b.get("Netlist provenance") != baseline.SPICE for b in measured):
+                    problems.append(f"{cell!r} must use the shared schematic {baseline.SPICE}")
                 continue
             cell_netlist = f"{cell}.spice"
             named = [Path(p).name for b in measured for p in
@@ -462,8 +493,11 @@ def main(argv: list[str] | None = None) -> int:
                     "config it pins, the evidence record it names, the PDK pin "
                     "both carry, and the provenance stamps (a dirty stamp is "
                     "reported).")
-    ap.add_argument("--lib", type=Path, default=DEFAULT_LIB,
-                    help=f"Liberty view to check (default: {_rel(DEFAULT_LIB, REPO_ROOT)})")
+    views = ap.add_mutually_exclusive_group()
+    views.add_argument("--lib", type=Path, default=DEFAULT_LIB,
+                       help=f"Liberty view to check (default: {_rel(DEFAULT_LIB, REPO_ROOT)})")
+    views.add_argument("--baseline", dest="lib", action="store_const", const=baseline.LIB,
+                       help="check the restricted add8 baseline")
     args = ap.parse_args(argv)
 
     problems = check(args.lib.resolve())

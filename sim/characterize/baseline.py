@@ -161,21 +161,8 @@ def synthesize(lib: Path, cells: list[CellSpec], scratch: Path) -> dict:
     if proc.returncode:
         raise RequestError(f"add8 synthesis failed: {proc.stdout}{proc.stderr}")
     report = json.loads(proc.stdout)
-    counts = report["instance_counts_by_type"]
-    digest = "sha256:" + hashlib.sha256(lib.read_bytes()).hexdigest()
-    if report["provenance"]["deck"]["content_hash"] != digest:
-        raise RequestError("synthesis did not use the staged baseline Liberty")
-    if (
-        report["status"] != "ok"
-        or report["equivalence"]["status"] != "equivalent"
-        or not counts
-        or set(counts) - {c.name for c in cells}
-        or sum(counts.values()) != report["instance_count"]
-        or report["cells_without_area"]
-    ):
-        raise RequestError(f"incomplete add8 mapping against {NAME}: {counts}")
     # Keep the portable report fields, omitting temporary artifact paths.
-    return {
+    summary = {
         "liberty": LIB.name,
         "equivalence": report["equivalence"]["status"],
         **{
@@ -196,3 +183,23 @@ def synthesize(lib: Path, cells: list[CellSpec], scratch: Path) -> dict:
             )
         },
     }
+    validate_synthesis(summary, lib, {c.name for c in cells})
+    return summary
+
+
+def validate_synthesis(report: dict, lib: Path, cells: set[str]) -> None:
+    """Bind the add8 mapping to the checked Liberty bytes at publication and in CI."""
+    digest = "sha256:" + hashlib.sha256(lib.read_bytes()).hexdigest()
+    if report["liberty"] != LIB.name or report["provenance"]["deck"]["content_hash"] != digest:
+        raise RequestError("add8 synthesis used a different Liberty view")
+    counts = report["instance_counts_by_type"]
+    if (
+        report["hdl_toplevel"] != "add8"
+        or report["status"] != "ok"
+        or report["equivalence"] != "equivalent"
+        or report["cells_without_area"]
+        or not counts
+        or set(counts) - cells
+        or sum(counts.values()) != report["instance_count"]
+    ):
+        raise RequestError(f"incomplete add8 mapping against {NAME}: {counts}")

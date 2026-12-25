@@ -345,6 +345,10 @@ def render(record_id: str, git: dict, data: dict, exts: list[CharacterizationExt
             "for ABC inversion and sg13g2_buf_4 for the built-in driving constraint.",
             "Successful mapping does not establish that the subset is sufficient for a benchmark.",
             "Use the same drive, load and delay target on both legs.", "",
+            f"The shared request now allows {data['settle_ns']:g} ns for settling.",
+            "The default 2 ns window failed klt's settle check on sg13g2_a221oi_1",
+            "at 0.4 ns and 0.1 pF. Regenerate both legs with the shared window",
+            "for the benchmark. The original four-cell view retains the historical window.", "",
             f"Yosys proved the {synth['instance_count']}-instance netlist equivalent to add8.",
             "The synthesis report in Data includes the Liberty digest and ABC constraints.", "",
             "| Mapped cell | Instances |", "| --- | ---: |",
@@ -386,8 +390,10 @@ def record(data: dict, records_dir: Path = RECORDS_DIR, repo_root: Path = REPO_R
 DEFAULT_CONFIG = REPO_ROOT / "layout" / "example_config.json"
 
 
-def default_lib_path(corner: str = DEFAULT_CORNER) -> Path:
+def default_lib_path(corner: str = DEFAULT_CORNER, *, is_baseline: bool = False) -> Path:
     """The corner-named default Liberty view path: ``views/<library_view_name>``."""
+    if is_baseline:
+        return baseline.LIB
     return REPO_ROOT / "views" / f"{library_view_name(corner)}.lib"
 
 
@@ -438,7 +444,7 @@ def characterize_library(config: Path, corner: str, pdk_dir, lib_path: Path | No
     pdk = pdk_provenance(pdk_dir)
     if backend == "batch":
         expected_worker_version(pdk)  # refuse before any paid fleet submission
-    lib_path = lib_path or (baseline.LIB if is_baseline else default_lib_path(corner))
+    lib_path = lib_path or default_lib_path(corner, is_baseline=is_baseline)
     name = baseline.NAME if is_baseline else library_view_name(corner)
     git = git_provenance(REPO_ROOT)
     with tempfile.TemporaryDirectory(prefix="sg13g2-lib-") as tmp:
@@ -467,6 +473,7 @@ def characterize_library(config: Path, corner: str, pdk_dir, lib_path: Path | No
         if is_baseline:
             baseline.validate(cells, staged_lib.read_text())
             data["library"] = name
+            data["settle_ns"] = request["options"]["settle_ns"]
             data["comparison"] = baseline.comparison(vendor, data)
             data["synthesis"] = baseline.synthesize(staged_lib, cells, tmp)
         if staged_lib.exists():
@@ -501,7 +508,8 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     config = args.config or (baseline.CONFIG if args.baseline else DEFAULT_CONFIG)
     backend = args.backend or ("batch" if args.baseline else "local")
-    kwargs = {"lib_path": args.lib, "backend": backend, "is_baseline": args.baseline}
+    lib = args.lib or default_lib_path(args.corner, is_baseline=args.baseline)
+    kwargs = {"lib_path": lib.resolve(), "backend": backend, "is_baseline": args.baseline}
     if args.supersedes:
         kwargs["supersedes"] = args.supersedes
     print(characterize_library(config.resolve(), args.corner, Path(args.pdk_dir).resolve(), **kwargs))

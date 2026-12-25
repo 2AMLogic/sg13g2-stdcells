@@ -180,6 +180,9 @@ def build_library_request(
         "options": {
             "osdi_preload": osdi_preload,
             "keep_artifacts": False,
+            # At 100 fF sg13g2_a221oi_1 exceeds the 1.8 ns margin of klt's
+            # default window. Keep both libraries on the same longer window.
+            "settle_ns": 3.0,
         },
         "library": {"name": library_name},
         "cells": [_cell_entry(c, pdk) for c in cells],
