@@ -47,7 +47,7 @@ functions and areas from the PDK's `sg13g2_stdcell_typ_1p20V_25C.lib`.
 The runner verifies them against that file before characterizing the
 shared schematic `sg13g2_stdcell.spice` with the same models, options and
 5×5 grid as the four-cell request. The [sidecar](sg13g2_stdcell_add8_baseline_tt_1p20v_25c.lib.provenance)
-names the append-only record under `sim/characterize/records/`. It includes
+names the [append-only record](../sim/characterize/records/20261225-182208-26ff124.md). It includes
 the mapped counts and a separate comparison with PDK delays at 0.1 ns and
 1 fF. Only the re-characterized view supplies the benchmark baseline.
 

@@ -107,6 +107,11 @@ requires re-minting the item 10 envelope).
 
 ## Reproducing the characterization
 
+For the [restricted add8 baseline](views/README.md#matched-add8-baseline),
+use `--baseline` with the checkout below. Both libraries now use a 3 ns
+settling window. To reproduce the original four-cell view with its 2 ns
+window, use the source revision in that view's sidecar (`c0c15e3`).
+
 The committed Liberty view `views/sg13g2_stdcells_tt_1p20v_25c.lib` and the
 record behind it are real `klt characterize` output, reproducible from a
 clean checkout with three prerequisites this repo does not vendor: `klt`,
