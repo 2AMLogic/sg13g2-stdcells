@@ -4,6 +4,11 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-25
+
+- **PR #508**: feat(characterize): add the matched SG13G2 baseline for add8
+- **Issue #506** (closed): Characterize the sg13g2_stdcell cells used by add8 as the matched baseline Liberty
+
 ### 2026-12-23
 
 - **PR #427**: feat(sim): add n=1440 inv_1_tpdhl yield campaign, reconcile spec 0003
