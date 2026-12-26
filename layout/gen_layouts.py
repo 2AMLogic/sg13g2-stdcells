@@ -10,7 +10,12 @@ Output is byte-deterministic (own GDSII writer, zero timestamps, fixed
 ordering), so the check is a byte compare. Exit 2 means the config is invalid;
 exit 3 means a cell cannot be placed, or that its finished drawing would break
 one of the config's own width or space rules (the reason is named, and no
-partial GDS is written for any cell).
+partial GDS is written for any cell). Where a config sets the optional keys
+of issue #494 (`routing_grid_nm`, `nwell_to_edges`, `cont_to_poly_nm`,
+`m1_enc_cont_nm`, `m1_min_area_nm2`; contract in layout/README.md), the gate
+pitch and the pin grid are two settings, and the finished shapes are measured
+against the maximal SG13G2 deck's contact-to-gate, Metal1 endcap-enclosure
+and minimum-area rules too.
 
 The devices come from design/gen_netlists.py (`build`), a `sizing.output_stage`
 override included, so layout and netlist agree by construction. The engine
@@ -129,6 +134,18 @@ RULE_KEYS = (
     "sd_enc_activ_nm", "psd_space_nm", "nwell_space_nm",
 )
 LAYOUT_INT_KEYS = ("row_height_nm", "gate_pitch_nm", "channel_tracks", "n_diff_y0_nm", "p_diff_top_margin_nm")
+# Opt-in, so a config that omits them keeps its committed bytes (issue #494):
+# the routing grid (spec 0001 rows 2 and 4) defaults to the gate pitch, and
+# the three rules are ones the maximal SG13G2 deck asks for and the curated
+# one does not model: Cnt.f, M1.c1 and M1.d. `nwell_to_edges` is a flag.
+OPTIONAL_LAYOUT_KEYS = ("routing_grid_nm",)
+OPTIONAL_RULE_KEYS = ("cont_to_poly_nm", "m1_enc_cont_nm", "m1_min_area_nm2")
+
+
+def routing_grid_nm(lay):
+    """The grid every pin label sits on (spec 0001 rows 2 and 4): the config's
+    `routing_grid_nm`, or the gate pitch when it names none."""
+    return lay.get("routing_grid_nm", lay["gate_pitch_nm"])
 
 
 class PlaceError(Exception):
@@ -171,6 +188,14 @@ def validate_layout(config):
     for k in RULE_KEYS:
         if not _posint(rules.get(k)):
             raise ValueError(f"layout.rules.{k} missing or not a positive int")
+    for k in OPTIONAL_LAYOUT_KEYS:
+        if k in lay and not _posint(lay[k]):
+            raise ValueError(f"layout.{k} must be a positive int")
+    for k in OPTIONAL_RULE_KEYS:
+        if k in rules and not _posint(rules[k]):
+            raise ValueError(f"layout.rules.{k} must be a positive int")
+    if "nwell_to_edges" in lay and not isinstance(lay["nwell_to_edges"], bool):
+        raise ValueError("layout.nwell_to_edges must be true or false")
     if lay["gate_pitch_nm"] % 2:
         raise ValueError("layout.gate_pitch_nm must be even (node centres sit on half pitches)")
     if rules["poly_width_nm"] % 2:
@@ -452,13 +477,14 @@ def _overlap_or_close(a, b, gap):
 
 
 # The rules a finished drawing is measured against: (rule key, layer, the layer
-# its edges face). None faces the layer's own far edge: a width.
+# its edges face). None faces the layer's own far edge: a width. An optional
+# key (OPTIONAL_RULE_KEYS) is measured only where the config names it.
 DRAWN_RULES = (
     ("poly_width_nm", "gatpoly", None), ("m1_width_nm", "metal1", None), ("cont_nm", "cont", None),
     ("poly_space_nm", "gatpoly", "gatpoly"), ("m1_space_nm", "metal1", "metal1"),
     ("cont_space_nm", "cont", "cont"), ("activ_space_nm", "activ", "activ"),
     ("psd_space_nm", "psd", "psd"), ("nwell_space_nm", "nwell", "nwell"),
-    ("poly_to_activ_nm", "gatpoly", "activ"),
+    ("poly_to_activ_nm", "gatpoly", "activ"), ("cont_to_poly_nm", "cont", "gatpoly"),
 )
 
 
@@ -528,6 +554,8 @@ def _drawn_rule_violation(boxes, R):
     under the gate beside the shorter (issue #495). It is measured with
     poly_to_activ_nm, on the same merged shapes."""
     for key, layer, other in DRAWN_RULES:
+        if key not in R:
+            continue
         rects = {name: [b[1:] for b in boxes if b[0] == name] for name in (layer, other)}
         edges = [r for rs in rects.values() for r in rs]
         xs, ys = (sorted({r[k] for r in edges for k in (axis, axis + 2)}) for axis in (0, 1))
@@ -552,6 +580,75 @@ def _drawn_rule_violation(boxes, R):
             if step:
                 return (f"the finished diffusion has a side edge at x {step[0]} nm over y {step[1]}..{step[2]} nm "
                         "under a gate: two diffusion heights lie under one gate")
+    return None
+
+
+def _rect_area(r):
+    return (r[2] - r[0]) * (r[3] - r[1])
+
+
+def _covered(rects, rect):
+    """Whether the union of `rects` covers every point of `rect`: the plane is
+    cut at every edge, and each cell of the cut must lie in one rectangle."""
+    x0, y0, x1, y1 = rect
+    xs = sorted({x0, x1} | {r[k] for r in rects for k in (0, 2) if x0 < r[k] < x1})
+    ys = sorted({y0, y1} | {r[k] for r in rects for k in (1, 3) if y0 < r[k] < y1})
+    return all(any(r[0] <= a and c <= r[2] and r[1] <= b and d <= r[3] for r in rects)
+               for a, c in zip(xs, xs[1:]) for b, d in zip(ys, ys[1:]))
+
+
+def _m1_enclosure_violation(boxes, enc):
+    """The first contact the merged Metal1 encloses by less than `enc` on more
+    sides than the endcap rule allows (M1.c1), else None. A contact on a wire
+    is held by three of its four sides, or by two opposite ones: the side a
+    wire leaves on, and the two a wire passes through it on, may be flush."""
+    metal = [b[1:] for b in boxes if b[0] == "metal1"]
+    for b in boxes:
+        if b[0] != "cont":
+            continue
+        x0, y0, x1, y1 = b[1:]
+        sides = {"left": (x0 - enc, y0, x0, y1), "right": (x1, y0, x1 + enc, y1),
+                 "bottom": (x0, y0 - enc, x1, y0), "top": (x0, y1, x1, y1 + enc)}
+        held = {side for side, strip in sides.items() if _covered(metal, strip)}
+        if len(held) < 3 and held not in ({"left", "right"}, {"bottom", "top"}):
+            loose = ", ".join(s for s in sides if s not in held)
+            return (f"the finished Metal1 holds the contact at ({x0}, {y0}) by {enc} nm on "
+                    f"{len(held)} side(s) only, flush on {loose}, under m1_enc_cont_nm={enc} nm")
+    return None
+
+
+def _m1_area_violation(boxes, minimum):
+    """The first isolated polygon of the merged Metal1 under `minimum` area
+    (M1.d), else None. Rectangles are merged on the cut plane of their edges,
+    so touching pieces of one net are one polygon, whatever drew them."""
+    rects = [b[1:] for b in boxes if b[0] == "metal1"]
+    xs = sorted({r[k] for r in rects for k in (0, 2)})
+    ys = sorted({r[k] for r in rects for k in (1, 3)})
+    col = {v: i for i, v in enumerate(xs)}
+    row = {v: i for i, v in enumerate(ys)}
+    grid = [[False] * len(xs) for _ in ys]
+    for x0, y0, x1, y1 in rects:
+        for j in range(row[y0], row[y1]):
+            grid[j][col[x0]:col[x1]] = [True] * (col[x1] - col[x0])
+    seen = [[False] * len(xs) for _ in ys]
+    for j0 in range(len(ys) - 1):
+        for i0 in range(len(xs) - 1):
+            if not grid[j0][i0] or seen[j0][i0]:
+                continue
+            area, stack, left = 0, [(j0, i0)], (xs[i0], ys[j0])
+            seen[j0][i0] = True
+            while stack:
+                j, i = stack.pop()
+                area += (xs[i + 1] - xs[i]) * (ys[j + 1] - ys[j])
+                left = min(left, (xs[i], ys[j]))
+                for dj, di in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    k, h = j + dj, i + di
+                    if 0 <= k < len(ys) - 1 and 0 <= h < len(xs) - 1 and grid[k][h] and not seen[k][h]:
+                        seen[k][h] = True
+                        stack.append((k, h))
+            if area < minimum:
+                return (f"the finished Metal1 polygon at ({left[0]}, {left[1]}) is {area} nm2, "
+                        f"under m1_min_area_nm2={minimum}")
     return None
 
 
@@ -1460,6 +1557,7 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     the gate the linked inverter shares has its contact in the NMOS break
     beside that inverter, and the others sit on the channel floor."""
     R, P = lay["rules"], lay["gate_pitch_nm"]
+    G = routing_grid_nm(lay)  # the grid of every pin label; the pitch unless set
     H = lay["row_height_nm"]
     grid = gn.grid_nm(proc)
     nord, nbrk, pord, pbrk = pairing
@@ -1494,18 +1592,20 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     # across it, with the hang each layer reaches past its node columns. The
     # n-well needs no width from its own rule: the drawing bridges the gap with
     # it (one well, one tap), instead of parting it into wells that would each
-    # need a tie. Rounded up to a whole number of gate pitches: node columns are
-    # the routing grid (issue #225), so every column after a break must stay on
-    # it -- a break cell's post-break pins would otherwise leave the row-4 grid.
+    # need a tie. Rounded up to a whole number of gate pitches, so every column
+    # after a break sits on the pitch: where the routing grid is the pitch
+    # (issue #225, every shipped config), a break cell's post-break pins would
+    # otherwise leave the row-4 grid.
     nbrk_c = {block.start for k, block in enumerate(blocks) if k in nbrk}
     pbrk_c = {block.start for k, block in enumerate(blocks) if k in pbrk}
     uset = nbrk_c | pbrk_c
     brk_w = max(R["activ_space_nm"] + 2 * act_hang,
                 R["psd_space_nm"] + 2 * (act_hang + sd))
     brk_w = -(-brk_w // P) * P
-    # Phase (issue #225): diffusion nodes sit on the routing grid (x = (j + 1) * P,
-    # plus one gap per break to the left) and the gates a half pitch between them,
-    # so every Metal1 stub on a node, and the rail taps, is on a grid column.
+    # Phase (issue #225): diffusion nodes sit on the pitch (x = (j + 1) * P,
+    # plus one gap per break to the left) and the gates a half pitch between
+    # them; where the routing grid is the pitch, every Metal1 stub on a node,
+    # and the rail taps, is on a grid column.
     bx = [P]  # x of node column boundary j; a gap is inserted after a break
     for j in range(N):
         bx.append(bx[j] + P + (brk_w if j in uset else 0))
@@ -1564,6 +1664,12 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
         raise PlaceError(f"row height {H} nm leaves no channel between the NMOS and PMOS strips")
     if P // 2 - R["poly_width_nm"] // 2 < half_c:
         raise PlaceError("gate pitch too small for a contact between two gates")
+    # A diffusion contact sits on a node column, a gate a half pitch beside
+    # it: that span less half a contact and half a gate is what separates them.
+    cont_to_poly = P // 2 - R["poly_width_nm"] // 2 - half_c
+    if "cont_to_poly_nm" in R and cont_to_poly < R["cont_to_poly_nm"]:
+        raise PlaceError(f"gate pitch {P} nm leaves {cont_to_poly} nm between a diffusion contact and the gate "
+                         f"beside it, under cont_to_poly_nm={R['cont_to_poly_nm']} nm")
     S = Shapes()
 
     # Each strip's diffusion nodes as (net, x, boundary, side): the
@@ -1645,9 +1751,16 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
                          f"(2 x sd_enc_activ {sd} nm): psd over the PMOS strip would overlap nsd "
                          "over the NMOS strip, which is not a mask either tool can resolve")
     tap_h = R["cont_nm"] + 2 * R["activ_enc_cont_nm"]
-    sub_y1 = min(n_y0 - R["activ_space_nm"], poly_y0 - R["poly_to_activ_nm"])
+    # Each band stays one contact enclosure inside its implant where the
+    # implant meets the devices': that implant ends sd_enc_activ from the
+    # device diffusion, and pSD.j of the maximal SG13G2 deck measures the
+    # substrate tap's implant to the NMOS diffusion, so a wider implant than
+    # the shipped one pushes the band off its rail.
+    sub_y1 = min(n_y0 - R["activ_space_nm"], poly_y0 - R["poly_to_activ_nm"],
+                 n_y0 - sd - R["activ_enc_cont_nm"])
     sub_y0 = sub_y1 - tap_h
-    well_y0 = max(p_y1 + R["activ_space_nm"], poly_y1 + R["poly_to_activ_nm"])
+    well_y0 = max(p_y1 + R["activ_space_nm"], poly_y1 + R["poly_to_activ_nm"],
+                  p_y1 + sd + R["activ_enc_cont_nm"])
     well_y1 = well_y0 + tap_h
     # The tap implant abuts the device implant of the opposite type instead of
     # overlapping it: psd over nsd is not a mask either tool can resolve.
@@ -1682,8 +1795,13 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
                 S.box("psd", edge(c0, act_hang + sd, False), p_y1 - h - sd, edge(c1 + 1, act_hang + sd, True), p_y1 + sd)
         if strip == "p":
             for c0, c1, h in _runs(nwell_prof, brkc):
-                S.box("nwell", edge(c0, act_hang + nwe, False, "nwell"), p_y1 - h - nwe,
-                      edge(c1 + 1, act_hang + nwe, True, "nwell"), well_y1 + R["nwell_enc_nactiv_nm"])
+                left, right = (edge(c0, act_hang + nwe, False, "nwell"),
+                               edge(c1 + 1, act_hang + nwe, True, "nwell"))
+                if lay.get("nwell_to_edges"):
+                    # Cells abutted along a row share one well: the first and
+                    # last run reach the cell edges.
+                    left, right = (min(left, 0) if c0 == 0 else left, max(right, W) if c1 == N - 1 else right)
+                S.box("nwell", left, p_y1 - h - nwe, right, well_y1 + R["nwell_enc_nactiv_nm"])
 
     # Poly columns: one stripe per gate column, crossing whichever strip holds
     # a finger there. A stripe whose column the other strip's device does not
@@ -1749,9 +1867,13 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
                                      f"{layer} at {b[1:]}")
 
     # Contacts per node (stacked inside the diffusion) and the M1 stub on them.
+    # A landing is one Metal1 endcap enclosure wider than its contact on each
+    # side (M1.c1 of the maximal SG13G2 deck): with both sides held, a wire
+    # that ends on the contact may end flush with it.
     mw = R["m1_width_nm"]
     cont = R["cont_nm"]
-    landing_w = max(mw, cont)
+    me = R.get("m1_enc_cont_nm", 0)
+    landing_w = max(mw, cont + 2 * me)
     enc = R["activ_enc_cont_nm"]
     pitch_c = cont + R["cont_space_nm"]
 
@@ -1957,9 +2079,9 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
         # the contact fits.
         break_gate, start = gates[link_pos], link_block.start
         bar_y0, bar_y1 = rail // 2 + R["m1_space_nm"], track_base - R["m1_space_nm"]
-        cy = (bar_y1 - half_c) // P * P
+        cy = (bar_y1 - half_c) // G * G
         stem_half = max(half_c + R["poly_enc_cont_nm"], -(-pw // (2 * grid)) * grid)
-        for cx in range(bx[start] + P, bx[start] + brk_w, P):
+        for cx in range(-(-bx[start] // G) * G + G, bx[start] + brk_w, G):
             cut = (cx - half_c, cy - half_c, cx + half_c, cy - half_c + cont)
             stem = (cx - stem_half, bridge_y0, cx + stem_half, cut[3] + R["poly_enc_cont_nm"])
             bar = (cx - landing_w // 2, bar_y0, cx - landing_w // 2 + landing_w, bar_y1)
@@ -2138,7 +2260,7 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     # grown out to meet it, so the pad is a terminal of its net's route
     # (issue #201); an input gate keeps the standalone pad.
     ch_lo, ch_hi = n_y1, p_y0
-    grid_ys = sorted((y for y in range((ch_lo // P + 1) * P, ch_hi, P)),
+    grid_ys = sorted((y for y in range((ch_lo // G + 1) * G, ch_hi, G)),
                      key=lambda y: abs(y - (gate_pad_y + half_c)))
     gate_order = sorted(((grp[0], gates[grp[0]]) for grp in gate_groups
                          if gates[grp[0]] not in (poly_link, break_gate)),
@@ -2149,19 +2271,27 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
 
     def input_routes(cx, py, node_columns, *, allow_compact=False):
         # Cover the contact and keep the horizontal run at least one wire wide.
+        # Without an endcap enclosure the pad's metal ends flush with the
+        # contact's bottom; with one it may also drop toward the channel floor,
+        # where nothing is in the way, to reach the Metal1 minimum area.
         left = cx - landing_w // 2
         right, top = left + landing_w, py + landing_w
-        for gx in node_columns:
-            bar_left = gx - mw // 2
-            bar_right = bar_left + mw
-            bridge = (min(left, bar_left), py, max(right, bar_right), top)
-            for gy in grid_ys:
-                # Extend past the grid point as far as clearance allows.
-                for e in range(mw // 2, -1, -grid):
-                    bar = (bar_left, min(py, gy - e), bar_right, max(top, gy + e))
-                    yield gx, gy, [bridge, bar]
-        if allow_compact:
-            yield None, None, [(left, py, right, top)]
+        minimum = R.get("m1_min_area_nm2")
+        for drop in (0, 4 * me) if me else (0,):
+            bottom = py - drop
+            for gx in node_columns:
+                bar_left = gx - mw // 2
+                bar_right = bar_left + mw
+                bridge = (min(left, bar_left), bottom, max(right, bar_right), top)
+                for gy in grid_ys:
+                    # Extend past the grid point as far as clearance allows.
+                    for e in range(mw // 2, -1, -grid):
+                        bar = (bar_left, min(bottom, gy - e), bar_right, max(top, gy + e))
+                        if minimum and _rect_area(bridge) + mw * (max(0, bar[3] - top) + max(0, bottom - bar[1])) < minimum:
+                            continue
+                        yield gx, gy, [bridge, bar]
+            if allow_compact:
+                yield None, None, [(left, bottom, right, top)]
 
     def driven_route(net, cx, py, track):
         ty0, ty1 = track
@@ -2249,6 +2379,15 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
             xs.sort(key=lambda x: (abs(x - (gate_x[j] + pref)), abs(x - gate_x[j]), x))
             return xs
 
+        def label_columns(cx):
+            """Grid columns the Metal1 of a pad contact at `cx` reaches by its
+            bridge: every column of the routing grid within half a pitch of it
+            plus the straddle, left to right. On a grid equal to the pitch
+            these are the node columns beside the gate."""
+            reach = P // 2 + max_straddle
+            return tuple(gx for gx in range(-(-(cx - reach) // G) * G, cx + reach + 1, G)
+                         if mw // 2 <= gx <= W - mw // 2)
+
         for pos, g in gate_order:
             mine = group_cols[pos]
             py = driven_pad_y if g in driven else input_pad_y
@@ -2266,11 +2405,9 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
                         continue
                     cx_items = [(cx, ())]
                 elif extended:
-                    node_pair = (gate_x[j] - P // 2, gate_x[j] + P // 2)
-                    cx_items = [(cx, node_pair) for cx in cx_candidates(j)]
+                    cx_items = [(cx, label_columns(cx)) for cx in cx_candidates(j)]
                 else:
-                    cx_items = [(gate_x[j] + sgn * pad_half, (gate_x[j] + sgn * (P // 2),))
-                                for sgn in (-1, 1)]
+                    cx_items = [(cx, label_columns(cx)) for cx in (gate_x[j] - pad_half, gate_x[j] + pad_half)]
                 for cx, node_cols in cx_items:
                     if cx - pad_half < 0 or cx + pad_half > W:
                         continue
@@ -2401,15 +2538,18 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     # rail, so a band pushed off the rail centre is still tied to the rail.
     for net, cy0, cy1 in taps:
         ry0, ry1 = (-rail // 2, rail // 2) if net == vss else (H - rail // 2, H + rail // 2)
-        hang = max(mw // 2, half_c)  # cover the contacts even if M1 is narrower
+        hang = max(landing_w // 2, half_c)  # cover the contacts even if M1 is narrower
         patch = (node_xs[0] - hang, min(cy0, ry0), node_xs[-1] + hang, max(cy1, ry1))
         for n2, r in m1:
             if n2 != net and _overlap_or_close(patch, r, R["m1_space_nm"]):
                 raise PlaceError(f"{net} tap Metal1 is not {R['m1_space_nm']} nm clear of {n2}")
         S.box("metal1", *patch)
         m1.append((net, patch))
-    S.labels.append(("metal1_label", bx[0], 0, vss))
-    S.labels.append(("metal1_label", bx[0], H, vdd))
+    # The rail labels sit on the first routing-grid column: on a grid equal to
+    # the pitch, the first node column.
+    rail_x = -(-bx[0] // G) * G
+    S.labels.append(("metal1_label", rail_x, 0, vss))
+    S.labels.append(("metal1_label", rail_x, H, vdd))
     for pin in sorted(cell["outputs"]):
         if pin not in net_m1:
             raise PlaceError(f"output {pin} has no diffusion node")
@@ -2417,7 +2557,7 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
         # included): its node column is on the grid in x, so only y needs one.
         pts = [(x, y, min(x - r[0], r[2] - x, y - r[1], r[3] - y))
                for n2, r in m1 if n2 == pin
-               for x in range(-(-r[0] // P) * P, r[2] + 1, P) for y in range(-(-r[1] // P) * P, r[3] + 1, P)
+               for x in range(-(-r[0] // G) * G, r[2] + 1, G) for y in range(-(-r[1] // G) * G, r[3] + 1, G)
                if r[0] <= x <= r[2] and r[1] <= y <= r[3]]
         if not pts:
             raise PlaceError(f"output {pin} has no grid point on its Metal1")
@@ -2432,6 +2572,12 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     broken = _drawn_rule_violation(S.boxes, R)
     if broken:
         raise _DrawnRuleError(broken)
+    # The maximal SG13G2 deck's Metal1 endcap and area rules, where configured.
+    for key, measure in (("m1_enc_cont_nm", _m1_enclosure_violation), ("m1_min_area_nm2", _m1_area_violation)):
+        if key in R:
+            broken = measure(S.boxes, R[key])
+            if broken:
+                raise _DrawnRuleError(broken)
     return S, W, H
 
 

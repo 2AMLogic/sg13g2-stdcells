@@ -36,6 +36,8 @@ The `process` and `cells` objects are exactly `design/README.md`'s contract. The
 "layout": {
   "row_height_nm": 3360,       // cell height; rails are centred on y=0 and y=row height
   "gate_pitch_nm": 420,        // even; poly pitch = node pitch; cell width = (columns+2) * pitch
+  "routing_grid_nm": 420,      // optional (issue #494): the grid of every pin label; the pitch when omitted
+  "nwell_to_edges": true,      // optional (issue #494): the first and last well run reach the cell edges
   "channel_tracks": 1,         // max Metal1 tracks on the channel floor (more -> exit 3); a run on the gate pads' row is not counted
   "n_diff_y0_nm": 400,         // bottom of the NMOS diffusion
   "p_diff_top_margin_nm": 400, // PMOS diffusion top sits this far below the row top
@@ -49,10 +51,16 @@ The `process` and `cells` objects are exactly `design/README.md`'s contract. The
     "cont_nm", "cont_space_nm", "activ_enc_cont_nm", "poly_enc_cont_nm",
     "m1_width_nm", "m1_space_nm", "rail_width_nm",
     "nwell_enc_pactiv_nm", "nwell_enc_nactiv_nm", "activ_space_nm",
-    "sd_enc_activ_nm", "psd_space_nm", "nwell_space_nm"
+    "sd_enc_activ_nm", "psd_space_nm", "nwell_space_nm",
+    "cont_to_poly_nm", "m1_enc_cont_nm", "m1_min_area_nm2"   // optional (issue #494), see below
   }
 }
 ```
+
+Every key in that block is required and a positive int (nm) except `layers`
+and the three marked optional: `routing_grid_nm`, `nwell_to_edges` (true or
+false) and the last three rules. A config that omits an optional key draws
+exactly what it drew before the key existed.
 
 Every layer in the block is required, including `nsd` (issue #80): each cell
 draws an n-well tap, and the sg13g2 deck derives a well tie as
@@ -83,12 +91,54 @@ The two rules the notch predicate added (issue #86):
   Both are required keys: the notch predicate refuses a config that omits one
   (exit `2` naming the key) rather than silently skipping a check.
 
+The keys the PDK's maximal deck added (issue #494; all optional, and none set
+by `example_config.json`, whose four cells keep their bytes):
+
+* `routing_grid_nm` -- the grid of every pin label (spec 0001 rows 2 and 4),
+  0.42 um for this library. It used to be `gate_pitch_nm` under another name.
+  A gate pitch wide enough for `Cnt.f` (see the next key) is not a multiple of
+  it, so the two are separate settings: node columns and gates follow the
+  pitch, pin labels the grid. An input pad's label reaches the nearest grid
+  column by its Metal1 bridge; an output label is a grid point of its net's
+  final Metal1; a rail label sits on the first grid column. A cell whose pin
+  has no grid point on its Metal1 does not place (exit `3`).
+* `cont_to_poly_nm` -- `Cnt.f`, contact on diffusion to gate poly (0.11 um).
+  A contact centred on a node column sits `gate_pitch_nm / 2 - poly_width_nm /
+  2 - cont_nm / 2` from the gate beside it: 65 nm at the shipped 420 nm pitch,
+  so a config that sets the key at 110 refuses that pitch by name, and 510 nm
+  is the least pitch that passes. Measured on the finished shapes as well.
+* `m1_enc_cont_nm` -- `M1.c1`, Metal1 endcap enclosure of a contact (0.05 um).
+  A contact landing is this much wider than its contact on both sides, so a
+  wire that ends on the contact may end flush with it: the deck asks for three
+  of four sides, or two opposite ones, and that is what the finished-drawing
+  check measures. With the key set, a gate pad's Metal1 may also drop toward
+  the channel floor, where nothing is in its way, so that its polygon reaches
+  the next rule's area.
+* `m1_min_area_nm2` -- `M1.d`, Metal1 area (0.09 um2 = 90000). Measured on the
+  merged Metal1, each polygon on its own, and a gate pad route under it is
+  not offered. The shipped pads' polygons are 0.053 um2 each on
+  `sg13g2_nand2_1`.
+* `nwell_to_edges` -- not a deck rule: cells abutted along a row are meant to
+  share one well, and at 420 nm the rule-derived well happens to reach 40 nm
+  past each edge, while a wider pitch leaves it short of them (120 nm at the
+  pilot's 580 nm). With the flag the first and last well run reach the edges.
+  Abutment itself is not checked anywhere in this repo.
+
+`sd_enc_activ_nm` already sets what `pSD.i` asks (p+ implant enclosure of a
+PMOS gate, 0.30 um): the pilot sets it to 300. `pSD.j` (p+ implant space to an
+NMOS gate, 0.30 um) is met by the same value through the substrate tap: its
+implant ends `sd_enc_activ_nm` below the NMOS diffusion, and the tap band
+stays one contact enclosure inside that implant, so a wider implant moves the
+band off its rail instead of refusing the config (as it did before #494).
+
 Before a cell is accepted, its finished shapes are merged per layer and measured
 against the widths and spaces above (`DRAWN_RULES`, issue #483): the width of
 `gatpoly`, `metal1` and `cont`; the space, notches included, of `gatpoly`,
-`metal1`, `cont`, `activ`, `psd` and `nwell`; and `gatpoly` to `activ`.
-Distances are Euclidean, so two shapes that only face each other corner to
-corner count. A pairing that breaks a rule is passed over like one that does
+`metal1`, `cont`, `activ`, `psd` and `nwell`; and `gatpoly` to `activ`,
+plus `cont` to `gatpoly` where `cont_to_poly_nm` is set. Distances are
+Euclidean, so two shapes that only face each other corner to corner count.
+Where `m1_enc_cont_nm` or `m1_min_area_nm2` is set, the merged `metal1` is
+measured against it too (above). A pairing that breaks a rule is passed over like one that does
 not fit. If no other pairing places, exit `3` names the rule, the measured
 distance and its position. Enclosures, `poly_endcap_nm` and `rail_width_nm` are
 not measured there.
@@ -3422,6 +3472,16 @@ second process config producing different output with the same engine.
 
 ### Recorded DRC evidence
 
+**Which deck a "DRC clean" claim names here.** Every "clean" in this section
+and in `STATUS.md`, for the four shipped cells and for the folded-stack
+directory, is the curated `klt drc --deck sg13g2` (or `sg13cmos5l`) deck. On
+the IHP PDK's own `sg13g2_maximal.drc` those four cells are **not** clean: the
+deck reports `Cnt.f`, `M1.c1`, `pSD.i`, `pSD.j` and `M1.d` on each of them, the
+five rules the curated deck lists in `coverage.unmodeled_rules`. Spec 0005
+(proposed, issue #494) would amend row 7 to require both decks; until it is
+ratified the shipped cells stay as they are. One pilot cell is clean on both:
+see [Pilot on the maximal deck](#pilot-on-the-maximal-deck-issue-494).
+
 `layout/drc/*.json` are `klt drc --deck sg13g2 --format json` reports (curated
 deck) for `sg13g2_inv_1`, `sg13g2_inv_2`, `sg13g2_inv_4` and `sg13g2_nand2_1`
 generated from `example_config.json`: 0 violations on each. `inv_2` and `inv_4`
@@ -3520,6 +3580,92 @@ does not show, and the one coverage change is `unchecked_rules` 5 -> 7
 and the deck comparison. `klt drc --check` passes on the new report in cheap
 mode and in full mode; `layout/tests/test_run_lvs.py::CitedRecord` now binds
 this report to the pinned build and to the item 3 citation.
+
+### Pilot on the maximal deck (issue #494)
+
+**One cell, `sg13g2_nand2_1`, is clean on both decks**: the curated `sg13g2`
+deck every other report in this file names, and the IHP PDK's own
+`sg13g2_maximal.drc`. It is drawn by `layout/gen_layouts.py` from
+`layout/pilot/config.json`; nothing is hand-edited, and nothing under
+`layout/gds/`, `layout/drc/` or `layout/lvs/` moved: `./check-ci.sh layouts`
+is unchanged and fresh, and `layout/tests/test_gen_layouts.py::
+MaximalDeckPilot` runs the pilot's own `--check` in the CI tests stage. The
+operator
+ruling of 2026-12-23 on #494 (`target-maximal`) asked for a decision record
+and one such cell before any mass regeneration; the record is
+`spec/0005-maximal-drc-deck.md` (proposed) and the measurements are in
+`layout/pilot/RECORD.md`. Measured 2026-12-24 on klt
+`0.10.11.dev1089+g2f405e20e83a`:
+
+| Check | Command, from the repository root | Result |
+|---|---|---|
+| Curated deck | `klt drc layout/pilot/gds/sg13g2_nand2_1.gds --deck sg13g2 --top sg13g2_nand2_1 --format json -o layout/pilot/drc/sg13g2_nand2_1.json` | `status: clean`, `violation_count: 0`; 30 rules checked, 239 unmodelled, the five below among them |
+| Maximal deck | `klt drc layout/pilot/drc/sg13g2_nand2_1.maximal.request.json --format json` | `status: clean`, `violation_count: 0`; 272 rule categories, the exact set asserted; KLayout `0.30.12` |
+| LVS | `python3 layout/run_lvs.py --config layout/pilot/config.json --out layout/pilot/lvs` | `status: match`, `error_count: 0`; 6 / 6 nets, 4 / 4 devices, 5 / 5 pins |
+
+The maximal-deck run is a committed `klt.drc.request/1` document, so what it
+covered is data: `engine: klayout` runs the PDK-native deck through
+`klt drc`; `expect_deck_hash` fails the run unless the deck is the bytes
+measured here (`sha256:9516612355c2d96aaffd15281727816b52cda43beffbcc54df42488aaac812db`,
+the hash the issue's baseline names); `expect_rule_categories_file` names
+the deck's 272 categories, so a clean verdict means every one ran;
+`negative_control` runs the same deck on the **shipped**
+`layout/gds/sg13g2_nand2_1.gds` first and requires the five rules, which it
+reports: 37 violations, `Cnt.f` 20, `M1.c1` 9, `pSD.i` 4, `pSD.j` 2, `M1.d`
+2. The control is the proof the deck executed and the measurement of the
+shipped cell in the same run. `klt drc --check` passes on both reports in
+cheap mode and with `--rerun`. `layout/tests/test_gen_layouts.py::
+MaximalDeckPilot` reads them tool-free and hashes each against the bytes it
+graded.
+
+#### What the pilot config changes, and why
+
+| Setting | Shipped | Pilot | Rule it serves |
+|---|---:|---:|---|
+| `gate_pitch_nm` | 420 | 580 | `Cnt.f` needs 510; 580 also lets a gate pad sit between two adjacent gates |
+| `routing_grid_nm` | (the pitch) | 420 | rows 2 and 4: every pin label stays on the 0.42 um grid |
+| `sd_enc_activ_nm` | 180 | 300 | `pSD.i` (p+ implant enclosure of a PMOS gate) and, through the substrate tap, `pSD.j` |
+| `cont_to_poly_nm` | not set | 110 | `Cnt.f` |
+| `m1_enc_cont_nm` | not set | 50 | `M1.c1`; every contact landing goes from 160 to 260 nm |
+| `m1_min_area_nm2` | not set | 90000 | `M1.d` |
+| `nwell_to_edges` | not set | true | not a deck rule: the well reaches both cell edges for row abutment |
+
+**Why 580 nm and not 510.** At the shipped settings with the three rules set
+and the pitch left at 420 the generator refuses the cell by name (`gate pitch
+420 nm leaves 65 nm ... under cont_to_poly_nm=110 nm`). At 510 nm, the least
+pitch that satisfies `Cnt.f`, it still refuses: `no Metal1-clean spot for the
+gate contact of A`. The 260 nm landing `M1.c1` asks for leaves 145 nm between
+a gate pad and the channel-crossing stub of the next column, where
+`m1_space_nm` asks 180. At 580 nm that gap is 180 nm and a pad also clears
+the next gate's stripe by 215 nm (`poly_space_nm` 180), so the pads place.
+Pitches between 510 and 580 nm were not searched.
+
+**Width.** The cell is 2320 nm wide, against 1680 nm shipped (+38 %), at the
+same 3360 nm row height and with the same devices: the pilot's reference
+netlist differs from `layout/lvs/netlists/sg13g2_nand2_1.spice` in the header
+line that names its config and nowhere else. `pSD.i` and `pSD.j` did not
+reach the device widths (1000 nm NMOS, 800 nm PMOS): the tap bands moved off
+their rails instead. The substrate tap's band is now y = -270..30 nm (was
+-150..150) and the well tap's 3330..3630 nm (was 3210..3510); their implants
+reach -570 nm and 3930 nm, and the n-well 3870 nm (was 3750 nm). For a
+reference point only, the PDK's own `sg13g2_nand2_1` draws its rails over
+x = 0..1.92 um (its GDS, read with KLayout on the host that ran the decks; the
+stock library's row height was not read). The shipped cell is 0.875 of that
+width and the pilot 1.21. That is one cell's width, not a benchmark: spec 0001
+row 10 is still unmeasured, and this is the pressure the ruling expected it
+to come under.
+
+**Abutted, the pilot fails.** `layout/pilot/abut.py` places it against a copy of
+itself (side by side, side by side mirrored, and mirrored across each rail), and
+every placement reports violations on both decks: the p-implants of side-by-side
+cells are 260 nm apart, and across the VSS rail a mirrored tap implant covers the
+NFET channel by 170 nm. The shipped cells also fail side by side on the curated
+deck (`psd.space.1`), so their `clean` reports are standalone verdicts. Proposed
+spec 0005 requires the abutted placements, so the taps must be redrawn before
+any regeneration. LVS of abutted cells is not established; ERC, extraction,
+Liberty and simulation were not run on the pilot. The other shipped cells were
+not drawn at the pilot settings; that is the regeneration step #494 leaves for a
+later issue.
 
 ### Recorded notch and break controls (issues #86, #169)
 

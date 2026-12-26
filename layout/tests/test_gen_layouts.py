@@ -9,6 +9,7 @@ import json
 import math
 import pathlib
 import re
+import subprocess
 import sys
 import tempfile
 import types
@@ -41,6 +42,8 @@ S5L_OUTPUT_PMOS = json.loads((LAYOUT.parent / "design" / "tests" / "fixtures" / 
 INPUT_INVERTER_NETS = {"s5l_nand2b_1": "A_N_b", "s5l_nor2b_1": "B_N_b"}
 FOLDED_STACK_DRC = LAYOUT / "drc" / "folded-stack"
 FOLDED_STACK_LVS = LAYOUT / "lvs" / "folded-stack"
+PILOT = json.loads((LAYOUT / "pilot" / "config.json").read_text())
+PILOT_ROOT = LAYOUT / "pilot"
 AND2 = {"name": "x_and2_1", "family": "and2", "drive": 1,
         "inputs": ["A", "B"], "outputs": {"X": "(A*B)"}}
 NOR2 = {"name": "x_nor2_1", "family": "nor2", "drive": 1,
@@ -365,9 +368,9 @@ def off_grid_labels(S, pitch):
 class PinOnGrid(unittest.TestCase):
     """Spec row 4, pin access: every pin on a grid point (issue #221).
 
-    Row 2's routing grid is `gate_pitch_nm` -- the config carries no separate
-    routing-grid key, and row 2's own check reads the widths off the same
-    value -- with its origin at the cell origin: the rails are centred on
+    Row 2's routing grid is `gate_pitch_nm` in every shipped config -- the
+    routing-grid key (`routing_grid_nm`, issue #494) is optional and none sets
+    it -- with its origin at the cell origin: the rails are centred on
     y=0 and y=row_height_nm = 8 * pitch, so both are grid lines and the cell's
     (0, 0) is a grid point. The row is **met** (issue #225): the generator
     puts the diffusion nodes on the grid columns (x = (j + 1) * pitch) and the
@@ -624,10 +627,23 @@ class Taps(unittest.TestCase):
         self.assertIn("layout.layers.nsd must be [layer, datatype]", msg)
         self.assertNotIn("sg13g2_inv_1", msg)
 
-    def test_implant_reaching_past_the_band_is_a_named_failure(self):
+    def test_a_wider_implant_pushes_the_band_off_its_rail(self):
+        """Issue #494: `sd_enc_activ_nm` 260 nm (> activ_space_nm) used to be a
+        named failure, the device implant swallowing the band. pSD.j of the
+        maximal deck measures that implant to the NMOS diffusion, so the band
+        now stays one contact enclosure inside it and moves off its rail
+        instead: 80 nm here, its Metal1 patch closing the rest to the rail."""
         cfg = copy.deepcopy(CFG)
-        cfg["layout"]["rules"]["sd_enc_activ_nm"] = 260  # > activ_space_nm, so psd would swallow the band
-        assert_place_error(self, cfg, "sd_enc_activ")
+        cfg["layout"]["rules"]["sd_enc_activ_nm"] = 260
+        R, lay = cfg["layout"]["rules"], cfg["layout"]
+        S, W, H, sub, well = self.bands("sg13g2_inv_1", cfg)
+        self.assertEqual(sub[4], lay["n_diff_y0_nm"] - 260 - R["activ_enc_cont_nm"])
+        self.assertEqual(well[2], H - lay["p_diff_top_margin_nm"] + 260 + R["activ_enc_cont_nm"])
+        self.assertEqual(tuple(self.bands("sg13g2_inv_1")[k][e] for k, e in ((3, 4), (4, 2))), (150, 3210))
+        conts = [b for b in S.boxes if b[0] == "cont" and sub[2] <= b[2] and b[4] <= sub[4]]
+        rail = R["rail_width_nm"]
+        self.assertTrue(any(b[0] == "metal1" and b[1] <= conts[0][1] and b[3] >= conts[-1][3]
+                            and b[2] <= conts[0][2] and b[4] >= rail // 2 for b in S.boxes))
 
     def test_taps_follow_the_second_process(self):
         """FakeProcess geometry: taps come from the config, with no engine change."""
@@ -7444,6 +7460,7 @@ class DrawnRules(unittest.TestCase):
             ("poly_to_activ_nm", 10, [(a, 0, 0, 40, 20), (g, 43, 24, 60, 40)], 5),
             # A gate over the low part of a stepped diffusion, beside the high part.
             ("poly_to_activ_nm", 10, [(a, 0, 0, 60, 20), (a, 0, 0, 16, 40), (g, 25, -10, 35, 50)], 9),
+            ("cont_to_poly_nm", 10, [(c, 0, 0, 20, 20), (g, 29, 0, 60, 20)], 9),
         ]
         self.assertEqual({r[0] for r in rows}, {r[0] for r in gl.DRAWN_RULES})
         for rule, limit, boxes, distance in rows:
@@ -7705,6 +7722,225 @@ class OutputStageSizingLayout(unittest.TestCase):
             self.assertEqual((r.returncode, r.stdout), (2, ""))
             self.assertIn("sizing.output_stage.families['nand9']: the config has no family 'nand9'", r.stderr)
             self.assertFalse(gds.exists())
+
+
+class MaximalDeckKeys(unittest.TestCase):
+    """Issue #494: the keys a cell needs to pass the PDK's maximal SG13G2 deck,
+    each opt-in so a config that omits it keeps its committed bytes.
+
+    `routing_grid_nm` separates row 2's grid from the gate pitch, so a pitch
+    wide enough for `Cnt.f` leaves every pin on 0.42 um. `cont_to_poly_nm`
+    (Cnt.f) is refused at a pitch too small for it and measured on the
+    finished shapes; `m1_enc_cont_nm` (M1.c1) widens every contact landing
+    and is measured on the finished Metal1; `m1_min_area_nm2` (M1.d) is
+    measured on the merged Metal1 and sizes the gate pads' routes."""
+
+    def alone(self, layout=None, rules=None):
+        cfg = one_cell_cfg(cell_named("sg13g2_nand2_1"), CFG)
+        cfg["layout"].update(layout or {})
+        cfg["layout"]["rules"].update(rules or {})
+        return cfg
+
+    def test_the_routing_grid_is_the_pitch_unless_a_config_sets_it(self):
+        self.assertEqual(gl.routing_grid_nm(CFG["layout"]), CFG["layout"]["gate_pitch_nm"])
+        self.assertEqual(gl.routing_grid_nm({**CFG["layout"], "routing_grid_nm": 420}), 420)
+        for bad in (0, -420, 4.2, "420", True, None):
+            with self.subTest(routing_grid_nm=bad):
+                assert_bad_config(self, lambda c, bad=bad: c["layout"].update(routing_grid_nm=bad))
+
+    def test_the_optional_rules_are_positive_ints_when_present(self):
+        for key in gl.OPTIONAL_RULE_KEYS:
+            for bad in (0, -1, 1.5, "1", True):
+                with self.subTest(key=key, value=bad):
+                    assert_bad_config(self, lambda c, key=key, bad=bad: c["layout"]["rules"].update({key: bad}))
+
+    def test_nwell_to_edges_is_a_flag(self):
+        assert_bad_config(self, lambda c: c["layout"].update(nwell_to_edges="yes"))
+
+    def test_a_pitch_too_small_for_a_contact_beside_a_gate_is_refused_by_name(self):
+        """Cnt.f: 420 nm leaves 65 nm between a diffusion contact and the gate
+        beside it (the issue's baseline), 110 nm are asked for."""
+        cfg = self.alone(rules={"cont_to_poly_nm": 110})
+        assert_place_error(self, cfg, "gate pitch 420 nm leaves 65 nm", "cont_to_poly_nm=110 nm", cli=True)
+        self.assertEqual(510 // 2 - 65 - 80, 110)  # the least pitch that passes
+
+    def test_without_the_key_the_shipped_pitch_still_places(self):
+        """The key is opt-in: the committed config names none of them and its
+        four cells draw as before."""
+        self.assertFalse(set(gl.OPTIONAL_RULE_KEYS) & set(CFG["layout"]["rules"]))
+        self.assertNotIn("routing_grid_nm", CFG["layout"])
+        self.assertEqual(CFG_FILES, gl.generate(copy.deepcopy(CFG)))
+
+    def test_the_landing_is_one_endcap_wider_on_each_side(self):
+        """A diffusion contact's Metal1 is 160 nm wide as shipped and 260 nm
+        with a 50 nm endcap, and still ends flush on its last contact: three
+        sides held is all M1.c1 asks of a wire that ends there."""
+        for base, rules, landing in ((CFG, {}, 160), (PILOT, {"m1_enc_cont_nm": 50}, 260)):
+            with self.subTest(landing=landing):
+                cfg = one_cell_cfg(cell_named("sg13g2_nand2_1"), base)
+                cfg["layout"]["rules"].update(rules)
+                S, _, _ = layout_of(cfg["cells"][0], cfg)
+                metal = [b[1:] for b in S.boxes if b[0] == "metal1"]
+                low, high = cfg["layout"]["n_diff_y0_nm"], cfg["layout"]["n_diff_y0_nm"] + 1000
+                widths = {min(b[2] - b[0] for b in metal
+                              if b[0] <= (c[1] + c[3]) // 2 <= b[2] and b[1] <= (c[2] + c[4]) // 2 <= b[3])
+                          for c in S.boxes if c[0] == "cont" and low < (c[2] + c[4]) // 2 < high}
+                self.assertEqual(widths, {landing})
+
+    def test_m1_endcap_enclosure_is_measured_on_the_merged_metal(self):
+        """(what, Metal1 boxes, None where the contact is held) -- one contact
+        at (0, 0) and a 50 nm endcap."""
+        m, c = "metal1", "cont"
+        rows = [
+            ("a wire flush on three sides", [(c, 0, 0, 160, 160), (m, 0, 0, 160, 500)], 1),
+            ("a landing one endcap wider", [(c, 0, 0, 160, 160), (m, -50, 0, 210, 500)], None),
+            ("a contact on a rail", [(c, 100, 0, 260, 160), (m, 0, 0, 1000, 160)], None),
+            ("the shipped gate pad", [(c, 400, 1860, 560, 2020), (m, 340, 1860, 560, 2020), (m, 340, 1860, 500, 2130)], 1),
+            ("a landing that drops below the contact", [(c, 0, 0, 160, 160), (m, 0, -50, 160, 210)], None),
+        ]
+        for what, boxes, held in rows:
+            with self.subTest(what):
+                found = gl._m1_enclosure_violation(boxes, 50)
+                if held is None:
+                    self.assertIsNone(found)
+                else:
+                    self.assertIn(f"by 50 nm on {held} side(s) only", found)
+                    self.assertIn("under m1_enc_cont_nm=50 nm", found)
+        self.assertIsNone(gl._m1_enclosure_violation(rows[0][1], 0))
+
+    def test_m1_area_is_measured_on_the_merged_metal(self):
+        m = "metal1"
+        big = (m, 0, 0, 300, 300)
+        self.assertIsNone(gl._m1_area_violation([big], 90000))
+        self.assertIsNone(gl._m1_area_violation([(m, 0, 0, 300, 150), (m, 0, 150, 300, 300)], 90000))
+        found = gl._m1_area_violation([big, (m, 1000, 0, 1160, 160)], 90000)
+        self.assertIn("at (1000, 0) is 25600 nm2, under m1_min_area_nm2=90000", found)
+        self.assertIsNone(gl._m1_area_violation([big, (m, 1000, 0, 1160, 160)], 25600))
+
+    def test_the_gate_pads_reach_the_minimum_area_only_by_the_rule(self):
+        """M1.d: without `m1_min_area_nm2` the generator draws the pilot's
+        second gate pad as 77 000 nm2 of Metal1 in the 280 nm its track and the
+        PMOS stub leave it; with the rule that route is not offered and the
+        pad drops toward the channel floor instead."""
+        cfg = copy.deepcopy(PILOT)
+        cfg["layout"]["rules"].pop("m1_min_area_nm2")
+        S, _, _ = layout_of(cfg["cells"][0], cfg)
+        self.assertIn("is 77000 nm2, under m1_min_area_nm2=90000", gl._m1_area_violation(S.boxes, 90000))
+        S, _, _ = layout_of(PILOT["cells"][0], PILOT)
+        self.assertIsNone(gl._m1_area_violation(S.boxes, 90000))
+
+
+class AbuttedPilot(unittest.TestCase):
+    """Issue #494: the abutted placements `layout/pilot/abut.py` composes, and
+    the DRC reports on them. Tool-free. The pilot FAILS every placement; spec
+    0005 records that, so a later clean result must be a new record."""
+
+    # (curated, maximal) violation counts per GDS
+    COUNTS = {"pilot_row": (2, 2), "pilot_row_my": (2, 2), "pilot_vss": (5, 2), "pilot_vdd": (6, 5),
+              "shipped_row": (2, 76), "shipped_row_my": (2, 76), "shipped_vss": (0, 76), "shipped_vdd": (0, 74)}
+
+    def test_the_committed_placements_are_fresh(self):
+        r = subprocess.run([sys.executable, str(PILOT_ROOT / "abut.py"), "--check"], capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout), (0, "abut: 8 GDS fresh\n"), r.stderr)
+
+    def test_each_report_grades_its_gds_and_reads_as_recorded(self):
+        for name, counts in self.COUNTS.items():
+            gds = (PILOT_ROOT / "abut" / f"{name}.gds").read_bytes()
+            sha = "sha256:" + hashlib.sha256(gds).hexdigest()
+            for suffix, count in zip((".json", ".maximal.json"), counts):
+                with self.subTest(report=name + suffix):
+                    d = json.loads((PILOT_ROOT / "abut" / "drc" / (name + suffix)).read_text())
+                    self.assertEqual(d["provenance"]["input"]["content_hash"], sha)
+                    self.assertEqual((d["status"], d["violation_count"]),
+                                     ("violations" if count else "clean", count))
+                    if suffix == ".maximal.json":
+                        self.assertEqual(d["provenance"]["deck"]["content_hash"], MaximalDeckPilot.MAXIMAL_DECK)
+                        self.assertTrue(d["coverage_assertion"]["satisfied"])
+
+
+class MaximalDeckPilot(unittest.TestCase):
+    """Issue #494's pilot: `sg13g2_nand2_1` drawn by the generator from
+    `layout/pilot/config.json` at a 580 nm gate pitch on the 0.42 um routing
+    grid, and the evidence committed under `layout/pilot/` -- tool-free, as
+    CI has no klt: every report is read and hashed against the bytes it
+    graded."""
+
+    FIVE = ["Cnt.f", "M1.c1", "M1.d", "pSD.i", "pSD.j"]
+    MAXIMAL_DECK = "sha256:9516612355c2d96aaffd15281727816b52cda43beffbcc54df42488aaac812db"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cfg = json.loads((PILOT_ROOT / "config.json").read_text())
+        cls.gds = (PILOT_ROOT / "gds" / "sg13g2_nand2_1.gds").read_bytes()
+        cls.sha = "sha256:" + hashlib.sha256(cls.gds).hexdigest()
+        cls.curated = json.loads((PILOT_ROOT / "drc" / "sg13g2_nand2_1.json").read_text())
+        cls.maximal = json.loads((PILOT_ROOT / "drc" / "sg13g2_nand2_1.maximal.json").read_text())
+        cls.lvs = json.loads((PILOT_ROOT / "lvs" / "sg13g2_nand2_1.json").read_text())
+        cls.netlist = (PILOT_ROOT / "lvs" / "netlists" / "sg13g2_nand2_1.spice").read_bytes()
+
+    def test_the_committed_gds_is_the_generator_s_byte_for_byte(self):
+        self.assertEqual(gl.generate(copy.deepcopy(self.cfg)), {"sg13g2_nand2_1.gds": self.gds})
+        r = run("--config", str(PILOT_ROOT / "config.json"), "--check")
+        self.assertEqual((r.returncode, r.stdout), (0, "gen_layouts: 1 GDS fresh\n"))
+
+    def test_rows_1_2_and_4_hold_at_the_wider_pitch(self):
+        lay = self.cfg["layout"]
+        S, W, H = layout_of(self.cfg["cells"][0], self.cfg)
+        self.assertEqual((H, lay["row_height_nm"]), (8 * 420, 8 * 420))
+        self.assertEqual((lay["routing_grid_nm"], W), (420, 4 * lay["gate_pitch_nm"]))
+        self.assertEqual(off_grid_labels(S, lay["routing_grid_nm"]), [])
+        self.assertEqual(sorted(l[3] for l in S.labels), ["A", "B", "VDD", "VSS", "Y"])
+        # The wider pitch is what Cnt.f asks for: 290 - 65 - 80 = 145 nm.
+        self.assertGreaterEqual(lay["gate_pitch_nm"] // 2 - lay["rules"]["poly_width_nm"] // 2 - 80, 110)
+
+    def test_the_shipped_cells_are_untouched_and_still_fail_the_five_rules(self):
+        r = run("--config", str(CONFIG), "--check")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        control = self.maximal["negative_control"]
+        self.assertEqual((control["file"], control["status"], control["violation_count"]),
+                         ({"path": "layout/gds/sg13g2_nand2_1.gds", "scope": "repo"}, "passed", 37))
+        self.assertEqual(sorted(control["rules_found"]), self.FIVE)
+
+    def test_the_pilot_is_clean_on_the_curated_deck(self):
+        drc = self.curated
+        self.assertEqual((drc["status"], drc["violation_count"], drc["deck"]), ("clean", 0, "sg13g2"))
+        self.assertEqual(drc["file"], {"path": "layout/pilot/gds/sg13g2_nand2_1.gds", "scope": "repo"})
+        self.assertEqual(drc["provenance"]["input"]["content_hash"], self.sha)
+        # What "DRC clean" means on this deck: the five rules are not modelled.
+        self.assertTrue(set(self.FIVE) <= set(drc["coverage"]["unmodeled_rules"]))
+
+    def test_the_pilot_is_clean_on_the_maximal_deck(self):
+        drc = self.maximal
+        self.assertEqual((drc["status"], drc["violation_count"], drc["engine"]), ("clean", 0, "klayout"))
+        self.assertEqual(drc["file"], {"path": "layout/pilot/gds/sg13g2_nand2_1.gds", "scope": "repo"})
+        self.assertEqual(drc["provenance"]["input"]["content_hash"], self.sha)
+        self.assertTrue(drc["deck"].endswith("/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_maximal.drc"))
+        self.assertEqual(drc["provenance"]["deck"]["content_hash"], self.MAXIMAL_DECK)
+        self.assertEqual(drc["provenance"]["klayout_version"], "0.30.12")
+        # Every category the deck declares ran: 272 names, none missing.
+        self.assertIs(drc["coverage_assertion"]["satisfied"], True)
+        self.assertEqual((drc["coverage_assertion"]["missing_names"], drc["coverage_assertion"]["unexpected_names"]),
+                         ([], []))
+
+    def test_the_pilot_matches_its_netlist(self):
+        lvs = self.lvs
+        self.assertEqual((lvs["status"], lvs["error_count"], lvs["mismatch_count"]), ("match", 0, 0))
+        self.assertEqual(lvs["layout"], {"path": "layout/pilot/gds/sg13g2_nand2_1.gds", "scope": "repo"})
+        self.assertEqual(lvs["reference"], {"path": "layout/pilot/lvs/netlists/sg13g2_nand2_1.spice", "scope": "repo"})
+        self.assertEqual(lvs["environment"]["layout_sha256"], self.sha.removeprefix("sha256:"))
+        self.assertEqual(lvs["environment"]["reference_sha256"], hashlib.sha256(self.netlist).hexdigest())
+        self.assertEqual(lvs["counts"]["nets"], {"layout": 6, "reference": 6, "matched": 6})
+        self.assertEqual(lvs["counts"]["devices"], {"layout": 4, "reference": 4, "matched": 4})
+
+    def test_the_pilot_keeps_the_shipped_netlist_s_devices(self):
+        """No width changed: the two netlists differ in the header line that
+        names their config, and nowhere else."""
+        shipped = (LAYOUT / "lvs" / "netlists" / "sg13g2_nand2_1.spice").read_text().splitlines()
+        pilot = self.netlist.decode().splitlines()
+        self.assertEqual([l for l in pilot if not l.startswith("* sg13g2_nand2_1")],
+                         [l for l in shipped if not l.startswith("* sg13g2_nand2_1")])
+        self.assertEqual(gl.gn.render(self.cfg["cells"][0], self.cfg["process"], "config.json",
+                                      gl.gn.contact_floor_nm(self.cfg["layout"])), self.netlist.decode())
 
 
 if __name__ == "__main__":
