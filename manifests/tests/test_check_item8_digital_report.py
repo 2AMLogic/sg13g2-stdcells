@@ -258,3 +258,28 @@ def test_paired_values_cannot_be_swapped_or_edited(tmp_path, monkeypatch):
 def test_summary_must_follow_the_leg_inputs(tmp_path, monkeypatch, edit):
     _rewire(tmp_path, monkeypatch, lambda bench: edit(bench["legs"]["own"]))
     assert checker.main() == 1
+
+
+@pytest.mark.parametrize("leg", ["own", "baseline"])
+def test_benchmark_record_keeps_its_logs(leg):
+    """The report says each leg keeps its mapping and proof logs; `*.log` is ignored elsewhere."""
+    record = checker.ROOT / BENCH_RECORD / leg
+    assert (record / "yosys.log").is_file()
+    assert "SAT proof finished - no model found: SUCCESS!" in (record / "equiv.log").read_text()
+
+
+def test_equivalence_script_names_no_host_path(tmp_path, monkeypatch):
+    def fake_run(argv, cwd, log=None):
+        (cwd / "equiv.log").write_text("SAT proof finished - no model found: SUCCESS!\n")
+
+    monkeypatch.setattr(run_benchmark, "run", fake_run)
+    run_benchmark.prove_equivalent(tmp_path / "add8.v", {}, tmp_path)
+    assert str(run_benchmark.ROOT) not in (tmp_path / "equiv.ys").read_text()
+
+
+def test_row_10_liberty_areas_match_the_placement_checked_view():
+    """`check-ci.sh views` checks areas in the TT view only; row 10 divides the add8 view."""
+    checked = run_benchmark.liberty_cells(checker.ROOT / "views/sg13g2_stdcells_tt_1p20v_25c.lib")
+    own = run_benchmark.liberty_cells(run_benchmark.LEGS["own"]["lib"])
+    assert own
+    assert {n: c["area_um2"] for n, c in own.items()} == {n: checked[n]["area_um2"] for n in own}

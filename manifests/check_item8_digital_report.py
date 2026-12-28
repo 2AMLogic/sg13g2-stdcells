@@ -251,7 +251,7 @@ def summary_sentence(met):
     """The report's one-line verdict, spelled from the per-row results."""
     order = ("area", "energy", "delay")
 
-    def clause(keys, verb, pronoun):
+    def clause(verb):
         nums = [ROW_NUMBERS[k] for k in order if met.get(k) is (verb == "meet")]
         if not nums:
             return None
@@ -261,7 +261,7 @@ def summary_sentence(met):
         joined = " and ".join([", ".join(listed[:-1]), listed[-1]] if len(listed) > 2 else listed)
         return f"rows {joined} {verb}"
 
-    miss, meet = clause(("area", "energy", "delay"), "miss", None), clause(("area", "energy", "delay"), "meet", None)
+    miss, meet = clause("miss"), clause("meet")
     if miss is None:
         return f"**{meet[0].upper() + meet[1:]}{' their target' if ' and ' in meet else ' its target'}.**"
     target = "their target" if " and " in miss else "its target"

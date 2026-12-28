@@ -1,5 +1,7 @@
 *.raw
 *.log
+# flow records are evidence: their mapping and proof logs are committed
+!flow/records/**/*.log
 *.vcd
 *.vvp
 __pycache__/

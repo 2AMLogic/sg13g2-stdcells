@@ -244,6 +244,7 @@ def netlist_cells(netlist: Path, cells: dict, work: Path) -> dict[str, int]:
 def prove_equivalent(netlist: Path, cells: dict, work: Path) -> str:
     """Mitre the mapped netlist (cells expanded to their Liberty functions) against the RTL."""
     (work / "cells_func.v").write_text(function_models(cells))
+    shutil.copyfile(RTL, work / "add8_rtl.v")
     script = "\n".join([
         "read_verilog cells_func.v",
         f"read_verilog {netlist.name}",
@@ -252,7 +253,7 @@ def prove_equivalent(netlist: Path, cells: dict, work: Path) -> str:
         "proc",
         "opt_clean",
         "rename add8 gate",
-        f"read_verilog {RTL}",
+        "read_verilog add8_rtl.v",
         "proc",
         "techmap",
         "opt_clean",
@@ -437,7 +438,6 @@ def leg_summary(name: str, leg: dict, cells: dict, netlist: Path, counts: dict, 
 
 
 def render_record(b: dict) -> str:
-    own, base = b["legs"], "own" in b["legs"] and b["legs"]["baseline"]
     r = b["ratios_own_over_baseline"]
     lines = [
         f"# {b['design']} paired post-synthesis benchmark (issue #286)",
