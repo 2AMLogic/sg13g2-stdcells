@@ -17,7 +17,7 @@
         "role": "report",
         "path": "flow/records/20261123-item8-digital/REPORT.md",
         "passed": true,
-        "content_hash": "sha256:1200348063ad17a96d342567928f086e16771b62efd5c6e68472eca578f2322d"
+        "content_hash": "sha256:9788f01adeff3c214259a4851be400110ca550778c81e7f0c2175f19910b95c8"
       },
       {
         "check": "present",
@@ -43,23 +43,23 @@
       {
         "check": "present",
         "role": "evidence",
-        "path": "flow/records/20261228-aa243f1/baseline/sta.json",
+        "path": "flow/records/20261228-bbebfb5/baseline/sta.json",
         "passed": true,
-        "content_hash": "sha256:4ef4c9922e1aab7d58b6a84fd9141637b8d30b8a5ff8a66170465c27ca9610df"
+        "content_hash": "sha256:81e7d93386468c107f8cc4f80f6d229dd6158ba5fa0dcfb21974c64a407acbd0"
       },
       {
         "check": "present",
         "role": "evidence",
-        "path": "flow/records/20261228-aa243f1/benchmark.json",
+        "path": "flow/records/20261228-bbebfb5/benchmark.json",
         "passed": true,
-        "content_hash": "sha256:673806cfef211b97627b1d2f4f93b40878da6d147ae71cbdde8ad0f7f928a395"
+        "content_hash": "sha256:999372f6e547f34559576c17013ae19e77709ee34048053e6f68948fc2af2178"
       },
       {
         "check": "present",
         "role": "evidence",
-        "path": "flow/records/20261228-aa243f1/own/sta.json",
+        "path": "flow/records/20261228-bbebfb5/own/sta.json",
         "passed": true,
-        "content_hash": "sha256:ba411c3a3b08f3445c6882a94133469ebf48022bcba22572f5f69759deeeef09"
+        "content_hash": "sha256:f68326c96ae1da07eebb49c98e062b4ba763893e1e134a16b05eaa4b38c4ce69"
       },
       {
         "check": "envelope",
@@ -85,21 +85,21 @@
       {
         "check": "envelope",
         "role": "evidence",
-        "path": "flow/records/20261228-aa243f1/baseline/sta.json",
+        "path": "flow/records/20261228-bbebfb5/baseline/sta.json",
         "kind": "sta",
         "passed": true
       },
       {
         "check": "envelope",
         "role": "evidence",
-        "path": "flow/records/20261228-aa243f1/benchmark.json",
+        "path": "flow/records/20261228-bbebfb5/benchmark.json",
         "kind": "generic",
         "passed": true
       },
       {
         "check": "envelope",
         "role": "evidence",
-        "path": "flow/records/20261228-aa243f1/own/sta.json",
+        "path": "flow/records/20261228-bbebfb5/own/sta.json",
         "kind": "sta",
         "passed": true
       },
@@ -119,9 +119,9 @@
         "role": "spec_row",
         "row": "spec-row-10-benchmark-cell-area",
         "envelopes": [
-          "flow/records/20261228-aa243f1/baseline/sta.json",
-          "flow/records/20261228-aa243f1/benchmark.json",
-          "flow/records/20261228-aa243f1/own/sta.json"
+          "flow/records/20261228-bbebfb5/baseline/sta.json",
+          "flow/records/20261228-bbebfb5/benchmark.json",
+          "flow/records/20261228-bbebfb5/own/sta.json"
         ],
         "passed": true
       },
@@ -130,9 +130,9 @@
         "role": "spec_row",
         "row": "spec-row-11-benchmark-energy",
         "envelopes": [
-          "flow/records/20261228-aa243f1/baseline/sta.json",
-          "flow/records/20261228-aa243f1/benchmark.json",
-          "flow/records/20261228-aa243f1/own/sta.json"
+          "flow/records/20261228-bbebfb5/baseline/sta.json",
+          "flow/records/20261228-bbebfb5/benchmark.json",
+          "flow/records/20261228-bbebfb5/own/sta.json"
         ],
         "passed": true
       },
@@ -141,9 +141,9 @@
         "role": "spec_row",
         "row": "spec-row-12-benchmark-clock-period",
         "envelopes": [
-          "flow/records/20261228-aa243f1/baseline/sta.json",
-          "flow/records/20261228-aa243f1/benchmark.json",
-          "flow/records/20261228-aa243f1/own/sta.json"
+          "flow/records/20261228-bbebfb5/baseline/sta.json",
+          "flow/records/20261228-bbebfb5/benchmark.json",
+          "flow/records/20261228-bbebfb5/own/sta.json"
         ],
         "passed": true
       },
@@ -186,7 +186,7 @@
       {
         "check": "command",
         "role": "freshness",
-        "target": "flow/records/20261228-aa243f1/baseline/sta.json",
+        "target": "flow/records/20261228-bbebfb5/baseline/sta.json",
         "argv": [
           "python3",
           "manifests/check_item8_digital_report.py"
@@ -198,7 +198,7 @@
       {
         "check": "command",
         "role": "freshness",
-        "target": "flow/records/20261228-aa243f1/benchmark.json",
+        "target": "flow/records/20261228-bbebfb5/benchmark.json",
         "argv": [
           "python3",
           "manifests/check_item8_digital_report.py"
@@ -210,7 +210,7 @@
       {
         "check": "command",
         "role": "freshness",
-        "target": "flow/records/20261228-aa243f1/own/sta.json",
+        "target": "flow/records/20261228-bbebfb5/own/sta.json",
         "argv": [
           "python3",
           "manifests/check_item8_digital_report.py"
@@ -310,7 +310,7 @@
         "passed": true
       }
     ],
-    "description": "Stock sg13g2_stdcell reference for add8 under Benchmark basis item 1 of spec/0001-target-specification.md (the baseline entry cites the PDK-shipped Liberty flow), plus the paired post-synthesis measurement of spec rows 10-12 against the re-characterized sg13g2_stdcell baseline (issue #286, record flow/records/20261228-aa243f1): area from the mapped netlists and each leg's Liberty, energy from the klt sta power under seeded-vector activity, delay from the worst input-to-output path. Rows 10 and 11 miss their target and row 12 meets it."
+    "description": "Stock sg13g2_stdcell reference for add8 under Benchmark basis item 1 of spec/0001-target-specification.md (the baseline entry cites the PDK-shipped Liberty flow), plus the paired post-synthesis measurement of spec rows 10-12 against the re-characterized sg13g2_stdcell baseline (issue #286, record flow/records/20261228-bbebfb5): area from the mapped netlists and each leg's Liberty, energy from the klt sta power under seeded-vector activity, delay from the worst input-to-output path. Rows 10 and 11 miss their target and row 12 meets it."
   },
   "provenance": {
     "klt_version": "0.10.15.dev183+ge5995b9c21b3",
@@ -324,7 +324,7 @@
         "path": "manifests/inventories/item8.digital.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:abeced3145fcd3242590b2bfb38646db014ff00bd1d7793d7e741680c922f84e"
+      "content_hash": "sha256:ecf72046d63d4c254ce52647a09095f7720c6541c18925c966f42a0ef49dbdb5"
     }
   }
 }
