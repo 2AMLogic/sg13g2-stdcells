@@ -129,9 +129,9 @@ activity proxy (`power_basis`: `activity_source: engine_default`,
 OpenROAD's power metric at the engine's default switching activity
 (`power_basis.activity_source` = `engine_default`, `activity` null, parasitics
 `estimate_only`). Benchmark basis item 4 requires total energy over one fixed
-seeded random-vector set; no such vector-driven figure exists, and klt has no
-activity input or energy-per-op metric (klayout-tools#4914). The values must
-not be read as row 11 quantities.
+seeded random-vector set. These stock-flow corner values were run without one
+and must not be read as row 11 quantities; row 11 comes only from the paired
+benchmark above, which annotates per-pin activity on both legs.
 
 ## Evidence status on 2026-11-23
 
