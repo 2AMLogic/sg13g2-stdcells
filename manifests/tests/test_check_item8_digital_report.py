@@ -450,12 +450,20 @@ def test_netlist_with_unmapped_logic_has_no_census(tmp_path):
 
 
 def test_runner_census_rejects_unmapped_cells(tmp_path):
-    if not shutil.which("yosys"):
-        pytest.skip("yosys not installed")
+    """Logic ABC left as an `assign` and a cell outside the Liberty both fail the census,
+    the first by the netlist text alone (issue #518)."""
     netlist = tmp_path / "add8.v"
     netlist.write_text("module add8(input a, input b, output y);\n  assign y = a & b;\nendmodule\n")
-    with pytest.raises(SystemExit, match="outside its Liberty"):
+    with pytest.raises(SystemExit, match="unmapped logic"):
         run_benchmark.netlist_cells(netlist, {}, tmp_path)
+    netlist.write_text("module add8(input a, input b, output y);\n  wire n;\n  sg13g2_nand2_1 g1 (.A(a), .B(b), .Y(n));\n"
+                       "  sg13g2_inv_1 g2 (.A(n), .Y(y));\nendmodule\n")
+    with pytest.raises(SystemExit, match="outside its Liberty: sg13g2_inv_1, sg13g2_nand2_1"):
+        run_benchmark.netlist_cells(netlist, {}, tmp_path)
+    if not shutil.which("yosys"):
+        pytest.skip("yosys not installed")
+    with pytest.raises(SystemExit, match="outside its Liberty: sg13g2_inv_1"):
+        run_benchmark.netlist_cells(netlist, {"sg13g2_nand2_1": {"pins": {}}}, tmp_path)
 
 
 def test_paired_values_cannot_be_swapped_or_edited(tmp_path, monkeypatch):

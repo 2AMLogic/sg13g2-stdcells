@@ -1,0 +1,7 @@
+read_verilog mul4_rtl.v
+hierarchy -check -top mul4
+synth -top mul4 -noabc
+abc -genlib cells.genlib -D 10000
+opt_clean -purge
+stat
+write_verilog -noattr mul4.v

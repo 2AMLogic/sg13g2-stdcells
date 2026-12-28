@@ -1,0 +1,14 @@
+read_verilog cells_func.v
+read_verilog boolmix.v
+hierarchy -top boolmix
+flatten
+proc
+opt_clean
+rename boolmix gate
+read_verilog boolmix_rtl.v
+proc
+techmap
+opt_clean
+rename boolmix gold
+miter -equiv -flatten -make_assert gold gate miter
+sat -verify -prove-asserts -show-ports miter
