@@ -153,6 +153,24 @@ by `example_config.json`, whose four cells keep their bytes):
   pilot and of the shipped settings (`layout/pilot/abut/`, built by
   `layout/pilot/abut.py`) are where it is measured, and both fail there.
 
+Three further keys place the cell beside its neighbours (issue #529; used by
+`layout/pilot/abuttable/config.json` only, and not by the maze-routed plan,
+which refuses them):
+
+* `tap_column_nm` -- the two body ties leave the rails for a column at the
+  cell's left edge, this much wider than the cell without it: the substrate tie
+  beside the NMOS strip, the well tie beside the PMOS strip, each strapped to
+  its rail in Metal1. The tie diffusion stands half `activ_space_nm` (rounded
+  up to the grid) inside the edge. The PMOS implant reaches the top and right
+  edges, and the n-well the top and both sides (past the left edge where the
+  well tie's enclosure asks it), so they merge with a neighbour's.
+* `tap_implant_enc_nm` (under `rules`; required with `tap_column_nm`) -- the
+  tie implant's reach past the tie diffusion, apart from `sd_enc_activ_nm`. The
+  substrate tie's p+ implant also reaches the left edge, and the device implant
+  of the other type starts where a tie's implant ends.
+* `cell_width_step_nm` -- the cell width is rounded up to a multiple of this,
+  whatever the gate pitch. At 420 it keeps a neighbour's pins on the grid.
+
 `sd_enc_activ_nm` already sets what `pSD.i` asks (p+ implant enclosure of a
 PMOS gate, 0.30 um): the pilot sets it to 300. `pSD.j` (p+ implant space to an
 NMOS gate, 0.30 um) is met by the same value through the substrate tap: its
@@ -3713,7 +3731,8 @@ width and the pilot 1.21. That is one cell's width, not a benchmark: spec 0001
 row 10 is still unmeasured, and this is the pressure the ruling expected it
 to come under.
 
-**Abutted, the pilot fails** (spec 0005 row 0005-R2, proposed only). Side by
+**Abutted, this pilot fails** (spec 0005 row 0005-R2, proposed only; the
+redraw that passes is [below](#the-abuttable-redraw-issue-529)). Side by
 side, its 2320 nm width also puts the copy's pins off the 420 nm grid. `layout/pilot/abut.py` places it against a copy of
 itself (side by side, side by side mirrored, and mirrored across each rail), and
 every placement reports violations on both decks: the p-implants of side-by-side
@@ -3725,6 +3744,18 @@ any regeneration. LVS of abutted cells is not established; ERC, extraction,
 Liberty and simulation were not run on the pilot. The other shipped cells were
 not drawn at the pilot settings; that is the regeneration step #494 leaves for a
 later issue.
+
+### The abuttable redraw (issue #529)
+
+`layout/pilot/abuttable/` holds the same `sg13g2_nand2_1` with its body ties in
+a column off the rails (`tap_column_nm` 200, `tap_implant_enc_nm` 30,
+`cell_width_step_nm` 420), 2520 nm wide. It reads `clean` on the curated and the
+maximal deck alone and in the four abutted placements of spec 0005-R2, and in a
+fifth that puts the tie column against its own mirror image; every neighbour
+pin stays on the 420 nm grid; LVS reads `match`. The measurements, the choice
+against separate tap cells and what is not established are in
+`layout/pilot/abuttable/RECORD.md`. No other cell was redrawn, and row 0005-R2
+is still proposed.
 
 ### Recorded notch and break controls (issues #86, #169)
 

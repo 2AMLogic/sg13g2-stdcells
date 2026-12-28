@@ -58,7 +58,11 @@ and are re-derived from those files rather than restated here where they move.
   `klt lvs`. Placed against a copy of itself it fails both decks
   (`layout/pilot/abut/drc/`), and side by side its width puts the neighbour's pins off the
   0.42 um grid. It is 2320 nm wide, against 1680 nm shipped, and nothing else was
-  redrawn. Spec 0005 (#494) is `RATIFIED (0005-R1); 0005-R2 proposed`: the
+  redrawn. A second pilot, `layout/pilot/abuttable/` (#529: the same cell with
+  its body ties off the rails, 2520 nm wide), reads `clean` on both decks alone
+  and abutted against copies of itself, with the neighbour's pins on grid, and
+  `match` under LVS. That is one cell beside itself, not a placeable library.
+  Spec 0005 (#494) is `RATIFIED (0005-R1); 0005-R2 proposed`: the
   two-deck standalone requirement is in force, and the four shipped cells do
   not yet meet it; the placed verdict (0005-R2) is not ratified.
 - **LVS matched**, `klt lvs`: every report in `layout/lvs/` reads

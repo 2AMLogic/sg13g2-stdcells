@@ -8164,5 +8164,103 @@ class MaximalDeckPilot(unittest.TestCase):
                                       gl.gn.contact_floor_nm(self.cfg["layout"])), self.netlist.decode())
 
 
+
+class AbuttablePilot(unittest.TestCase):
+    """Issue #529: the pilot redrawn with its body ties in a column off the
+    rails, clean alone and abutted on both decks. Tool-free: the reports are
+    read and hashed against the bytes they graded."""
+
+    ROOT_ = PILOT_ROOT / "abuttable"
+    PLACEMENTS = ("row", "row_my", "vss", "vdd", "row_left")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cfg = json.loads((cls.ROOT_ / "config.json").read_text())
+        cls.gds = cls.ROOT_ / "gds" / "sg13g2_nand2_1.gds"
+
+    def reports(self):
+        yield self.gds, self.ROOT_ / "drc" / "sg13g2_nand2_1"
+        for case in self.PLACEMENTS:
+            name = f"abuttable_{case}"
+            yield self.ROOT_ / "abut" / f"{name}.gds", self.ROOT_ / "abut" / "drc" / name
+
+    def test_the_cell_and_placements_are_fresh(self):
+        self.assertEqual(gl.generate(copy.deepcopy(self.cfg)), {"sg13g2_nand2_1.gds": self.gds.read_bytes()})
+        r = subprocess.run([sys.executable, str(PILOT_ROOT / "abut.py"), "--set", "abuttable", "--check"],
+                           capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout), (0, "abut: 5 GDS fresh\n"), r.stderr)
+
+    def test_every_pin_of_every_instance_is_on_the_grid(self):
+        sys.path.insert(0, str(PILOT_ROOT))
+        self.addCleanup(sys.path.remove, str(PILOT_ROOT))
+        import abut
+
+        S, W, H = layout_of(self.cfg["cells"][0], self.cfg)
+        self.assertEqual((W, W % 420, H), (2520, 0, 3360))
+        self.assertEqual(off_grid_labels(S, 420), [])
+        found = abut.off_grid_pins(abut.ABUTTABLE_CONFIGS, abut.ABUTTABLE_CASES)
+        self.assertEqual(found, {f"abuttable_{case}": [] for case in self.PLACEMENTS})
+
+    def test_both_decks_read_clean_alone_and_abutted(self):
+        for gds, stem in self.reports():
+            sha = "sha256:" + hashlib.sha256(gds.read_bytes()).hexdigest()
+            for suffix in (".json", ".maximal.json"):
+                with self.subTest(report=stem.name + suffix):
+                    d = json.loads(stem.with_name(stem.name + suffix).read_text())
+                    self.assertEqual((d["status"], d["violation_count"]), ("clean", 0))
+                    self.assertEqual(d["provenance"]["input"]["content_hash"], sha)
+                    if suffix == ".maximal.json":
+                        self.assertEqual(d["provenance"]["deck"]["content_hash"], MaximalDeckPilot.MAXIMAL_DECK)
+                        self.assertIs(d["coverage_assertion"]["satisfied"], True)
+                    else:
+                        self.assertEqual(d["deck"], "sg13g2")
+
+    def test_the_maximal_deck_verdict_carries_its_negative_control(self):
+        d = json.loads((self.ROOT_ / "drc" / "sg13g2_nand2_1.maximal.json").read_text())
+        control = d["negative_control"]
+        self.assertEqual((control["status"], control["violation_count"], sorted(control["rules_found"])),
+                         ("passed", 37, MaximalDeckPilot.FIVE))
+
+    def test_the_cell_matches_its_netlist_with_its_bodies_tied(self):
+        lvs = json.loads((self.ROOT_ / "lvs" / "sg13g2_nand2_1.json").read_text())
+        netlist = (self.ROOT_ / "lvs" / "netlists" / "sg13g2_nand2_1.spice").read_bytes()
+        self.assertEqual((lvs["status"], lvs["error_count"], lvs["mismatch_count"]), ("match", 0, 0))
+        self.assertEqual(lvs["environment"]["layout_sha256"], hashlib.sha256(self.gds.read_bytes()).hexdigest())
+        self.assertEqual(lvs["environment"]["reference_sha256"], hashlib.sha256(netlist).hexdigest())
+        # Six nets: A, B, Y, the series node, VDD, VSS -- no floating body.
+        self.assertEqual(lvs["counts"]["nets"], {"layout": 6, "reference": 6, "matched": 6})
+        self.assertEqual(netlist.decode(), gl.gn.render(self.cfg["cells"][0], self.cfg["process"], "config.json",
+                                                        gl.gn.contact_floor_nm(self.cfg["layout"])))
+
+    def test_no_tie_comes_near_a_rail(self):
+        """What lets a mirrored row share a rail: no diffusion or contact
+        within half an activ or contact space of either row edge."""
+        S, _, H = layout_of(self.cfg["cells"][0], self.cfg)
+        R = self.cfg["layout"]["rules"]
+        for layer, space in (("activ", R["activ_space_nm"]), ("cont", R["cont_space_nm"])):
+            for _, _, y0, _, y1 in (b for b in S.boxes if b[0] == layer):
+                self.assertTrue(space / 2 <= y0 and y1 <= H - space / 2, (layer, y0, y1))
+
+    def test_the_new_keys_are_checked(self):
+        for drop in ("tap_column_nm", "tap_implant_enc_nm"):
+            with self.subTest(without=drop):
+                cfg = copy.deepcopy(self.cfg)
+                (cfg["layout"] if drop == "tap_column_nm" else cfg["layout"]["rules"]).pop(drop)
+                with self.assertRaisesRegex(ValueError, "go together"):
+                    gl.validate(cfg)
+        for key in ("tap_column_nm", "cell_width_step_nm"):
+            for bad in (0, -1, 1.5, "1", True):
+                with self.subTest(key=key, value=bad):
+                    cfg = copy.deepcopy(self.cfg)
+                    cfg["layout"][key] = bad
+                    with self.assertRaises(ValueError):
+                        gl.validate(cfg)
+
+    def test_the_width_step_is_set_apart_from_the_pitch(self):
+        cfg = copy.deepcopy(self.cfg)
+        cfg["layout"]["cell_width_step_nm"] = 1680
+        self.assertEqual(layout_of(cfg["cells"][0], cfg)[1], 3360)
+
+
 if __name__ == "__main__":
     unittest.main()
