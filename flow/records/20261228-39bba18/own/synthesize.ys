@@ -1,0 +1,8 @@
+read_verilog /home/ubuntu/GitHub/sg13g2-stdcells/.loom/worktrees/issue-286/rtl/add8.v
+hierarchy -check -top add8
+synth -top add8 -noabc
+abc -g NAND -D 10000
+techmap -map /home/ubuntu/GitHub/sg13g2-stdcells/.loom/worktrees/issue-286/flow/benchmark/own_nand_techmap.v
+opt_clean -purge
+stat
+write_verilog -noattr /home/ubuntu/scratch/issue-286/bench/scratch18/own/add8.v

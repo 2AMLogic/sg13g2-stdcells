@@ -144,3 +144,37 @@ value in `flow/run.sh`; the figure and its source are quoted in the record's
 `RECORD.md`.
 
 Cold start: `PDK_ROOT=<dir containing ihp-sg13g2> flow/run.sh`.
+
+## add8 benchmark (issue #286)
+
+`benchmark/run_benchmark.py` measures spec rows 10-12 of
+`spec/0001-target-specification.md`: this library's four TT cells (`views/sg13g2_stdcells_add8_own_tt_1p20v_25c.lib`,
+the shared 3 ns request) against the re-characterized `sg13g2_stdcell` view,
+one flow for both legs, post-synthesis
+(the stage the ratified benchmark basis fixes). Record:
+[`records/20261228-39bba18`](records/20261228-39bba18/RECORD.md).
+
+```
+PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/benchmark/run_benchmark.py --record flow/records/<new id>
+```
+
+Per leg: Yosys `synth -noabc` then ABC's standard `&nf` script with a 10000 ps
+delay target — the baseline against its Liberty (`klt synthesize --verify-equivalence`,
+driving cell `sg13g2_buf_4`, 6 fF load), the own library against the generic
+NAND/NOT genlib bound to `sg13g2_nand2_1` and `sg13g2_inv_1`
+(`benchmark/own_nand_techmap.v`) because ABC's `read_lib` refuses a Liberty
+with fewer than three cell classes. A Yosys miter + SAT proof against
+`rtl/add8.v` (cells expanded to their Liberty functions) and a cell-set check
+against the Liberty gate every netlist. `klt sta` in netlist mode then times
+each netlist under one constraint set (10 ns virtual clock, 2 ns input and
+output delays, 0.1 ns input transition, 6 fF output load, no wire-load model)
+with per-pin switching activity from an Icarus zero-delay simulation of the
+same 1000 seeded vectors (seed 1, `benchmark` writes `vectors.txt`), applied
+through `constraints.power_activity_pins`. Area is counts x Liberty `area`,
+energy is `power_breakdown_mw.total` x vectors x clock period (mW·ns = pJ),
+delay is the worst path's arrival minus its input delay.
+
+Limits, identical on both legs: functional toggles only (no glitch activity),
+pin capacitance only (no wires), and no sizing on the own leg (two cell
+classes, one NAND drive). `python3 manifests/check_item8_digital_report.py`
+recomputes every figure in the item 8 report from the record.

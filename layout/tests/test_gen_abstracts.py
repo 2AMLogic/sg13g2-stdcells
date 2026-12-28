@@ -444,7 +444,12 @@ class Cli(unittest.TestCase):
         r = self.check()
         self.assertEqual(r.returncode, 1)
         self.assertIn(f"missing: {self.lib}", r.stderr)
-        self.assertEqual(sorted(self.snapshot()), ["sg13g2_stdcells.lef", "sg13g2_stdcells_tt_1p20v_25c.lib.provenance"])
+        self.assertEqual(sorted(self.snapshot()), [
+            "sg13g2_stdcells.lef",
+            "sg13g2_stdcells_add8_own_tt_1p20v_25c.lib",
+            "sg13g2_stdcells_add8_own_tt_1p20v_25c.lib.provenance",
+            "sg13g2_stdcells_tt_1p20v_25c.lib.provenance",
+        ])
 
     def test_check_fails_on_missing_wrong_or_misplaced_areas_without_writing(self):
         lib = self.lib.read_text()

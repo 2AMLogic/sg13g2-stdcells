@@ -3,21 +3,21 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 8,
-  "summary": "T1 item 8 (Characterization report): 23/23 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 8 (Characterization report): 35/35 attestation checks passed (klt signoff --attest)",
   "source": "manifests/inventories/item8.digital.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 23,
-    "passed_count": 23,
+    "check_count": 35,
+    "passed_count": 35,
     "checks": [
       {
         "check": "present",
         "role": "report",
         "path": "flow/records/20261123-item8-digital/REPORT.md",
         "passed": true,
-        "content_hash": "sha256:c46003a8f3d7e225703c20a955027307876571405f2ca2db209c927c0e3ee4af"
+        "content_hash": "sha256:6578b12dd7f311fca208d8c4c8c7ed9fcdb3670671e23a7dd9a7ce4384fbc930"
       },
       {
         "check": "present",
@@ -41,6 +41,34 @@
         "content_hash": "sha256:24ff12dec65b4c483fad6fd0905a5640b8154eb7f72a77b319b67f6e4829aa12"
       },
       {
+        "check": "present",
+        "role": "evidence",
+        "path": "flow/records/20261228-39bba18/baseline/sta.json",
+        "passed": true,
+        "content_hash": "sha256:465f8bfd7e057028e01fb63ec302b96feb51d8c4055a6547cb5e02c3ffdf246b"
+      },
+      {
+        "check": "present",
+        "role": "evidence",
+        "path": "flow/records/20261228-39bba18/baseline/synthesize.json",
+        "passed": true,
+        "content_hash": "sha256:f5fef81edd4d701c2d9de56d2cbc541bc17d198d06a261bb488db93c0ae2cfb6"
+      },
+      {
+        "check": "present",
+        "role": "evidence",
+        "path": "flow/records/20261228-39bba18/benchmark.json",
+        "passed": true,
+        "content_hash": "sha256:6cb79c702d2440ae7c684998dc2f1589ccf156f461a1692c14471c3a6f9ef5f1"
+      },
+      {
+        "check": "present",
+        "role": "evidence",
+        "path": "flow/records/20261228-39bba18/own/sta.json",
+        "passed": true,
+        "content_hash": "sha256:25f2d338983afe51862a186a3947e85c8d7307cd94c148de280e3e0c474234c0"
+      },
+      {
         "check": "envelope",
         "role": "evidence",
         "path": "flow/records/20261104-df96543/synthesize.json",
@@ -62,6 +90,34 @@
         "passed": true
       },
       {
+        "check": "envelope",
+        "role": "evidence",
+        "path": "flow/records/20261228-39bba18/baseline/sta.json",
+        "kind": "sta",
+        "passed": true
+      },
+      {
+        "check": "envelope",
+        "role": "evidence",
+        "path": "flow/records/20261228-39bba18/baseline/synthesize.json",
+        "kind": "synthesize",
+        "passed": true
+      },
+      {
+        "check": "envelope",
+        "role": "evidence",
+        "path": "flow/records/20261228-39bba18/benchmark.json",
+        "kind": "generic",
+        "passed": true
+      },
+      {
+        "check": "envelope",
+        "role": "evidence",
+        "path": "flow/records/20261228-39bba18/own/sta.json",
+        "kind": "sta",
+        "passed": true
+      },
+      {
         "check": "citation",
         "role": "spec_row",
         "row": "benchmark-basis-1-pdk-shipped-liberty",
@@ -73,24 +129,39 @@
         "passed": true
       },
       {
-        "check": "uncited_row",
-        "role": "row",
+        "check": "citation",
+        "role": "spec_row",
         "row": "spec-row-10-benchmark-cell-area",
-        "issue": 286,
+        "envelopes": [
+          "flow/records/20261228-39bba18/baseline/sta.json",
+          "flow/records/20261228-39bba18/baseline/synthesize.json",
+          "flow/records/20261228-39bba18/benchmark.json",
+          "flow/records/20261228-39bba18/own/sta.json"
+        ],
         "passed": true
       },
       {
-        "check": "uncited_row",
-        "role": "row",
+        "check": "citation",
+        "role": "spec_row",
         "row": "spec-row-11-benchmark-energy",
-        "issue": 286,
+        "envelopes": [
+          "flow/records/20261228-39bba18/baseline/sta.json",
+          "flow/records/20261228-39bba18/baseline/synthesize.json",
+          "flow/records/20261228-39bba18/benchmark.json",
+          "flow/records/20261228-39bba18/own/sta.json"
+        ],
         "passed": true
       },
       {
-        "check": "uncited_row",
-        "role": "row",
+        "check": "citation",
+        "role": "spec_row",
         "row": "spec-row-12-benchmark-clock-period",
-        "issue": 286,
+        "envelopes": [
+          "flow/records/20261228-39bba18/baseline/sta.json",
+          "flow/records/20261228-39bba18/baseline/synthesize.json",
+          "flow/records/20261228-39bba18/benchmark.json",
+          "flow/records/20261228-39bba18/own/sta.json"
+        ],
         "passed": true
       },
       {
@@ -103,7 +174,8 @@
         ],
         "cwd": ".",
         "exit_status": 0,
-        "passed": true
+        "passed": true,
+        "duration_s": 0.1
       },
       {
         "check": "command",
@@ -115,7 +187,8 @@
         ],
         "cwd": ".",
         "exit_status": 0,
-        "passed": true
+        "passed": true,
+        "duration_s": 0.1
       },
       {
         "check": "command",
@@ -127,7 +200,60 @@
         ],
         "cwd": ".",
         "exit_status": 0,
-        "passed": true
+        "passed": true,
+        "duration_s": 0.1
+      },
+      {
+        "check": "command",
+        "role": "freshness",
+        "target": "flow/records/20261228-39bba18/baseline/sta.json",
+        "argv": [
+          "python3",
+          "manifests/check_item8_digital_report.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true,
+        "duration_s": 0.1
+      },
+      {
+        "check": "command",
+        "role": "freshness",
+        "target": "flow/records/20261228-39bba18/baseline/synthesize.json",
+        "argv": [
+          "python3",
+          "manifests/check_item8_digital_report.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true,
+        "duration_s": 0.1
+      },
+      {
+        "check": "command",
+        "role": "freshness",
+        "target": "flow/records/20261228-39bba18/benchmark.json",
+        "argv": [
+          "python3",
+          "manifests/check_item8_digital_report.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true,
+        "duration_s": 0.1
+      },
+      {
+        "check": "command",
+        "role": "freshness",
+        "target": "flow/records/20261228-39bba18/own/sta.json",
+        "argv": [
+          "python3",
+          "manifests/check_item8_digital_report.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true,
+        "duration_s": 0.1
       },
       {
         "check": "metric",
@@ -220,10 +346,12 @@
         "passed": true
       }
     ],
-    "description": "Stock sg13g2_stdcell reference for add8 under Benchmark basis item 1 of spec/0001-target-specification.md. The baseline entry cites the PDK-shipped Liberty flow. Its fixed mapped netlist has one post-synthesis area across all STA corners. Fmax is derived from the constrained combinational path and power is an engine-default activity proxy. Spec rows 10-12 are owned and unmeasured pending the matched-library benchmarks in #286."
+    "description": "Stock sg13g2_stdcell reference for add8 under Benchmark basis item 1 of spec/0001-target-specification.md (the baseline entry cites the PDK-shipped Liberty flow), plus the paired post-synthesis measurement of spec rows 10-12 against the re-characterized sg13g2_stdcell baseline (issue #286, record flow/records/20261228-39bba18): area from the mapped netlists and each leg's Liberty, energy from the klt sta power under seeded-vector activity, delay from the worst input-to-output path. Rows 10 and 11 miss their target and row 12 meets it."
   },
   "provenance": {
-    "klt_version": "0.9.3.dev5425+gfcb95f422140",
+    "klt_version": "0.10.15.dev183+ge5995b9c21b3",
+    "klt_git_commit": "e5995b9c21b378a7ab8abebcf4eb4f0eb05c6d0e",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@e5995b9c21b378a7ab8abebcf4eb4f0eb05c6d0e",
     "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
@@ -232,7 +360,11 @@
         "path": "manifests/inventories/item8.digital.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:08735f860f673c4d92524fbc500bdcb055a38c1a4177d9ce39bc584774329f07"
+      "content_hash": "sha256:7459202868e48c3e179bce411ae61fa77fc6c9cd780b306e790e032b98a6a6c6"
     }
+  },
+  "manifest_entry": {
+    "file": null,
+    "content_hash": "sha256:7459202868e48c3e179bce411ae61fa77fc6c9cd780b306e790e032b98a6a6c6"
   }
 }

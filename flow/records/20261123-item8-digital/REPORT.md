@@ -5,24 +5,88 @@ new and edits no record. Every figure is the **baseline leg on the stock
 `sg13g2_stdcell`** for the `add8` flow. It is not a result for this library's
 own cells, and no ETH Zurich / EZ130 figure appears here.
 
-## Spec rows 10-12: owned, UNMEASURED
+## Spec rows 10-12: owned, measured against the re-characterized baseline
 
 Rows 10 (benchmark cell area vs `sg13g2_stdcell`), 11 (benchmark energy) and
 12 (benchmark clock period) of `spec/0001-target-specification.md` are ratios
-of this library's cells against the baseline. This repo has no cell library
-built from its own generator benchmarked yet, so **no ratio exists and none of
-rows 10-12 is met or passed.** No bound is restated or changed.
+of this library's cells against the baseline. The paired post-synthesis
+measurement is record [`flow/records/20261228-39bba18`](../../flow/records/20261228-39bba18/RECORD.md)
+(issue #286), produced by `flow/benchmark/run_benchmark.py`; `benchmark.json`
+there is the machine-readable source of every figure below and
+`python3 manifests/check_item8_digital_report.py` recomputes each one from
+it. **Rows 10 and 11 miss their target; row 12 meets it.** No bound is
+restated or changed.
 
-**These numbers are NOT the ratio denominator.** Benchmark basis item 1
-(`spec/0001-target-specification.md:133-139`) makes the denominator
-`sg13g2_stdcell` *re-characterized through the same `klt characterize` flow*;
-that re-characterized baseline does not exist yet (`ROADMAP.md`, **Next**:
-"Baseline Liberty"). The tables below instead rest on the **PDK-shipped**
-`sg13g2_stdcell` Liberty (deck `sg13g2_stdcell__typ_1p20V_25C`,
-`released: false`; PDK `ihp-sg13g2` `fetched:0.3.0`, resolved from
-`PDK_ROOT`), which basis item 1 allows to be reported only "labelled
-separately". Do not divide this library's future numbers by these figures to
-claim rows 10-12.
+**Benchmark basis** (`spec/0001-target-specification.md`, items 1-5):
+- **Baseline Liberty (item 1):** `views/sg13g2_stdcell_add8_baseline_tt_1p20v_25c.lib`
+  (sha256 `3aa2f3c943c49b47…`), the 14-cell `sg13g2_stdcell` view
+  re-characterized through `klt characterize` at TT / 1.20 V / 25 C
+  (record `sim/characterize/records/20261228-050327-2f392aa.md`). **Own
+  Liberty:** `views/sg13g2_stdcells_add8_own_tt_1p20v_25c.lib` (sha256
+  `bad84cd82ccde33a…`), the four cells re-characterized the same way
+  (record `sim/characterize/records/20261228-035954-2dc3b2a.md`). Both views
+  come from klt `0.10.14.dev1524+g726c726c001a`,
+  IHP-Open-PDK `5cccb161`, simulator `ngspice-47`, the same 5×5 slew/load grid and
+  the same 3 ns settling window, from the generated schematic-level SPICE
+  (`design/gen_netlists.py`) and the PDK's `sg13g2_stdcell.spice` respectively.
+- **Flow (item 2):** Yosys 0.67+post / ABC 1.01 and OpenROAD 26Q3-1510 through
+  `klt sta`, same `rtl/add8.v` (sha256 `634aa17455f198c2…`), post-synthesis,
+  no placement or routing on either leg. ABC runs its standard `&nf` script
+  with a 10000 ps delay target on both legs: the baseline
+  maps against its Liberty (driving cell `sg13g2_buf_4`, 6 fF load); the own
+  library cannot be liberty-mapped because ABC's `read_lib` refuses a Liberty
+  with fewer than three cell classes, so it maps against the generic
+  NAND/NOT genlib and binds those primitives to `sg13g2_nand2_1` and
+  `sg13g2_inv_1`. Yosys proved each mapped netlist equivalent to the RTL
+  (miter + SAT, cells expanded to their Liberty functions) and every
+  instantiated cell is defined in its leg's Liberty.
+- **Row 12 (item 3):** worst input-to-output path under a 10 ns virtual
+  clock with 2 ns input and 2 ns output delays, a
+  0.1 ns input transition and a 6 fF output load, at TT, on both legs.
+  The delay is the arrival minus the input delay along the reported path.
+- **Row 11 (item 4):** energy over 1000 ordered seeded vectors (seed
+  1, `a`, `b`, `cin`, one per 10 ns cycle, window
+  10000 ns) at the same virtual-clock period as row 12, with the same
+  power-report tool (`klt sta`, OpenSTA `report_power`) on both legs. The
+  activity is the per-pin toggle count and duty of a zero-delay gate-level
+  simulation of each mapped netlist over those vectors (Icarus, cells as their
+  Liberty functions), annotated through `constraints.power_activity_pins`
+  (`power_basis.activity_source: "pins"`). Energy = `power_breakdown_mw.total`
+  × vector count × clock period, in pJ (mW·ns). Functional toggles only: no
+  glitch activity and no wire capacitance (netlist mode, no wire-load model).
+
+| Row | Quantity (TT) | Own | Re-characterized baseline | Own / baseline | Target | Verdict |
+|---|---|---|---|---|---|---|
+| 10 | Mapped cell area, um2 (instances) | 495.3312 (97) | 411.8688 (39) | 1.2026x | <= 1.00x | miss |
+| 11 | Energy over 1000 vectors, pJ | 219.647 | 155.32 | 1.4142x | <= 1.00x | miss |
+| 12 | Worst input-to-output data-path delay, ns | 1.041045 | 0.97075 | 1.0724x | <= 1.10x | met |
+
+Per-leg detail (both legs: no `max_capacitance` or `max_transition` violation):
+
+| Leg | Mapped cells | Area check: counts x Liberty `area`, um2 | Power, mW (internal / switching / leakage) | Worst path |
+|---|---|---|---|---|
+| own | sg13g2_inv_1 x37, sg13g2_nand2_1 x60 | 156.6432 + 338.688 = 495.3312 | 0.0219647 (0.00941263 / 0.012545 / 7.01878e-06) | `b[0]` -> `sum[7]`, 23 stages, slack 4.95896 ns |
+| baseline | 12 cell types, 39 instances | 411.8688 | 0.015532 (0.00831648 / 0.00721031 / 5.17672e-06) | `a[0]` -> `sum[7]`, 11 stages, slack 5.02925 ns |
+
+**Reading the result.** The own library has two functional classes (an
+inverter and a 2-input NAND), so the mapper builds every XOR and carry from
+NAND2 and inverter pairs: 97 cells against the baseline's 39, and 1.20× the
+area even though each own cell is smaller than its baseline counterpart
+(`sg13g2_inv_1` 4.2336 vs 5.4432 um2, `sg13g2_nand2_1` 5.6448 vs 7.2576 um2).
+Energy scales with instance count and toggles (117519 vs 59918 pin toggles)
+and misses by the most. The 23-stage own path is only 7 % slower than the
+baseline's 11-stage path, inside row 12's one-sided bound. The thin cell set,
+not the cell designs, is the gap; rows 10-12 stay as measured until more
+families exist, and no cell was tuned to move a ratio.
+
+**The PDK-shipped tables below are NOT the ratio denominator.** Benchmark
+basis item 1 makes the denominator `sg13g2_stdcell` *re-characterized
+through the same `klt characterize` flow*; the tables below instead rest on
+the **PDK-shipped** `sg13g2_stdcell` Liberty (deck
+`sg13g2_stdcell__typ_1p20V_25C`, `released: false`; PDK `ihp-sg13g2`
+`fetched:0.3.0`, resolved from `PDK_ROOT`), which basis item 1 allows to be
+reported only "labelled separately". Do not divide this library's numbers by
+these figures to claim rows 10-12.
 
 ## Baseline numbers (stock `sg13g2_stdcell`, design `add8`)
 

@@ -2,8 +2,14 @@
 (flow/records/20261123-item8-digital/REPORT.md) from the committed record
 files it cites, and verify each metric binding in
 manifests/inventories/item8.digital.json against its source object and named
-report metric (issue #177). Stdlib only."""
+report metric (issue #177). The paired add8 benchmark of spec rows 10-12
+(issue #286) is recomputed the same way: cell areas from the mapped netlists
+and the Liberty `area` of each leg, energy from the `klt sta` power and the
+stimulus window, delay from the reported worst path, and the ratios own /
+baseline from those; a row whose pair is incomplete must stay uncited in the
+inventory. Stdlib only."""
 
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -19,11 +25,21 @@ SYN_FILE = ROOT / SYN
 PAR_FILE = ROOT / PAR
 STA_FILE = ROOT / STA
 
+sys.path.insert(0, str(ROOT / "flow" / "benchmark"))
+from run_benchmark import TARGETS, liberty_cells  # noqa: E402
+
 AREA_QUANTITY = "Post-synthesis cell area (row 10)"
 CORNER_METRICS = (
     ("fmax", "fmax_mhz"),
     ("power", "estimated_power_mw"),
 )
+#: spec row id -> (benchmark quantity, summary field; None = worst_setup_path.data_path_delay_ns)
+PAIR_ROWS = {
+    "spec-row-10-benchmark-cell-area": ("area", "area_um2"),
+    "spec-row-11-benchmark-energy": ("energy", "energy_pj"),
+    "spec-row-12-benchmark-clock-period": ("delay", None),
+}
+PAIR_HEADING = "| Row | Quantity (TT) | Own | Re-characterized baseline | Own / baseline | Target | Verdict |"
 
 
 def _is_index(token):
@@ -151,6 +167,130 @@ def check_inventory_bindings(inv, sources, area_row, report_corners):
     return True
 
 
+def _digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def recompute_leg(bench, record, name):
+    """Recompute one leg of the paired benchmark from its committed inputs.
+
+    Area is counts x Liberty `area`; delay is the worst path's arrival minus its
+    input delay; energy is the annotated power times the stimulus window.
+    """
+    leg = bench["legs"][name]
+    liberty = ROOT / leg["liberty"]
+    cells = liberty_cells(liberty)
+    counts = leg["instance_counts_by_type"]
+    if _digest(liberty) != leg["liberty_sha256"]:
+        print(f"{name}: Liberty digest does not match benchmark.json.")
+        return None
+    if _digest(record / name / "add8.v") != leg["netlist_sha256"]:
+        print(f"{name}: netlist digest does not match benchmark.json.")
+        return None
+    if set(counts) - set(cells) or not leg["cells_in_liberty"] or leg["equivalence"] != "equivalent":
+        print(f"{name}: mapped netlist is not proven or uses a cell outside its Liberty.")
+        return None
+    area = sum(n * cells[t]["area_um2"] for t, n in counts.items())
+    sta = json.loads((record / name / "sta.json").read_text())
+    stages = sta["worst_setup_path"]["stages"]["stages"]
+    delay = round(stages[-1]["path_ns"] - stages[0]["path_ns"], 6)
+    stimulus, constraints = bench["stimulus"], bench["constraints"]
+    energy = round(
+        sta["power_breakdown_mw"]["total"] * stimulus["vector_count"] * constraints["clock_period_ns"], 6
+    )
+    if (
+        sta["power_basis"]["activity_source"] != "pins"
+        or abs(area - leg["area_um2"]) > 1e-6
+        or abs(delay - leg["worst_setup_path"]["data_path_delay_ns"]) > 1e-6
+        or abs(energy - leg["energy_pj"]) > 1e-6
+        or sum(counts.values()) != leg["instance_count"]
+    ):
+        print(f"{name}: benchmark.json disagrees with its Liberty, netlist or sta.json.")
+        return None
+    return {
+        "area": f"{leg['area_um2']}",
+        "energy": f"{leg['energy_pj']}",
+        "delay": f"{leg['worst_setup_path']['data_path_delay_ns']}",
+        "instances": leg["instance_count"],
+    }
+
+
+ROW_NUMBERS = {"area": 10, "energy": 11, "delay": 12}
+
+
+def summary_sentence(met):
+    """The report's one-line verdict, spelled from the per-row results."""
+    order = ("area", "energy", "delay")
+
+    def clause(keys, verb, pronoun):
+        nums = [ROW_NUMBERS[k] for k in order if met[k] is (verb == "meet")]
+        if not nums:
+            return None
+        listed = [str(n) for n in nums]
+        if len(listed) == 1:
+            return f"row {listed[0]} {verb}{('e' if verb == 'miss' else '')}s"
+        joined = " and ".join([", ".join(listed[:-1]), listed[-1]] if len(listed) > 2 else listed)
+        return f"rows {joined} {verb}"
+
+    miss, meet = clause(("area", "energy", "delay"), "miss", None), clause(("area", "energy", "delay"), "meet", None)
+    if miss is None:
+        return f"**{meet[0].upper() + meet[1:]}{' their target' if ' and ' in meet else ' its target'}.**"
+    if meet is None:
+        return f"**{miss[0].upper() + miss[1:]} their target.**"
+    return f"**{miss[0].upper() + miss[1:]} their target; {meet} it.**"
+
+
+def check_paired_rows(inv, text):
+    """Recompute rows 10-12 and require each cited row to be a complete pair."""
+    cited = {row: row in inv.get("citations", {}) for row in PAIR_ROWS}
+    uncited = {entry["row"] for entry in inv.get("uncited_rows", [])}
+    bench_files = sorted(
+        {f for row in PAIR_ROWS if cited[row] for f in inv["citations"][row] if f.endswith("/benchmark.json")}
+    )
+    legs = None
+    if bench_files:
+        if len(bench_files) != 1:
+            print("Rows 10-12 must cite one paired benchmark record.")
+            return False
+        record = (ROOT / bench_files[0]).parent
+        bench = json.loads((ROOT / bench_files[0]).read_text())
+        legs = {
+            name: bench["legs"].get(name) is not None and recompute_leg(bench, record, name)
+            for name in ("own", "baseline")
+        }
+        if not all(legs.values()):
+            print("A leg of the paired benchmark is missing or does not recompute.")
+            return False
+        rows = table_rows(text, PAIR_HEADING)
+        ratios = {}
+        for (row_id, (key, _)), row in zip(PAIR_ROWS.items(), rows):
+            own, base = legs["own"][key], legs["baseline"][key]
+            ratio = f"{float(own) / float(base):.4f}"
+            met = float(ratio) <= TARGETS[key]
+            ratios[key] = met
+            cells_own = f"{own} ({legs['own']['instances']})" if key == "area" else own
+            cells_base = f"{base} ({legs['baseline']['instances']})" if key == "area" else base
+            if row[0] != row_id.split("-")[2] or row[2:4] != (cells_own, cells_base) or row[4] != f"{ratio}x" or (
+                row[5], row[6]
+            ) != (f"<= {TARGETS[key]:.2f}x", "met" if met else "miss"):
+                print(f"Report row {row[0]} differs from the recomputed pair.")
+                return False
+        if ratios != bench["meets_target"]:
+            print("benchmark.json verdicts differ from the recomputed ratios.")
+            return False
+        if summary_sentence(ratios) not in text:
+            print("Report summary sentence does not match the recomputed verdicts.")
+            return False
+    for row_id, is_cited in cited.items():
+        if is_cited == (row_id in uncited) or (is_cited and legs is None):
+            print(f"{row_id}: citation and uncited_rows disagree on whether its pair is complete.")
+            return False
+    if ("rows 10-12: owned, measured" in text.lower()) != (legs is not None):
+        print("Report measured status for rows 10-12 disagrees with the inventory.")
+        return False
+    return True
+
+
 def main():
     text = REPORT.read_text()
     syn = json.loads(SYN_FILE.read_text())
@@ -224,8 +364,7 @@ def main():
         inv, {SYN: syn, PAR: par, STA: sta}, area_row, report_corners
     ):
         return 1
-    if "rows 10-12: owned, unmeasured" not in text.lower():
-        print("Missing unmeasured status for rows 10-12.")
+    if not check_paired_rows(inv, text):
         return 1
     return 0
 
