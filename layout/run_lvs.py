@@ -121,7 +121,7 @@ def do_check(cells, out, netlists, config):
 
 
 def main(argv=None):
-    a, cfgdir, gds, _ = toolchain_pin.parse_runner_args(__doc__, ROOT, argv)
+    a, cfgdir, gds = toolchain_pin.parse_runner_args(__doc__, argv)
     netlists = cfgdir / ROOT / "netlists"
     try:
         cells = cell_names(a.config)

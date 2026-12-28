@@ -76,12 +76,13 @@ def cell_names(config):
     return [c["name"] for c in load_json(config)["cells"]]
 
 
-def parse_runner_args(doc, default_out, argv=None, extra_flags=()):
+def parse_runner_args(doc, argv=None, extra_flags=()):
     """Parse a runner CLI: --config (required), each flag in `extra_flags`
     (all optional, no default), --gds, --out and --check. Returns
-    (args, cfgdir, gds, out): --gds defaults to <config dir>/gds and --out to
-    <config dir>/<default_out>. The first line of the runner docstring `doc`
-    is the --help description."""
+    (args, cfgdir, gds): --gds defaults to <config dir>/gds. --out is left
+    as parsed (None unless given); the report directory is report_dir's to
+    resolve. The first line of the runner docstring `doc` is the --help
+    description."""
     ap = argparse.ArgumentParser(description=doc.splitlines()[0])
     ap.add_argument("--config", required=True)
     for flag in extra_flags:
@@ -92,8 +93,7 @@ def parse_runner_args(doc, default_out, argv=None, extra_flags=()):
     a = ap.parse_args(argv)
     cfgdir = pathlib.Path(a.config).resolve().parent
     gds = pathlib.Path(a.gds) if a.gds else cfgdir / "gds"
-    out = pathlib.Path(a.out) if a.out else cfgdir / default_out
-    return a, cfgdir, gds, out
+    return a, cfgdir, gds
 
 
 CURRENT_RECORD = "current-record"
