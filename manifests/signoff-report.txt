@@ -81,7 +81,7 @@ T1: 19/22 items met, 1 not_applicable
         cite: manifests/envelopes/item8.analog.attest.json (kind=generic, status=pass, content_hash=sha256:77913ec01bcbee872f38c2838f2885331532e6301b6f72d183e8d02315630535, exit_status=0)
         input: re-hashed the artifact this envelope names -- matches
 [MET  ] T1 #8 [digital] Characterization report
-        cite: manifests/envelopes/item8.digital.attest.json (kind=generic, status=pass, content_hash=sha256:2949dfab76189d7c189c3a0c43c26a0b152758d95a498c4f487905f3839ad9b2, exit_status=0)
+        cite: manifests/envelopes/item8.digital.attest.json (kind=generic, status=pass, content_hash=sha256:3be3833022e238c4a54f9c49773f2510248406ee020d56b094d7dbc7810e7ffd, exit_status=0)
         input: re-hashed the artifact this envelope names -- matches
 [MET  ] T1 #9 [analog] Testbenches shipped
         cite: manifests/envelopes/item9.analog.attest.json (kind=generic, status=pass, content_hash=sha256:c5d95650e4cfd78c41eb3d806f855a3af49cd49a41588fbe6c3b95ebc3e1ece3, exit_status=0)

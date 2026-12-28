@@ -71,7 +71,7 @@ restated or changed.
 | 11 | Energy over 1000 vectors, pJ | 219.647 | 155.32 | 1.4142x | <= 1.00x | miss |
 | 12 | Worst input-to-output data-path delay, ns | 1.041045 | 0.97075 | 1.0724x | <= 1.10x | met |
 
-Per-leg detail (both legs: no `max_capacitance` or `max_transition` violation):
+Per-leg detail (any timing-limit violation is listed in the leg's `sta.json`):
 
 | Leg | Mapped cells | Area check: counts x Liberty `area`, um2 | Power, mW (internal / switching / leakage) | Worst path |
 |---|---|---|---|---|
@@ -80,18 +80,15 @@ Per-leg detail (both legs: no `max_capacitance` or `max_transition` violation):
 
 **Reading the result.** The own library has two functional classes (an
 inverter and a 2-input NAND), so the mapper builds every XOR and carry from
-NAND2 and inverter pairs: 97 cells against the baseline's 39, and 1.20× the
-area even though each own cell is smaller than its baseline counterpart
-(`sg13g2_inv_1` 4.2336 vs 5.4432 um2, `sg13g2_nand2_1` 5.6448 vs 7.2576 um2).
-Energy scales with instance count and toggles (117519 vs 59918 pin toggles)
-and misses by the most. The own path has 21 cell outputs against the baseline's
-9, and its delay is 1.0724x the baseline's, inside row 12's one-sided bound.
-These are results for this mapping. The measurement does not separate how much
-of the delay comes from the cell selection and how much from the individual arc
-delays, and own arcs are not all as fast as their counterparts: at 0.1 ns input
-slew and 0.01 pF load the `sg13g2_inv_1` output-rise delay is 0.0912005 ns in
-the own Liberty and 0.0798355 ns in the baseline's. Rows 10-12 stay as measured, and no cell was
-tuned to move a ratio.
+NAND2 and inverter pairs, while the baseline maps to complex cells. Each own
+cell is smaller than its baseline counterpart (`sg13g2_inv_1` 4.2336 vs
+5.4432 um2, `sg13g2_nand2_1` 5.6448 vs 7.2576 um2), but own arcs are not all as
+fast: at 0.1 ns input slew and 0.01 pF load the `sg13g2_inv_1` output-rise
+delay is 0.0912005 ns in the own Liberty and 0.0798355 ns in the baseline's.
+The values and verdicts of rows 10-12 are the ones in the summary and tables
+above, for this mapping only. The measurement does not separate how much of a
+path delay comes from the cell selection and how much from the individual arc
+delays, and no cell was tuned to move a ratio.
 
 **The PDK-shipped tables below are NOT the ratio denominator.** Benchmark
 basis item 1 makes the denominator `sg13g2_stdcell` *re-characterized

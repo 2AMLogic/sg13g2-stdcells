@@ -168,6 +168,12 @@ def _unmeasured_report(tmp_path, monkeypatch, numbers, status, sentence):
         if line.startswith(tuple(f"| {n} |" for n in numbers)):
             cells = [cell.strip() for cell in line.strip("|").split("|")]
             line = "| " + " | ".join([*cells[:2], "-", "-", "-", cells[5], "unmeasured"]) + " |"
+        elif line.startswith(("| own |", "| baseline |")):
+            cells = [cell.strip() for cell in line.strip("|").split("|")]
+            for number in numbers:  # the per-leg columns that carry that row's results
+                for column in {10: (1, 2), 11: (3,), 12: (4,)}[number]:
+                    cells[column] = "-"
+            line = "| " + " | ".join(cells) + " |"
         lines.append(line)
     text = "\n".join(lines).replace("rows 10-12: owned, measured", f"rows 10-12: owned, {status}")
     assert text.count(SUMMARY) == 1
@@ -330,7 +336,84 @@ def test_area_only_report_needs_no_timing_report(tmp_path, monkeypatch):
         cwd=root, capture_output=True, text=True, timeout=120,
     )
     assert attest.returncode == 0, attest.stdout + attest.stderr
-    assert json.loads((root / "out.json").read_text())["status"] == "pass"
+    envelope = json.loads((root / "out.json").read_text())
+    assert envelope["status"] == "pass"
+    assert not checker.verdict_claims(envelope["attestation"]["description"])
+
+
+def _area_only(tmp_path, monkeypatch, edit_benchmark=None):
+    root = _rewire(tmp_path, monkeypatch, edit_benchmark, _uncite(*ROWS[1:]))
+    (root / BENCH_RECORD / "own/sta.json").unlink()
+    _unmeasured_report(tmp_path, monkeypatch, [11, 12], "partly measured", "**Row 10 misses its target.**")
+    return root
+
+
+def test_area_only_report_carries_no_unmeasured_result(tmp_path, monkeypatch):
+    _area_only(tmp_path, monkeypatch)
+    assert checker.main() == 0
+    text = checker.REPORT.read_text()
+    assert checker.verdict_claims(text) == checker.verdict_claims("**Row 10 misses its target.**")
+    for value in ("1.4142", "1.0724", "219.647", "155.32", "1.041045", "0.97075", "0.0219647", "cell outputs, slack"):
+        assert value not in text
+
+
+@pytest.mark.parametrize(
+    "stale",
+    [
+        "The own delay is 1.0724x the baseline's.",
+        "Energy is 1.4142× the baseline's.",
+        f"{checker.DETAIL_HEADING}\n|---|\n| own | - | - | 0.0219647 | - |",
+    ],
+    ids=["delay-ratio", "energy-ratio", "second-detail-table"],
+)
+def test_area_only_report_rejects_stale_result_text(tmp_path, monkeypatch, stale):
+    _area_only(tmp_path, monkeypatch)
+    checker.REPORT.write_text(f"{checker.REPORT.read_text()}\n\n{stale}\n")
+    assert checker.main() == 1
+
+
+@pytest.mark.parametrize("column, value", [(3, "0.0219647"), (4, "`b[0]` -> `sum[7]`")])
+def test_area_only_detail_table_is_blank_for_unmeasured_rows(tmp_path, monkeypatch, column, value):
+    _area_only(tmp_path, monkeypatch)
+    lines = checker.REPORT.read_text().splitlines()
+    index = next(i for i, line in enumerate(lines) if line.startswith("| own |"))
+    cells = [cell.strip() for cell in lines[index].strip("|").split("|")]
+    cells[column] = value
+    lines[index] = "| " + " | ".join(cells) + " |"
+    checker.REPORT.write_text("\n".join(lines))
+    assert checker.main() == 1
+
+
+@pytest.mark.parametrize(
+    "claim", ["Rows 10 and 11 miss their target and row 12 meets it.", "Delay is 1.0724x."]
+)
+def test_inventory_description_states_no_result(tmp_path, monkeypatch, claim):
+    _rewire(tmp_path, monkeypatch, None, lambda inv: inv.update(description=f"{inv['description']} {claim}"))
+    assert checker.main() == 1
+
+
+def test_area_rejects_the_other_legs_liberty(tmp_path, monkeypatch):
+    """Both views define the own cell names, so a self-consistent repricing must still fail."""
+
+    def reprice(bench):
+        own, base = bench["legs"]["own"], bench["legs"]["baseline"]
+        cells = run_benchmark.liberty_cells(checker.ROOT / base["liberty"])
+        area = round(sum(n * cells[t]["area_um2"] for t, n in own["instance_counts_by_type"].items()), 4)
+        own.update(liberty=base["liberty"], liberty_sha256=base["liberty_sha256"], area_um2=area)
+        ratio = area / base["area_um2"]
+        bench["ratios_own_over_baseline"]["area"] = round(ratio, 4)
+        repriced.update(area=f"{area}", ratio=f"{ratio:.4f}x")
+
+    repriced = {}
+    _area_only(tmp_path, monkeypatch, reprice)
+    text = checker.REPORT.read_text()
+    text = text.replace("495.3312 (97)", f"{repriced['area']} (97)").replace("1.2026x", repriced["ratio"])
+    text = text.replace("156.6432 + 338.688 = 495.3312", repriced["area"])
+    checker.REPORT.write_text(text)
+    assert checker.area_of_leg(
+        json.loads((checker.ROOT / BENCH_RECORD / "benchmark.json").read_text()), checker.ROOT / BENCH_RECORD, "own"
+    ) is None
+    assert checker.main() == 1
 
 
 @pytest.mark.parametrize("key", ["area", "energy", "delay"])

@@ -68,6 +68,12 @@ VERDICT_CLAIM = re.compile(
     r"\brows?\s+1[012](?:(?:\s*,\s*|\s+and\s+|\s*-\s*)1[012])*\s+"
     r"(?:miss(?:es)?|meets?|(?:is|are) (?:un)?measured)\b"
 )
+DETAIL_HEADING = (
+    "| Leg | Mapped cells | Area check: counts x Liberty `area`, um2 "
+    "| Power, mW (internal / switching / leakage) | Worst path |"
+)
+#: a ratio as printed, e.g. "1.2026x"; only target bounds and measured rows may supply one
+RATIO_TOKEN = re.compile(r"\b(\d+\.\d+)\s*(?:x\b|×)")
 PAIR_HEADING = "| Row | Quantity (TT) | Own | Re-characterized baseline | Own / baseline | Target | Verdict |"
 
 
@@ -215,9 +221,16 @@ def netlist_census(netlist):
     return dict(Counter(re.findall(r"^\s*(?!module\b)(\w+)\s+\S+\s*\($", text, re.MULTILINE)))
 
 
+def uses_leg_liberty(leg, name):
+    """Cell names are shared between views, so a leg must name its own Liberty."""
+    return leg["liberty"] == str(LEGS[name]["lib"].relative_to(run_benchmark.ROOT))
+
+
 def area_of_leg(bench, record, name):
-    """Row 10: instance counts of the mapped netlist x Liberty `area`."""
+    """Row 10: instance counts of the mapped netlist x the leg's own Liberty `area`."""
     leg = bench["legs"][name]
+    if not uses_leg_liberty(leg, name):
+        return None
     liberty = ROOT / leg["liberty"]
     netlist = record / name / "add8.v"
     cells = liberty_cells(liberty)
@@ -253,7 +266,7 @@ def sta_of_leg(bench, record, name):
     provenance = sta["provenance"]
     if (
         sta["status"] != "ok"
-        or leg["liberty"] != str(spec["lib"].relative_to(run_benchmark.ROOT))
+        or not uses_leg_liberty(leg, name)
         or liberty_hash != leg["liberty_sha256"]
         or netlist_hash != leg["netlist_sha256"]
         or provenance["input"]["content_hash"] != f"sha256:{netlist_hash}"
@@ -423,6 +436,58 @@ def check_summary(text, met):
     return True
 
 
+def detail_row(name, record, met):
+    """One per-leg detail row; a column whose spec row is unmeasured prints "-"."""
+    cells = area = power = path = "-"
+    if "area" in met:
+        leg = json.loads((record / "benchmark.json").read_text())["legs"][name]
+        counts = leg["instance_counts_by_type"]
+        area = f"{leg['area_um2']}"
+        if len(counts) > 2:
+            cells = f"{len(counts)} cell types, {leg['instance_count']} instances"
+        else:
+            lib = liberty_cells(ROOT / leg["liberty"])
+            cells = ", ".join(f"{t} x{n}" for t, n in sorted(counts.items()))
+            terms = " + ".join(f"{round(n * lib[t]['area_um2'], 4)}" for t, n in sorted(counts.items()))
+            area = f"{terms} = {area}"
+    if "energy" in met or "delay" in met:
+        sta = json.loads((record / name / "sta.json").read_text())
+    if "energy" in met:
+        p = sta["power_breakdown_mw"]
+        power = f"{p['total']} ({p['internal']} / {p['switching']} / {p['leakage']})"
+    if "delay" in met:
+        worst = sta["worst_setup_path"]
+        outputs = len(worst["stages"]["stages"]) - 2  # the two ports are not cells
+        path = (
+            f"`{worst['startpoint']}` -> `{worst['endpoint']}`, "
+            f"{outputs} cell outputs, slack {worst['slack_ns']} ns"
+        )
+    return (name, cells, area, power, path)
+
+
+def check_result_text(inv, text, met, records):
+    """Result-bearing text outside the paired table follows the measured rows too."""
+    description = inv.get("description", "")
+    if verdict_claims(description) or RATIO_TOKEN.search(description):
+        print("The inventory description must not state rows 10-12 results.")
+        return False
+    allowed = {f"{TARGETS[key]:.2f}" for key in ROW_NUMBERS} | {f"{ratio:.4f}" for _, ratio in met.values()}
+    stray = sorted(set(RATIO_TOKEN.findall(text)) - allowed)
+    if stray:
+        print(f"Report prints ratios that no measured row supplies: {stray}")
+        return False
+    rows = table_rows(text, DETAIL_HEADING)
+    if len(records) > 1:
+        print("Rows 10-12 must cite the same benchmark record.")
+        return False
+    record = next(iter(records), None)
+    expected = [detail_row(name, record, met) for name in ("own", "baseline")]
+    if text.splitlines().count(DETAIL_HEADING) != 1 or rows != expected:
+        print(f"The per-leg detail table must read: {expected}")
+        return False
+    return True
+
+
 def check_paired_rows(inv, text):
     """Each of rows 10-12 is either a complete recomputed pair or declared unmeasured."""
     citations = inv.get("citations", {})
@@ -431,7 +496,7 @@ def check_paired_rows(inv, text):
     if rows is None:
         print("The rows 10-12 table must hold each row once, with its quantity and unit.")
         return False
-    met = {}
+    met, ratios, records = {}, {}, set()
     for row_id, (key, _) in PAIR_ROWS.items():
         is_cited = row_id in citations
         if is_cited == (row_id in uncited):
@@ -442,12 +507,12 @@ def check_paired_rows(inv, text):
             met[key] = check_paired_row(row_id, key, citations[row_id], row)
             if met[key] is None:
                 return False
+            ratios[key] = (met[key], float(row[4].removesuffix("x")))
+            records.update(ROOT / f.removesuffix("/benchmark.json") for f in citations[row_id] if f.endswith("/benchmark.json"))
         elif row[2:] != ("-", "-", "-", f"<= {TARGETS[key]:.2f}x", "unmeasured"):
             print(f"{row_id}: an uncited row must print no value or ratio and read unmeasured.")
             return False
-    if not check_summary(text, met):
-        return False
-    return True
+    return check_summary(text, met) and check_result_text(inv, text, ratios, records)
 
 
 def main():

@@ -17,7 +17,7 @@
         "role": "report",
         "path": "flow/records/20261123-item8-digital/REPORT.md",
         "passed": true,
-        "content_hash": "sha256:9788f01adeff3c214259a4851be400110ca550778c81e7f0c2175f19910b95c8"
+        "content_hash": "sha256:c60460c06018f9833e37d8768c1b26f6d867112e5f0f1beac08ba3ab4658b8c2"
       },
       {
         "check": "present",
@@ -308,7 +308,7 @@
         "passed": true
       }
     ],
-    "description": "Stock sg13g2_stdcell reference for add8 under Benchmark basis item 1 of spec/0001-target-specification.md (the baseline entry cites the PDK-shipped Liberty flow), plus the paired post-synthesis measurement of spec rows 10-12 against the re-characterized sg13g2_stdcell baseline (issue #286, record flow/records/20261228-bbebfb5): area from the mapped netlists and each leg's Liberty, energy from the klt sta power under seeded-vector activity, delay from the worst input-to-output path. Rows 10 and 11 miss their target and row 12 meets it."
+    "description": "Stock sg13g2_stdcell reference for add8 under Benchmark basis item 1 of spec/0001-target-specification.md (the baseline entry cites the PDK-shipped Liberty flow), plus the paired post-synthesis measurement of spec rows 10-12 against the re-characterized sg13g2_stdcell baseline (issue #286, record flow/records/20261228-bbebfb5): area from the mapped netlists and each leg's Liberty, energy from the klt sta power under seeded-vector activity, delay from the worst input-to-output path."
   },
   "provenance": {
     "klt_version": "0.10.15.dev183+ge5995b9c21b3",
@@ -322,7 +322,7 @@
         "path": "manifests/inventories/item8.digital.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:2949dfab76189d7c189c3a0c43c26a0b152758d95a498c4f487905f3839ad9b2"
+      "content_hash": "sha256:3be3833022e238c4a54f9c49773f2510248406ee020d56b094d7dbc7810e7ffd"
     }
   }
 }
