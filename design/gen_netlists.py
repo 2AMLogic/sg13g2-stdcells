@@ -64,7 +64,9 @@ Sizing rule (numbers injected):
     counts. The layout uses these same counts for the drawn devices.
     A device whose shared fold would be shorter than the diffusion-contact
     height (`layout.rules` cont_nm + 2 * activ_enc_cont_nm, when the config
-    has one) keeps its own count instead (issue #385).
+    has one) keeps its own count instead (issue #385). So does a device of an
+    override with `keep_fingers` whose shared fold would be shorter than the
+    override width's own fold (issue #530).
 """
 import argparse
 import difflib
@@ -220,22 +222,22 @@ class Cell:
                 raise ValueError(f"no finger split of {w_nm} nm fits finger cap {cap} nm on the {grid} nm grid")
         return ng
 
-    def add(self, kind, d, g, s, w_nm, override=None):
-        """`override` is the unit width an output-stage override gave this
-        device, None where the process unit width stands."""
+    def add(self, kind, d, g, s, w_nm, kept=None):
+        """`kept` is the override width whose fold this device keeps
+        (`keep_fingers`), None where nothing asks for that."""
         ng = self.fold(kind, w_nm)
-        if override is not None and (folds := self.fold(kind, override)) > 1:
-            self.finger_floor[len(self.devices)] = override // folds
+        if kept is not None:
+            self.finger_floor[len(self.devices)] = kept // self.fold(kind, kept)
         self.devices.append((kind, d, g, s, w_nm, ng))
 
     def reconcile_gate_fingers(self):
         """Share the largest count on a gate if every width admits that fold.
 
-        Likewise a device an output-stage override sized is not folded into
-        fingers shorter than the override width's own fold (issue #530: 1680 nm
-        is two 840 nm fingers, so it does not become three 560 nm ones). Its
-        count still counts towards what the gate's other devices share. A width
-        within the finger cap has no fold of its own and sets no such limit.
+        Likewise a device whose output-stage override says `keep_fingers` is
+        not folded into fingers shorter than the override width's own fold
+        (issue #530: 1680 nm is two 840 nm fingers, so it does not become three
+        560 nm ones). Its count still counts towards what the gate's other
+        devices share.
 
         A device whose share would fold it below `min_finger_nm` (the height a
         diffusion contact needs, supplied by the layout rules) keeps its own
@@ -251,22 +253,22 @@ class Cell:
                          else top[gate])
                         for i, (kind, drn, gate, src, w_nm, ng) in enumerate(self.devices)]
 
-    def network(self, tree, kind, top, bot, signal, unit, scale, outside=0, override=None):
+    def network(self, tree, kind, top, bot, signal, unit, scale, outside=0, kept=None):
         """Emit tree between top and bot. `kind` n: AND=series; p: AND=parallel."""
         if tree[0] == "lit":
-            self.add(kind, top, signal(tree), bot, unit * scale * (outside + 1), override)
+            self.add(kind, top, signal(tree), bot, unit * scale * (outside + 1), kept)
             return
         series = (tree[0] == "and") == (kind == "n")
         kids = tree[1]
         if not series:
             for k in kids:
-                self.network(k, kind, top, bot, signal, unit, scale, outside, override)
+                self.network(k, kind, top, bot, signal, unit, scale, outside, kept)
             return
         ds = [depth_for(k, kind) for k in kids]
         nodes = [top] + [self.node() for _ in kids[:-1]] + [bot]
         for i, k in enumerate(kids):
             others = sum(ds) - ds[i]
-            self.network(k, kind, nodes[i], nodes[i + 1], signal, unit, scale, outside + others, override)
+            self.network(k, kind, nodes[i], nodes[i + 1], signal, unit, scale, outside + others, kept)
 
     def unit(self, kind, units):
         """A device kind's unit width: the stage's override (`units`) when it
@@ -274,11 +276,16 @@ class Cell:
         w = (units or {}).get(kind)
         return w if w is not None else self.proc["unit_n_nm" if kind == "n" else "unit_p_nm"]
 
+    @staticmethod
+    def kept(units, kind):
+        """The override width of `kind` whose fold `keep_fingers` preserves."""
+        return units.get(kind) if units and units.get("keep_fingers") else None
+
     def stage(self, g, out, signal, scale, units=None):
         p = self.proc
         for kind, rail in (("n", p["vss_net"]), ("p", p["vdd_net"])):
             self.network(g, kind, out, rail, signal, self.unit(kind, units), scale,
-                         override=(units or {}).get(kind))
+                         kept=self.kept(units, kind))
 
     def mux_tree(self, cell, pin, scale, units=None):
         """A 4:1 multiplexer as three inverting 2:1 stages (issue #496): two
@@ -302,15 +309,15 @@ class Cell:
             wn, wp = self.unit("n", stage_units) * stage_scale, self.unit("p", stage_units) * stage_scale
             for drain, gate, source in ((out, inverted[s], n1), (n1, a, p["vss_net"]),
                                         (out, s, n2), (n2, b, p["vss_net"])):
-                self.add("n", drain, gate, source, wn, (stage_units or {}).get("n"))
+                self.add("n", drain, gate, source, wn, self.kept(stage_units, "n"))
             for drain, gate, source in ((out, inverted[s], n3), (out, a, n3),
                                         (n3, s, p["vdd_net"]), (n3, b, p["vdd_net"])):
-                self.add("p", drain, gate, source, wp, (stage_units or {}).get("p"))
+                self.add("p", drain, gate, source, wp, self.kept(stage_units, "p"))
 
     def inverter(self, a, y, scale, units=None):
         p = self.proc
         for kind, rail in (("n", p["vss_net"]), ("p", p["vdd_net"])):
-            self.add(kind, y, a, rail, self.unit(kind, units) * scale, (units or {}).get(kind))
+            self.add(kind, y, a, rail, self.unit(kind, units) * scale, self.kept(units, kind))
 
 
 def contact_floor_nm(layout):
@@ -417,8 +424,13 @@ def _check_sizing(config):
                 raise ValueError(f"{where}: the config has no {one} {name!r} (it has {', '.join(sorted(known[form]))})")
             if not isinstance(rule, dict) or not rule:
                 raise ValueError(f"{where} must be a non-empty object of 'unit_n_nm' and/or 'unit_p_nm': an empty one sizes nothing")
-            _reject_unknown(rule, {"unit_n_nm", "unit_p_nm"}, where)
-            for key, width in rule.items():
+            _reject_unknown(rule, {"unit_n_nm", "unit_p_nm", "keep_fingers"}, where)
+            widths = {key: value for key, value in rule.items() if key != "keep_fingers"}
+            if not widths:
+                raise ValueError(f"{where} must name 'unit_n_nm' and/or 'unit_p_nm': 'keep_fingers' alone sizes nothing")
+            if not isinstance(rule.get("keep_fingers", False), bool):
+                raise ValueError(f"{where}.keep_fingers must be true or false, got {rule['keep_fingers']!r}")
+            for key, width in widths.items():
                 if isinstance(width, bool) or not isinstance(width, int) or width <= 0:
                     raise ValueError(f"{where}.{key} must be a positive int, got {width!r}")
                 if width % grid:
@@ -435,7 +447,8 @@ def _check_sizing(config):
 def output_stage_units(config, cell):
     """The `sizing.output_stage` selector that names `cell`, as `build`'s
     `out_units` ({'n': width, 'p': width}, None where the process unit width
-    stays), or None when no selector does. On a config `validate` accepted the
+    stays, plus 'keep_fingers': True where the selector asks for it), or None
+    when no selector does. On a config `validate` accepted the
     two selector forms never both name a cell."""
     stage = (config.get("sizing") or {}).get("output_stage") or {}
     rule = stage.get("cells", {}).get(cell["name"])
@@ -443,7 +456,10 @@ def output_stage_units(config, cell):
         rule = stage["families"].get(cell["family"])
     if rule is None:
         return None
-    return {"n": rule.get("unit_n_nm"), "p": rule.get("unit_p_nm")}
+    units = {"n": rule.get("unit_n_nm"), "p": rule.get("unit_p_nm")}
+    if rule.get("keep_fingers"):
+        units["keep_fingers"] = True
+    return units
 
 
 def _check_pins(cell, proc):

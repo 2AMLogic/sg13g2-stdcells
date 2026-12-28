@@ -7891,7 +7891,7 @@ class OutputStageSizingLayout(unittest.TestCase):
                 cfg, plain = self.alone(name), self.alone(name, sizing=False)
                 cell = cfg["cells"][0]
                 units = gl.gn.output_stage_units(cfg, cell)
-                self.assertEqual(units, {"n": None, "p": 1680})
+                self.assertEqual(units, {"n": None, "p": 1680, "keep_fingers": True})
                 floor = gl.gn.contact_floor_nm(self.LAY)
                 built = gl.gn.build(cell, self.PROC, floor, units)
                 before = gl.gn.build(cell, self.PROC, floor)
@@ -7904,18 +7904,21 @@ class OutputStageSizingLayout(unittest.TestCase):
                 self.assertEqual(gl.layout_cell(plain["cells"][0], self.PROC, self.LAY)[1:], (width, 3360))
                 self.assertEqual(self.channels(S, H), [Counter({740: nmos}), Counter({840: resized}) + Counter({1120: other})])
 
-    def test_an_override_within_the_cap_still_places(self):
-        """NAND2 and NOR2 fit one channel track only with the output device on
-        its gate's shared two-finger fold, which a one-finger override keeps."""
-        for name, key, width in (("s5l_nand2_1", "unit_p_nm", 1120), ("s5l_nand2_1", "unit_p_nm", 1140),
-                                 ("s5l_nor2_1", "unit_n_nm", 740)):
-            with self.subTest(cell=name, width=width):
+    def test_without_keep_fingers_shared_folds_still_place(self):
+        """These cells fit one channel track only with the output devices on
+        their gates' shared fold, under the cap or over it, with one device
+        kind resized or both."""
+        for name, rule in (("s5l_nand2_1", {"unit_p_nm": 1120}), ("s5l_nand2_1", {"unit_p_nm": 1140}),
+                           ("s5l_nor2_1", {"unit_n_nm": 740}),
+                           ("s5l_nand2_1", {"unit_n_nm": 1480, "unit_p_nm": 2240}),
+                           ("s5l_a21oi_1", {"unit_n_nm": 1480, "unit_p_nm": 2240}),
+                           ("s5l_a21oi_2", {"unit_n_nm": 1480, "unit_p_nm": 2240}),
+                           ("s5l_buf_1", {"unit_n_nm": 1680, "unit_p_nm": 2520}),
+                           ("s5l_inv_2", {"unit_n_nm": 2520, "unit_p_nm": 1680})):
+            with self.subTest(cell=name, rule=rule):
                 cfg = self.alone(name, sizing=False)
-                plain = gl.generate(cfg)
-                cfg["sizing"] = {"output_stage": {"cells": {name: {key: width}}}}
-                sized = gl.generate(cfg)
-                if width != 1140:  # the unit width itself: the same bytes
-                    self.assertEqual(sized, plain)
+                cfg["sizing"] = {"output_stage": {"cells": {name: rule}}}
+                self.assertEqual(list(gl.generate(cfg)), [f"{name}.gds"])
 
     def test_the_committed_evidence_is_what_the_generators_produce(self):
         """Tool-free (CI has no klt): the committed GDS and reference netlist

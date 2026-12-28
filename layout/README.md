@@ -4611,8 +4611,10 @@ The fixture `design/tests/fixtures/s5l_output_pmos.json` sets the output PMOS
 of `s5l_nand3_1`, `s5l_nand3b_1` and `s5l_nand4_1` to 1680 nm
 (`sizing.output_stage`). Each device is now two 840 nm fingers, as
 2AMLogic/sg13cmos5l-stdcells decision record 0008 specifies, in the reference
-netlist and in the drawing: a sized device no longer takes the NMOS's finger
-count when that would fold it under 840 nm (`design/README.md`). NAND3 and
+netlist and in the drawing. The override also sets `keep_fingers`: a sized
+device then does not take the NMOS's finger count when that would fold it
+under 840 nm (`design/README.md`). Without the key the override shares the
+gate's count as before, and these three cells do not place. NAND3 and
 NAND3B then place with the existing three-input plan. NAND4 needed the
 four-input plan to accept two-finger parallel devices, which chain on the
 stage output instead of parting at every boundary.
