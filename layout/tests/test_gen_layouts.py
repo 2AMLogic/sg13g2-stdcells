@@ -8201,6 +8201,21 @@ class AbuttablePilot(unittest.TestCase):
         found = abut.off_grid_pins(abut.ABUTTABLE_CONFIGS, abut.ABUTTABLE_CASES)
         self.assertEqual(found, {f"abuttable_{case}": [] for case in self.PLACEMENTS})
 
+    def test_the_record_states_the_drawn_edges_and_the_curated_coverage(self):
+        S, _, H = layout_of(self.cfg["cells"][0], self.cfg)
+        well = min(b[1] for b in S.boxes if b[0] == "nwell")
+        poly_y0 = min(b[2] for b in S.boxes if b[0] == "gatpoly")
+        poly_y1 = max(b[4] for b in S.boxes if b[0] == "gatpoly")
+        self.assertEqual((well, poly_y0, poly_y1, H), (-130, 220, 3140, 3360))
+        text = " ".join((self.ROOT_ / "RECORD.md").read_text().split())
+        self.assertIn(f"reaches {-well} nm past the left edge", text)
+        self.assertIn(f"y = {poly_y0} and {poly_y1} nm", text)
+        for _, stem in self.reports():
+            coverage = json.loads(stem.with_name(stem.name + ".json").read_text())["coverage"]
+            for key in ("rules_skipped", "deck_scope", "layers_in_stream_without_rules"):
+                for item in coverage[key]:
+                    self.assertIn(f"`{item}`", text, f"{stem.name}: {key}")
+
     def test_both_decks_read_clean_alone_and_abutted(self):
         for gds, stem in self.reports():
             sha = "sha256:" + hashlib.sha256(gds.read_bytes()).hexdigest()

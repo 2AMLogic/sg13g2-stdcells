@@ -152,8 +152,9 @@ LAYOUT_INT_KEYS = ("row_height_nm", "gate_pitch_nm", "channel_tracks", "n_diff_y
 OPTIONAL_LAYOUT_KEYS = ("routing_grid_nm", "tap_column_nm", "cell_width_step_nm")
 OPTIONAL_RULE_KEYS = ("cont_to_poly_nm", "m1_enc_cont_nm", "m1_min_area_nm2", "tap_implant_enc_nm")
 # Issue #529: `tap_column_nm` moves both body ties off the rails into a column
-# that much wider at the cell's left edge, so nothing but Metal1, poly ends and
-# the PMOS implant and n-well (both drawn to the row edge) meets a mirrored row.
+# that much wider at the cell's left edge, so nothing but Metal1 and the PMOS
+# implant and n-well (both drawn to the row edge) meets a mirrored row. Poly
+# stops short of both row edges.
 # `tap_implant_enc_nm` is the tie implant's reach past the tie diffusion, apart
 # from `sd_enc_activ_nm`; `cell_width_step_nm` rounds the cell width up.
 

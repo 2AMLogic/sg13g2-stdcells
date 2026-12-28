@@ -32,12 +32,17 @@ With the three keys absent the generator's output is unchanged:
 
 Both body ties left the rails. The substrate tie is a p+ strip beside the NMOS
 diffusion, the well tie an n+ strip beside the PMOS diffusion, in a column at
-the left edge; a Metal1 strap joins each to its rail. Across a rail only Metal1,
-poly ends, and the PMOS implant and n-well (both drawn to the row edge) meet the
-mirrored row. The cell is 2520 nm wide (6 x 420), against 2320 nm before and
-1680 nm shipped.
+the left edge; a Metal1 strap joins each to its rail. Across a rail only Metal1
+and, on the VDD side, the PMOS implant and n-well (both drawn to the row edge)
+meet the mirrored row. Poly does not: the outermost gate-poly edges are at
+y = 220 and 3140 nm in the 3360 nm row, so mirroring about either rail leaves
+440 nm between the two rows' poly. The cell is 2520 nm wide (6 x 420), against
+2320 nm before and 1680 nm shipped.
 
-**Not taps on the rails.** A tie that survives the mirror about its rail is
+**Not taps on the rails.** This assumes the footprint of the calculation: tap
+bands centred on the rails, with the NMOS and PMOS strips stacked vertically in
+line with them. Other arrangements were not examined. A tie that survives the
+mirror about its rail is
 centred on it, 150 nm to each side (one contact and its enclosure). Its implant
 reach `r` then sets the strips: the NMOS diffusion starts at least
 150 + `r` + 300 nm up (`pSD.j`), the PMOS diffusion ends at least
@@ -52,7 +57,10 @@ not a measured layout. `r` = 0 to 10 would fit, but the PDK asks 30 nm
 `nand2_1` without ties has floating bodies when taken alone, so "clean alone"
 (latch-up rules) and "LVS match" would need a tap cell, its own evidence, and a
 composed cell-plus-tap-cell netlist. The column keeps both criteria on the cell
-itself. It costs 200 nm in every cell, which a shared tap cell would not; row 10
+itself. It costs 200 nm of width on this `nand2_1` (2320 to 2520 nm), which a
+shared tap cell would not. The generator adds the column before rounding the
+width up to a multiple of 420 nm, so the cost on another cell may differ and
+has not been measured. Row 10
 of spec 0001 has not been measured either way, and this record does not reject
 tap cells for a later redraw.
 
@@ -73,9 +81,29 @@ tap cells for a later redraw.
   asserted, with the 272 rule categories of `../drc/sg13g2_maximal.categories.txt`.
   The deck's latch-up rules are on by its default. The klt build warns that it
   was tested against KLayout 0.30.14.
-- Curated-deck coverage: the lists (`rules_skipped`,
-  `layers_in_stream_without_rules`, `deck_scope`) are in each report; it does
-  not model the five rules of #494.
+- Curated-deck coverage is partial (lists below). It does not model the five
+  rules of #494.
+- Curated `layers_in_stream_without_rules`: `8/25` (the pin labels) for the cell
+  alone; empty for each of the five flattened pairs.
+- Curated `rules_skipped` (38, the same in all six reports):
+  `metal1.enclosing.via1.1`, `metal2.enclosing.via1.1`,
+  `metal2.enclosing.via2.1`, `metal2.space.1`, `metal2.width.1`,
+  `metal3.enclosing.via2.1`, `metal3.enclosing.via3.1`, `metal3.space.1`,
+  `metal3.width.1`, `metal4.enclosing.via3.1`, `metal4.enclosing.via4.1`,
+  `metal4.space.1`, `metal4.width.1`, `metal5.enclosing.mim.1`,
+  `metal5.enclosing.topvia1.1`, `metal5.enclosing.via4.1`, `metal5.space.1`,
+  `metal5.width.1`, `mim.enclosing.topvia1.1`, `topmetal1.enclosing.topvia1.1`,
+  `topmetal1.enclosing.topvia2.1`, `topmetal1.space.1`, `topmetal1.width.1`,
+  `topmetal2.enclosing.topvia2.1`, `topmetal2.space.1`, `topmetal2.width.1`,
+  `topvia1.space.1`, `topvia1.width.1`, `topvia2.space.1`, `topvia2.width.1`,
+  `via1.space.1`, `via1.width.1`, `via2.space.1`, `via2.width.1`,
+  `via3.space.1`, `via3.width.1`, `via4.space.1`, `via4.width.1`.
+- Curated `deck_scope` (25, the same in all six reports): `Act`, `Cnt`, `Cont
+  upper-landing containment (curated)`, `Gat`, `M1`, `M2`, `M3`, `M4`, `M5`,
+  `MIM`, `NW`, `Offgrid`, `TM1`, `TM2`, `TV1`, `TV2`, `V1`, `V2`, `V3`, `V4`,
+  `Via1 upper-landing containment (curated)`, `Via2 upper-landing containment
+  (curated)`, `Via3 upper-landing containment (curated)`, `Via4 upper-landing
+  containment (curated)`, `pSD`.
 - Pins: `abut.off_grid_pins()` is empty for all five placements. Labels in the
   cell: `A` (2100, 2100), `B` (840, 1680), `Y` (1260, 1680), `VSS` (840, 0),
   `VDD` (840, 3360).
@@ -83,7 +111,7 @@ tap cells for a later redraw.
   two strip orderings with `A` on the left are refused (one on `M1.d`, one with
   no clean gate-contact spot), and the generator takes the next one.
 - LVS: `match`, 6 / 6 nets, 4 / 4 devices, 5 / 5 pins: no separate body net.
-- The n-well reaches 135 nm past the left edge (`NW.e` around the well tie).
+- The n-well reaches 130 nm past the left edge (`NW.e` around the well tie).
 
 ## What is not established
 
