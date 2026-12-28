@@ -13,13 +13,13 @@
     "supply_v": 1.2,
     "temperature_c": 25.0
   },
-  "evidence_record": "20261228-035954-2dc3b2a",
-  "klt_version": "klt 0.10.14.dev1524+g726c726c001a",
+  "evidence_record": "20261228-084638-2de5e05",
+  "klt_version": "klt 0.10.4.dev57+gc10ca4b5f898",
   "library": "sg13g2_stdcells_tt_1p20v_25c",
   "pdk": {
     "name": "IHP-Open-PDK",
     "revision": "5cccb161f7492697cfa52eb14dc03beb00bdca9e"
   },
-  "repo_commit": "2dc3b2a826d1bf493a7cf6d10d8e96dd75e9331d",
+  "repo_commit": "2de5e057d712f34c90cfe2bc29670e36a08e14e4",
   "simulator": "ngspice-47"
 }

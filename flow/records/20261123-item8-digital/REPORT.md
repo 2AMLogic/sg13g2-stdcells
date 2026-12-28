@@ -82,10 +82,14 @@ NAND2 and inverter pairs: 97 cells against the baseline's 39, and 1.20× the
 area even though each own cell is smaller than its baseline counterpart
 (`sg13g2_inv_1` 4.2336 vs 5.4432 um2, `sg13g2_nand2_1` 5.6448 vs 7.2576 um2).
 Energy scales with instance count and toggles (117519 vs 59918 pin toggles)
-and misses by the most. The own path (21 cell outputs) is only 7 % slower than the
-baseline's (9 cell outputs), inside row 12's one-sided bound. The thin cell set,
-not the cell designs, is the gap; rows 10-12 stay as measured until more
-families exist, and no cell was tuned to move a ratio.
+and misses by the most. The own path has 21 cell outputs against the baseline's
+9, and its delay is 1.0724x the baseline's, inside row 12's one-sided bound.
+These are results for this mapping. The measurement does not separate how much
+of the delay comes from the cell selection and how much from the individual arc
+delays, and own arcs are not all as fast as their counterparts: at 0.1 ns input
+slew and 0.01 pF load the `sg13g2_inv_1` output-rise delay is larger in the own
+Liberty than in the baseline's. Rows 10-12 stay as measured, and no cell was
+tuned to move a ratio.
 
 **The PDK-shipped tables below are NOT the ratio denominator.** Benchmark
 basis item 1 makes the denominator `sg13g2_stdcell` *re-characterized

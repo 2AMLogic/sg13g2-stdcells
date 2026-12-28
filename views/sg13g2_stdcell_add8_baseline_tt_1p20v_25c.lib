@@ -73,7 +73,7 @@ library (sg13g2_stdcell_add8_baseline_tt_1p20v_25c) {
       when : "A1&A2&!B1";
     }
     leakage_power () {
-      value : 96.2464;
+      value : 96.2462;
       when : "A1&A2&B1";
     }
     pin (A1) {
@@ -414,7 +414,7 @@ library (sg13g2_stdcell_add8_baseline_tt_1p20v_25c) {
       when : "A1&!A2&B1&!B2&C1";
     }
     leakage_power () {
-      value : 184.278;
+      value : 184.279;
       when : "A1&!A2&B1&B2&!C1";
     }
     leakage_power () {
@@ -1998,19 +1998,19 @@ library (sg13g2_stdcell_add8_baseline_tt_1p20v_25c) {
       when : "!A&B&C";
     }
     leakage_power () {
-      value : 70.5743;
+      value : 70.5744;
       when : "A&!B&!C";
     }
     leakage_power () {
-      value : 70.601;
+      value : 70.6008;
       when : "A&!B&C";
     }
     leakage_power () {
-      value : 65.3276;
+      value : 65.328;
       when : "A&B&!C";
     }
     leakage_power () {
-      value : 85.9979;
+      value : 85.9978;
       when : "A&B&C";
     }
     pin (A) {
@@ -2552,7 +2552,7 @@ library (sg13g2_stdcell_add8_baseline_tt_1p20v_25c) {
       when : "!A&B";
     }
     leakage_power () {
-      value : 93.7012;
+      value : 93.701;
       when : "A&!B";
     }
     leakage_power () {
