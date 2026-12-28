@@ -262,6 +262,33 @@ class Cell:
         self.network(g, "n", out, p["vss_net"], signal, self.unit("n", units), scale)
         self.network(g, "p", out, p["vdd_net"], signal, self.unit("p", units), scale)
 
+    def mux_tree(self, cell, pin, scale, units=None):
+        """A 4:1 multiplexer as three inverting 2:1 stages (issue #496): two
+        of them select between the data pins on the first select pin and the
+        third between their outputs on the second, so the two inversions
+        cancel and the third stage drives the pin. A stage is
+        !((!s*a) + (s*b)) as one static CMOS gate: a two-device chain per
+        select phase. Every device is one unit wide, without the stack
+        compensation of the other stages: it then draws as a single finger."""
+        a0, a1, a2, a3, s0, s1 = cell["inputs"]
+        inverted = {}
+        for s in (s0, s1):
+            inverted[s] = f"{s}_b"
+            self.inverter(s, inverted[s], 1)
+        p = self.proc
+        for out, s, a, b, k, stage_scale, stage_units in (
+                (f"{pin}0_i", s0, a0, a1, 0, 1, None),
+                (f"{pin}1_i", s0, a2, a3, 3, 1, None),
+                (pin, s1, f"{pin}0_i", f"{pin}1_i", 6, scale, units)):
+            n1, n2, n3 = (f"n{k + i}" for i in (1, 2, 3))
+            wn, wp = self.unit("n", stage_units) * stage_scale, self.unit("p", stage_units) * stage_scale
+            for drain, gate, source in ((out, inverted[s], n1), (n1, a, p["vss_net"]),
+                                        (out, s, n2), (n2, b, p["vss_net"])):
+                self.add("n", drain, gate, source, wn)
+            for drain, gate, source in ((out, inverted[s], n3), (out, a, n3),
+                                        (n3, s, p["vdd_net"]), (n3, b, p["vdd_net"])):
+                self.add("p", drain, gate, source, wp)
+
     def inverter(self, a, y, scale, units=None):
         p = self.proc
         self.add("n", y, a, p["vss_net"], self.unit("n", units) * scale)
@@ -294,6 +321,12 @@ def build(cell, proc, min_finger_nm=0, out_units=None):
             inverted[name] = f"{name}_b"
             c.inverter(name, inverted[name], 1)
         return inverted[name]
+
+    if "topology" in cell:
+        (pin,), = [sorted(cell["outputs"])]
+        c.mux_tree(cell, pin, drive, out_units)
+        c.reconcile_gate_fingers()
+        return c
 
     for pin, fn in sorted(cell["outputs"].items()):
         out_neg, inner = split_output_inversion(parse(fn))
@@ -448,6 +481,8 @@ def validate(config):
         if not c["outputs"]:
             raise ValueError(f"cell {c['name']!r}: no outputs")
         _check_pins(c, proc)
+        if "topology" in c:
+            _check_mux_tree(c)
         for pin, fn in c["outputs"].items():
             used = set()
             _collect(parse(fn), used)
@@ -455,6 +490,23 @@ def validate(config):
                 raise ValueError(f"cell {c['name']!r}: {pin} uses undeclared {sorted(used - set(c['inputs']))}")
     _check_sizing(config)
     return config
+
+
+def _check_mux_tree(cell):
+    """Raise ValueError unless `cell`'s topology key is "mux_tree" and its one
+    output is the 4:1 multiplexer of its inputs (A0, A1, A2, A3, S0, S1), by
+    truth table: `build` draws that function whatever the expression says."""
+    name = cell["name"]
+    if cell["topology"] != "mux_tree":
+        raise ValueError(f"cell {name!r}: unknown topology {cell['topology']!r} (accepted: mux_tree)")
+    pins = cell["inputs"]
+    if len(pins) != 6 or len(cell["outputs"]) != 1:
+        raise ValueError(f"cell {name!r}: topology mux_tree takes inputs A0..A3, S0, S1 and one output")
+    tree = parse(next(iter(cell["outputs"].values())))
+    for code in range(64):
+        env = {pin: (code >> i) & 1 for i, pin in enumerate(pins)}
+        if evaluate(tree, env) != env[pins[env[pins[4]] + 2 * env[pins[5]]]]:
+            raise ValueError(f"cell {name!r}: topology mux_tree draws a 4:1 multiplexer, not this function")
 
 
 def _collect(e, acc):

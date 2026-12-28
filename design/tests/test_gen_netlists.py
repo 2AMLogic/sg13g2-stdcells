@@ -677,5 +677,34 @@ class OutputStageSizingTest(unittest.TestCase):
             self.assertEqual((r.returncode, r.stdout.strip()), (0, "gen_netlists: 40 netlists fresh"))
 
 
+class MuxTreeTopology(unittest.TestCase):
+    """`topology: mux_tree` (issue #496): a 4:1 multiplexer as three inverting
+    2:1 stages of one-unit devices."""
+
+    PINS = ["A0", "A1", "A2", "A3", "S0", "S1"]
+    MUX = "(A0*(!S0*!S1))+(A1*(S0*!S1))+(A2*(!S0*S1))+(A3*(S0*S1))"
+
+    def cfg(self, function=MUX, topology="mux_tree"):
+        cfg = one_cell_cfg(self.PINS, {"X": function})
+        cfg["cells"][0]["topology"] = topology
+        return cfg
+
+    def test_it_selects_on_all_64_inputs_with_one_unit_devices(self):
+        ports, devs = parse_netlist(gn.generate(self.cfg(), "c")["t.spice"])
+        self.assertEqual(ports, self.PINS + ["X", PROC["vdd_net"], PROC["vss_net"]])
+        self.assertEqual(len(devs), 28)
+        self.assertEqual({d[4]["ng"] for d in devs}, {"1"})
+        for code in range(64):
+            vec = {pin: (code >> i) & 1 for i, pin in enumerate(self.PINS)}
+            want = vec[f"A{2 * vec['S1'] + vec['S0']}"]
+            self.assertEqual(switch_level(devs, vec)["X"], want, vec)
+
+    def test_another_function_or_topology_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "not this function"):
+            gn.generate(self.cfg("(A0*S0)+(A1*S1)+(A2*A3)"), "c")
+        with self.assertRaisesRegex(ValueError, "unknown topology"):
+            gn.generate(self.cfg(topology="pass_gate"), "c")
+
+
 if __name__ == "__main__":
     unittest.main()

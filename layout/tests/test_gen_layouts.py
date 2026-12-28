@@ -5726,9 +5726,130 @@ class SingleStageTwoInputStack(unittest.TestCase):
                 self.assertEqual(spice.decode(), gl.gn.render(entry, proc, "s5l_nand2_nor2.json", gl.gn.contact_floor_nm(lay)))
 
 
+class Mux4MazeRouted(unittest.TestCase):
+    """Issue #496: `s5l_mux4_1` placed from `layout/mux4/config.json` -- three
+    inverting 2:1 stages and two select inverters, maze-routed (layout/maze.py)
+    -- and the evidence committed under `layout/mux4/`. Tool-free, as CI has no
+    klt: every report is read and hashed against the bytes it graded."""
+
+    FIVE = ["Cnt.f", "M1.c1", "M1.d", "pSD.i", "pSD.j"]
+    MAXIMAL_DECK = "sha256:e793b434ff6a2fc0fd44a3bbad3688ca6019aa89bdb8367632a848d1b6586bf9"
+    ROOT = LAYOUT / "mux4"
+
+    @classmethod
+    def setUpClass(cls):
+        def load(path):
+            return json.loads((cls.ROOT / path).read_text())
+
+        cls.cfg = load("config.json")
+        cls.cell = cls.cfg["cells"][0]
+        cls.gds = (cls.ROOT / "gds" / "s5l_mux4_1.gds").read_bytes()
+        cls.sha = "sha256:" + hashlib.sha256(cls.gds).hexdigest()
+        cls.curated = load("drc/s5l_mux4_1.json")
+        cls.maximal = load("drc/s5l_mux4_1.maximal.json")
+        cls.lvs = load("lvs/s5l_mux4_1.json")
+        cls.netlist = (cls.ROOT / "lvs" / "netlists" / "s5l_mux4_1.spice").read_bytes()
+        cls.drawn = layout_of(cls.cell, cls.cfg)
+
+    def test_two_runs_give_the_committed_bytes(self):
+        for _ in range(2):
+            self.assertEqual(gl.generate(copy.deepcopy(self.cfg)), {"s5l_mux4_1.gds": self.gds})
+        r = run("--config", str(self.ROOT / "config.json"), "--check")
+        self.assertEqual((r.returncode, r.stdout), (0, "gen_layouts: 1 GDS fresh\n"))
+
+    def test_the_cell_is_the_catalog_s_on_the_row_the_grid_and_metal1(self):
+        catalog = next(c for c in S5L_MUX_XOR["cells"] if c["name"] == "s5l_mux4_1")
+        self.assertEqual({k: self.cell[k] for k in catalog}, catalog)
+        self.assertEqual(self.cfg["process"], S5L_MUX_XOR["process"])
+        lay = self.cfg["layout"]
+        self.assertEqual((lay["row_height_nm"], lay["routing_grid_nm"], lay["channel_tracks"]), (3360, 420, 1))
+        self.assertEqual(lay["rules"]["rail_width_nm"], S5L_MUX_XOR["layout"]["rules"]["rail_width_nm"])
+        S, W, H = self.drawn
+        self.assertEqual(H, 3360)
+        self.assertEqual(off_grid_labels(S, 420), [])
+        self.assertEqual(sorted(l[3] for l in S.labels), sorted([*catalog["inputs"], "X", "VDD", "VSS"]))
+        self.assertEqual({b[0] for b in S.boxes}, {"activ", "cont", "gatpoly", "metal1", "nsd", "psd", "nwell"})
+
+    def test_the_netlist_is_the_multiplexer_on_all_64_inputs(self):
+        """Switch-level: with each input at each value, every net is tied to
+        exactly one rail through conducting devices, and X is the catalog
+        expression."""
+        devices = gl.gn.build(self.cell, self.cfg["process"]).devices
+        self.assertEqual(len(devices), 28)
+        expr = gl.gn.parse(self.cell["outputs"]["X"])
+        for bits in itertools.product((0, 1), repeat=6):
+            env = dict(zip(self.cell["inputs"], bits))
+            value = dict(env, VDD=1, VSS=0)
+            for _ in range(len(devices)):
+                reached = {}
+                for rail in ("VDD", "VSS"):
+                    seen = {rail}
+                    for _ in range(len(devices)):
+                        for kind, d, g, src, _w, _ng in devices:
+                            if value.get(g) == (kind == "n") and (d in seen) != (src in seen):
+                                other = src if d in seen else d
+                                if other not in ("VDD", "VSS"):
+                                    seen.add(other)
+                    reached[rail] = seen - {rail}
+                for net in ("S0_b", "S1_b", "X0_i", "X1_i", "X"):
+                    high, low = net in reached["VDD"], net in reached["VSS"]
+                    self.assertFalse(high and low, (bits, net))
+                    if high or low:
+                        value[net] = int(high)
+            self.assertEqual(value.get("X"), gl.gn.evaluate(expr, env), bits)
+
+    def test_the_reference_netlist_is_the_config_s(self):
+        self.assertEqual(gl.gn.render(self.cell, self.cfg["process"], "config.json",
+                                      gl.gn.contact_floor_nm(self.cfg["layout"])), self.netlist.decode())
+
+    def test_clean_on_the_curated_deck(self):
+        drc = self.curated
+        self.assertEqual((drc["status"], drc["violation_count"], drc["deck"]), ("clean", 0, "sg13cmos5l"))
+        self.assertEqual(drc["provenance"]["input"]["content_hash"], self.sha)
+        self.assertEqual(drc["coverage"]["layers_in_stream_without_rules"], ["8/25"])
+
+    def test_clean_on_the_maximal_deck_with_a_control_that_fails(self):
+        drc = self.maximal
+        self.assertEqual((drc["status"], drc["violation_count"], drc["engine"]), ("clean", 0, "klayout"))
+        self.assertEqual(drc["provenance"]["input"]["content_hash"], self.sha)
+        self.assertEqual(drc["provenance"]["deck"]["content_hash"], self.MAXIMAL_DECK)
+        self.assertIs(drc["coverage_assertion"]["satisfied"], True)
+        self.assertEqual((drc["coverage_assertion"]["missing_names"], drc["coverage_assertion"]["unexpected_names"]),
+                         ([], []))
+        control = drc["negative_control"]
+        self.assertEqual(control["status"], "passed")
+        self.assertEqual(sorted(control["rules_found"]), self.FIVE)
+        cfg = json.loads((self.ROOT / "control" / "config.json").read_text())
+        self.assertEqual(gl.generate(cfg)["s5l_mux2_1.gds"],
+                         (self.ROOT / "control" / "gds" / "s5l_mux2_1.gds").read_bytes())
+
+    def test_the_layout_matches_its_netlist(self):
+        lvs = self.lvs
+        self.assertEqual((lvs["status"], lvs["error_count"], lvs["mismatch_count"]), ("match", 0, 0))
+        self.assertEqual(lvs["environment"]["layout_sha256"], self.sha.removeprefix("sha256:"))
+        self.assertEqual(lvs["environment"]["reference_sha256"], hashlib.sha256(self.netlist).hexdigest())
+        self.assertEqual(lvs["counts"]["devices"], {"layout": 28, "reference": 28, "matched": 28})
+        self.assertEqual(lvs["counts"]["nets"], {"layout": 22, "reference": 22, "matched": 22})
+        self.assertEqual(lvs["counts"]["pins"], {"layout": 9, "reference": 9, "matched": 9})
+
+    def test_stage_order_is_refused_by_name_when_it_is_wrong(self):
+        cfg = copy.deepcopy(self.cfg)
+        cfg["cells"][0]["stage_order"] = cfg["cells"][0]["stage_order"][1:]
+        assert_place_error(self, cfg, "s5l_mux4_1", "stage_order must name each stage once")
+
+    def test_a_pitch_under_cnt_f_is_refused_not_drawn(self):
+        cfg = copy.deepcopy(self.cfg)
+        cfg["layout"]["gate_pitch_nm"] = 440
+        with self.assertRaisesRegex(gl.PlaceError, "cont_to_poly_nm"):
+            gl.generate(cfg)
+
+
 class Mux4Metal1Limit(unittest.TestCase):
     """Issue #385: s5l_mux4_1 on the sibling 3360 nm, one-track, Metal1-only
-    row. Pins the generator's refusal (past the S0 shared-poly-bridge error),
+    row at the historical settings -- the shipped 420 nm pitch, the compound
+    netlist and the pattern plans. Issue #496 places the cell from another
+    netlist and config (`Mux4MazeRouted`); what is pinned here still holds for
+    these settings. Pins the generator's refusal (past the S0 shared-poly-bridge error),
     the single-device 555 nm NMOS planar Metal1 height limit, and the exact
     subset-DP channel-track lower bounds across all contiguous gate-group
     orderings and all finger-matched N/P pairings x 15! device orderings."""

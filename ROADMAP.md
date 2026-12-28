@@ -218,6 +218,14 @@ run on the gate pads' row (`clean`, LVS `match`, bodies `verified`;
 `layout/README.md`, "XOR2 and XNOR2 with one input inverter joined through
 gate poly"), which brings that catalog to 39 of 40.
 
+**Re-measured 2026-12-28 (issue #496): `s5l_mux4_1` places**, from a mux-tree
+netlist and a maze-routed Metal1 plan at an 840 nm gate pitch
+(`layout/mux4/config.json`), which brings that catalog to 40 of 40 placeable.
+It is standalone `clean` on the curated and the maximal SG13CMOS5L deck and LVS
+`match` (`layout/mux4/RECORD.md`). Its output stage is weaker than the compound
+gate's, it is 16.8 um wide, and it has not been simulated. The compound
+netlist on the shipped settings still does not place.
+
 ## Now
 
 #73-#76, filed 2026-11-14 against the previous edition of this list, all
