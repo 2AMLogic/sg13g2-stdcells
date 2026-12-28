@@ -17,9 +17,7 @@
       "flow/records/20261121-be3a384/sta.json"
     ],
     "spec-row-10-benchmark-cell-area": [
-      "flow/records/20261228-bbebfb5/benchmark.json",
-      "flow/records/20261228-bbebfb5/own/sta.json",
-      "flow/records/20261228-bbebfb5/baseline/sta.json"
+      "flow/records/20261228-bbebfb5/benchmark.json"
     ],
     "spec-row-11-benchmark-energy": [
       "flow/records/20261228-bbebfb5/benchmark.json",

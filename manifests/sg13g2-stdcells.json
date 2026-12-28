@@ -55,7 +55,7 @@
     },
     "8.digital": {
       "file": "manifests/envelopes/item8.digital.attest.json",
-      "content_hash": "sha256:ecf72046d63d4c254ce52647a09095f7720c6541c18925c966f42a0ef49dbdb5"
+      "content_hash": "sha256:2949dfab76189d7c189c3a0c43c26a0b152758d95a498c4f487905f3839ad9b2"
     },
     "9.analog": {
       "file": "manifests/envelopes/item9.analog.attest.json",

@@ -4,6 +4,7 @@ import hashlib
 import itertools
 import json
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -157,6 +158,10 @@ def _uncite(*rows):
     return edit
 
 
+SUMMARY = "**Rows 10 and 11 miss their target; row 12 meets it.**"
+AREA_AND_DELAY = "**Row 10 misses its target; row 12 meets it.**"
+
+
 def _unmeasured_report(tmp_path, monkeypatch, numbers, status, sentence):
     lines = []
     for line in checker.REPORT.read_text().splitlines():
@@ -165,8 +170,9 @@ def _unmeasured_report(tmp_path, monkeypatch, numbers, status, sentence):
             line = "| " + " | ".join([*cells[:2], "-", "-", "-", cells[5], "unmeasured"]) + " |"
         lines.append(line)
     text = "\n".join(lines).replace("rows 10-12: owned, measured", f"rows 10-12: owned, {status}")
+    assert text.count(SUMMARY) == 1
     report = tmp_path / "REPORT.md"
-    report.write_text(text + "\n" + sentence)
+    report.write_text(text.replace(SUMMARY, sentence))
     monkeypatch.setattr(checker, "REPORT", report)
 
 
@@ -190,7 +196,7 @@ def test_incomplete_energy_pair_leaves_only_row_11_unmeasured(tmp_path, monkeypa
 
     root = _rewire(tmp_path, monkeypatch, None, _uncite(ROWS[1]))
     (root / BENCH_RECORD / "own/activity.json").unlink()
-    _unmeasured_report(tmp_path, monkeypatch, [11], "partly measured", "**Row 10 misses its target; row 12 meets it.**")
+    _unmeasured_report(tmp_path, monkeypatch, [11], "partly measured", AREA_AND_DELAY)
     assert checker.main() == 0
 
 
@@ -202,7 +208,7 @@ def test_incomplete_energy_pair_leaves_only_row_11_unmeasured(tmp_path, monkeypa
 def test_unmeasured_row_prints_no_result(tmp_path, monkeypatch, column, value):
     root = _rewire(tmp_path, monkeypatch, None, _uncite(ROWS[1]))
     (root / BENCH_RECORD / "own/activity.json").unlink()
-    _unmeasured_report(tmp_path, monkeypatch, [11], "partly measured", "**Row 10 misses its target; row 12 meets it.**")
+    _unmeasured_report(tmp_path, monkeypatch, [11], "partly measured", AREA_AND_DELAY)
     assert checker.main() == 0
     lines = checker.REPORT.read_text().splitlines()
     index = next(i for i, line in enumerate(lines) if line.startswith("| 11 |"))
@@ -268,8 +274,63 @@ def test_second_pair_table_fails(tmp_path, monkeypatch):
 def test_uncited_rows_pass_without_a_benchmark(tmp_path, monkeypatch):
     _rewire(tmp_path, monkeypatch, None, _uncite(*ROWS))
     assert checker.main() == 1  # the report still prints measured rows
-    _unmeasured_report(tmp_path, monkeypatch, [10, 11, 12], "unmeasured", "")
+    _unmeasured_report(tmp_path, monkeypatch, [10, 11, 12], "unmeasured", checker.NONE_MEASURED)
     assert checker.main() == 0
+    report = checker.REPORT.read_text()
+    for stale in (SUMMARY, ""):  # a left-over verdict, or no summary at all
+        checker.REPORT.write_text(report.replace(checker.NONE_MEASURED, stale))
+        assert checker.main() == 1
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        lambda text: f"{text}\n{AREA_AND_DELAY}\n",  # correction appended to a stale opening
+        lambda text: text.replace(SUMMARY, f"{SUMMARY} {AREA_AND_DELAY}"),  # both in place
+        lambda text: f"{text}\nRow 11\nmeets its target.\n",  # unemphasized and wrapped
+        lambda text: f"{text.replace(SUMMARY, '')}\n{SUMMARY}\n",  # outside its section
+        lambda text: f"{text}\nSpec rows 10-12: owned, partly measured\n",  # second status
+    ],
+    ids=["appended", "adjacent", "plain-prose", "moved", "second-status"],
+)
+def test_report_states_one_verdict(tmp_path, monkeypatch, edit):
+    report = tmp_path / "REPORT.md"
+    report.write_text(edit(checker.REPORT.read_text()))
+    monkeypatch.setattr(checker, "REPORT", report)
+    assert checker.main() == 1
+
+
+def test_stale_summary_fails_a_partial_report(tmp_path, monkeypatch):
+    root = _rewire(tmp_path, monkeypatch, None, _uncite(ROWS[1]))
+    (root / BENCH_RECORD / "own/activity.json").unlink()
+    _unmeasured_report(tmp_path, monkeypatch, [11], "partly measured", f"{SUMMARY} {AREA_AND_DELAY}")
+    assert checker.main() == 1
+
+
+def test_area_only_report_needs_no_timing_report(tmp_path, monkeypatch):
+    """With a timing report missing, row 10 is still measured and attestable."""
+    checker_source = Path(checker.__file__)
+    root = _rewire(tmp_path, monkeypatch, None, _uncite(*ROWS[1:]))
+    (root / BENCH_RECORD / "own/sta.json").unlink()
+    _unmeasured_report(tmp_path, monkeypatch, [11, 12], "partly measured", "**Row 10 misses its target.**")
+    assert checker.main() == 0
+
+    if not shutil.which("klt"):
+        pytest.skip("klt not installed")
+    shutil.copy(checker.REPORT, root / checker.REPORT_REL)
+    (root / "manifests/inventories").mkdir(parents=True)
+    shutil.copy(checker_source, root / "manifests")
+    inv = json.loads(checker.INVENTORY.read_text())
+    for name in ("own", "baseline"):
+        inv["envelope_checks"].pop(f"{BENCH_RECORD}/{name}/sta.json")
+    (root / "manifests/inventories/item8.digital.json").write_text(json.dumps(inv))
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    attest = subprocess.run(
+        ["klt", "signoff", "--attest", "8", "--inventory", "manifests/inventories/item8.digital.json", "-o", "out.json"],
+        cwd=root, capture_output=True, text=True, timeout=120,
+    )
+    assert attest.returncode == 0, attest.stdout + attest.stderr
+    assert json.loads((root / "out.json").read_text())["status"] == "pass"
 
 
 @pytest.mark.parametrize("key", ["area", "energy", "delay"])

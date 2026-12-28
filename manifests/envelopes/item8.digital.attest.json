@@ -119,9 +119,7 @@
         "role": "spec_row",
         "row": "spec-row-10-benchmark-cell-area",
         "envelopes": [
-          "flow/records/20261228-bbebfb5/baseline/sta.json",
-          "flow/records/20261228-bbebfb5/benchmark.json",
-          "flow/records/20261228-bbebfb5/own/sta.json"
+          "flow/records/20261228-bbebfb5/benchmark.json"
         ],
         "passed": true
       },
@@ -324,7 +322,7 @@
         "path": "manifests/inventories/item8.digital.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:ecf72046d63d4c254ce52647a09095f7720c6541c18925c966f42a0ef49dbdb5"
+      "content_hash": "sha256:2949dfab76189d7c189c3a0c43c26a0b152758d95a498c4f487905f3839ad9b2"
     }
   }
 }

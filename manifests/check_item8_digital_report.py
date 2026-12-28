@@ -57,6 +57,17 @@ ROW_LABELS = {
     "energy": "Energy over 1000 vectors, pJ",
     "delay": "Worst input-to-output data-path delay, ns",
 }
+#: benchmark quantity -> the legs' record files its row cites besides benchmark.json. Area
+#: reads no timing report, so it stays attestable when one is missing.
+ROW_REPORTS = {"area": (), "energy": ("sta.json",), "delay": ("sta.json",)}
+BENCH_SECTION = "## Spec rows 10-12:"
+NONE_MEASURED = "**No row is measured.**"
+#: a verdict on rows 10-12 stated in prose, e.g. "row 12 meets it"
+VERDICT_CLAIM = re.compile(
+    r"\bno row is measured\b|"
+    r"\brows?\s+1[012](?:(?:\s*,\s*|\s+and\s+|\s*-\s*)1[012])*\s+"
+    r"(?:miss(?:es)?|meets?|(?:is|are) (?:un)?measured)\b"
+)
 PAIR_HEADING = "| Row | Quantity (TT) | Own | Re-characterized baseline | Own / baseline | Target | Verdict |"
 
 
@@ -311,6 +322,8 @@ ROW_NUMBERS = {"area": 10, "energy": 11, "delay": 12}
 
 def summary_sentence(met):
     """The report's one-line verdict, spelled from the per-row results."""
+    if not met:
+        return NONE_MEASURED
     order = ("area", "energy", "delay")
 
     def clause(verb):
@@ -339,9 +352,12 @@ def check_paired_row(row_id, key, files, row):
         print(f"{row_id}: must cite one paired benchmark record.")
         return None
     record_rel = bench_files[0].removesuffix("/benchmark.json")
-    # klt accepts only envelopes as citations, so a row names its record's summary and both
-    # timing reports; the other inputs (netlists, activity, vectors) are read from that record.
-    required = {bench_files[0]} | {f"{record_rel}/{name}/sta.json" for name in ("own", "baseline")}
+    # klt accepts only envelopes as citations, so a row names its record's summary and, for
+    # energy and delay, both timing reports; the other inputs (netlists, activity, vectors)
+    # are read from that record.
+    required = {bench_files[0]} | {
+        f"{record_rel}/{name}/{report}" for name in ("own", "baseline") for report in ROW_REPORTS[key]
+    }
     if set(files) != required:
         print(f"{row_id}: citations must be exactly {sorted(required)}.")
         return None
@@ -387,6 +403,26 @@ def pair_table(text):
     return {row[0]: row for row in rows}
 
 
+def verdict_claims(text):
+    """Every rows 10-12 verdict the text states, ignoring emphasis and line wrapping."""
+    return VERDICT_CLAIM.findall(" ".join(text.replace("*", "").split()).lower())
+
+
+def check_summary(text, met):
+    """The benchmark section gives the status and the summary of the measured rows, and
+    the report states no other status or verdict anywhere."""
+    status = "measured" if len(met) == len(PAIR_ROWS) else "partly measured" if met else "unmeasured"
+    if re.findall(r"rows 10-12: owned, (\w+(?: measured)?)", text.lower()) != [status]:
+        print(f"Report status for rows 10-12 must read {status!r}, once.")
+        return False
+    sentence = summary_sentence(met)
+    section = text.partition(f"\n{BENCH_SECTION}")[2].partition("\n## ")[0]
+    if sentence not in section or verdict_claims(text) != verdict_claims(sentence):
+        print(f"The only rows 10-12 verdict in the report must be, in its section: {sentence}")
+        return False
+    return True
+
+
 def check_paired_rows(inv, text):
     """Each of rows 10-12 is either a complete recomputed pair or declared unmeasured."""
     citations = inv.get("citations", {})
@@ -409,12 +445,7 @@ def check_paired_rows(inv, text):
         elif row[2:] != ("-", "-", "-", f"<= {TARGETS[key]:.2f}x", "unmeasured"):
             print(f"{row_id}: an uncited row must print no value or ratio and read unmeasured.")
             return False
-    status = "measured" if len(met) == len(PAIR_ROWS) else "partly measured" if met else "unmeasured"
-    if f"rows 10-12: owned, {status}" not in text.lower():
-        print(f"Report status for rows 10-12 must read {status!r}.")
-        return False
-    if met and summary_sentence(met) not in text:
-        print("Report summary sentence does not match the recomputed verdicts.")
+    if not check_summary(text, met):
         return False
     return True
 
