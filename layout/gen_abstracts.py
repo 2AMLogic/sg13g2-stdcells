@@ -539,10 +539,10 @@ _CELL_OPEN = re.compile(r"^(\s*)cell\s*\(\s*([A-Za-z0-9_]+)\s*\)\s*\{\s*$")
 _AREA_LINE = re.compile(r"^\s*area\s*:\s*([^;]+);\s*$")
 
 
-def _line_depths(text: str) -> list:
+def _line_depths(lines: list) -> list:
     """Brace depth at the start of each line, ignoring comments and strings."""
     depths, depth, in_comment, in_string = [], 0, False, False
-    for line in text.split("\n"):
+    for line in lines:
         depths.append(depth)
         j = 0
         while j < len(line):
@@ -565,32 +565,51 @@ def _line_depths(text: str) -> list:
     return depths
 
 
-def _cell_bodies(text: str):
-    """Yield `(line index, cell name, indent)` at each depth-1 `cell (...) {` line."""
-    depths = _line_depths(text)
-    for n, line in enumerate(text.split("\n")):
-        m = _CELL_OPEN.match(line)
-        if m and depths[n] == 1:
-            yield n, m.group(2), m.group(1)
+def _scan_cells(text: str) -> list:
+    """One brace-depth scan of a Liberty view: `[(header, cell, indent, areas), ...]`
+    for every depth-1 `cell (...) {` line, in order. `header` is that line's index
+    and `areas` the `[(line index, value), ...]` of the group's depth-2 `area`
+    lines, which run to the next line of depth 1: the cell-level areas the
+    reader reports and the writer replaces. Both share this one recognition of
+    a cell and of its areas, so the rules for either live here only."""
+    lines = text.split("\n")
+    depths = _line_depths(lines)
+    groups = []
+    for header, line in enumerate(lines):
+        m = _CELL_OPEN.match(line) if depths[header] == 1 else None
+        if not m:
+            continue
+        areas = []
+        for n in range(header + 1, len(lines)):
+            if depths[n] == 1:
+                break
+            a = _AREA_LINE.match(lines[n])
+            if a and depths[n] == 2:
+                areas.append((n, a.group(1).strip()))
+        groups.append((header, m.group(2), m.group(1), areas))
+    return groups
+
+
+def _cell_names(groups: list) -> set:
+    return {cell for _, cell, _, _ in groups}
+
+
+def _cell_areas(groups: list) -> dict:
+    """`{cell: [value, ...]}` over the cell-level areas of scanned `groups`."""
+    areas = {}
+    for _, cell, _, found in groups:
+        for _, value in found:
+            areas.setdefault(cell, []).append(value)
+    return areas
 
 
 def liberty_cells(text: str) -> set:
-    return {name for _, name, _ in _cell_bodies(text)}
+    return _cell_names(_scan_cells(text))
 
 
 def liberty_areas(text: str) -> dict:
     """`{cell: value}` for every cell-level `area` attribute of a Liberty view."""
-    depths = _line_depths(text)
-    lines = text.split("\n")
-    areas = {}
-    for start, cell, _ in _cell_bodies(text):
-        for n in range(start + 1, len(lines)):
-            if depths[n] == 1:
-                break
-            m = _AREA_LINE.match(lines[n])
-            if m and depths[n] == 2:
-                areas.setdefault(cell, []).append(m.group(1).strip())
-    return areas
+    return _cell_areas(_scan_cells(text))
 
 
 def apply_areas(text: str, areas: dict) -> str:
@@ -599,33 +618,30 @@ def apply_areas(text: str, areas: dict) -> str:
     placement area is the one its layout fixes). Every other byte of `text` is
     kept: a cell `areas` does not name keeps its own `area`, so a view holding
     other libraries' cells beside the configured ones loses nothing."""
-    return _rewrite_areas(text, areas)
+    return _rewrite_areas(text, areas, _scan_cells(text))
 
 
 def strip_areas(text: str, cells=None) -> str:
     """`text` without the cell-level `area` of every cell in `cells` (of every
     cell when None): the view as `klt characterize` wrote it, byte for byte."""
-    strip = liberty_cells(text) if cells is None else set(cells)
-    return _rewrite_areas(text, {}, strip)
+    groups = _scan_cells(text)
+    strip = _cell_names(groups) if cells is None else set(cells)
+    return _rewrite_areas(text, {}, groups, strip)
 
 
-def _rewrite_areas(text: str, areas: dict, strip=frozenset()) -> str:
-    depths = _line_depths(text)
-    out, cell = [], None
+def _rewrite_areas(text: str, areas: dict, groups: list, strip=frozenset()) -> str:
+    """`text` with the scanned cell-level `area` lines of every cell in `areas`
+    or `strip` dropped and `area : <um^2>;` inserted after the header of every
+    cell in `areas`, in the header's indent."""
+    insert = {header: f"{indent}  area : {areas[cell]};" for header, cell, indent, _ in groups if cell in areas}
+    drop = {n for _, cell, _, found in groups if cell in areas or cell in strip for n, _ in found}
+    out = []
     for n, line in enumerate(text.split("\n")):
-        m = _CELL_OPEN.match(line)
-        if m and depths[n] == 1:
-            cell = m.group(2)
-            out.append(line)
-            if cell in areas:
-                out.append(f"{m.group(1)}  area : {areas[cell]};")
+        if n in drop:
             continue
-        if cell is not None:
-            if depths[n] == 1:
-                cell = None
-            elif depths[n] == 2 and _AREA_LINE.match(line) and (cell in areas or cell in strip):
-                continue
         out.append(line)
+        if n in insert:
+            out.append(insert[n])
     return "\n".join(out)
 
 
@@ -700,7 +716,8 @@ def check(config, gds_dir: pathlib.Path, lef_path: pathlib.Path, lib_path: pathl
         problems.append(f"missing: {lib_path}")
         return problems
     lib = lib_path.read_text()
-    present, have = liberty_cells(lib), liberty_areas(lib)
+    groups = _scan_cells(lib)
+    present, have = _cell_names(groups), _cell_areas(groups)
     for cell, area in sorted(areas.items()):
         if cell not in present:
             continue
@@ -712,7 +729,7 @@ def check(config, gds_dir: pathlib.Path, lef_path: pathlib.Path, lib_path: pathl
         elif found[0] != area:
             problems.append(f"stale: {lib_path}: cell {cell} area is {found[0]}, the layout's "
                             f"placement area is {area}")
-    if not problems and lib != apply_areas(lib, areas):
+    if not problems and lib != _rewrite_areas(lib, areas, groups):
         problems.append(f"stale: {lib_path} is not the view with the layout's placement areas applied "
                         f"(an area is misplaced)")
     return problems
