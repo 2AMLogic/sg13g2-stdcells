@@ -14,8 +14,9 @@ The record directory receives the mapped netlists, the tool reports, the vectors
 the activity annotation and `benchmark.json`. It is staged beside its destination
 and appears there only after both legs succeed, so a failed run can be retried
 with the same `--record`; an existing destination is never overwritten. Outside
-it only the scratch directory is written. The scratch path may not contain
-whitespace (`klt sta`'s OpenROAD scripts cannot read such a path).
+it only the scratch directory is written. The scratch path may not be the record
+or inside it, nor contain whitespace (`klt sta`'s OpenROAD scripts cannot read
+such a path).
 """
 
 from __future__ import annotations
@@ -73,8 +74,8 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def run(argv, cwd: Path, log: str | None = None) -> subprocess.CompletedProcess:
-    proc = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, check=False)
+def run(argv, cwd: Path, log: str | None = None, env: dict | None = None) -> subprocess.CompletedProcess:
+    proc = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, check=False)
     if log:
         (cwd / log).write_text(
             "$ " + " ".join(map(str, argv)) + "\n\n" + proc.stdout + proc.stderr
@@ -202,7 +203,9 @@ def synthesize(cells: dict, work: Path) -> Path:
     ])
     shutil.copyfile(RTL, work / "add8_rtl.v")
     (work / "synthesize.ys").write_text(script)
-    run(["yosys", "-q", "-l", "yosys.log", "synthesize.ys"], work)
+    # Yosys hands ABC its temporary directory, under $TMPDIR, unquoted: a space there breaks
+    # the script. "." is this leg's work directory, whatever the caller's TMPDIR is.
+    run(["yosys", "-q", "-l", "yosys.log", "synthesize.ys"], work, env={**os.environ, "TMPDIR": "."})
     return work / "add8.v"
 
 
@@ -521,6 +524,10 @@ def main(argv=None) -> int:
                  "scripts cannot read; pass --scratch (or set TMPDIR) to a path without it")
     if record.exists():
         ap.error(f"record {str(record)!r} already exists; records are never overwritten")
+    if scratch_root.is_relative_to(record):
+        # Creating the scratch directory would create the record, and publishing would fail.
+        ap.error(f"scratch path {str(scratch_root)!r} is the record {str(record)!r} or inside it; "
+                 "pass a --scratch outside --record")
     scratch_root.mkdir(parents=True, exist_ok=True)
     # A directory of this invocation's own: concurrent runs and existing files are never touched.
     scratch = Path(tempfile.mkdtemp(prefix="run-", dir=scratch_root))

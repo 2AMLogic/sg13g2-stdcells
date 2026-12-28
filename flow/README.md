@@ -162,7 +162,9 @@ The record appears at `--record` only after both legs succeed, so a failed run
 can be retried with the same path; an existing record is never overwritten. The
 `--record` path may contain spaces. The scratch path (`--scratch`, default under
 `$TMPDIR`) may not: the OpenROAD scripts `klt sta` generates cannot read such a
-path, and the runner refuses it before writing anything.
+path. Nor may it be the `--record` path or lie inside it. The runner refuses
+both before writing anything. A `$TMPDIR` with spaces is fine once `--scratch`
+names a path without them.
 
 Both legs run one Yosys script: `synth -noabc`, then ABC's standard `&nf` script
 with a 10000 ps delay target over a genlib generated from the leg's own Liberty

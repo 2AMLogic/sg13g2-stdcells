@@ -1,6 +1,8 @@
 """The add8 benchmark runner publishes a record only when both legs succeed. No EDA tools."""
 
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -107,3 +109,30 @@ def test_spaced_scratch_path_is_refused_before_anything_is_written(tmp_path, cap
         run_benchmark.main(["--scratch", str(tmp_path / "scratch space"), "--record", str(tmp_path / "r/run")])
     assert "whitespace" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("inside", ["", "work", "deeper/work"])
+def test_scratch_at_or_below_the_record_is_refused_and_the_path_stays_usable(tmp_path, monkeypatch, capsys, inside):
+    _fake_tools(monkeypatch)
+    record = tmp_path / "run"
+    with pytest.raises(SystemExit):
+        run_benchmark.main(["--scratch", str(record / inside), "--record", str(record)])
+    assert "inside it" in capsys.readouterr().err
+    assert list(tmp_path.iterdir()) == []
+    assert _main(tmp_path, record) == 0  # the same --record, with a separate scratch
+    assert (record / "benchmark.json").is_file()
+
+
+def test_synthesis_does_not_hand_abc_the_callers_tmpdir(tmp_path, monkeypatch):
+    monkeypatch.setenv("TMPDIR", str(tmp_path / "tmp space"))
+    calls = []
+
+    def fake_subprocess_run(argv, **kwargs):
+        calls.append((argv[0], kwargs["cwd"], kwargs["env"]))
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    monkeypatch.setattr(run_benchmark.subprocess, "run", fake_subprocess_run)
+    run_benchmark.synthesize({}, tmp_path)
+    [(tool, cwd, env)] = calls
+    assert (tool, cwd, env["TMPDIR"]) == ("yosys", tmp_path, ".")
+    assert env["PATH"] == os.environ["PATH"]  # the rest of the environment is passed on
