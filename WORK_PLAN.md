@@ -3,7 +3,7 @@
 This backlog snapshot comes from GitHub labels. The [project roadmap](ROADMAP.md) describes the milestones and their rationale.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-26T10:40:55Z (snapshot; compare against live labels)_
+_Generated: 2026-12-28T03:07:59Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -40,12 +40,13 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#494**: layout: target the PDK's maximal DRC deck — amend spec row 7 and draw one pilot cell clean on both decks
+- **#510**: Write LEF abstracts and cell areas from the generated layouts
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#511**: feat(views): write LEF abstracts and Liberty cell areas from the generated layouts
 
 ## Approved (Awaiting Merge)
 
@@ -59,6 +60,7 @@ Issues carrying `loom:curated`.
 
 - **#3**: Gap-to-T1 tracker: sg13g2-stdcells artifact-presence survey *(curated)*
 - **#494**: layout: target the PDK's maximal DRC deck — amend spec row 7 and draw one pilot cell clean on both decks *(curated)*
+- **#510**: Write LEF abstracts and cell areas from the generated layouts *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -76,11 +78,11 @@ _None._
 | Very important | 0 |
 | Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 3 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 2 |
+| Curated | 3 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
