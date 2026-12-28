@@ -144,3 +144,47 @@ value in `flow/run.sh`; the figure and its source are quoted in the record's
 `RECORD.md`.
 
 Cold start: `PDK_ROOT=<dir containing ihp-sg13g2> flow/run.sh`.
+
+## add8 benchmark (issue #286)
+
+`benchmark/run_benchmark.py` measures spec rows 10-12 of
+`spec/0001-target-specification.md`: this library's four TT cells (`views/sg13g2_stdcells_add8_own_tt_1p20v_25c.lib`,
+the shared 3 ns request) against the re-characterized `sg13g2_stdcell` view,
+one flow for both legs, post-synthesis
+(the stage the ratified benchmark basis fixes). Record:
+[`records/20261228-bbebfb5`](records/20261228-bbebfb5/RECORD.md).
+
+```
+PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/benchmark/run_benchmark.py --record flow/records/<new id>
+```
+
+The record appears at `--record` only after both legs succeed, so a failed run
+can be retried with the same path; an existing record is never overwritten. The
+`--record` path may contain spaces. The scratch path (`--scratch`, default under
+`$TMPDIR`) may not: the OpenROAD scripts `klt sta` generates cannot read such a
+path. Nor may it be the `--record` path or lie inside it. The runner refuses
+both before writing anything. A `$TMPDIR` with spaces is fine once `--scratch`
+names a path without them.
+
+Both legs run one Yosys script: `synth -noabc`, then ABC's standard `&nf` script
+with a 10000 ps delay target over a genlib generated from the leg's own Liberty
+(cell area and function, unit pin delay; no driving cell, load, buffering or
+sizing). ABC's `read_lib` refuses a Liberty with fewer than three cell classes,
+so neither leg is liberty-mapped. A Yosys miter + SAT proof against
+`rtl/add8.v` (cells expanded to their Liberty functions) and a cell census that
+rejects anything outside the Liberty gate every netlist. `klt sta` in netlist mode then times
+each netlist under one constraint set (10 ns virtual clock, 2 ns input and
+output delays, 0.1 ns input transition, 6 fF output load, no wire-load model)
+with per-pin switching activity from an Icarus zero-delay simulation of the
+same 1000 seeded vectors (seed 1, `benchmark` writes `vectors.txt`), applied
+through `constraints.power_activity_pins`. The energy window starts with the first
+vector already applied: toggles cover the transitions between consecutive vectors,
+not the change from all-zero inputs to the first one. Area is counts x Liberty `area`,
+energy is `power_breakdown_mw.total` x vectors x clock period (mW·ns = pJ),
+delay is the worst path's arrival minus its input delay.
+
+Limits, identical on both legs: functional toggles only (no glitch activity),
+pin capacitance only (no wires), and no sizing on the own leg (two cell
+classes, one NAND drive). `python3 manifests/check_item8_digital_report.py`
+recomputes every figure in the item 8 report from the record, and rejects a timing
+report whose netlist, Liberty or request digest differs from the leg's own.

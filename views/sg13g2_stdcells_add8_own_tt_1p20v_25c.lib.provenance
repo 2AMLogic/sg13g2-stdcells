@@ -1,0 +1,25 @@
+{
+  "cells": [
+    "sg13g2_inv_1",
+    "sg13g2_inv_2",
+    "sg13g2_inv_4",
+    "sg13g2_nand2_1"
+  ],
+  "config": "layout/example_config.json",
+  "config_sha256": "a9431e088eebbca9bc5f6729b4341ea9f73331629d29e919ff232aee34db906b",
+  "corner": {
+    "name": "tt",
+    "process": "mos_tt",
+    "supply_v": 1.2,
+    "temperature_c": 25.0
+  },
+  "evidence_record": "20261228-084638-2de5e05",
+  "klt_version": "klt 0.10.4.dev57+gc10ca4b5f898",
+  "library": "sg13g2_stdcells_tt_1p20v_25c",
+  "pdk": {
+    "name": "IHP-Open-PDK",
+    "revision": "5cccb161f7492697cfa52eb14dc03beb00bdca9e"
+  },
+  "repo_commit": "2de5e057d712f34c90cfe2bc29670e36a08e14e4",
+  "simulator": "ngspice-47"
+}

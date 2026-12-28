@@ -3,21 +3,21 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 8,
-  "summary": "T1 item 8 (Characterization report): 23/23 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 8 (Characterization report): 32/32 attestation checks passed (klt signoff --attest)",
   "source": "manifests/inventories/item8.digital.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 23,
-    "passed_count": 23,
+    "check_count": 32,
+    "passed_count": 32,
     "checks": [
       {
         "check": "present",
         "role": "report",
         "path": "flow/records/20261123-item8-digital/REPORT.md",
         "passed": true,
-        "content_hash": "sha256:c46003a8f3d7e225703c20a955027307876571405f2ca2db209c927c0e3ee4af"
+        "content_hash": "sha256:c60460c06018f9833e37d8768c1b26f6d867112e5f0f1beac08ba3ab4658b8c2"
       },
       {
         "check": "present",
@@ -41,6 +41,27 @@
         "content_hash": "sha256:24ff12dec65b4c483fad6fd0905a5640b8154eb7f72a77b319b67f6e4829aa12"
       },
       {
+        "check": "present",
+        "role": "evidence",
+        "path": "flow/records/20261228-bbebfb5/baseline/sta.json",
+        "passed": true,
+        "content_hash": "sha256:81e7d93386468c107f8cc4f80f6d229dd6158ba5fa0dcfb21974c64a407acbd0"
+      },
+      {
+        "check": "present",
+        "role": "evidence",
+        "path": "flow/records/20261228-bbebfb5/benchmark.json",
+        "passed": true,
+        "content_hash": "sha256:999372f6e547f34559576c17013ae19e77709ee34048053e6f68948fc2af2178"
+      },
+      {
+        "check": "present",
+        "role": "evidence",
+        "path": "flow/records/20261228-bbebfb5/own/sta.json",
+        "passed": true,
+        "content_hash": "sha256:f68326c96ae1da07eebb49c98e062b4ba763893e1e134a16b05eaa4b38c4ce69"
+      },
+      {
         "check": "envelope",
         "role": "evidence",
         "path": "flow/records/20261104-df96543/synthesize.json",
@@ -62,6 +83,27 @@
         "passed": true
       },
       {
+        "check": "envelope",
+        "role": "evidence",
+        "path": "flow/records/20261228-bbebfb5/baseline/sta.json",
+        "kind": "sta",
+        "passed": true
+      },
+      {
+        "check": "envelope",
+        "role": "evidence",
+        "path": "flow/records/20261228-bbebfb5/benchmark.json",
+        "kind": "generic",
+        "passed": true
+      },
+      {
+        "check": "envelope",
+        "role": "evidence",
+        "path": "flow/records/20261228-bbebfb5/own/sta.json",
+        "kind": "sta",
+        "passed": true
+      },
+      {
         "check": "citation",
         "role": "spec_row",
         "row": "benchmark-basis-1-pdk-shipped-liberty",
@@ -73,24 +115,34 @@
         "passed": true
       },
       {
-        "check": "uncited_row",
-        "role": "row",
+        "check": "citation",
+        "role": "spec_row",
         "row": "spec-row-10-benchmark-cell-area",
-        "issue": 286,
+        "envelopes": [
+          "flow/records/20261228-bbebfb5/benchmark.json"
+        ],
         "passed": true
       },
       {
-        "check": "uncited_row",
-        "role": "row",
+        "check": "citation",
+        "role": "spec_row",
         "row": "spec-row-11-benchmark-energy",
-        "issue": 286,
+        "envelopes": [
+          "flow/records/20261228-bbebfb5/baseline/sta.json",
+          "flow/records/20261228-bbebfb5/benchmark.json",
+          "flow/records/20261228-bbebfb5/own/sta.json"
+        ],
         "passed": true
       },
       {
-        "check": "uncited_row",
-        "role": "row",
+        "check": "citation",
+        "role": "spec_row",
         "row": "spec-row-12-benchmark-clock-period",
-        "issue": 286,
+        "envelopes": [
+          "flow/records/20261228-bbebfb5/baseline/sta.json",
+          "flow/records/20261228-bbebfb5/benchmark.json",
+          "flow/records/20261228-bbebfb5/own/sta.json"
+        ],
         "passed": true
       },
       {
@@ -121,6 +173,42 @@
         "check": "command",
         "role": "freshness",
         "target": "flow/records/20261121-be3a384/sta.json",
+        "argv": [
+          "python3",
+          "manifests/check_item8_digital_report.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "freshness",
+        "target": "flow/records/20261228-bbebfb5/baseline/sta.json",
+        "argv": [
+          "python3",
+          "manifests/check_item8_digital_report.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "freshness",
+        "target": "flow/records/20261228-bbebfb5/benchmark.json",
+        "argv": [
+          "python3",
+          "manifests/check_item8_digital_report.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "freshness",
+        "target": "flow/records/20261228-bbebfb5/own/sta.json",
         "argv": [
           "python3",
           "manifests/check_item8_digital_report.py"
@@ -220,10 +308,12 @@
         "passed": true
       }
     ],
-    "description": "Stock sg13g2_stdcell reference for add8 under Benchmark basis item 1 of spec/0001-target-specification.md. The baseline entry cites the PDK-shipped Liberty flow. Its fixed mapped netlist has one post-synthesis area across all STA corners. Fmax is derived from the constrained combinational path and power is an engine-default activity proxy. Spec rows 10-12 are owned and unmeasured pending the matched-library benchmarks in #286."
+    "description": "Stock sg13g2_stdcell reference for add8 under Benchmark basis item 1 of spec/0001-target-specification.md (the baseline entry cites the PDK-shipped Liberty flow), plus the paired post-synthesis measurement of spec rows 10-12 against the re-characterized sg13g2_stdcell baseline (issue #286, record flow/records/20261228-bbebfb5): area from the mapped netlists and each leg's Liberty, energy from the klt sta power under seeded-vector activity, delay from the worst input-to-output path."
   },
   "provenance": {
-    "klt_version": "0.9.3.dev5425+gfcb95f422140",
+    "klt_version": "0.10.15.dev183+ge5995b9c21b3",
+    "klt_git_commit": "e5995b9c21b378a7ab8abebcf4eb4f0eb05c6d0e",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@e5995b9c21b378a7ab8abebcf4eb4f0eb05c6d0e",
     "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
@@ -232,7 +322,7 @@
         "path": "manifests/inventories/item8.digital.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:08735f860f673c4d92524fbc500bdcb055a38c1a4177d9ce39bc584774329f07"
+      "content_hash": "sha256:3be3833022e238c4a54f9c49773f2510248406ee020d56b094d7dbc7810e7ffd"
     }
   }
 }

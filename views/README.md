@@ -82,11 +82,12 @@ what pins it.
 | `sg13g2_inv_4` | 2.52 × 3.36 | 8.4672 |
 | `sg13g2_nand2_1` | 1.68 × 3.36 | 5.6448 |
 
-The committed four-cell view used klt's default 2 ns settling window.
-The shared request now specifies 3 ns for both libraries because the
-heaviest load on `sg13g2_a221oi_1` exceeded klt's 1.8 ns safety limit.
-Regenerating the four-cell view uses that longer window and can change
-the measured values. Use the shared settings for both benchmark legs.
+This view keeps the historical 2 ns settling window (`20261214-054421-c0c15e3.md`):
+the item 5 and LEF pin-access records pin its bytes. The benchmark's own leg
+uses [`sg13g2_stdcells_add8_own_tt_1p20v_25c.lib`](sg13g2_stdcells_add8_own_tt_1p20v_25c.lib),
+the same four cells under the request's shared 3 ns window
+(`20261228-084638-2de5e05.md`, with placement areas applied), so both
+benchmark legs come from klt `0.10.4.dev57+gc10ca4b5f898` at IHP-Open-PDK `5cccb161`.
 
 ## Matched add8 baseline
 
@@ -123,5 +124,8 @@ isolated `--pdk-root` containing only a link to the staged view under its
 own corner name. It runs `klt synthesize --verify-equivalence` and checks
 the reported Liberty digest, all mapped types and the equivalence verdict before
 publishing. The 10 ns target, `sg13g2_buf_4` driver and 6 fF load describe
-this mapping check. Both legs of the future benchmark need matching
-constraints. Rows 10–12 remain unmeasured.
+this mapping check. The paired benchmark ([flow](../flow/README.md#add8-benchmark-issue-286),
+[record `20261228-bbebfb5`](../flow/records/20261228-bbebfb5/RECORD.md)) times
+both legs under identical OpenROAD constraints; the four-cell view is measured
+with this view's klt revision. Record `20261228-050327-2f392aa.md` is not used:
+its source commit is not retrievable.

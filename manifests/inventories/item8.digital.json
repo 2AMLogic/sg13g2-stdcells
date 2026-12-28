@@ -2,7 +2,7 @@
   "schema_version": 1,
   "kind": "t1-attestation-inventory",
   "t1_item": 8,
-  "description": "Stock sg13g2_stdcell reference for add8 under Benchmark basis item 1 of spec/0001-target-specification.md. The baseline entry cites the PDK-shipped Liberty flow. Its fixed mapped netlist has one post-synthesis area across all STA corners. Fmax is derived from the constrained combinational path and power is an engine-default activity proxy. Spec rows 10-12 are owned and unmeasured pending the matched-library benchmarks in #286.",
+  "description": "Stock sg13g2_stdcell reference for add8 under Benchmark basis item 1 of spec/0001-target-specification.md (the baseline entry cites the PDK-shipped Liberty flow), plus the paired post-synthesis measurement of spec rows 10-12 against the re-characterized sg13g2_stdcell baseline (issue #286, record flow/records/20261228-bbebfb5): area from the mapped netlists and each leg's Liberty, energy from the klt sta power under seeded-vector activity, delay from the worst input-to-output path.",
   "report": "flow/records/20261123-item8-digital/REPORT.md",
   "spec_rows": [
     "spec-row-10-benchmark-cell-area",
@@ -15,22 +15,22 @@
       "flow/records/20261104-df96543/synthesize.json",
       "flow/records/20261121-be3a384/place-and-route.json",
       "flow/records/20261121-be3a384/sta.json"
+    ],
+    "spec-row-10-benchmark-cell-area": [
+      "flow/records/20261228-bbebfb5/benchmark.json"
+    ],
+    "spec-row-11-benchmark-energy": [
+      "flow/records/20261228-bbebfb5/benchmark.json",
+      "flow/records/20261228-bbebfb5/own/sta.json",
+      "flow/records/20261228-bbebfb5/baseline/sta.json"
+    ],
+    "spec-row-12-benchmark-clock-period": [
+      "flow/records/20261228-bbebfb5/benchmark.json",
+      "flow/records/20261228-bbebfb5/own/sta.json",
+      "flow/records/20261228-bbebfb5/baseline/sta.json"
     ]
   },
-  "uncited_rows": [
-    {
-      "row": "spec-row-10-benchmark-cell-area",
-      "issue": 286
-    },
-    {
-      "row": "spec-row-11-benchmark-energy",
-      "issue": 286
-    },
-    {
-      "row": "spec-row-12-benchmark-clock-period",
-      "issue": 286
-    }
-  ],
+  "uncited_rows": [],
   "envelope_checks": {
     "flow/records/20261104-df96543/synthesize.json": {
       "argv": [
@@ -45,6 +45,24 @@
       ]
     },
     "flow/records/20261121-be3a384/sta.json": {
+      "argv": [
+        "python3",
+        "manifests/check_item8_digital_report.py"
+      ]
+    },
+    "flow/records/20261228-bbebfb5/benchmark.json": {
+      "argv": [
+        "python3",
+        "manifests/check_item8_digital_report.py"
+      ]
+    },
+    "flow/records/20261228-bbebfb5/own/sta.json": {
+      "argv": [
+        "python3",
+        "manifests/check_item8_digital_report.py"
+      ]
+    },
+    "flow/records/20261228-bbebfb5/baseline/sta.json": {
       "argv": [
         "python3",
         "manifests/check_item8_digital_report.py"

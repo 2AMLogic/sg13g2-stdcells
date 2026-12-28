@@ -1,0 +1,7 @@
+read_verilog add8_rtl.v
+hierarchy -check -top add8
+synth -top add8 -noabc
+abc -genlib cells.genlib -D 10000
+opt_clean -purge
+stat
+write_verilog -noattr add8.v
