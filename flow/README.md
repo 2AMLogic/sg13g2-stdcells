@@ -152,7 +152,7 @@ Cold start: `PDK_ROOT=<dir containing ihp-sg13g2> flow/run.sh`.
 the shared 3 ns request) against the re-characterized `sg13g2_stdcell` view,
 one flow for both legs, post-synthesis
 (the stage the ratified benchmark basis fixes). Record:
-[`records/20261228-aa243f1`](records/20261228-aa243f1/RECORD.md).
+[`records/20261228-bbebfb5`](records/20261228-bbebfb5/RECORD.md).
 
 ```
 PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/benchmark/run_benchmark.py --record flow/records/<new id>

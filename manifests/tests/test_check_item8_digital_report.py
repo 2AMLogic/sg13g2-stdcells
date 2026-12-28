@@ -122,7 +122,7 @@ def test_misbound_inventory_area_fails(tmp_path, monkeypatch):
     assert checker.main() == 1
 
 
-BENCH_RECORD = "flow/records/20261228-aa243f1"
+BENCH_RECORD = "flow/records/20261228-bbebfb5"
 ROWS = ("spec-row-10-benchmark-cell-area", "spec-row-11-benchmark-energy", "spec-row-12-benchmark-clock-period")
 
 

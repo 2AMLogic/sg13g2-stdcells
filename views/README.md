@@ -86,8 +86,8 @@ This view keeps the historical 2 ns settling window (`20261214-054421-c0c15e3.md
 the item 5 and LEF pin-access records pin its bytes. The benchmark's own leg
 uses [`sg13g2_stdcells_add8_own_tt_1p20v_25c.lib`](sg13g2_stdcells_add8_own_tt_1p20v_25c.lib),
 the same four cells under the request's shared 3 ns window
-(`20261228-035954-2dc3b2a.md`, with placement areas applied), so both
-benchmark legs come from klt `0.10.14` at IHP-Open-PDK `5cccb161`.
+(`20261228-084638-2de5e05.md`, with placement areas applied), so both
+benchmark legs come from klt `0.10.4.dev57+gc10ca4b5f898` at IHP-Open-PDK `5cccb161`.
 
 ## Matched add8 baseline
 
@@ -125,6 +125,7 @@ own corner name. It runs `klt synthesize --verify-equivalence` and checks
 the reported Liberty digest, all mapped types and the equivalence verdict before
 publishing. The 10 ns target, `sg13g2_buf_4` driver and 6 fF load describe
 this mapping check. The paired benchmark ([flow](../flow/README.md#add8-benchmark-issue-286),
-[record `20261228-aa243f1`](../flow/records/20261228-aa243f1/RECORD.md)) times
-both legs under identical OpenROAD constraints; the view was re-measured with
-the four-cell view's klt revision in `20261228-050327-2f392aa.md`.
+[record `20261228-bbebfb5`](../flow/records/20261228-bbebfb5/RECORD.md)) times
+both legs under identical OpenROAD constraints; the four-cell view is measured
+with this view's klt revision. Record `20261228-050327-2f392aa.md` is not used:
+its source commit is not retrievable.

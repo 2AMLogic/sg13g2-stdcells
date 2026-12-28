@@ -12,7 +12,7 @@ here.
 Rows 10 (benchmark cell area vs `sg13g2_stdcell`), 11 (benchmark energy) and
 12 (benchmark clock period) of `spec/0001-target-specification.md` are ratios
 of this library's cells against the baseline. The paired post-synthesis
-measurement is record [`flow/records/20261228-aa243f1`](../20261228-aa243f1/RECORD.md)
+measurement is record [`flow/records/20261228-bbebfb5`](../20261228-bbebfb5/RECORD.md)
 (issue #286), produced by `flow/benchmark/run_benchmark.py`; `benchmark.json`
 there is the machine-readable source of every figure below and
 `python3 manifests/check_item8_digital_report.py` recomputes each one from
@@ -21,13 +21,13 @@ restated or changed.
 
 **Benchmark basis** (`spec/0001-target-specification.md`, items 1-5):
 - **Baseline Liberty (item 1):** `views/sg13g2_stdcell_add8_baseline_tt_1p20v_25c.lib`
-  (sha256 `3aa2f3c943c49b47…`), the 14-cell `sg13g2_stdcell` view
+  (sha256 `21bc1dbc86663a20…`), the 14-cell `sg13g2_stdcell` view
   re-characterized through `klt characterize` at TT / 1.20 V / 25 C
-  (record `sim/characterize/records/20261228-050327-2f392aa.md`). **Own
+  (record `sim/characterize/records/20261225-182208-26ff124.md`). **Own
   Liberty:** `views/sg13g2_stdcells_add8_own_tt_1p20v_25c.lib` (sha256
   `bad84cd82ccde33a…`), the four cells re-characterized the same way
-  (record `sim/characterize/records/20261228-035954-2dc3b2a.md`). Both views
-  come from klt `0.10.14.dev1524+g726c726c001a`,
+  (record `sim/characterize/records/20261228-084638-2de5e05.md`). Both views
+  come from klt `0.10.4.dev57+gc10ca4b5f898`,
   IHP-Open-PDK `5cccb161`, simulator `ngspice-47`, the same 5×5 slew/load grid and
   the same 3 ns settling window, from the generated schematic-level SPICE
   (`design/gen_netlists.py`) and the PDK's `sg13g2_stdcell.spice` respectively.
@@ -42,8 +42,10 @@ restated or changed.
   effective genlib, script and log are kept per leg. Yosys proved each mapped
   netlist equivalent to the RTL (miter + SAT, cells expanded to their Liberty
   functions) and every instantiated cell is defined in its leg's Liberty.
-  This record supersedes [`20261228-39bba18`](../20261228-39bba18/RECORD.md),
-  whose two legs were mapped under different drive/load and sizing settings.
+  This record supersedes [`20261228-aa243f1`](../20261228-aa243f1/RECORD.md),
+  whose baseline view names a source commit that is not retrievable, and
+  [`20261228-39bba18`](../20261228-39bba18/RECORD.md), whose two legs were
+  mapped under different drive/load and sizing settings.
 - **Layout DRC qualification:** the measurement is post-synthesis and reads no
   layout geometry, so it carries no DRC claim for the own cells. The DRC state
   of the shipped layouts is the one `STATUS.md` records; the maximal-deck
@@ -87,8 +89,8 @@ and misses by the most. The own path has 21 cell outputs against the baseline's
 These are results for this mapping. The measurement does not separate how much
 of the delay comes from the cell selection and how much from the individual arc
 delays, and own arcs are not all as fast as their counterparts: at 0.1 ns input
-slew and 0.01 pF load the `sg13g2_inv_1` output-rise delay is larger in the own
-Liberty than in the baseline's. Rows 10-12 stay as measured, and no cell was
+slew and 0.01 pF load the `sg13g2_inv_1` output-rise delay is 0.0912005 ns in
+the own Liberty and 0.0798355 ns in the baseline's. Rows 10-12 stay as measured, and no cell was
 tuned to move a ratio.
 
 **The PDK-shipped tables below are NOT the ratio denominator.** Benchmark
