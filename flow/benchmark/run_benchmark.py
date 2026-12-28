@@ -763,11 +763,20 @@ def report_json(stdout: str) -> dict:
     return report
 
 
+def half_ulp_ns(seconds: float) -> float:
+    """The most a time in OpenROAD's JSON (four significant digits, in s) was rounded by, in ns."""
+    if not seconds:
+        return 0.0
+    exponent = int(f"{seconds:.3e}".partition("e")[2])
+    return 0.5 * 10.0 ** (exponent - 3) * 1e9
+
+
 def worst_path(report: dict, constraints: dict) -> dict:
     """The worst (least-slack) max path of a `report_checks` JSON: data delay in ns.
 
     The delay is the arrival at the output port minus the arrival at the input port, so
-    the I/O delays are excluded; it must agree with the slack-derived value.
+    the I/O delays are excluded; it must agree with the slack-derived value to within
+    the rounding of the two arrivals and the slack it is compared from.
     """
     path = min((p for p in report["checks"] if p["path_type"] == "max"), key=lambda p: p["slack"])
     stages = path["source_path"]
@@ -778,7 +787,9 @@ def worst_path(report: dict, constraints: dict) -> dict:
     delay = arrival - stages[0]["arrival"] * 1e9
     slack = path["slack"] * 1e9
     derived = c["clock_period_ns"] - c["output_delay_ns"] - slack - c["input_delay_ns"]
-    if abs(derived - delay) > 2e-4:
+    reported = (stages[0]["arrival"], stages[-1]["arrival"], path["slack"])
+    # 1e-6 ns absorbs binary floating point; it is far below any rounding step here.
+    if abs(derived - delay) > sum(map(half_ulp_ns, reported)) + 1e-6:
         raise SystemExit(f"path delay {delay} disagrees with slack-derived {derived}")
     return {
         "startpoint": path["startpoint"],

@@ -296,6 +296,25 @@ def test_report_json_and_worst_path_exclude_io_offsets():
                                  run_benchmark.TIMING_CONSTRAINTS)
 
 
+def _rounded_report(input_arrival, output_arrival, slack):
+    return {"checks": [{"path_type": "max", "startpoint": "a", "endpoint": "y", "slack": slack,
+                        "source_path": [{"instance": "", "pin": "a", "arrival": input_arrival},
+                                        {"instance": "", "pin": "y", "arrival": output_arrival}]}]}
+
+
+def test_worst_path_allows_the_rounding_of_arrivals_and_slack():
+    """Issue #526: each JSON time has four significant digits, rounded independently."""
+    constraints = {"clock_period_ns": 10.0, "input_delay_ns": 2.0, "output_delay_ns": 2.0}
+    path = run_benchmark.worst_path(_rounded_report(2.000e-09, 8.446e-09, -4.465e-10), constraints)
+    assert path["data_path_delay_ns"] == 6.446 and path["slack_ns"] == -0.4465
+    with pytest.raises(SystemExit, match="disagrees with slack-derived"):
+        run_benchmark.worst_path(_rounded_report(2.000e-09, 8.446e-09, -4.485e-10), constraints)
+    # The allowance shrinks with the magnitudes: here it is 0.000105 ns, the gap 0.00015 ns.
+    small = {"clock_period_ns": 1.0, "input_delay_ns": 0.2, "output_delay_ns": 0.2}
+    with pytest.raises(SystemExit, match="disagrees with slack-derived"):
+        run_benchmark.worst_path(_rounded_report(2.000e-10, 8.446e-10, -4.475e-11), small)
+
+
 def test_text_census_rejects_unmapped_logic_and_unresolved_cells(tmp_path):
     netlist = tmp_path / "top.v"
     netlist.write_text("module top(a, b, y);\n  nand2 g1 (.A(a), .B(b), .Y(n1));\n  inv g2 (.A(n1), .Y(y));\nendmodule\n")
