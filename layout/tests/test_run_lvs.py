@@ -89,17 +89,15 @@ class SharedRunner(unittest.TestCase):
         self.assertEqual(toolchain_pin.cell_names(doc), toolchain_pin.cell_names(CONFIG))
 
     def test_parse_runner_args_defaults_beside_the_config(self):
-        a, cfgdir, gds, out = toolchain_pin.parse_runner_args(
-            "Doc.\n", "lvs", ["--config", str(CONFIG)])
-        self.assertEqual((cfgdir, gds, out), (LAYOUT, LAYOUT / "gds", LAYOUT / "lvs"))
-        self.assertEqual((a.config, a.check), (str(CONFIG), False))
+        a, cfgdir, gds = toolchain_pin.parse_runner_args("Doc.\n", ["--config", str(CONFIG)])
+        self.assertEqual((cfgdir, gds), (LAYOUT, LAYOUT / "gds"))
+        self.assertEqual((a.config, a.out, a.check), (str(CONFIG), None, False))
 
     def test_parse_runner_args_keeps_explicit_paths_and_extra_flags(self):
         argv = ["--config", str(CONFIG), "--spec", "s", "--gds", "g", "--out", "o", "--check"]
-        a, cfgdir, gds, out = toolchain_pin.parse_runner_args(
-            "Doc.\n", "erc", argv, extra_flags=("--spec",))
-        self.assertEqual((cfgdir, a.spec, gds, out, a.check),
-                         (LAYOUT, "s", pathlib.Path("g"), pathlib.Path("o"), True))
+        a, cfgdir, gds = toolchain_pin.parse_runner_args("Doc.\n", argv, extra_flags=("--spec",))
+        self.assertEqual((cfgdir, a.spec, gds, a.out, a.check),
+                         (LAYOUT, "s", pathlib.Path("g"), "o", True))
 
     def test_ensure_commands_is_one_preflight_diagnostic(self):
         err = io.StringIO()
@@ -211,7 +209,7 @@ class ReportDir(unittest.TestCase):
         return ["--config", str(cfgdir / "example_config.json")]
 
     def report_dir(self, argv):
-        a, cfgdir, _, _ = toolchain_pin.parse_runner_args("Doc.\n", "lvs", argv)
+        a, cfgdir, _ = toolchain_pin.parse_runner_args("Doc.\n", argv)
         return toolchain_pin.report_dir(a, cfgdir, "lvs")
 
     def test_an_explicit_out_names_the_directory_in_either_mode(self):

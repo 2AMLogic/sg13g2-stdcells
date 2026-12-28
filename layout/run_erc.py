@@ -233,8 +233,7 @@ def do_check(cells, out, streams, spec, gds, supplies, spec_doc=None):
 
 
 def main(argv=None):
-    a, cfgdir, gds, _ = toolchain_pin.parse_runner_args(__doc__, ROOT, argv,
-                                                         extra_flags=("--spec",))
+    a, cfgdir, gds = toolchain_pin.parse_runner_args(__doc__, argv, extra_flags=("--spec",))
     spec = pathlib.Path(a.spec) if a.spec else cfgdir / "erc-spec.json"
     streams = cfgdir / ROOT
     try:
