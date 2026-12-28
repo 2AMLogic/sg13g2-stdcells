@@ -20,17 +20,24 @@ re-characterized `sg13g2_stdcell` baseline.
         python3 flow/benchmark/run_benchmark.py --config CONFIG.json --record DIR
         python3 flow/benchmark/run_benchmark.py --record DIR --check
 
-   Every design (top name = file stem) runs through every leg in its own work and record
-   directory. Each leg selects a mapping set from its Liberty -- single-output
+   Every design runs through every leg in its own work and record directory, named by its
+   top module: a design is an RTL path (top = file stem) or a `{rtl, top, why}` object
+   naming the top and the reason it is in the comparison (issue #521). Relative paths in
+   the configuration resolve against the repository root, or against the configuration's
+   own directory when it lives outside the repository, so another project can run a
+   pinned copy of this runner on its own checkout unchanged. Each leg selects a mapping
+   set from its Liberty -- single-output
    combinational cells whose output is a Boolean function of all inputs, with a LEF macro
    of usable dimensions -- records the set and every excluded cell with its reason, and
    prices cells by LEF macro width x height, so a Liberty without `area` compares like any
-   other. The same Yosys/ABC script maps, the same miter + SAT proof gates, and
+   other. The same Yosys/ABC script maps, the same miter + SAT proof gates -- one proof
+   per output port, each verdict recorded -- and
    `openroad -no_init -exit` times the netlist under a virtual clock without a clock port
    (`report_checks -format json`): no added clock pin, no activity simulation. One leg
    repeated as a control must reproduce counts, area and delay exactly. `--check`
-   re-verifies a record read-only: input and artifact hashes, then counts, figures and
-   ratios recomputed from the saved evidence, without synthesis or STA.
+   re-verifies a record read-only: input and artifact hashes, then counts, figures,
+   per-output verdicts and ratios recomputed from the saved evidence, without synthesis
+   or STA.
 
 For both, the record directory is staged beside its destination and appears there only
 after the run succeeds, so a failed run can be retried with the same `--record`; an
@@ -90,7 +97,10 @@ VECTOR_COUNT = 1000
 TARGETS = {"area": 1.00, "energy": 1.00, "delay": 1.10}
 
 #: Configured comparisons. The constraints are the add8 pair's without its clock port.
-COMPARISON_SCHEMA_VERSION = 2
+#: Schema 3 records each design's rationale and a proof verdict per output; schema 2
+#: records (issue #518) hold one aggregate proof per leg and still verify.
+COMPARISON_SCHEMA_VERSION = 3
+LEGACY_SCHEMA_VERSION = 2
 AREA_MODES = ("lef", "liberty")
 TIMING_CONSTRAINTS = {
     "clock_period_ns": 10.0,
@@ -114,9 +124,11 @@ COMPARISON_SETTINGS = {
     "synthesis": "yosys: synth -noabc, then ABC's standard `&nf` mapping script with a 10000 ps delay "
                  "target over a genlib generated from the selected cells (cell area and Liberty "
                  "function, unit pin delay); no driving cell, load, buffering or sizing",
-    "proof": "Yosys miter -equiv of the mapped netlist (cells expanded to their Liberty functions) "
-             "against the design's RTL, sat -verify -prove-asserts; the census rejects any instance "
-             "outside the selected set and any logic left unmapped",
+    "proof": "Yosys miter -equiv -make_outputs of the mapped netlist (cells expanded to their "
+             "Liberty functions) against the design's RTL, then one sat -prove gold_<output> "
+             "gate_<output> per output port of the RTL, a vector port as a whole: the record "
+             "names every output's verdict and an unproven output fails the run; the census "
+             "rejects any instance outside the selected set and any logic left unmapped",
     "timing": {
         "tool": "openroad -no_init -exit",
         "clock": "one virtual clock with no clock port",
@@ -429,6 +441,8 @@ def synthesize(cells: dict, work: Path, top: str = "add8", rtl: Path = RTL, area
 _UNMAPPED = re.compile(r"^\s*(always\b|initial\b|assign\b[^;]*=[^;]*[&|^~!?+])", re.MULTILINE)
 #: A cell instance: `type name (` at the head of a port list, with or without the ports on the line.
 _INSTANCE = re.compile(r"^\s*(?!module\b)(\w+)\s+\S+\s*\(", re.MULTILINE)
+#: An output port declaration of a netlist Yosys wrote: `output [7:0] p;`, `output z;`.
+_OUTPUT_PORT = re.compile(r"^\s*output\s+(?:wire\s+|reg\s+)?(?:\[[^\]]*\]\s*)?(\w+)\s*;", re.MULTILINE)
 
 
 def netlist_census(netlist: Path, selected, scope: str = "its Liberty") -> dict[str, int]:
@@ -444,6 +458,11 @@ def netlist_census(netlist: Path, selected, scope: str = "its Liberty") -> dict[
     if unknown:
         raise SystemExit(f"{netlist.name} instantiates cells outside {scope}: {', '.join(unknown)}")
     return dict(sorted(counts.items()))
+
+
+def netlist_outputs(text: str) -> set[str]:
+    """The output ports a netlist declares, read as text."""
+    return set(_OUTPUT_PORT.findall(text))
 
 
 def netlist_cells(netlist: Path, cells: dict, work: Path, top: str = "add8",
@@ -467,13 +486,13 @@ def netlist_cells(netlist: Path, cells: dict, work: Path, top: str = "add8",
     return counts
 
 
-def prove_equivalent(netlist: Path, cells: dict, work: Path, top: str = "add8", rtl: Path = RTL) -> str:
-    """Mitre the mapped netlist (cells expanded to their Liberty functions) against the RTL."""
-    (work / "cells_func.v").write_text(function_models(cells))
-    shutil.copyfile(rtl, work / f"{top}_rtl.v")
-    script = "\n".join([
+def miter_script(netlist: str, top: str, *proof: str) -> str:
+    """The Yosys script that mitres the mapped netlist (cells expanded to their Liberty
+    functions by `cells_func.v`) against the RTL (`<top>_rtl.v`) as `gold` and `gate`, then
+    runs `proof` on the miter. Both files are read from the script's directory."""
+    return "\n".join([
         "read_verilog cells_func.v",
-        f"read_verilog {netlist.name}",
+        f"read_verilog {netlist}",
         f"hierarchy -top {top}",
         "flatten",
         "proc",
@@ -484,10 +503,18 @@ def prove_equivalent(netlist: Path, cells: dict, work: Path, top: str = "add8", 
         "techmap",
         "opt_clean",
         f"rename {top} gold",
-        "miter -equiv -flatten -make_assert gold gate miter",
-        "sat -verify -prove-asserts -show-ports miter",
+        *proof,
         "",
     ])
+
+
+def prove_equivalent(netlist: Path, cells: dict, work: Path, top: str = "add8", rtl: Path = RTL) -> str:
+    """Mitre the mapped netlist (cells expanded to their Liberty functions) against the RTL."""
+    (work / "cells_func.v").write_text(function_models(cells))
+    shutil.copyfile(rtl, work / f"{top}_rtl.v")
+    script = miter_script(netlist.name, top,
+                          "miter -equiv -flatten -make_assert gold gate miter",
+                          "sat -verify -prove-asserts -show-ports miter")
     (work / "equiv.ys").write_text(script)
     try:
         run(["yosys", "-q", "-l", "equiv.log", "equiv.ys"], work)
@@ -505,6 +532,89 @@ def proof_succeeded(log: Path) -> bool:
     """The proof log holds SAT's success line and no FAIL."""
     text = log.read_text()
     return "SAT proof finished - no model found: SUCCESS!" in text and "FAIL" not in text
+
+
+#: The miter of the per-output proofs: every output of the design is a pair of its ports,
+#: `gold_<output>` and `gate_<output>`, which `select -list` prints one per line.
+_OUTPUT_MITER = "miter -equiv -flatten -make_outputs gold gate miter"
+_LIST_OUTPUTS = "select -list miter/o:*"
+_MITER_OUTPUT = re.compile(r"^miter/gold_(\w+)$", re.MULTILINE)
+#: One proof's segment of the log opens at its marker and closes at the next.
+_PROOF_MARKER = re.compile(r"^=== PROOF (\S+) ===$", re.MULTILINE)
+_SAT_SUCCESS = "SAT proof finished - no model found: SUCCESS!"
+_SAT_FAIL = "SAT proof finished - model found: FAIL!"
+
+
+def proof_lines(outputs: list[str]) -> list[str]:
+    """The script lines proving each output in turn, a marker naming the output before its proof."""
+    return [line for y in outputs
+            for line in (f"log === PROOF {y} ===", f"sat -prove gold_{y} gate_{y} -show-ports miter")]
+
+
+def output_ports(top: str, work: Path) -> list[str]:
+    """The output port names of `<top>_rtl.v` in `work`, in declaration order."""
+    run(["yosys", "-q", "-p", f"read_verilog {top}_rtl.v; hierarchy -check -top {top}; proc; "
+                              f"write_json {top}_ports.json"], work)
+    ports = json.loads((work / f"{top}_ports.json").read_text())["modules"][top]["ports"]
+    return [name for name, port in ports.items() if port["direction"] == "output"]
+
+
+def prove_outputs(netlist: Path, cells: dict, work: Path, top: str, rtl: Path) -> dict:
+    """Prove the mapped netlist (cells expanded to their Liberty functions) equivalent to
+    the RTL, output by output: one SAT proof per output port of the RTL, a vector port as
+    a whole, each between a marker naming the output in `equiv.log`.
+
+    Returns `{"verdict": "equivalent", "outputs": {output: "proven"}}`. An unproven output
+    fails, naming it; its counterexample is in the log. The proofs run without `-verify`,
+    so a failed one does not stop Yosys and one run reports every output.
+    """
+    (work / "cells_func.v").write_text(function_models(cells))
+    shutil.copyfile(rtl, work / f"{top}_rtl.v")
+    outputs = output_ports(top, work)
+    if not outputs:
+        raise SystemExit(f"{top}: the RTL declares no output to prove")
+    script = miter_script(netlist.name, top, _OUTPUT_MITER, _LIST_OUTPUTS, *proof_lines(outputs))
+    (work / "equiv.ys").write_text(script)
+    try:
+        run(["yosys", "-q", "-l", "equiv.log", "equiv.ys"], work)
+    except SystemExit as error:
+        raise SystemExit(f"miter proof of {netlist.name} against the RTL did not run ({error})") from None
+    log = (work / "equiv.log").read_text()
+    if miter_outputs(log) != set(outputs):
+        raise SystemExit(f"miter of {netlist.name}: its gold outputs {', '.join(sorted(miter_outputs(log)))} "
+                         f"are not the RTL's {', '.join(outputs)}")
+    verdicts = proof_verdicts(log)
+    unproven = [y for y in outputs if verdicts.get(y) != "proven"]
+    if unproven:
+        raise SystemExit(f"{netlist.name} is not equivalent to the RTL: unproven output "
+                         f"{', '.join(unproven)} (counterexamples in equiv.log)")
+    return {"verdict": "equivalent", "outputs": verdicts}
+
+
+def miter_outputs(log: str) -> set[str]:
+    """The gold outputs that `select -list miter/o:*` printed into a proof log."""
+    return set(_MITER_OUTPUT.findall(log))
+
+
+def proof_verdicts(log: str) -> dict[str, str]:
+    """The verdict of every per-output proof in a proof log, in script order: the output its
+    `=== PROOF <output> ===` marker names, `proven` when SAT found no counterexample and
+    `unproven` when it found one. A segment that constrains another output than its marker
+    names, or that holds no SAT verdict, is not evidence: ValueError."""
+    markers = list(_PROOF_MARKER.finditer(log))
+    verdicts = {}
+    for n, marker in enumerate(markers):
+        segment = log[marker.end():markers[n + 1].start() if n + 1 < len(markers) else len(log)]
+        output = marker[1]
+        if f"Import proof-constraint: \\gold_{output} = \\gate_{output}" not in segment:
+            raise ValueError(f"the proof segment of {output} constrains another output")
+        if _SAT_SUCCESS in segment and "FAIL" not in segment:
+            verdicts[output] = "proven"
+        elif _SAT_FAIL in segment:
+            verdicts[output] = "unproven"
+        else:
+            raise ValueError(f"the proof segment of {output} holds no SAT verdict")
+    return verdicts
 
 
 # --- PDK install ----------------------------------------------------------------------------
@@ -692,19 +802,37 @@ def load_config(path: Path) -> dict:
     if not isinstance(config, dict):
         raise SystemExit(f"{path}: the configuration must be a JSON object")
     problems = []
+    project = project_root(path)
     designs = config.get("designs")
-    if (not isinstance(designs, list) or not designs
-            or not all(isinstance(d, str) and d for d in designs)):
-        problems.append("designs must be a non-empty list of RTL paths")
+    if not isinstance(designs, list) or not designs:
+        problems.append("designs must be a non-empty list of RTL paths or {rtl, top, why} objects")
         designs = []
+    specs = []
     for design in designs:
-        rtl = _read(design)
-        if not rtl.is_file():
-            problems.append(f"design {design} is not a file")
-        elif not re.search(rf"^\s*module\s+{re.escape(rtl.stem)}\b", rtl.read_text(), re.MULTILINE):
-            problems.append(f"design {design} declares no module {rtl.stem} (the top is the file stem)")
-    stems = [Path(d).stem for d in designs]
-    problems += [f"two designs share the top name {s}" for s in sorted(set(stems)) if stems.count(s) > 1]
+        if isinstance(design, str) and design:
+            specs.append(design_spec(design))
+            continue
+        spec = tuple(design.get(k) for k in DESIGN_KEYS) if isinstance(design, dict) else None
+        if (not spec or set(design) != set(DESIGN_KEYS)
+                or not all(isinstance(v, str) and v.strip() for v in spec)):
+            problems.append(f"design {design!r}: an object names rtl, top and why, each a non-empty string, "
+                            "and nothing else; a string is an RTL path whose file stem is the top")
+            continue
+        if not _IDENTIFIER.fullmatch(design["top"]):
+            problems.append(f"design {design['rtl']}: top {design['top']!r} is not a Verilog identifier")
+        elif len(design["why"].strip().splitlines()) > 1:
+            problems.append(f"design {design['rtl']}: why must be one line")
+        else:
+            specs.append(spec)
+    for rtl, top, _ in specs:
+        file = _read(rtl, project)
+        if not file.is_file():
+            problems.append(f"design {rtl} is not a file")
+        elif not re.search(rf"^\s*module\s+{re.escape(top)}\b", file.read_text(), re.MULTILINE):
+            problems.append(f"design {rtl} declares no module {top}"
+                            + (" (the top is the file stem)" if top == Path(rtl).stem else " (the configured top)"))
+    tops = [top for _, top, _ in specs]
+    problems += [f"two designs share the top name {t}" for t in sorted(set(tops)) if tops.count(t) > 1]
     legs = config.get("legs")
     if not isinstance(legs, dict) or not legs or not all(isinstance(l, dict) for l in legs.values()):
         problems.append("legs must be a non-empty object of named legs")
@@ -763,10 +891,34 @@ def load_config(path: Path) -> dict:
     return config
 
 
-def _read(path) -> Path:
-    """A configured path: absolute or `$VAR`-expanded, else relative to the repository root."""
+#: The keys of a design object: its RTL file, its top module and the reason it is compared.
+DESIGN_KEYS = ("rtl", "top", "why")
+#: An explicit top module: a Verilog identifier, usable as a directory name and a Yosys argument.
+_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+def design_spec(design) -> tuple[str, str, str | None]:
+    """A validated design entry as (RTL path, top module, rationale): a string is the RTL
+    path of a design whose top is the file stem, with no rationale; an object names all three.
+    The rationale is stripped, so the record publishes it as one line."""
+    if isinstance(design, str):
+        return design, Path(design).stem, None
+    return design["rtl"], design["top"], design["why"].strip()
+
+
+def project_root(config_path: Path) -> Path:
+    """The directory a configuration's relative paths resolve against: the repository root
+    for a configuration inside it, else the configuration's own directory, so another
+    project runs a pinned copy of this runner on its own checkout without editing it."""
+    config_path = Path(config_path).resolve()
+    return ROOT if config_path.is_relative_to(ROOT) else config_path.parent
+
+
+def _read(path, project: Path) -> Path:
+    """A configured path: absolute or `$VAR`-expanded, else relative to the project root
+    (`project_root`)."""
     resolved = Path(os.path.expandvars(str(path)))
-    return resolved if resolved.is_absolute() else ROOT / resolved
+    return resolved if resolved.is_absolute() else Path(project) / resolved
 
 
 def _relative(path: Path, base: Path) -> str:
@@ -774,18 +926,18 @@ def _relative(path: Path, base: Path) -> str:
     return str(path.relative_to(base)) if path.is_relative_to(base) else str(path)
 
 
-def _file_entry(path: Path, where: str, installed: Path) -> dict:
+def _file_entry(path: Path, where: str, installed: Path, project: Path) -> dict:
     """A recorded input: its sha256 and its path, relative to the installed PDK variant
-    (`where` = pdk) or to the repository root (`repo`); absolute when under neither."""
+    (`where` = pdk) or to the project root (`repo`); absolute when under neither."""
     path = Path(path)
-    return {"path": _relative(path, installed if where == "pdk" else ROOT), "sha256": sha256(path), "in": where}
+    return {"path": _relative(path, installed if where == "pdk" else project), "sha256": sha256(path), "in": where}
 
 
-def _input_path(entry: dict, installed: Path) -> Path:
-    return (installed if entry["in"] == "pdk" else ROOT) / entry["path"]
+def _input_path(entry: dict, installed: Path, project: Path) -> Path:
+    return (installed if entry["in"] == "pdk" else Path(project)) / entry["path"]
 
 
-def comparison_legs(config: dict, pdk: dict) -> dict:
+def comparison_legs(config: dict, pdk: dict, project: Path) -> dict:
     """Every leg's inputs: Liberty, LEF files, `synth_exclude.cells`, allowlist and name patterns,
     each a (path, where) pair; the PDK's own files are where = pdk."""
     legs = {}
@@ -793,10 +945,11 @@ def comparison_legs(config: dict, pdk: dict) -> dict:
         if "library" in leg:
             liberty, lefs, synth_exclude = (pdk["baseline_liberty"], "pdk"), [(pdk["cell_lef"], "pdk")], (pdk["synth_exclude"], "pdk")
         else:
-            liberty = (_read(leg["liberty"]), "repo")
-            lefs = [(_read(p), "repo") for p in leg["lef"]]
-            synth_exclude = (_read(leg["synth_exclude"]), "repo") if leg.get("synth_exclude") else None
-        tech_lef = (_read(leg["tech_lef"]), "repo") if leg.get("tech_lef") else ((pdk["tech_lef"], "pdk") if pdk["tech_lef"] else None)
+            liberty = (_read(leg["liberty"], project), "repo")
+            lefs = [(_read(p, project), "repo") for p in leg["lef"]]
+            synth_exclude = (_read(leg["synth_exclude"], project), "repo") if leg.get("synth_exclude") else None
+        tech_lef = ((_read(leg["tech_lef"], project), "repo") if leg.get("tech_lef")
+                    else ((pdk["tech_lef"], "pdk") if pdk["tech_lef"] else None))
         for path, _ in [liberty, *lefs, *([synth_exclude] if synth_exclude else []), *([tech_lef] if tech_lef else [])]:
             if not path.is_file():
                 raise SystemExit(f"leg {name}: {path} is not a file")
@@ -823,8 +976,9 @@ def read_synth_exclude(path: Path | None) -> list[str]:
             if line.split("#", 1)[0].strip()]
 
 
-def run_leg(leg: dict, rtl: Path, top: str, config: dict, work: Path, out: Path, installed: Path) -> dict:
-    """One leg on one design: select, map, prove and time; the record files go to `out`."""
+def run_leg(leg: dict, rtl: Path, top: str, config: dict, work: Path, out: Path, installed: Path,
+            project: Path) -> dict:
+    """One leg on one design: select, map, prove output by output and time; the record files go to `out`."""
     cells = liberty_cells(leg["liberty"][0])
     macros = lef_macros([path for path, _ in leg["lef"]]) if config["area_mode"] == "lef" else None
     exclude = read_synth_exclude(leg["synth_exclude"][0] if leg["synth_exclude"] else None)
@@ -840,7 +994,7 @@ def run_leg(leg: dict, rtl: Path, top: str, config: dict, work: Path, out: Path,
     for generated in ("cells.genlib", "synthesize.ys", "yosys.log", netlist.name):
         shutil.copyfile(work / generated, out / generated)
     counts = netlist_cells(netlist, selected, work, top, "the selected set")
-    equivalence = prove_equivalent(netlist, selected, work, top, rtl)
+    equivalence = prove_outputs(netlist, selected, work, top, rtl)
     for generated in ("equiv.ys", "equiv.log", "cells_func.v"):
         shutil.copyfile(work / generated, out / generated)
     lefs = [path for path, _ in ([leg["tech_lef"]] if leg["lef"] and leg["tech_lef"] else []) + leg["lef"]]
@@ -849,10 +1003,10 @@ def run_leg(leg: dict, rtl: Path, top: str, config: dict, work: Path, out: Path,
     shutil.copyfile(work / "openroad.log", out / "openroad.log")
     (out / "sta.json").write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
     return {
-        "liberty": _file_entry(*leg["liberty"], installed),
-        "lef": [_file_entry(path, where, installed) for path, where in leg["lef"]],
-        "tech_lef": _file_entry(*leg["tech_lef"], installed) if lefs and leg["tech_lef"] else None,
-        "synth_exclude": _file_entry(*leg["synth_exclude"], installed) if leg["synth_exclude"] else None,
+        "liberty": _file_entry(*leg["liberty"], installed, project),
+        "lef": [_file_entry(path, where, installed, project) for path, where in leg["lef"]],
+        "tech_lef": _file_entry(*leg["tech_lef"], installed, project) if lefs and leg["tech_lef"] else None,
+        "synth_exclude": _file_entry(*leg["synth_exclude"], installed, project) if leg["synth_exclude"] else None,
         "allowlist": leg["allowlist"],
         "exclude_patterns": leg["exclude_patterns"],
         "eligible_cells": eligible,
@@ -889,10 +1043,12 @@ def _control_figures(first: dict, second: dict) -> list[str]:
     return differences
 
 
-def run_design(record: Path, scratch: Path, top: str, rtl: Path, config: dict, legs: dict,
-               installed: Path) -> dict:
-    """Every leg on one design, each in its own work and record directory, then the ratios
-    and the control. A control that does not reproduce its leg fails the run."""
+def run_design(record: Path, scratch: Path, design, config: dict, legs: dict, installed: Path,
+               project: Path) -> dict:
+    """Every leg on one design, each in its own work and record directory named by the top,
+    then the ratios and the control. A control that does not reproduce its leg fails the run."""
+    rtl_path, top, why = design_spec(design)
+    rtl = _read(rtl_path, project)
     (record / top).mkdir()
     summaries = {}
     for name, leg in legs.items():
@@ -900,7 +1056,7 @@ def run_design(record: Path, scratch: Path, top: str, rtl: Path, config: dict, l
         work.mkdir(parents=True)
         out = record / top / name
         out.mkdir()
-        summaries[name] = run_leg(leg, rtl, top, config, work, out, installed)
+        summaries[name] = run_leg(leg, rtl, top, config, work, out, installed, project)
     ratios = {}
     for numerator, denominator in config["comparisons"]:
         a, b = summaries[numerator], summaries[denominator]
@@ -925,19 +1081,32 @@ def run_design(record: Path, scratch: Path, top: str, rtl: Path, config: dict, l
                                   "delay", (a, b)),
             "netlists_identical": first["netlist_sha256"] == second["netlist_sha256"],
         }
-    return {"rtl": _file_entry(rtl, "repo", installed), "legs": summaries, "ratios": ratios, "control": control}
+    return {"rtl": _file_entry(rtl, "repo", installed, project), "why": why,
+            "legs": summaries, "ratios": ratios, "control": control}
 
 
 def _describe(entry) -> str:
     if not entry:
         return "none"
-    return f"`{entry['path']}` ({'in the installed variant' if entry['in'] == 'pdk' else 'in the repository'};" \
+    return f"`{entry['path']}` ({'in the installed variant' if entry['in'] == 'pdk' else 'in the project'};" \
            f" sha256 `{entry['sha256']}`)"
 
 
 def _exclusions(excluded: dict[str, str]) -> str:
     reasons = sorted(set(excluded.values()))
     return "; ".join(f"{r}: {', '.join(n for n in excluded if excluded[n] == r)}" for r in reasons) or "none"
+
+
+def _design(top: str, design: dict) -> str:
+    """A design as RECORD.md names it: its top, its RTL and how the top was chosen."""
+    stem = Path(design["rtl"]["path"]).stem
+    chosen = "top = file stem" if top == stem else f"top `{top}`, not the file stem `{stem}`"
+    return f"`{top}` (`{design['rtl']['path']}`, {chosen})" + (f": {design['why']}" if design["why"] else "")
+
+
+def _equivalence(equivalence: dict) -> str:
+    """A leg's proof verdicts, one per output: `equivalent (cout: proven; sum: proven)`."""
+    return f"{equivalence['verdict']} (" + "; ".join(f"{o}: {v}" for o, v in equivalence["outputs"].items()) + ")"
 
 
 def render_comparison(b: dict) -> str:
@@ -967,13 +1136,16 @@ def render_comparison(b: dict) -> str:
         f" {c['output_load_pf']} pF output load; parasitics: {COMPARISON_SETTINGS['timing']['parasitics']}.",
         "- Delay figures are pre-route and exclude the I/O delays; the same settings apply to every leg of a design,",
         "  so the ratios compare libraries under one flow, not placements.",
-        "", "Designs (top = file stem): " + ", ".join(f"`{t}` (`{d['rtl']['path']}`)" for t, d in b["designs"].items()) + ".",
+        "Designs (top, RTL, how the top was chosen, and why each is compared): "
+        + "; ".join(_design(t, d) for t, d in b["designs"].items()) + ".",
         "",
     ]
     for top, design in b["designs"].items():
         lines += [f"## Design `{top}`", "",
-                  f"RTL: `{design['rtl']['path']}` (sha256 `{design['rtl']['sha256']}`).", "",
-                  "| Leg | Instances | Area (um2) | Worst input-to-output delay (ns) |", "|---|---|---|---|"]
+                  f"RTL: `{design['rtl']['path']}` (sha256 `{design['rtl']['sha256']}`)."]
+        if design["why"]:
+            lines.append(f"Rationale: {design['why']}.")
+        lines += ["", "| Leg | Instances | Area (um2) | Worst input-to-output delay (ns) |", "|---|---|---|---|"]
         for name, leg in design["legs"].items():
             lines.append(f"| {name} | {leg['instance_count']} | {leg['area_um2']} | {leg['worst_path']['data_path_delay_ns']} |")
         lines += ["", "| Comparison (numerator / denominator) | Area ratio | Delay ratio |", "|---|---|---|"]
@@ -998,7 +1170,7 @@ def render_comparison(b: dict) -> str:
                 f"- Eligible mapping set: {len(leg['eligible_cells'])} cells: {', '.join(leg['eligible_cells'])}.",
                 f"- Excluded cells: {_exclusions(leg['excluded_cells'])}.",
                 f"- Netlist: `{top}/{name}/{leg['netlist']}` (sha256 `{leg['netlist_sha256']}`), {leg['instance_count']} instances,",
-                f"  every one in the eligible set: {leg['cells_in_selected_set']}; equivalence to the RTL: {leg['equivalence']}.",
+                f"  every one in the eligible set: {leg['cells_in_selected_set']}; equivalence to the RTL, output by output: {_equivalence(leg['equivalence'])}.",
                 "- Counts by type, each with its area contribution (count x cell area, um2): "
                 + ("; ".join(f"{t} x{n} = {leg['area_by_type_um2'][t]}" for t, n in leg["instance_counts_by_type"].items())
                    or "none") + ".",
@@ -1032,7 +1204,8 @@ def build_comparison(record: Path, scratch: Path, config: dict, config_path: Pat
     """Resolve the inputs, then run every design through every leg; returns `benchmark.json`'s content."""
     pdk_inputs = resolve_pdk(config["pdk"], scratch)
     installed = pdk_inputs["installed"]
-    legs = comparison_legs(config, pdk_inputs)
+    project = project_root(config_path)
+    legs = comparison_legs(config, pdk_inputs, project)
     tools = {
         "yosys": tool_version(["yosys", "-V"], r"Yosys (\S+)"),
         "openroad": tool_version(["openroad", "-version"], r"(\S[^\n]*?)\s*(?:\n|$)"),
@@ -1040,8 +1213,7 @@ def build_comparison(record: Path, scratch: Path, config: dict, config_path: Pat
     shutil.copyfile(config_path, record / "config.json")
     designs = {}
     for design in config["designs"]:
-        top = Path(design).stem
-        designs[top] = run_design(record, scratch, top, _read(design), config, legs, installed)
+        designs[design_spec(design)[1]] = run_design(record, scratch, design, config, legs, installed, project)
     summary = {
         "schema_version": COMPARISON_SCHEMA_VERSION,
         "kind": "comparison",
@@ -1052,10 +1224,10 @@ def build_comparison(record: Path, scratch: Path, config: dict, config_path: Pat
             "variant": pdk_inputs["variant"],
             "version": pdk_inputs["version"],
             "commit": pdk_inputs["commit"],
-            "liberty": _file_entry(pdk_inputs["baseline_liberty"], "pdk", installed),
-            "cell_lef": _file_entry(pdk_inputs["cell_lef"], "pdk", installed),
-            "tech_lef": _file_entry(pdk_inputs["tech_lef"], "pdk", installed) if pdk_inputs["tech_lef"] else None,
-            "synth_exclude": _file_entry(pdk_inputs["synth_exclude"], "pdk", installed) if pdk_inputs["synth_exclude"] else None,
+            "liberty": _file_entry(pdk_inputs["baseline_liberty"], "pdk", installed, project),
+            "cell_lef": _file_entry(pdk_inputs["cell_lef"], "pdk", installed, project),
+            "tech_lef": _file_entry(pdk_inputs["tech_lef"], "pdk", installed, project) if pdk_inputs["tech_lef"] else None,
+            "synth_exclude": _file_entry(pdk_inputs["synth_exclude"], "pdk", installed, project) if pdk_inputs["synth_exclude"] else None,
         },
         "settings": {
             "area_mode": config["area_mode"],
@@ -1086,9 +1258,10 @@ def check_record(record: Path) -> list[str]:
     """Re-verify a comparison record read-only; returns its problems.
 
     First every input and artifact hash is recomputed against `benchmark.json`. Only when
-    they all match are counts, areas, delays and ratios re-derived -- from the record's
-    own evidence (netlists, proof logs, timing JSON) and from the inputs (Liberty, LEF,
-    `synth_exclude.cells`) -- without running a tool.
+    they all match are counts, areas, delays, per-output verdicts and ratios re-derived --
+    from the record's own evidence (netlists, proof logs, timing JSON) and from the inputs
+    (Liberty, LEF, `synth_exclude.cells`) -- without running a tool. A record of schema 2
+    (issue #518) verifies by its one aggregate proof per leg, as it was written.
     """
     problems = []
 
@@ -1096,9 +1269,12 @@ def check_record(record: Path) -> list[str]:
         problems.append(message)
 
     summary = json.loads((record / "benchmark.json").read_text())
-    if summary.get("kind") != "comparison" or summary.get("schema_version") != COMPARISON_SCHEMA_VERSION:
-        raise SystemExit(f"{record} is not a comparison record of schema version {COMPARISON_SCHEMA_VERSION}; "
-                         "the add8 pair's records are checked by manifests/check_item8_digital_report.py")
+    versions = (COMPARISON_SCHEMA_VERSION, LEGACY_SCHEMA_VERSION)
+    if summary.get("kind") != "comparison" or summary.get("schema_version") not in versions:
+        raise SystemExit(f"{record} is not a comparison record of schema version {versions[0]}, or of {versions[1]} "
+                         "which still verifies; the add8 pair's records are checked by "
+                         "manifests/check_item8_digital_report.py")
+    legacy = summary["schema_version"] == LEGACY_SCHEMA_VERSION
     if summary.get("status") != "pass":
         bad("the record's status is not pass")
     config_path = record / "config.json"
@@ -1106,6 +1282,9 @@ def check_record(record: Path) -> list[str]:
         bad("config.json is missing or differs from the hash in benchmark.json")
         return problems
     config = json.loads(config_path.read_text())
+    # The configuration's own location is recorded; a configuration outside the repository
+    # made its directory the project root (project_root).
+    project = project_root(ROOT / summary["config"]["path"])
     installed, variant = None, (config.get("pdk") or {}).get("variant", "?")
     try:
         installed = find_pdk(config.get("pdk") or {}, record)
@@ -1117,18 +1296,18 @@ def check_record(record: Path) -> list[str]:
         except SystemExit as error:
             bad(f"PDK {variant}: {error}")
         for key in ("liberty", "cell_lef", "tech_lef", "synth_exclude"):
-            _verify_input(summary["pdk"][key], installed, f"PDK {key}", bad)
+            _verify_input(summary["pdk"][key], installed, project, f"PDK {key}", bad)
     except SystemExit as error:
         bad(f"PDK {variant}: {error}")
     for top, design in summary["designs"].items():
-        _verify_input(design["rtl"], installed, f"{top}: RTL", bad)
+        _verify_input(design["rtl"], installed, project, f"{top}: RTL", bad)
         for name, leg in design["legs"].items():
             where = f"{top}/{name}"
-            _verify_input(leg["liberty"], installed, f"{where}: Liberty", bad)
-            _verify_input(leg["tech_lef"], installed, f"{where}: technology LEF", bad)
-            _verify_input(leg["synth_exclude"], installed, f"{where}: synth_exclude.cells", bad)
+            _verify_input(leg["liberty"], installed, project, f"{where}: Liberty", bad)
+            _verify_input(leg["tech_lef"], installed, project, f"{where}: technology LEF", bad)
+            _verify_input(leg["synth_exclude"], installed, project, f"{where}: synth_exclude.cells", bad)
             for entry in leg["lef"]:
-                _verify_input(entry, installed, f"{where}: LEF", bad)
+                _verify_input(entry, installed, project, f"{where}: LEF", bad)
             out = record / top / name
             for artifact, digest in leg["artifacts"].items():
                 if not (out / artifact).is_file():
@@ -1145,15 +1324,20 @@ def check_record(record: Path) -> list[str]:
                     "area_mode": config.get("area_mode", "lef")}:
         bad("the recorded settings differ from the configuration that ran")
     # benchmark.json is written with sorted keys, so compare the names as sets.
-    if sorted(summary["designs"]) != sorted(Path(d).stem for d in config["designs"]) or any(
+    specs = {top: why for _, top, why in map(design_spec, config["designs"])}
+    if sorted(summary["designs"]) != sorted(specs) or any(
             sorted(design["legs"]) != sorted(config["legs"]) for design in summary["designs"].values()):
         bad("the recorded designs or legs differ from the configuration that ran")
+    elif not legacy:
+        for top, design in summary["designs"].items():
+            if design["why"] != specs[top]:
+                bad(f"{top}: the recorded rationale differs from the configuration that ran")
     if problems:
         return problems
     for top, design in summary["designs"].items():
         for name, leg in design["legs"].items():
             try:
-                problems.extend(check_leg(record / top / name, leg, top, settings, installed))
+                problems.extend(check_leg(record / top / name, leg, top, settings, installed, project, legacy))
             except SystemExit as error:
                 problems.append(f"{top}/{name}: {error}")
             except _EVIDENCE_ERRORS as error:
@@ -1162,11 +1346,11 @@ def check_record(record: Path) -> list[str]:
     return problems
 
 
-def _verify_input(entry: dict | None, installed: Path, label: str, bad) -> None:
+def _verify_input(entry: dict | None, installed: Path, project: Path, label: str, bad) -> None:
     if entry is None or (entry.get("in") == "pdk" and installed is None):
         return  # an unresolved PDK is reported once, above
     try:
-        path = _input_path(entry, installed)
+        path = _input_path(entry, installed, project)
     except TypeError:
         bad(f"{label}: the record names no base for {entry}")
         return
@@ -1176,8 +1360,45 @@ def _verify_input(entry: dict | None, installed: Path, label: str, bad) -> None:
         bad(f"{label} {entry['path']} changed since the run")
 
 
-def check_leg(out: Path, leg: dict, top: str, settings: dict, installed: Path) -> list[str]:
-    """Recompute one leg's selection, genlib, counts, area and delay from its files."""
+def check_proof(out: Path, leg: dict, top: str, bad) -> None:
+    """Recompute a leg's per-output verdicts from `equiv.ys` and `equiv.log`: the script must
+    be the per-output miter of this netlist for exactly the outputs the log proves, those
+    must be all the miter's gold outputs and every output the netlist declares (the miter
+    refuses a netlist whose outputs differ from the RTL's), and the recorded verdicts must
+    be the log's."""
+    equiv = (out / "equiv.ys").read_text()
+    log = (out / "equiv.log").read_text()
+    verdicts = proof_verdicts(log)
+    outputs = list(verdicts)
+    if equiv != miter_script(leg["netlist"], top, _OUTPUT_MITER, _LIST_OUTPUTS, *proof_lines(outputs)):
+        bad("equiv.ys is not the per-output miter of this netlist against the RTL for the outputs the log proves")
+    if miter_outputs(log) != set(outputs):
+        bad(f"the miter's gold outputs {', '.join(sorted(miter_outputs(log)))} are not the proven outputs {', '.join(outputs)}")
+    declared = netlist_outputs((out / leg["netlist"]).read_text())
+    if set(outputs) != declared:
+        bad(f"the proven outputs {', '.join(outputs)} are not every output of the netlist, {', '.join(sorted(declared))}")
+    if leg["equivalence"] != {"verdict": "equivalent", "outputs": verdicts}:
+        bad("the recorded equivalence differs from the proof log's per-output verdicts")
+    unproven = [y for y, v in verdicts.items() if v != "proven"]
+    if unproven:
+        bad(f"the proof log leaves {', '.join(unproven)} unproven")
+
+
+def check_legacy_proof(out: Path, leg: dict, top: str, bad) -> None:
+    """Recompute a schema 2 leg's aggregate verdict: one miter with `-make_assert`, one
+    `sat -verify -prove-asserts`, and the log's success."""
+    equiv = (out / "equiv.ys").read_text()
+    if (f"read_verilog {leg['netlist']}" not in equiv or f"hierarchy -top {top}" not in equiv
+            or "miter -equiv -flatten -make_assert gold gate miter" not in equiv
+            or "sat -verify -prove-asserts" not in equiv):
+        bad("equiv.ys is not the miter of this netlist against the RTL")
+    if not proof_succeeded(out / "equiv.log") or leg["equivalence"] != "equivalent":
+        bad("the proof log does not show a successful SAT proof")
+
+
+def check_leg(out: Path, leg: dict, top: str, settings: dict, installed: Path, project: Path,
+              legacy: bool) -> list[str]:
+    """Recompute one leg's selection, genlib, counts, area, proof verdicts and delay from its files."""
     problems = []
     where = f"{top}/{out.name}"
 
@@ -1185,10 +1406,10 @@ def check_leg(out: Path, leg: dict, top: str, settings: dict, installed: Path) -
         problems.append(f"{where}: {message}")
 
     area_mode = settings["area_mode"]
-    lefs = [_input_path(e, installed) for e in leg["lef"]]
-    cells = liberty_cells(_input_path(leg["liberty"], installed))
+    lefs = [_input_path(e, installed, project) for e in leg["lef"]]
+    cells = liberty_cells(_input_path(leg["liberty"], installed, project))
     macros = lef_macros(lefs) if area_mode == "lef" else None
-    exclude = read_synth_exclude(_input_path(leg["synth_exclude"], installed)) if leg["synth_exclude"] else []
+    exclude = read_synth_exclude(_input_path(leg["synth_exclude"], installed, project)) if leg["synth_exclude"] else []
     eligible, excluded = select_cells(cells, macros, leg["exclude_patterns"], exclude, leg["allowlist"])
     selected = {n: cells[n] for n in eligible}
     if eligible != leg["eligible_cells"]:
@@ -1205,13 +1426,10 @@ def check_leg(out: Path, leg: dict, top: str, settings: dict, installed: Path) -
         bad("cells.genlib is not the genlib of the selected cells")
     if (out / "cells_func.v").read_text() != function_models(selected):
         bad("cells_func.v is not the function model of the selected cells")
-    equiv = (out / "equiv.ys").read_text()
-    if (f"read_verilog {leg['netlist']}" not in equiv or f"hierarchy -top {top}" not in equiv
-            or f"miter -equiv -flatten -make_assert gold gate miter" not in equiv
-            or "sat -verify -prove-asserts" not in equiv):
-        bad("equiv.ys is not the miter of this netlist against the RTL")
-    if not proof_succeeded(out / "equiv.log") or leg["equivalence"] != "equivalent":
-        bad("the proof log does not show a successful SAT proof")
+    if legacy:
+        check_legacy_proof(out, leg, top, bad)
+    else:
+        check_proof(out, leg, top, bad)
     if sha256(out / leg["netlist"]) != leg["netlist_sha256"]:
         bad("the netlist digest in the summary differs from the netlist")
     counts = netlist_census(out / leg["netlist"], eligible, "the selected set")
