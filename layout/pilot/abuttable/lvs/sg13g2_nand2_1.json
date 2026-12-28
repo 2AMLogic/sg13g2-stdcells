@@ -214,7 +214,7 @@
     "engine": "klayout",
     "engine_version": "0.30.14",
     "netgen_binary": null,
-    "layout_sha256": "8ab451227d10aa2ec8a5916045303c459013b72ba72ed13ae9c7da7c7b8a2578",
+    "layout_sha256": "12f5c03f36eda8245819d88932b902fb7cb243a664ecc76ecb41a589a55b09ba",
     "reference_sha256": "ee86c3e268b5c7ce22e6b7284193233238962ecfd766327bf7af4eed5d96f23b",
     "reference_netlist_closure": [
       {
@@ -237,7 +237,7 @@
       "released": false
     },
     "input": {
-      "content_hash": "sha256:8ab451227d10aa2ec8a5916045303c459013b72ba72ed13ae9c7da7c7b8a2578",
+      "content_hash": "sha256:12f5c03f36eda8245819d88932b902fb7cb243a664ecc76ecb41a589a55b09ba",
       "role": "layout"
     },
     "klayout_version_mismatch": false
@@ -247,17 +247,17 @@
     {
       "layout": "A",
       "layout_id": 2,
-      "layout_structural_id": "$2.g,$4.g",
+      "layout_structural_id": "$1.g,$3.g",
       "layout_circuit": "sg13g2_nand2_1",
       "layout_anchor": {
         "cell": "sg13g2_nand2_1",
         "layer": 5,
         "datatype": 0,
         "bbox_um": {
-          "left": 1.585,
-          "bottom": 0.22,
-          "right": 1.715,
-          "top": 3.14
+          "left": 0.88,
+          "bottom": 1.79,
+          "right": 1.245,
+          "top": 2.09
         }
       },
       "reference": "A",
@@ -269,18 +269,18 @@
     },
     {
       "layout": "B",
-      "layout_id": 1,
-      "layout_structural_id": "$1.g,$3.g",
+      "layout_id": 3,
+      "layout_structural_id": "$2.g,$4.g",
       "layout_circuit": "sg13g2_nand2_1",
       "layout_anchor": {
         "cell": "sg13g2_nand2_1",
         "layer": 5,
         "datatype": 0,
         "bbox_um": {
-          "left": 0.77,
-          "bottom": 1.79,
-          "right": 1.135,
-          "top": 2.09
+          "left": 1.695,
+          "bottom": 0.22,
+          "right": 1.825,
+          "top": 3.14
         }
       },
       "reference": "B",
@@ -291,8 +291,8 @@
       "pin": true
     },
     {
-      "layout": "\\$1",
-      "layout_id": 0,
+      "layout": "\\$2",
+      "layout_id": 1,
       "layout_structural_id": "$1.d,$2.s",
       "layout_circuit": "sg13g2_nand2_1",
       "layout_anchor": {
@@ -300,9 +300,9 @@
         "layer": 6,
         "datatype": 0,
         "bbox_um": {
-          "left": 1.28,
+          "left": 1.39,
           "bottom": 0.48,
-          "right": 1.44,
+          "right": 1.55,
           "top": 0.64
         }
       },
@@ -339,7 +339,7 @@
     {
       "layout": "VSS",
       "layout_id": 5,
-      "layout_structural_id": "$1.b,$1.s,$2.b",
+      "layout_structural_id": "$1.b,$2.b,$2.d",
       "layout_circuit": "sg13g2_nand2_1",
       "layout_anchor": {
         "cell": "sg13g2_nand2_1",
@@ -361,18 +361,18 @@
     },
     {
       "layout": "Y",
-      "layout_id": 3,
-      "layout_structural_id": "$2.d,$3.d,$4.s",
+      "layout_id": 0,
+      "layout_structural_id": "$1.s,$3.d,$4.s",
       "layout_circuit": "sg13g2_nand2_1",
       "layout_anchor": {
         "cell": "sg13g2_nand2_1",
         "layer": 6,
         "datatype": 0,
         "bbox_um": {
-          "left": 1.28,
-          "bottom": 2.31,
-          "right": 1.44,
-          "top": 2.47
+          "left": 0.81,
+          "bottom": 0.48,
+          "right": 0.97,
+          "top": 0.64
         }
       },
       "reference": "Y",
@@ -405,20 +405,20 @@
       "layout": {
         "circuit": "sg13g2_nand2_1",
         "class": "nfet",
-        "name": "$2",
+        "name": "$1",
         "members": [
           {
-            "name": "$2",
+            "name": "$1",
             "class": "nfet",
             "placement": {
               "cell": "sg13g2_nand2_1",
               "instance_path": [],
-              "x_um": 1.65,
+              "x_um": 1.18,
               "y_um": 0.9
             },
             "source": {
               "circuit": "sg13g2_nand2_1",
-              "device": "$2",
+              "device": "$1",
               "instance": null
             }
           }
@@ -446,20 +446,20 @@
       "layout": {
         "circuit": "sg13g2_nand2_1",
         "class": "nfet",
-        "name": "$1",
+        "name": "$2",
         "members": [
           {
-            "name": "$1",
+            "name": "$2",
             "class": "nfet",
             "placement": {
               "cell": "sg13g2_nand2_1",
               "instance_path": [],
-              "x_um": 1.07,
+              "x_um": 1.76,
               "y_um": 0.9
             },
             "source": {
               "circuit": "sg13g2_nand2_1",
-              "device": "$1",
+              "device": "$2",
               "instance": null
             }
           }
@@ -487,20 +487,20 @@
       "layout": {
         "circuit": "sg13g2_nand2_1",
         "class": "pfet",
-        "name": "$4",
+        "name": "$3",
         "members": [
           {
-            "name": "$4",
+            "name": "$3",
             "class": "pfet",
             "placement": {
               "cell": "sg13g2_nand2_1",
               "instance_path": [],
-              "x_um": 1.65,
+              "x_um": 1.18,
               "y_um": 2.56
             },
             "source": {
               "circuit": "sg13g2_nand2_1",
-              "device": "$4",
+              "device": "$3",
               "instance": null
             }
           }
@@ -528,20 +528,20 @@
       "layout": {
         "circuit": "sg13g2_nand2_1",
         "class": "pfet",
-        "name": "$3",
+        "name": "$4",
         "members": [
           {
-            "name": "$3",
+            "name": "$4",
             "class": "pfet",
             "placement": {
               "cell": "sg13g2_nand2_1",
               "instance_path": [],
-              "x_um": 1.07,
+              "x_um": 1.76,
               "y_um": 2.56
             },
             "source": {
               "circuit": "sg13g2_nand2_1",
-              "device": "$3",
+              "device": "$4",
               "instance": null
             }
           }
@@ -551,26 +551,26 @@
   ],
   "timing": {
     "stages": {
-      "extract_layout": 0.079,
-      "reference_preparation": 0.014,
-      "netlist_preparation": 0.004,
-      "compare": 0.018
+      "extract_layout": 0.074,
+      "reference_preparation": 0.008,
+      "netlist_preparation": 0.003,
+      "compare": 0.01
     },
-    "total_seconds": 0.212,
-    "unattributed_seconds": 0.098,
+    "total_seconds": 0.171,
+    "unattributed_seconds": 0.076,
     "extract_layout": {
       "stages": {
         "read_layout": 0.002,
-        "l2n_extract_netlist": 0.002,
-        "region_preparation": 0.046,
-        "netlist_postprocess": 0.024,
-        "device_extraction": 0.001,
+        "l2n_extract_netlist": 0.004,
+        "region_preparation": 0.04,
+        "netlist_postprocess": 0.027,
+        "device_extraction": 0.0,
         "diagnostics": 0.0,
         "unsupported_devices": 0.0,
         "unmodeled_marker_diagnostic": 0.0,
         "extract_layout": 0.002
       },
-      "total_seconds": 0.079,
+      "total_seconds": 0.074,
       "unattributed_seconds": 0.0
     }
   }

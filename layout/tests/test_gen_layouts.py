@@ -8196,7 +8196,7 @@ class AbuttablePilot(unittest.TestCase):
         import abut
 
         S, W, H = layout_of(self.cfg["cells"][0], self.cfg)
-        self.assertEqual((W, W % 420, H), (2520, 0, 3360))
+        self.assertEqual((W, W % 420, H), (2940, 0, 3360))
         self.assertEqual(off_grid_labels(S, 420), [])
         found = abut.off_grid_pins(abut.ABUTTABLE_CONFIGS, abut.ABUTTABLE_CASES)
         self.assertEqual(found, {f"abuttable_{case}": [] for case in self.PLACEMENTS})
@@ -8255,6 +8255,44 @@ class AbuttablePilot(unittest.TestCase):
         for layer, space in (("activ", R["activ_space_nm"]), ("cont", R["cont_space_nm"])):
             for _, _, y0, _, y1 in (b for b in S.boxes if b[0] == layer):
                 self.assertTrue(space / 2 <= y0 and y1 <= H - space / 2, (layer, y0, y1))
+
+    def test_ties_and_device_implants_keep_their_enclosures(self):
+        """Every emitted rectangle, both tie types and both device strips, at
+        the pilot settings and at ones that move the tie or its contacts."""
+        for rules, column in (({}, 310), ({"tap_implant_enc_nm": 120}, 410),
+                              ({"activ_enc_cont_nm": 75}, 340)):
+            with self.subTest(rules=rules):
+                cfg = copy.deepcopy(self.cfg)
+                cfg["layout"]["rules"].update(rules)
+                cfg["layout"]["tap_column_nm"] = column
+                R = cfg["layout"]["rules"]
+                S, _, _ = layout_of(cfg["cells"][0], cfg)
+                boxes = {k: [b[1:] for b in S.boxes if b[0] == k] for k in ("activ", "cont", "nsd", "psd")}
+                ties = sorted((a for a in boxes["activ"] if a[2] - a[0] < 500), key=lambda a: a[1])
+                devices = sorted((a for a in boxes["activ"] if a not in ties), key=lambda a: a[1])
+                self.assertEqual((len(ties), len(devices)), (2, 2))
+
+                def margin(inner, outer):
+                    return min(inner[0] - outer[0], inner[1] - outer[1], outer[2] - inner[2], outer[3] - inner[3])
+
+                for shapes, implants, enc in ((ties, ("psd", "nsd"), R["tap_implant_enc_nm"]),
+                                              (devices, ("nsd", "psd"), R["sd_enc_activ_nm"])):
+                    for activ, implant in zip(shapes, implants):
+                        best = max(margin(activ, i) for i in boxes[implant])
+                        self.assertGreaterEqual(best, enc, (implant, activ))
+                for tie in ties:
+                    cuts = [c for c in boxes["cont"] if margin(c, tie) >= 0]
+                    self.assertTrue(cuts, tie)
+                    for cut in cuts:
+                        self.assertGreaterEqual(margin(cut, tie), R["activ_enc_cont_nm"], (cut, tie))
+
+    def test_a_column_too_narrow_for_both_implants_is_refused(self):
+        for key, value in (("tap_column_nm", 300), ("tap_implant_enc_nm", 700)):
+            with self.subTest(key=key, value=value):
+                cfg = copy.deepcopy(self.cfg)
+                (cfg["layout"] if key == "tap_column_nm" else cfg["layout"]["rules"])[key] = value
+                with self.assertRaisesRegex(gl.PlaceError, "need a column of at least"):
+                    layout_of(cfg["cells"][0], cfg)
 
     def test_the_new_keys_are_checked(self):
         for drop in ("tap_column_nm", "tap_implant_enc_nm"):

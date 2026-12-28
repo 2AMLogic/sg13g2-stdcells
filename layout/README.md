@@ -166,8 +166,10 @@ which refuses them):
   well tie's enclosure asks it), so they merge with a neighbour's.
 * `tap_implant_enc_nm` (under `rules`; required with `tap_column_nm`) -- the
   tie implant's reach past the tie diffusion, apart from `sd_enc_activ_nm`. The
-  substrate tie's p+ implant also reaches the left edge, and the device implant
-  of the other type starts where a tie's implant ends.
+  substrate tie's p+ implant also reaches the left edge. The tie stands at
+  least this far inside the edge. A column too narrow for the tie implant and
+  the device implant of the other type to both keep their enclosures is
+  refused; neither is clipped.
 * `cell_width_step_nm` -- the cell width is rounded up to a multiple of this,
   whatever the gate pitch. At 420 it keeps a neighbour's pins on the grid.
 
@@ -3748,8 +3750,8 @@ later issue.
 ### The abuttable redraw (issue #529)
 
 `layout/pilot/abuttable/` holds the same `sg13g2_nand2_1` with its body ties in
-a column off the rails (`tap_column_nm` 200, `tap_implant_enc_nm` 30,
-`cell_width_step_nm` 420), 2520 nm wide. It reads `clean` on the curated and the
+a column off the rails (`tap_column_nm` 310, `tap_implant_enc_nm` 30,
+`cell_width_step_nm` 420), 2940 nm wide. It reads `clean` on the curated and the
 maximal deck alone and in the four abutted placements of spec 0005-R2, and in a
 fifth that puts the tie column against its own mirror image; every neighbour
 pin stays on the 420 nm grid; LVS reads `match`. The measurements, the choice

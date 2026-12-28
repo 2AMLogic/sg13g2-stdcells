@@ -59,7 +59,7 @@ and are re-derived from those files rather than restated here where they move.
   (`layout/pilot/abut/drc/`), and side by side its width puts the neighbour's pins off the
   0.42 um grid. It is 2320 nm wide, against 1680 nm shipped, and nothing else was
   redrawn. A second pilot, `layout/pilot/abuttable/` (#529: the same cell with
-  its body ties off the rails, 2520 nm wide), reads `clean` on both decks alone
+  its body ties off the rails, 2940 nm wide), reads `clean` on both decks alone
   and abutted against copies of itself, with the neighbour's pins on grid, and
   `match` under LVS. That is one cell beside itself, not a placeable library.
   Spec 0005 (#494) is `RATIFIED (0005-R1); 0005-R2 proposed`: the

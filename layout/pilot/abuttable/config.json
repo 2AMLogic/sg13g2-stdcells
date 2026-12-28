@@ -82,7 +82,7 @@
       "m1_min_area_nm2": 90000,
       "tap_implant_enc_nm": 30
     },
-    "tap_column_nm": 200,
+    "tap_column_nm": 310,
     "cell_width_step_nm": 420
   },
   "cells": [

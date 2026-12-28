@@ -20,7 +20,7 @@ KLayout `0.30.12` application, by the commands under "Reproduce".
 
 | Setting | #494 pilot | This record |
 |---|---:|---:|
-| `layout.tap_column_nm` | not set | 200 |
+| `layout.tap_column_nm` | not set | 310 |
 | `layout.cell_width_step_nm` | not set | 420 |
 | `layout.rules.tap_implant_enc_nm` | not set | 30 |
 
@@ -36,8 +36,14 @@ the left edge; a Metal1 strap joins each to its rail. Across a rail only Metal1
 and, on the VDD side, the PMOS implant and n-well (both drawn to the row edge)
 meet the mirrored row. Poly does not: the outermost gate-poly edges are at
 y = 220 and 3140 nm in the 3360 nm row, so mirroring about either rail leaves
-440 nm between the two rows' poly. The cell is 2520 nm wide (6 x 420), against
+440 nm between the two rows' poly. The cell is 2940 nm wide (7 x 420), against
 2320 nm before and 1680 nm shipped.
+
+**The column width.** Neither implant is clipped. The tie diffusion runs from
+x = 110 to 410 nm, its implant ends 30 nm further at 440 nm, and the device
+implant keeps its configured 300 nm (`sd_enc_activ_nm`) from a device diffusion
+that starts at 740 nm. That needs a column of at least 310 nm; the generator
+refuses a narrower one.
 
 **Not taps on the rails.** This assumes the footprint of the calculation: tap
 bands centred on the rails, with the NMOS and PMOS strips stacked vertically in
@@ -57,12 +63,13 @@ not a measured layout. `r` = 0 to 10 would fit, but the PDK asks 30 nm
 `nand2_1` without ties has floating bodies when taken alone, so "clean alone"
 (latch-up rules) and "LVS match" would need a tap cell, its own evidence, and a
 composed cell-plus-tap-cell netlist. The column keeps both criteria on the cell
-itself. It costs 200 nm of width on this `nand2_1` (2320 to 2520 nm), which a
-shared tap cell would not. The generator adds the column before rounding the
-width up to a multiple of 420 nm, so the cost on another cell may differ and
-has not been measured. Row 10
-of spec 0001 has not been measured either way, and this record does not reject
-tap cells for a later redraw.
+itself. Measured widths: 2320 nm for the #494 pilot, 2940 nm for this redraw.
+No shared-tap alternative on the 420 nm grid has been built, so no width saving
+is claimed for one. With the two tie keys removed and the 420 nm step kept, the
+generator draws this `nand2_1` 2520 nm wide, but with rail taps, which is not a
+cell-plus-tap-cell layout. The cost on another cell has not been measured. Row
+10 of spec 0001 has not been measured either way, and this record does not
+reject tap cells for a later redraw.
 
 ## Result
 
@@ -104,12 +111,10 @@ tap cells for a later redraw.
   `Via1 upper-landing containment (curated)`, `Via2 upper-landing containment
   (curated)`, `Via3 upper-landing containment (curated)`, `Via4 upper-landing
   containment (curated)`, `pSD`.
-- Pins: `abut.off_grid_pins()` is empty for all five placements. Labels in the
-  cell: `A` (2100, 2100), `B` (840, 1680), `Y` (1260, 1680), `VSS` (840, 0),
-  `VDD` (840, 3360).
-- **`A` and `B` changed sides** against the #494 pilot. With the column, the
-  two strip orderings with `A` on the left are refused (one on `M1.d`, one with
-  no clean gate-contact spot), and the generator takes the next one.
+- Pins: `abut.off_grid_pins(abut.ABUTTABLE_CONFIGS, abut.ABUTTABLE_CASES)`
+  returns an empty violation list for each of the five placements. Labels in the
+  cell: `A` (840, 2100), `B` (2100, 2100), `Y` (840, 840), `VSS` (1260, 0),
+  `VDD` (1260, 3360). `A` is left of `B`, as in the #494 pilot.
 - LVS: `match`, 6 / 6 nets, 4 / 4 devices, 5 / 5 pins: no separate body net.
 - The n-well reaches 130 nm past the left edge (`NW.e` around the well tie).
 

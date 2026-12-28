@@ -320,7 +320,7 @@ sections above describe the #494 pilot as measured then.
 
 A redraw of `sg13g2_nand2_1`, recorded in `layout/pilot/abuttable/RECORD.md`,
 puts both body ties in a column inside the cell, off the rails, and makes the
-cell 2520 nm (6 x 420) wide. Measured on it: `clean`, 0 violations, on the
+cell 2940 nm (7 x 420) wide. Measured on it: `clean`, 0 violations, on the
 curated deck and on `sg13g2_maximal.drc` (the sha256 named above, its rule
 categories asserted) for the cell alone and for `row`, `row_my`, `vss` and
 `vdd`; every pin of both instances on the first instance's 0.42 um grid in all

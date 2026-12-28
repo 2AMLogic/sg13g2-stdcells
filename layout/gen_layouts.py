@@ -1805,13 +1805,27 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     sub_y0 = sub_y1 - tap_h
     well_y1 = well_y0 + tap_h
     # The tap column: each tie is a diffusion beside its own strip, half an
-    # activ space in from the left edge so a mirrored neighbour's clears it.
-    # Its implant reaches the edge, merging with that neighbour's, and the
-    # device implant of the opposite type starts where it ends.
+    # activ space in from the left edge so a mirrored neighbour's clears it,
+    # and no closer than its implant enclosure. Its implant reaches the edge,
+    # merging with that neighbour's, and must end before the device implant of
+    # the opposite type begins: neither implant is clipped to make room. The
+    # contact and the far edge round up to the grid, so neither side of the
+    # tie falls under the contact enclosure.
     if tap_col:
-        tap_x0 = -(-R["activ_space_nm"] // (2 * grid)) * grid
-        tap_x1 = tap_x0 + tap_h
-        tap_imp_x1 = tap_x1 + R["tap_implant_enc_nm"]
+        def up(v):
+            return -(-v // grid) * grid
+
+        enc_imp = R["tap_implant_enc_nm"]
+        tap_x0 = up(max(-(-R["activ_space_nm"] // 2), enc_imp))
+        cut_x0 = up(tap_x0 + R["activ_enc_cont_nm"])
+        tap_x1 = up(cut_x0 + R["cont_nm"] + R["activ_enc_cont_nm"])
+        tap_imp_x1 = tap_x1 + enc_imp
+        dev_x0 = bx[0] - act_hang
+        short = max(tap_imp_x1 + sd, tap_x1 + R["activ_space_nm"]) - dev_x0
+        if short > 0:
+            raise PlaceError(f"tap_column_nm={tap_col} nm leaves no room for the tie beside the devices: its "
+                             f"implant (tap_implant_enc_nm={enc_imp}) and the device implant (sd_enc_activ_nm="
+                             f"{sd}) need a column of at least {tap_col + short} nm")
 
     # Diffusion, implants, well: one rectangle per run of equal-height columns,
     # cut at this strip's own breaks. Neighbouring runs each reach `act_hang`
@@ -1834,8 +1848,6 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
             if strip == "n":
                 S.box("activ", left, n_y0, right, n_y0 + h)
                 imp_x0, imp_x1 = edge(c0, act_hang + sd, False), edge(c1 + 1, act_hang + sd, True)
-                if tap_col and c0 == 0:
-                    imp_x0 = max(imp_x0, tap_imp_x1)
                 S.box("nsd", imp_x0, n_y0 - sd, imp_x1, n_y0 + h + sd)
             else:
                 S.box("activ", left, p_y1 - h, right, p_y1)
@@ -1845,8 +1857,6 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
                     # To the row edge and the right cell edge, where the
                     # mirrored or next cell's implant merges with it.
                     imp_y1 = max(imp_y1, H)
-                    if c0 == 0:
-                        imp_x0 = max(imp_x0, tap_imp_x1)
                     if c1 == N - 1:
                         imp_x1 = max(imp_x1, W)
                 S.box("psd", imp_x0, p_y1 - h - sd, imp_x1, imp_y1)
@@ -1957,7 +1967,6 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
 
     column_m1 = []  # (net, rect): each tie's strap to its rail
     if tap_col:
-        cut_x0 = (tap_x0 + tap_x1 - cont) // (2 * grid) * grid
         strap_x0 = cut_x0 - (landing_w - cont) // 2
         for ty0, ty1, implant, net in ((n_y0, n_y1, "psd", vss), (p_y0, p_y1, "nsd", vdd)):
             S.box("activ", tap_x0, ty0, tap_x1, ty1)
