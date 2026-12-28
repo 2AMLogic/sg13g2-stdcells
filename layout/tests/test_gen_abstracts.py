@@ -357,6 +357,26 @@ class LibertyAreas(unittest.TestCase):
         self.assertEqual(out.split("\n")[4], "    area : 3;")
         self.assertNotIn("area : 2", out)
 
+    def test_repeated_cell_groups_are_read_together_and_rewritten_each(self):
+        lib = ('library (x) {\n  cell (a) {\n    area : 1;\n  }\n  cell (a) {\n    area : 2;\n  }\n'
+               '  cell (b) {\n    area : 3;\n  }\n}\n')
+        self.assertEqual(ga.liberty_cells(lib), {"a", "b"})
+        self.assertEqual(ga.liberty_areas(lib), {"a": ["1", "2"], "b": ["3"]})
+        self.assertEqual(ga.apply_areas(lib, {"a": "9"}),
+                         'library (x) {\n  cell (a) {\n    area : 9;\n  }\n  cell (a) {\n    area : 9;\n  }\n'
+                         '  cell (b) {\n    area : 3;\n  }\n}\n')
+        self.assertEqual(ga.strip_areas(lib, ["b"]),
+                         'library (x) {\n  cell (a) {\n    area : 1;\n  }\n  cell (a) {\n    area : 2;\n  }\n'
+                         '  cell (b) {\n  }\n}\n')
+        self.assertEqual(ga.strip_areas(lib), 'library (x) {\n  cell (a) {\n  }\n  cell (a) {\n  }\n  cell (b) {\n  }\n}\n')
+
+    def test_the_freshness_check_walks_the_liberty_braces_once(self):
+        # The names, the areas and the canonical rewrite come from one scan of the view.
+        with patch.object(ga, "_line_depths", side_effect=ga._line_depths) as walk:
+            self.assertEqual(ga.check(CFG, GDS, LEF, LIB), [])
+        self.assertEqual(walk.call_count, 1)
+        self.assertEqual(walk.call_args.args[0], LIB.read_text().split("\n"))
+
     def test_area_string(self):
         self.assertEqual([ga.area_string(*d) for d in ((1260, 3360), (420, 3360), (1000, 1000), (4000, 1000),
                                                         (210, 100), (1, 1))],
