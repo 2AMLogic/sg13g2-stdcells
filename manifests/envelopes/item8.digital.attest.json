@@ -17,7 +17,7 @@
         "role": "report",
         "path": "flow/records/20261123-item8-digital/REPORT.md",
         "passed": true,
-        "content_hash": "sha256:1807b9e6a72c4bfc1faf0aca4e939679109c43ba5f46e394b8494a0a174218f6"
+        "content_hash": "sha256:1200348063ad17a96d342567928f086e16771b62efd5c6e68472eca578f2322d"
       },
       {
         "check": "present",
