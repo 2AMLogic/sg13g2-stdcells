@@ -58,8 +58,9 @@ and are re-derived from those files rather than restated here where they move.
   `klt lvs`. Placed against a copy of itself it fails both decks
   (`layout/pilot/abut/drc/`), and side by side its width puts the neighbour's pins off the
   0.42 um grid. It is 2320 nm wide, against 1680 nm shipped, and nothing else was
-  redrawn: spec 0005 (proposed, #494) is the decision record for regenerating
-  the rest, and it is not ratified.
+  redrawn. Spec 0005 (#494) is `RATIFIED (0005-R1); 0005-R2 proposed`: the
+  two-deck standalone requirement is in force, and the four shipped cells do
+  not yet meet it; the placed verdict (0005-R2) is not ratified.
 - **LVS matched**, `klt lvs`: every report in `layout/lvs/` reads
   `status: "match"`, `error_count: 0`, `body_verification.status: "verified"`.
 - **Pre-layout SPICE characterization**:

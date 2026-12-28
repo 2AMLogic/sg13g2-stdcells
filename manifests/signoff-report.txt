@@ -1,6 +1,6 @@
 block: sg13g2-stdcells  kind: mixed-signal
 partition boundary:
-  analog: transistor-level cells (sg13g2_inv_1, sg13g2_inv_2, sg13g2_inv_4, sg13g2_nand2_1): SPICE characterization, klt sim corner evidence and layout DRC/LVS. DRC clean for these cells names the curated klt sg13g2 deck only; on the PDK's sg13g2_maximal.drc they are not clean (Cnt.f, M1.c1, pSD.i, pSD.j, M1.d; spec 0005, proposed)
+  analog: transistor-level cells (sg13g2_inv_1, sg13g2_inv_2, sg13g2_inv_4, sg13g2_nand2_1): SPICE characterization, klt sim corner evidence and layout DRC/LVS. DRC clean for these cells names the curated klt sg13g2 deck only; on the PDK's sg13g2_maximal.drc they are not clean (Cnt.f, M1.c1, pSD.i, pSD.j, M1.d; spec 0005 row 0005-R1, RATIFIED)
   digital: add8 synthesis/place-and-route benchmark flow on the stock sg13g2_stdcell baseline
 tier: none
 T1: 19/22 items met, 1 not_applicable

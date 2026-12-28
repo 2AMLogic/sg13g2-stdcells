@@ -3605,7 +3605,8 @@ MaximalDeckPilot` runs the pilot's own `--check` in the CI tests stage. The
 operator
 ruling of 2026-12-23 on #494 (`target-maximal`) asked for a decision record
 and one such cell before any mass regeneration; the record is
-`spec/0005-maximal-drc-deck.md` (proposed) and the measurements are in
+`spec/0005-maximal-drc-deck.md` (`RATIFIED (0005-R1); 0005-R2 proposed`) and
+the measurements are in
 `layout/pilot/RECORD.md`. Measured 2026-12-24 on klt
 `0.10.11.dev1089+g2f405e20e83a`:
 

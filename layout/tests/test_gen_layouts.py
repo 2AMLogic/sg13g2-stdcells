@@ -8008,6 +8008,20 @@ class MaximalDeckPilot(unittest.TestCase):
         for word in ["curated klt sg13g2 deck only", "sg13g2_maximal.drc", *self.FIVE]:
             self.assertIn(word, item["partition_boundary"])
 
+    def test_the_status_surfaces_agree_with_the_record(self):
+        """A flip of spec 0005's status line reaches every place that repeats it."""
+        root = PILOT_ROOT.parents[1]
+        status = "RATIFIED (0005-R1); 0005-R2 proposed"
+        for path in ("spec/0005-maximal-drc-deck.md", "spec/README.md", "STATUS.md", "layout/README.md"):
+            with self.subTest(path=path):
+                self.assertIn(status, (root / path).read_text())
+        for path in ("manifests/sg13g2-stdcells.json", "manifests/signoff-report.json",
+                     "manifests/signoff-report.txt"):
+            with self.subTest(path=path):
+                text = (root / path).read_text()
+                self.assertIn("spec 0005 row 0005-R1, RATIFIED", text)
+                self.assertNotIn("spec 0005, proposed", text)
+
     def test_the_pilot_matches_its_netlist(self):
         lvs = self.lvs
         self.assertEqual((lvs["status"], lvs["error_count"], lvs["mismatch_count"]), ("match", 0, 0))
