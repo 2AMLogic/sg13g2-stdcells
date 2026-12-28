@@ -1,0 +1,16 @@
+{
+  "schema": "klt.drc.request/1",
+  "_comment": "issue #496: the PDK's maximal SG13CMOS5L deck on the placed MUX4, through klt drc's klayout engine. deck_file is taken under $PDK_ROOT, and expect_deck_hash fails the run if those bytes are not spec 0005 row 0005-R1's deck.",
+  "file": "../gds/s5l_mux4_1.gds",
+  "engine": "klayout",
+  "deck_file": "$PDK_ROOT/ihp-sg13cmos5l/libs.tech/klayout/tech/drc/rule_decks/sg13cmos5l_maximal.drc",
+  "top": "s5l_mux4_1",
+  "min_klayout_version": "0.30.12",
+  "timeout_s": 300,
+  "negative_control": "../control/gds/s5l_mux2_1.gds",
+  "negative_control_categories": "Cnt.f,M1.c1,M1.d,pSD.i,pSD.j",
+  "expect_rule_categories_file": "sg13cmos5l_maximal.categories.txt",
+  "expect_deck_hash": "sha256:e793b434ff6a2fc0fd44a3bbad3688ca6019aa89bdb8367632a848d1b6586bf9",
+  "output": "s5l_mux4_1.maximal.json",
+  "portable_paths": true
+}

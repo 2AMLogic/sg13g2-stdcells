@@ -113,6 +113,14 @@ count if every width divides into that many fingers on the process grid.
 Otherwise each device keeps its own count. The layout draws the resulting
 netlist finger counts and total widths.
 
+**Mux tree (optional cell key `"topology": "mux_tree"`, issue #496).** The
+cell's inputs are `A0 A1 A2 A3 S0 S1` in that order and its one output must be
+`A[2*S1 + S0]`, checked by truth table. It is drawn as two inverting 2:1 stages
+selected by `S0`, a third selected by `S1` that drives the pin, and one unit
+inverter per select. Each stage is `!((!s*a) + (s*b))` as one gate. Every device
+is one unit wide times its stage scale (the pin's stage takes `drive` and any
+`output_stage` override), **without** the series-path stack compensation above.
+
 **Netlist shape.** `.subckt <name> <inputs> <sorted outputs> <vdd> <vss>`; one
 device line per transistor: `<prefix><i> d g s bulk model <device_params>`.
 

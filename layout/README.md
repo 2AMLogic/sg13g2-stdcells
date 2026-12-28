@@ -3096,7 +3096,7 @@ python3 -m unittest layout.tests.test_gen_layouts.InputInvertersPadRun
 ```
 
 - [x] Route and verify `s5l_xnor2_1` and `s5l_xor2_1`.
-- [ ] `s5l_mux4_1`: the next section.
+- [ ] `s5l_mux4_1`: the next section (later placed from another netlist, issue #496).
 - [ ] Re-run the downstream census and assess T1 item 2 against the 40-cell target.
 
 #### Why `s5l_mux4_1` stays blocked on the Metal1-only one-track row (issue #385)
@@ -3170,6 +3170,27 @@ unblocking it needs a different routing policy, a Metal2 layer (a `spec/`
 decision record, outside issue #385) or a different netlist decomposition.
 Existing placed layouts, the four placed folded-stack cells, committed GDS and
 all rule values stay unchanged.
+
+#### `s5l_mux4_1` placed from a mux-tree netlist, maze-routed (issue #496)
+
+**Later record for the section above**, which stays as measured at its own
+settings. `layout/mux4/config.json` places `s5l_mux4_1`: Metal1 only, 3360 nm
+row, 420 nm routing grid, 840 nm gate pitch, 16.8 um wide. `klt drc` reports 0
+violations on the curated `sg13cmos5l` deck and on `sg13cmos5l_maximal.drc`, and
+`klt lvs` reports `match`. It takes two changes, both opt-in:
+
+* `topology: mux_tree` (`design/README.md`) draws the function as three
+  inverting 2:1 stages of one-unit devices. That is a weaker output stage than
+  the compound gate's, and it has not been simulated.
+* the cell key `stage_order` selects the maze-routed plan (`layout/maze.py`)
+  instead of the pattern plans. It lists the stages by output net, left to
+  right, as `OUT`, `OUT!` (mirrored), or either followed by `:g1,g2,...` to fix
+  the stage's gate order. Each stage is one diffusion chain per strip, and all
+  signal Metal1 is routed at once, over the channel and over the diffusion.
+  The plan does not read `channel_tracks`.
+
+The evidence, the netlist diff, the measured track use and what is not
+established are in [`mux4/RECORD.md`](mux4/RECORD.md).
 
 #### What blocks buf, folded nand2 and folded nor2 on a 3360 nm row (issues #171, #256, #257, #347)
 
@@ -4129,6 +4150,12 @@ attested), on its final tree:
 
 This file itself is not hash-pinned by any envelope, so editing this
 paragraph needs no re-mint.
+
+**Re-attested for the #496 mux-tree topology.** The change gives
+`design/gen_netlists.py`, an attested path of items 1 and 9, the opt-in
+`topology` cell key. The committed netlists are byte-unchanged. Items 1, 9 and
+8 were re-minted on the pinned build by the sequence above, the item 1 pin and
+`signoff-report.*` regenerated, and the pin left as it was.
 
 **Re-attested for the #385 contact-floor change (PR #388).** The PR edits
 `design/gen_netlists.py`, an attested path of items 1 and 9, which turned the

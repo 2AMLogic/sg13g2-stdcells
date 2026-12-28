@@ -1,0 +1,114 @@
+{
+  "_source": "s5l_mux4_1 alone (issue #496): the catalog entry, process block and layout block of layout/tests/fixtures/s5l_mux_xor.json (2AMLogic/sg13cmos5l-stdcells d4fe5b8), with the mux-tree topology and the settings spec 0005 row 0005-R1 needs; layout/mux4/RECORD.md lists them.",
+  "cells": [
+    {
+      "drive": 1,
+      "family": "mux4",
+      "inputs": [
+        "A0",
+        "A1",
+        "A2",
+        "A3",
+        "S0",
+        "S1"
+      ],
+      "name": "s5l_mux4_1",
+      "outputs": {
+        "X": "(A0*(!S0*!S1))+(A1*(S0*!S1))+(A2*(!S0*S1))+(A3*(S0*S1))"
+      },
+      "pdk_counterpart": "sg13cmos5l_mux4_1",
+      "topology": "mux_tree",
+      "stage_order": [
+        "S1_b!:S1",
+        "X!:X1_i,X0_i,S1_b,S1",
+        "X1_i!:S0,S0_b,A2,A3",
+        "S0_b:S0",
+        "X0_i:S0,S0_b,A0,A1"
+      ]
+    }
+  ],
+  "layout": {
+    "channel_tracks": 1,
+    "gate_pitch_nm": 840,
+    "layers": {
+      "activ": [
+        1,
+        0
+      ],
+      "cont": [
+        6,
+        0
+      ],
+      "gatpoly": [
+        5,
+        0
+      ],
+      "metal1": [
+        8,
+        0
+      ],
+      "metal1_label": [
+        8,
+        25
+      ],
+      "nsd": [
+        7,
+        0
+      ],
+      "nwell": [
+        31,
+        0
+      ],
+      "psd": [
+        14,
+        0
+      ]
+    },
+    "n_diff_y0_nm": 400,
+    "p_diff_top_margin_nm": 400,
+    "row_height_nm": 3360,
+    "rules": {
+      "activ_enc_cont_nm": 70,
+      "activ_space_nm": 210,
+      "cont_nm": 160,
+      "cont_space_nm": 180,
+      "m1_space_nm": 180,
+      "m1_width_nm": 160,
+      "nwell_enc_nactiv_nm": 240,
+      "nwell_enc_pactiv_nm": 310,
+      "nwell_space_nm": 620,
+      "poly_enc_cont_nm": 70,
+      "poly_endcap_nm": 180,
+      "poly_space_nm": 180,
+      "poly_to_activ_nm": 70,
+      "poly_width_nm": 130,
+      "psd_space_nm": 310,
+      "rail_width_nm": 440,
+      "sd_enc_activ_nm": 300,
+      "cont_to_poly_nm": 110,
+      "m1_enc_cont_nm": 50,
+      "m1_min_area_nm2": 90000
+    },
+    "routing_grid_nm": 420,
+    "nwell_to_edges": true
+  },
+  "library": "sg13cmos5l-mux4",
+  "process": {
+    "device_params": "w={w} l={l} ng={ng} m=1",
+    "finger_max_n": 1000,
+    "finger_max_p": 1200,
+    "grid_nm": 5,
+    "l_nm": 130,
+    "nmos_model": "sg13_lv_nmos",
+    "nmos_prefix": "XMN",
+    "pmos_model": "sg13_lv_pmos",
+    "pmos_prefix": "XMP",
+    "supply_v": 1.2,
+    "unit_n_nm": 740,
+    "unit_p_nm": 1120,
+    "vdd_net": "VDD",
+    "vss_net": "VSS"
+  },
+  "schema_version": 1,
+  "scope": "combinational"
+}
