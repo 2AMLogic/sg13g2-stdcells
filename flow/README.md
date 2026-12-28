@@ -188,3 +188,89 @@ pin capacitance only (no wires), and no sizing on the own leg (two cell
 classes, one NAND drive). `python3 manifests/check_item8_digital_report.py`
 recomputes every figure in the item 8 report from the record, and rejects a timing
 report whose netlist, Liberty or request digest differs from the leg's own.
+
+## Configured comparisons (issue #518)
+
+`benchmark/run_benchmark.py --config` runs the same mapping, proof and timing
+policy over any number of clockless combinational designs and any number of
+named legs, so a port can compare its library with another PDK variant's
+without editing the runner. The `add8` pair above is unchanged and still
+supports the item 8 report; this mode is a second entry point sharing its
+helpers.
+
+```
+PDK_ROOT=<dir> python3 flow/benchmark/run_benchmark.py --config flow/benchmark/configs/<config>.json --record flow/records/<new id>
+python3 flow/benchmark/run_benchmark.py --record flow/records/<id> --check
+```
+
+The design's top is its file stem. Every design runs through every leg, each in
+its own work directory (`<scratch>/<design>/<leg>/`) and record directory
+(`<record>/<design>/<leg>/`). The PDK variant is resolved from `pdk.root`
+(default `$PDK_ROOT/<variant>`, else klt's resolver) and its Liberty, cell LEF,
+technology LEF and `synth_exclude.cells` are named relative to that directory;
+a leg naming `library: "pdk"` uses them, a leg naming `liberty` (and `lef`) is a
+local library whose paths are relative to the repository root. When `pdk.commit`
+is set the installed version stamp (the artifact store's `.pdk-store.json`, the
+fetched release's `.fetched-version`, else klt's) must start with it, and an
+install whose stamp cannot be read is refused; this is checked before any tool
+runs, so nothing is published on a mismatch. `comparisons` lists
+`[numerator, denominator]` leg pairs and `control` a leg paired with its repeat.
+Record: [`records/20261228-629d72c`](records/20261228-629d72c/RECORD.md).
+
+Per leg the runner reads the Liberty and the LEF, selects the mapping set and
+records it with every excluded cell and its reason in `selection.json`:
+eligible are single-output combinational cells (no `ff`, `latch` or
+`statetable` group) whose output `function` is a Boolean expression naming
+every input pin and nothing else (so tri-state enables and tie cells drop out),
+that are not matched by the leg's or the configuration's `exclude_patterns`
+(regular expressions), not listed in `synth_exclude.cells`, on the leg's
+`allowlist` when it names one, and -- in LEF area mode -- have a LEF macro of
+positive `SIZE`. A cell with no macro is excluded (`no_lef_macro`), a macro
+without a usable size too (`macro_without_size`); a leg left with nothing to map
+with fails.
+
+`area_mode` prices every cell for both ABC's genlib costs and every count x area
+figure: `lef` (the default) takes macro width x height from the leg's LEF and
+never reads the Liberty `area`, so a Liberty without `area` -- the SG13CMOS5L
+port's -- compares like any other and a conflicting one cannot skew it;
+`liberty` takes the Liberty `area` and excludes cells without one. Synthesis is
+the shared policy: `synth -noabc`, then ABC's standard `&nf` script with the
+10000 ps delay target over a genlib of the selected cells (cell area and Liberty
+function, unit pin delay; no driving cell, load, buffering or sizing). A text
+census rejects any instance outside the selected set and any logic left
+unmapped (`assign` of an expression, `always`), Yosys reads the counts back,
+and a Yosys miter + SAT proof against the design's RTL gates every netlist.
+
+Timing adds no clock pin and runs no activity simulation: `openroad -no_init
+-exit` reads the leg's Liberty, the technology and cell LEF and the netlist,
+creates one virtual clock with no clock port, applies the same constraints on
+every leg (`constraints`: 10 ns clock, 2 ns input and output delays, 0.1 ns
+input transition, 6 fF output load) with no parasitics (pin capacitance only, no
+wire load model, no estimation), and `report_checks -path_delay max -format
+json` gives the worst path; the recorded delay is the arrival at the output port
+minus the arrival at the input port, so the I/O delays are excluded, and it is
+cross-checked against the slack. The inputs are copied beside the script and
+named relatively: the containerised `openroad` sees only its invocation
+directory and `$PDK_ROOT`, and the recorded `sta.tcl` names no host path.
+
+`benchmark.json` (schema 2, `kind: comparison`) records the tool versions, the
+settings, every input's sha256 (RTL, Liberty, LEF, `synth_exclude.cells`, the
+configuration, which is copied to `config.json`) and every artifact's, plus per
+design and leg the eligible set, the exclusions, counts by type, each type's
+area contribution, the total area, the worst path, the comparison ratios and
+the control. The control leg must reproduce counts, area and delay exactly
+(ratios 1.00 and 1.00); a mismatch fails the run and nothing is published, like
+every other failure.
+
+`--check` is read-only and runs no EDA tool: it re-hashes every input and
+artifact against `benchmark.json`, then recomputes the selection, the genlib,
+the counts from the netlist text, the areas from the LEF, the delay from the
+saved timing JSON, the ratios and the control, and reports every difference.
+`manifests/tests/test_run_benchmark.py` covers the parsers, the selection rules,
+the LEF-area independence from Liberty `area`, the commit pin, the control and
+census failures, and `--check` on an intact record, a changed input, a changed
+artifact and an edited figure.
+
+Limits: pre-route synthesis figures under one constraint set (no wires, no
+sizing), so the ratios compare libraries under the flow, not placements; the
+delay excludes the I/O delays and is not a clock period.
