@@ -5,9 +5,14 @@ Status: proposed
 Issue: #494. Like 0001 and 0004, this record is ratified by its own PR being
 reviewed and merged with both reviewer keys (`ratification/ee-key/` and
 `ratification/market-key/`, neither held by an author of the PR or the
-design) plus the operator's ratification; the `Status:` line flips to
-`RATIFIED` in that PR once both keys post and before the merge
-(`CLAUDE.md`). Until then every requirement here is a proposed one.
+design) plus the operator's ratification; the `Status:` line flips in that PR
+once both keys post and before the merge (`CLAUDE.md`). Until then every
+requirement here is a proposed one.
+
+**Only row 0005-R1 is put up for ratification.** It selects the decks a cell
+must be clean on. Row 0005-R2, the placed verdict, stays `proposed` after that
+merge, because the pilot fails it: the flip this PR can carry is
+`RATIFIED (0005-R1); 0005-R2 proposed`.
 
 The choice this record writes down is not the author's. Operator ruling
 (@rjwalters, 2026-12-23, attended `/fleet:decide` round `20261223-r49`,
@@ -33,12 +38,15 @@ checked them.
 | `pSD.j` | p+ implant space to an NMOS gate, 0.30 um | the substrate tap's implant is drawn up to 180 nm below the NMOS diffusion |
 | `M1.d` | Metal1 area, 0.09 um2 | the two gate pads' Metal1 polygons are 0.053 um2 each on `sg13g2_nand2_1` |
 
-The table of spec 0001 is not edited. Following 0004, the change is one new
-row, identified as **0005-R1**:
+The table of spec 0001 is not edited. Following 0004, the changes are new
+rows. **0005-R1** selects the decks and is the one put up for ratification.
+**0005-R2** says what a placed cell must also show; it remains proposed until a
+pilot meets it, and ratifying it is a later PR's act:
 
 | Row | Parameter | Target | Stretch |
 |---|---|---|---|
-| 0005-R1 | DRC decks of the library's transistor-level cells (it supersedes the deck named in spec 0001 row 7) | clean on the curated `klt drc` deck **and** on the IHP PDK's maximal deck of the same process: for SG13G2 cells `--deck sg13g2` and `sg13g2_maximal.drc`; for SG13CMOS5L cells `--deck sg13cmos5l` and `sg13cmos5l_maximal.drc`; each run on the cell standalone **and** on the four abutted placements defined below | — |
+| 0005-R1 | DRC decks of the library's transistor-level cells (it supersedes the deck named in spec 0001 row 7) | clean on the curated `klt drc` deck **and** on the IHP PDK's maximal deck of the same process: for SG13G2 cells `--deck sg13g2` and `sg13g2_maximal.drc`; for SG13CMOS5L cells `--deck sg13cmos5l` and `sg13cmos5l_maximal.drc`; each run on the cell standalone | — |
+| 0005-R2 (**proposed only**) | Placed verdict of the same cells | clean on both decks of 0005-R1 in the four abutted placements defined below, with every pin of every placed instance on one common routing grid | — |
 
 Definitions:
 
@@ -46,16 +54,23 @@ Definitions:
   reports: `klt drc` reads `status: "clean"` and `violation_count: 0` on the
   cell's committed GDS. The maximal deck is run through `klt drc --engine
   klayout`, which wraps the standalone KLayout application.
-- **Standalone and abutted.** The cell alone must be clean, and so must the
-  cell placed against a copy of itself: side by side upright (`row`), side by
-  side with the copy mirrored left to right (`row_my`), and as mirrored rows
-  sharing the VSS rail (`vss`) or the VDD rail (`vdd`). This follows the
-  sibling `asap7-stdcells`, whose accepted records 0006 and 0007 make abutment
-  cases part of a cell's DRC verdict. It differs from that sibling's 0007 in
-  one respect: 0007 lets `FAIL standalone / PASS abutted` pass for a filler
-  that cannot meet the rules alone, and no cell here has that excuse, so
-  standalone clean stays required. Neighbours other than the cell itself are
-  added by a later record once cells drawn for this row exist.
+- **Standalone (0005-R1) and abutted (0005-R2).** 0005-R1 grades the cell
+  alone. 0005-R2 grades the cell placed against a copy of itself: side by side
+  upright (`row`), side by side with the copy mirrored left to right
+  (`row_my`), and as mirrored rows sharing the VSS rail (`vss`) or the VDD rail
+  (`vdd`). The sibling `asap7-stdcells`, in its accepted records 0006 and 0007,
+  makes abutment cases part of a cell's DRC verdict. This record keeps them as
+  a separate row only because no cell has yet met them; until 0005-R2 is
+  ratified, every "clean" claim is a standalone one and no cell is claimed to
+  be placeable. 0007 also lets `FAIL standalone / PASS abutted` pass for a
+  filler; no cell here has that excuse, so 0005-R2 does not replace 0005-R1.
+  Neighbours other than the cell itself are added by a later record.
+- **One grid origin per placement (0005-R2).** The routing grid's origin is the
+  first instance's cell origin, and it does not move for the neighbour. Every
+  pin label of the neighbour, after its translation or mirror, lies on a
+  multiple of 0.42 um on both axes. Checking the cell alone does not show
+  this. For upright copies with the same local pin phase it requires an
+  abutment width that is a multiple of 420 nm.
 - **The deck is identified by its bytes.** A maximal-deck record names the
   deck's sha256 and the KLayout application version that ran it, and asserts
   the first: the run fails unless the deck is the bytes that were measured.
@@ -64,16 +79,24 @@ Definitions:
   and `sg13cmos5l_maximal.drc`
   `sha256:e793b434ff6a2fc0fd44a3bbad3688ca6019aa89bdb8367632a848d1b6586bf9`,
   both under `libs.tech/klayout/tech/drc/rule_decks/` of the PDK install.
-- **A clean verdict must be earned.** The record asserts the deck's full set
-  of rule categories, so "clean" means every rule the deck declares ran; and
-  it carries a negative control, a layout the same deck is known to fail,
-  so a deck that silently checked nothing cannot read as clean.
+- **A clean verdict must be earned.** Two separate checks. The record asserts
+  the deck's set of rule category **names**, so the report covers every
+  category the deck declares, none missing and none extra. It also carries a
+  negative control, a layout the same deck is known to fail, so a deck that
+  checked nothing cannot read as clean. The name assertion does not show that
+  each rule can detect a violation: the control demonstrates that for the
+  rules it trips only, here five (`Cnt.f`, `M1.c1`, `M1.d`, `pSD.i`,
+  `pSD.j`).
 - **Rows 1 to 4 and 8 are not relaxed.** A cell is not 0005-R1 clean unless
   it also holds the 3.36 um row (row 1), the 0.42 um routing grid (row 2),
-  Metal1-only routing (row 3), every pin on a grid point (row 4) and an LVS
-  match (row 8) at the same time. If a rule of the maximal deck cannot be met
-  without relaxing one of them, that is recorded as a measurement and brought
-  back as a new decision record; the row is not relaxed here.
+  the intra-cell routing rule (row 3), every pin on a grid point (row 4) and
+  an LVS match (row 8) at the same time. Row 3 applies with its ratified
+  exception 0004-R1: Metal1 only, except that a cell named there may use
+  Metal2 over Via1 under that row's conditions (only when Metal1 alone does not
+  place it, no layer above Metal2, both kept inside the cell and clear of each
+  edge). If a rule of the maximal deck cannot be met without relaxing one of
+  these, that is recorded as a measurement and brought back as a new decision
+  record; the row is not relaxed here.
 - **Scope of the transition.** The requirement applies to a cell from the
   moment the cell is (re)drawn for it. The cells already committed keep their
   bytes and the evidence bound to them until they are regenerated, and until
@@ -84,7 +107,8 @@ Definitions:
 
 The pilot is `sg13g2_nand2_1`, drawn by `layout/gen_layouts.py` from
 `layout/pilot/config.json`: clean standalone on both decks, LVS match.
-**It does not meet 0005-R1**: every abutted placement of it fails on both decks
+**It does not meet 0005-R2**: every abutted placement of it fails on both decks,
+and both side-by-side placements put the neighbour's pins off the grid
 (Evidence item 6). It shows that the five rules can be met inside a cell at the
 3.36 um row, not that a library can be placed from these settings. Its
 measurements are in `layout/pilot/RECORD.md`. What it shows about each row:
@@ -92,9 +116,9 @@ measurements are in `layout/pilot/RECORD.md`. What it shows about each row:
 | Row | Effect | Measured on the pilot |
 |---|---|---|
 | 1, row height | none | 3360 nm, as shipped |
-| 2, routing grid | none; one generator setting becomes two | `gate_pitch_nm` no longer sets the grid: `routing_grid_nm` is 420 nm and the gate pitch 580 nm |
+| 2, routing grid | standalone none; one generator setting becomes two. Placed side by side, the 2320 nm width breaks it (item 6) | `gate_pitch_nm` no longer sets the grid: `routing_grid_nm` is 420 nm and the gate pitch 580 nm |
 | 3, Metal1 only | none | no other layer drawn |
-| 4, pin access | none | all five labels on 420 nm grid points, in Metal1 |
+| 4, pin access | standalone none; fails in `row` and `row_my` (item 6) | all five labels on 420 nm grid points, in Metal1, in the cell alone |
 | 8, LVS | none | `match`, 6 / 6 nets, 4 / 4 devices, 5 / 5 pins |
 | 10, area | **harder; the bound is unchanged** | width 1680 -> 2320 nm (+38 %), so the cell's area 5.64 -> 7.80 um2 |
 
@@ -120,14 +144,15 @@ by 470 nm and covers its NFET channel (from 400 nm) by 170 nm. The maximal deck
 reports `pSD.e` there; it is the implant conflict `gen_layouts.py` refuses
 inside a cell.
 
-**The tap redraw this needs.** Regeneration does not start from the pilot's tap
-settings. Before it, the generator has to draw rails and taps so that the four
+**The redraw this needs.** Regeneration does not start from the pilot's tap
+settings or its width. Before it, the generator has to draw rails and taps so that the four
 abutted placements are clean: either the tap geometry is made to survive the
 mirror about its rail, or the taps leave the logic cells for dedicated tap
 cells. The tap implant's reach also has to be set apart from
 `sd_enc_activ_nm`, which `pSD.i` holds at 300 nm and which sets both today. Side by side, the p-implants of neighbouring
 cells sit 260 nm apart (`pSD.b`), so they must reach the cell edges or stand
-further inside them. None of these redraws has been drawn or measured; this
+further inside them. The cell width also has to keep a neighbour's pins on the
+grid; 2320 nm does not. None of these redraws has been drawn or measured; this
 record does not choose one.
 
 ## Scope that is named but not shown to be feasible
@@ -140,11 +165,11 @@ The row names two things no pilot has measured:
   or Via1 endcap and area rules.
 
 The deck requirement covers both, but this record is no evidence that either
-can meet it. Each needs its own pilot, clean standalone and abutted, before any
+can meet it. Each needs its own pilot, clean standalone, before any
 of its cells are regenerated. A rule that cannot be met is brought back as a
 new record.
 
-## What a cell drawn for this row must show
+## What a cell drawn for 0005-R1 must show
 
 1. It is generated by `layout/gen_layouts.py` from a committed config, and
    `--check` on that config is fresh. No hand-edited GDS.
@@ -158,8 +183,10 @@ new record.
    so and shows the netlist change.
 5. The records are new files. Earlier records are not edited; a result is
    superseded by a later record that says why.
-6. Both decks `clean` on the four abutted placements. LVS of abutted cells is
-   not asked for by this row, and the record says it is not established.
+
+0005-R2, while proposed, asks in addition for both decks `clean` on the four
+abutted placements and every transformed pin on the common grid. LVS of abutted
+cells is asked for by neither row, and the record says it is not established.
 
 ## Evidence
 
@@ -204,6 +231,14 @@ nothing was re-measured for this section.
    `pSD.d` in `vss`. The shipped cells also fail the curated deck side by side
    (`psd.space.1`), so their `clean` reports are standalone verdicts only.
 
+   Pin grid of the neighbour, from the generator's labels through the same
+   transforms (`abut.off_grid_pins()`, pinned by
+   `layout/tests/test_gen_layouts.py::AbuttedPilot`): the pilot's 2320 nm is
+   220 nm past a multiple of 420, so in `row` all five pins are 220 nm off in x
+   (`A` at x = 2740 nm), and in `row_my` all five are 20 nm off (`A` at
+   x = 4220 nm). `vss` and `vdd` keep them on the grid. The shipped settings,
+   1680 nm wide, keep them on the grid in all four.
+
 ## Alternatives considered
 
 The ruling ranked three options and chose the first. The other two are
@@ -221,9 +256,9 @@ recorded here so the reversal it allows has a starting point:
 
 - The regeneration of the other shipped and folded-stack cells, and the
   re-running of their LVS, extraction, Liberty and simulation evidence. That
-  is a later issue, and it starts with the tap redraw above; only the pilot's
+  is a later issue, and it starts with the redraw above; only the pilot's
   settings inside the cell carry over.
-- A tap redraw that makes abutted placements clean; LVS of abutted cells; and
+- Row 0005-R2, and any redraw that meets it; LVS of abutted cells; and
   abutment against any neighbour other than the cell itself.
 - The outcome of row 10 on redrawn cells.
 - The gate pitch of the regenerated library (the pilot's 580 nm is the first

@@ -12,7 +12,9 @@ Each GDS is two copies of `sg13g2_nand2_1`, flattened:
   vdd      mirrored row above, sharing the VDD rail (y = row height)
 
 `pilot_*` uses layout/pilot/config.json, `shipped_*` the settings of
-layout/example_config.json. Pin labels are dropped: this is DRC input only.
+layout/example_config.json. Pin labels are dropped from the GDS: it is DRC
+input only. `off_grid_pins()` checks them: the routing grid keeps the first
+copy's origin, and the second copy's pins must still lie on it.
 """
 import argparse
 import json
@@ -36,15 +38,34 @@ CASES = {
 }
 
 
+def placed(name):
+    """(shapes, width, height, config) of the cell at the `name` settings."""
+    cfg = json.loads(CONFIGS[name].read_text())
+    cell = next(c for c in cfg["cells"] if c["name"] == CELL)
+    one, w, h = gl.layout_cell(cell, cfg["process"], cfg["layout"],
+                               gl.gn.output_stage_units(cfg, cell))
+    return one, w, h, cfg
+
+
+def off_grid_pins():
+    """{placement: [(pin, x, y)]} -- the second copy's pins that leave the
+    routing grid whose origin is the first copy's."""
+    found = {}
+    for name in CONFIGS:
+        one, w, h, cfg = placed(name)
+        grid = gl.routing_grid_nm(cfg["layout"])
+        for case, move in CASES.items():
+            moved = [(text, *move(x, y, w, h)) for _, x, y, text in one.labels]
+            found[f"{name}_{case}"] = sorted(p for p in moved if p[1] % grid or p[2] % grid)
+    return found
+
+
 def generate():
     """Return {filename: bytes}."""
     files = {}
-    for name, path in CONFIGS.items():
-        cfg = json.loads(path.read_text())
-        cell = next(c for c in cfg["cells"] if c["name"] == CELL)
+    for name in CONFIGS:
+        one, w, h, cfg = placed(name)
         layers = {k: tuple(v) for k, v in cfg["layout"]["layers"].items()}
-        one, w, h = gl.layout_cell(cell, cfg["process"], cfg["layout"],
-                                   gl.gn.output_stage_units(cfg, cell))
         for case, move in CASES.items():
             pair = gl.Shapes()
             pair.boxes = list(one.boxes)

@@ -7832,8 +7832,8 @@ class MaximalDeckKeys(unittest.TestCase):
 
 class AbuttedPilot(unittest.TestCase):
     """Issue #494: the abutted placements `layout/pilot/abut.py` composes, and
-    the DRC reports on them. Tool-free. The pilot FAILS every placement; spec
-    0005 records that, so a later clean result must be a new record."""
+    the DRC reports on them. Tool-free. The pilot FAILS every placement (row
+    0005-R2, proposed only); spec 0005 records that, so a later clean result must be a new record."""
 
     # (curated, maximal) violation counts per GDS
     COUNTS = {"pilot_row": (2, 2), "pilot_row_my": (2, 2), "pilot_vss": (5, 2), "pilot_vdd": (6, 5),
@@ -7842,6 +7842,23 @@ class AbuttedPilot(unittest.TestCase):
     def test_the_committed_placements_are_fresh(self):
         r = subprocess.run([sys.executable, str(PILOT_ROOT / "abut.py"), "--check"], capture_output=True, text=True)
         self.assertEqual((r.returncode, r.stdout), (0, "abut: 8 GDS fresh\n"), r.stderr)
+
+    def test_the_neighbour_s_pins_on_the_common_grid_read_as_recorded(self):
+        """Spec 0005-R2: 2320 nm is not a multiple of 420 nm, so the pilot's
+        side-by-side neighbours leave the grid; 1680 nm is, so the shipped
+        settings' do not."""
+        sys.path.insert(0, str(PILOT_ROOT))
+        self.addCleanup(sys.path.remove, str(PILOT_ROOT))
+        import abut
+
+        found = abut.off_grid_pins()
+        self.assertEqual(set(found), set(self.COUNTS))
+        self.assertEqual({n: [p[0] for p in pins] for n, pins in found.items() if pins},
+                         {n: ["A", "B", "VDD", "VSS", "Y"] for n in ("pilot_row", "pilot_row_my")})
+        for name, offset in (("pilot_row", 220), ("pilot_row_my", 20)):
+            self.assertEqual({(x % 420, y % 420) for _, x, y in found[name]}, {(offset, 0)}, name)
+        self.assertIn(("A", 2740, 2100), found["pilot_row"])
+        self.assertIn(("A", 4220, 2100), found["pilot_row_my"])
 
     def test_each_report_grades_its_gds_and_reads_as_recorded(self):
         for name, counts in self.COUNTS.items():

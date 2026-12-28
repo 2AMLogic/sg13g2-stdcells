@@ -88,6 +88,15 @@ fails all four placements on both decks.** The counts are tabulated in
 The shipped settings fail side by side on the curated deck too
 (`psd.space.1`, 180 nm), and in `vss` on the maximal deck (`pSD.d`).
 
+The neighbour's pins also leave the routing grid side by side, which no DRC
+report shows: 2320 nm is not a multiple of 420 nm, so every pin of the copy is
+220 nm off in `row` (`A` at x = 2740 nm) and 20 nm off in `row_my`
+(`abut.off_grid_pins()`). `vss` and `vdd`, and all four placements at the
+shipped settings, keep the pins on the grid.
+
+These placements are what spec 0005 row 0005-R2 (proposed only) grades; the
+row put up for ratification, 0005-R1, grades the cell standalone.
+
 ## The cell
 
 2320 nm x 3360 nm, against 1680 nm x 3360 nm shipped. Node columns at x =

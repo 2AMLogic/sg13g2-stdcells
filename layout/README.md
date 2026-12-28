@@ -3608,7 +3608,8 @@ covered is data: `engine: klayout` runs the PDK-native deck through
 `klt drc`; `expect_deck_hash` fails the run unless the deck is the bytes
 measured here (`sha256:9516612355c2d96aaffd15281727816b52cda43beffbcc54df42488aaac812db`,
 the hash the issue's baseline names); `expect_rule_categories_file` names
-the deck's 272 categories, so a clean verdict means every one ran;
+the deck's 272 category names, so the report covers each one (the names alone
+do not show that each rule detects a violation);
 `negative_control` runs the same deck on the **shipped**
 `layout/gds/sg13g2_nand2_1.gds` first and requires the five rules, which it
 reports: 37 violations, `Cnt.f` 20, `M1.c1` 9, `pSD.i` 4, `pSD.j` 2, `M1.d`
@@ -3655,7 +3656,8 @@ width and the pilot 1.21. That is one cell's width, not a benchmark: spec 0001
 row 10 is still unmeasured, and this is the pressure the ruling expected it
 to come under.
 
-**Abutted, the pilot fails.** `layout/pilot/abut.py` places it against a copy of
+**Abutted, the pilot fails** (spec 0005 row 0005-R2, proposed only). Side by
+side, its 2320 nm width also puts the copy's pins off the 420 nm grid. `layout/pilot/abut.py` places it against a copy of
 itself (side by side, side by side mirrored, and mirrored across each rail), and
 every placement reports violations on both decks: the p-implants of side-by-side
 cells are 260 nm apart, and across the VSS rail a mirrored tap implant covers the
