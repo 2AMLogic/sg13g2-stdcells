@@ -28,8 +28,10 @@ cells meet it as written: their four standalone reports,
 `layout/drc/sg13g2_{inv_1,inv_2,inv_4,nand2_1}.json`, are `clean` on klt's
 curated `sg13g2` deck. They do not meet the IHP PDK's own
 `sg13g2_maximal.drc`. That deck reports five rules on each of them, and the
-curated deck lists the same five in its `coverage.unmodeled_rules`: it never
-checked them. The maximal-deck reports are in
+curated deck models none of the five: the pilot's curated report,
+`layout/pilot/drc/sg13g2_nand2_1.json`, names all five in its
+`coverage.unmodeled_rules` (the four shipped reports, from an earlier klt
+build, list 14 rules there and none of these). The maximal-deck reports are in
 `layout/pilot/drc/shipped/` (`inv_1` 15 violations, `inv_2` 28, `inv_4` 50) and,
 for `nand2_1`, in the pilot report's negative control (37).
 

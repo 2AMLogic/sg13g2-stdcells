@@ -126,14 +126,19 @@ by `example_config.json`, whose four cells keep their bytes):
   share one well, and at 420 nm the rule-derived well happens to reach 40 nm
   past each edge, while a wider pitch leaves it short of them (120 nm at the
   pilot's 580 nm). With the flag the first and last well run reach the edges.
-  Abutment itself is not checked anywhere in this repo.
+  The generator does not check abutment; the placed fixtures of the NAND2
+  pilot and of the shipped settings (`layout/pilot/abut/`, built by
+  `layout/pilot/abut.py`) are where it is measured, and both fail there.
 
 `sd_enc_activ_nm` already sets what `pSD.i` asks (p+ implant enclosure of a
 PMOS gate, 0.30 um): the pilot sets it to 300. `pSD.j` (p+ implant space to an
 NMOS gate, 0.30 um) is met by the same value through the substrate tap: its
-implant ends `sd_enc_activ_nm` below the NMOS diffusion, and the tap band
-stays one contact enclosure inside that implant, so a wider implant moves the
-band off its rail instead of refusing the config (as it did before #494).
+implant ends `sd_enc_activ_nm` below the NMOS diffusion. A tap band stays
+where the diffusion and poly spaces put it while the device implant stops short
+of it. Where the implant would reach the band (which refused the config before
+#494), the band moves off its rail to one contact enclosure inside its own
+implant. So a config that placed before keeps its tap positions, including one
+whose band has less than that enclosure.
 
 Before a cell is accepted, its finished shapes are merged per layer and measured
 against the widths and spaces above (`DRAWN_RULES`, issue #483): the width of

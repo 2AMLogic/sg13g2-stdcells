@@ -1759,23 +1759,21 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
                          f"(2 x sd_enc_activ {sd} nm): psd over the PMOS strip would overlap nsd "
                          "over the NMOS strip, which is not a mask either tool can resolve")
     tap_h = R["cont_nm"] + 2 * R["activ_enc_cont_nm"]
-    # Each band stays one contact enclosure inside its implant where the
-    # implant meets the devices': that implant ends sd_enc_activ from the
-    # device diffusion, and pSD.j of the maximal SG13G2 deck measures the
-    # substrate tap's implant to the NMOS diffusion, so a wider implant than
-    # the shipped one pushes the band off its rail.
-    sub_y1 = min(n_y0 - R["activ_space_nm"], poly_y0 - R["poly_to_activ_nm"],
-                 n_y0 - sd - R["activ_enc_cont_nm"])
-    sub_y0 = sub_y1 - tap_h
-    well_y0 = max(p_y1 + R["activ_space_nm"], poly_y1 + R["poly_to_activ_nm"],
-                  p_y1 + sd + R["activ_enc_cont_nm"])
-    well_y1 = well_y0 + tap_h
+    sub_y1 = min(n_y0 - R["activ_space_nm"], poly_y0 - R["poly_to_activ_nm"])
+    well_y0 = max(p_y1 + R["activ_space_nm"], poly_y1 + R["poly_to_activ_nm"])
     # The tap implant abuts the device implant of the opposite type instead of
-    # overlapping it: psd over nsd is not a mask either tool can resolve.
-    if n_y0 - sd <= sub_y1 or p_y1 + sd >= well_y0:
-        raise PlaceError(f"sd_enc_activ {sd} nm reaches past the tap bands "
-                         f"(substrate {sub_y0}..{sub_y1} nm, well {well_y0}..{well_y1} nm); "
-                         "the tap implant cannot abut the device implant")
+    # overlapping it: psd over nsd is not a mask either tool can resolve. That
+    # implant ends sd_enc_activ from the device diffusion; where it would reach
+    # the band, the band moves off its rail, to one contact enclosure inside
+    # its own implant (pSD.j of the maximal SG13G2 deck measures the substrate
+    # tap's implant to the NMOS diffusion, issue #494). A band the implant does
+    # not reach stays put, so configs that placed before keep their bytes.
+    if n_y0 - sd <= sub_y1:
+        sub_y1 = n_y0 - sd - R["activ_enc_cont_nm"]
+    if p_y1 + sd >= well_y0:
+        well_y0 = p_y1 + sd + R["activ_enc_cont_nm"]
+    sub_y0 = sub_y1 - tap_h
+    well_y1 = well_y0 + tap_h
 
     # Diffusion, implants, well: one rectangle per run of equal-height columns,
     # cut at this strip's own breaks. Neighbouring runs each reach `act_hang`

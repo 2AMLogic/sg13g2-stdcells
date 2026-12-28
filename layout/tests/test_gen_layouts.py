@@ -680,6 +680,21 @@ class Taps(unittest.TestCase):
         self.assertTrue(any(b[0] == "metal1" and b[1] <= conts[0][1] and b[3] >= conts[-1][3]
                             and b[2] <= conts[0][2] and b[4] >= rail // 2 for b in S.boxes))
 
+    def test_an_implant_short_of_the_band_leaves_it_in_place(self):
+        """A config with none of the issue #494 keys that placed before them
+        keeps its tap positions. 190..240 nm of sd_enc_activ leaves the
+        implant short of the band but less than a contact enclosure past it;
+        moving the band there takes it too close to the field poly of a copy
+        mirrored across the shared rail."""
+        for sd in (190, 200, 240):
+            cfg = copy.deepcopy(CFG)
+            cfg["layout"]["rules"]["sd_enc_activ_nm"] = sd
+            for cell in cfg["cells"]:
+                _, _, _, sub, well = self.bands(cell["name"], cfg)
+                _, _, _, sub0, well0 = self.bands(cell["name"])
+                self.assertEqual((sub[2], sub[4], well[2], well[4]),
+                                 (sub0[2], sub0[4], well0[2], well0[4]), (cell["name"], sd))
+
     def test_taps_follow_the_second_process(self):
         """FakeProcess geometry: taps come from the config, with no engine change."""
         cfg = fake_process_cfg()
