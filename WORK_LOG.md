@@ -4,6 +4,11 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-28
+
+- **PR #511**: feat(views): write LEF abstracts and Liberty cell areas from the generated layouts
+- **Issue #510** (closed): Write LEF abstracts and cell areas from the generated layouts
+
 ### 2026-12-25
 
 - **PR #508**: feat(characterize): add the matched SG13G2 baseline for add8
