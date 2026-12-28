@@ -276,8 +276,10 @@ def lef_macros(paths: list[Path]) -> dict:
             if line.startswith("MACRO "):
                 name = line.split()[1]
             elif name and line.startswith("SIZE "):
-                _, width, _, height, _ = line.split()
-                size = (float(width), float(height))
+                match = re.fullmatch(r"SIZE\s+(\d+(?:\.\d+)?)\s+BY\s+(\d+(?:\.\d+)?)\s*;", line)
+                if not match:
+                    raise SystemExit(f"{path.name}: macro {name} has an unreadable SIZE statement: {line}")
+                size = (float(match[1]), float(match[2]))
             elif name and line == f"END {name}":
                 if name in macros and macros[name] != size:
                     raise SystemExit(f"{path.name}: macro {name} is defined twice with different sizes")
@@ -575,14 +577,7 @@ def resolve_pdk(pdk: dict, work: Path) -> dict:
         check_pdk_pin(version, pdk.get("commit"))
     except SystemExit as error:
         raise SystemExit(f"PDK {variant}: {error}")
-    pin = pdk.get("commit")
-    if pin is not None:
-        if version is None:
-            raise SystemExit(f"PDK {variant}: its installed commit cannot be verified (no version stamp), "
-                             f"but commit {pin} is required")
-        if not version.startswith(str(pin)):
-            raise SystemExit(f"PDK {variant}: installed {version} is not the required commit {pin}")
-    resolved = {"variant": variant, "version": version, "commit": pin, "installed": installed}
+    resolved = {"variant": variant, "version": version, "commit": pdk.get("commit"), "installed": installed}
     for key in ("baseline_liberty", "cell_lef", "tech_lef", "synth_exclude"):
         if pdk.get(key) is None:
             resolved[key] = None
@@ -1585,7 +1580,8 @@ def main(argv=None) -> int:
         staged.rename(record)
     if args.config:
         print(json.dumps({"designs": {t: d["ratios"] for t, d in summary["designs"].items()},
-                          "control": {t: d["control"]["identical"] for t, d in summary["designs"].items()}}, indent=1))
+                          "control": {t: d["control"] and d["control"]["identical"]
+                                      for t, d in summary["designs"].items()}}, indent=1))
     else:
         print(json.dumps({"ratios": summary["ratios_own_over_baseline"], "meets": summary["meets_target"]}, indent=1))
     return 0 if summary["status"] == "pass" else 1

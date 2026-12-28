@@ -502,6 +502,18 @@ def test_check_rejects_an_edited_delay_and_ratio_together(comparison, tmp_path, 
     assert "worst path differs from the saved timing report" in err and "ratios differ from the legs' figures" in err
 
 
+def test_config_without_control_publishes_and_exits_zero(comparison, tmp_path, capsys):
+    repo, config_path, config, _ = comparison
+    del config["control"]
+    config_path.write_text(json.dumps(config, indent=1) + "\n")
+    record = tmp_path / "records" / "no-control"
+    assert _run(repo, config_path, record, tmp_path) == 0
+    assert json.loads(capsys.readouterr().out)["control"] == {"top": None}
+    assert json.loads((record / "benchmark.json").read_text())["designs"]["top"]["control"] is None
+    assert "Control: leg" not in (record / "RECORD.md").read_text()
+    assert run_benchmark.main(["--record", str(record), "--check"]) == 0
+
+
 def test_control_mismatch_fails_the_run_and_publishes_nothing(comparison, tmp_path):
     repo, config_path, config, tools = comparison
     tools["perturb"] = 16  # the sixteenth call: openroad on the fourth (control) leg of the only design
