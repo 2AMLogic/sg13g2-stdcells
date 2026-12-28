@@ -1,6 +1,6 @@
 # 0005 — The maximal DRC deck: which decks a cell must be clean on
 
-Status: proposed
+Status: RATIFIED (0005-R1); 0005-R2 proposed. 2026-12-28, [operator ruling](https://github.com/2AMLogic/sg13g2-stdcells/pull/504#issuecomment-8159343353)
 
 Issue: #494. Like 0001 and 0004, this record is ratified by its own PR being
 reviewed and merged with both reviewer keys (`ratification/ee-key/` and
