@@ -148,6 +148,13 @@ def routing_grid_nm(lay):
     return lay.get("routing_grid_nm", lay["gate_pitch_nm"])
 
 
+def _grid_points(rect, grid):
+    """Every (x, y) on multiples of `grid` inside or on the edge of `rect`."""
+    x0, y0, x1, y1 = rect
+    return [(x, y) for x in range(-(-x0 // grid) * grid, x1 + 1, grid)
+            for y in range(-(-y0 // grid) * grid, y1 + 1, grid)]
+
+
 class PlaceError(Exception):
     """A cell cannot be placed by this generator; the message names why."""
 
@@ -1558,6 +1565,7 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     beside that inverter, and the others sit on the channel floor."""
     R, P = lay["rules"], lay["gate_pitch_nm"]
     G = routing_grid_nm(lay)  # the grid of every pin label; the pitch unless set
+    declared_grid = "routing_grid_nm" in lay  # then no label may leave it
     H = lay["row_height_nm"]
     grid = gn.grid_nm(proc)
     nord, nbrk, pord, pbrk = pairing
@@ -2291,7 +2299,16 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
                             continue
                         yield gx, gy, [bridge, bar]
             if allow_compact:
-                yield None, None, [(left, bottom, right, top)]
+                compact = (left, bottom, right, top)
+                if not declared_grid:
+                    yield None, None, [compact]
+                else:
+                    # The pin is labelled on this pad alone, so it must hold
+                    # a point of the declared grid.
+                    pts = _grid_points(compact, G)
+                    if pts:
+                        lx, ly = min(pts, key=lambda p: (abs(p[0] - cx), abs(p[1] - py - half_c), p))
+                        yield lx, ly, [compact]
 
     def driven_route(net, cx, py, track):
         ty0, ty1 = track
@@ -2548,8 +2565,16 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     # The rail labels sit on the first routing-grid column: on a grid equal to
     # the pitch, the first node column.
     rail_x = -(-bx[0] // G) * G
-    S.labels.append(("metal1_label", rail_x, 0, vss))
-    S.labels.append(("metal1_label", rail_x, H, vdd))
+    for net, rect in rails:
+        y = 0 if net == vss else H
+        if declared_grid and y % G:
+            # The rail centre is off the grid: the nearest grid row still on
+            # the rail's own Metal1, or no cell.
+            rows = sorted({py for _, py in _grid_points(rect, G)}, key=lambda py: (abs(py - y), py))
+            if not rows:
+                raise PlaceError(f"rail {net} has no grid point on its Metal1")
+            y = rows[0]
+        S.labels.append(("metal1_label", rail_x, y, net))
     for pin in sorted(cell["outputs"]):
         if pin not in net_m1:
             raise PlaceError(f"output {pin} has no diffusion node")
@@ -2557,8 +2582,7 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
         # included): its node column is on the grid in x, so only y needs one.
         pts = [(x, y, min(x - r[0], r[2] - x, y - r[1], r[3] - y))
                for n2, r in m1 if n2 == pin
-               for x in range(-(-r[0] // G) * G, r[2] + 1, G) for y in range(-(-r[1] // G) * G, r[3] + 1, G)
-               if r[0] <= x <= r[2] and r[1] <= y <= r[3]]
+               for x, y in _grid_points(r, G)]
         if not pts:
             raise PlaceError(f"output {pin} has no grid point on its Metal1")
         x, y, _ = max(pts, key=lambda t: (t[2], -t[1], -t[0]))

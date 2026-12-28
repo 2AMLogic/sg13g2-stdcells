@@ -66,7 +66,26 @@ Curated-deck coverage, beyond the unmodelled count: 38 `rules_skipped`
 (`no_applicable_geometry`), 1 `layers_in_stream_without_rules` (`8/25`, the pin
 labels) against 7 `layers_checked`, `deck_scope` 25 chapters. The maximal
 report has `rules_skipped`, `layers_in_stream_without_rules` and `deck_scope`
-empty.
+empty. The curated report's lists:
+
+- `layers_in_stream_without_rules` (1): `8/25`.
+- `rules_skipped` (38): `metal1.enclosing.via1.1`, `metal2.enclosing.via1.1`,
+`metal2.enclosing.via2.1`, `metal2.space.1`, `metal2.width.1`,
+`metal3.enclosing.via2.1`, `metal3.enclosing.via3.1`, `metal3.space.1`,
+`metal3.width.1`, `metal4.enclosing.via3.1`, `metal4.enclosing.via4.1`,
+`metal4.space.1`, `metal4.width.1`, `metal5.enclosing.mim.1`,
+`metal5.enclosing.topvia1.1`, `metal5.enclosing.via4.1`, `metal5.space.1`,
+`metal5.width.1`, `mim.enclosing.topvia1.1`, `topmetal1.enclosing.topvia1.1`,
+`topmetal1.enclosing.topvia2.1`, `topmetal1.space.1`, `topmetal1.width.1`,
+`topmetal2.enclosing.topvia2.1`, `topmetal2.space.1`, `topmetal2.width.1`,
+`topvia1.space.1`, `topvia1.width.1`, `topvia2.space.1`, `topvia2.width.1`,
+`via1.space.1`, `via1.width.1`, `via2.space.1`, `via2.width.1`,
+`via3.space.1`, `via3.width.1`, `via4.space.1`, `via4.width.1`.
+- `deck_scope` (25): `Act`, `Cnt`, `Cont upper-landing containment (curated)`,
+`Gat`, `M1`, `M2`, `M3`, `M4`, `M5`, `MIM`, `NW`, `Offgrid`, `TM1`, `TM2`,
+`TV1`, `TV2`, `V1`, `V2`, `V3`, `V4`, `Via1 upper-landing containment
+(curated)`, `Via2 upper-landing containment (curated)`, `Via3 upper-landing
+containment (curated)`, `Via4 upper-landing containment (curated)`, `pSD`.
 
 ## Abutted placements: FAIL
 

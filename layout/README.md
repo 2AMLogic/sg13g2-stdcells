@@ -100,8 +100,12 @@ by `example_config.json`, whose four cells keep their bytes):
   it, so the two are separate settings: node columns and gates follow the
   pitch, pin labels the grid. An input pad's label reaches the nearest grid
   column by its Metal1 bridge; an output label is a grid point of its net's
-  final Metal1; a rail label sits on the first grid column. A cell whose pin
-  has no grid point on its Metal1 does not place (exit `3`).
+  final Metal1; a rail label sits on the first grid column, at the rail centre
+  or, where that is off the grid, on the nearest grid row still on the rail. A
+  cell with an input, output or rail pin that has no grid point on its Metal1
+  does not place (exit `3`). A config that omits the key keeps the earlier
+  behaviour, which does not check an input pad without a bridge or a rail
+  label against the pitch.
 * `cont_to_poly_nm` -- `Cnt.f`, contact on diffusion to gate poly (0.11 um).
   A contact centred on a node column sits `gate_pitch_nm / 2 - poly_width_nm /
   2 - cont_nm / 2` from the gate beside it: 65 nm at the shipped 420 nm pitch,

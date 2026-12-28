@@ -480,6 +480,41 @@ class PinOnGrid(unittest.TestCase):
         self.assert_shifted_label_fails(0, self.P, "not on Metal1")
 
 
+class DeclaredGrid(unittest.TestCase):
+    """A config that names `routing_grid_nm` gets every external label on that
+    grid and on Metal1, or no GDS (PR #504 review)."""
+
+    PILOT = json.loads((pathlib.Path(__file__).resolve().parent.parent / "pilot" / "config.json").read_text())
+
+    def nand2(self, base, **layout):
+        cfg = one_cell_cfg(cell_named("sg13g2_nand2_1", base["cells"]), base)
+        cfg["layout"].update(layout)
+        return cfg
+
+    def assert_drawn_on_grid(self, cfg):
+        with run_config(cfg) as (r, gds):
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertTrue((gds / "sg13g2_nand2_1.gds").exists())
+        S = layout_of(cfg["cells"][0], cfg)[0]
+        self.assertEqual(sorted(t for _, _, _, t in S.labels), ["A", "B", "VDD", "VSS", "Y"])
+        self.assertEqual(off_grid_labels(S, cfg["layout"]["routing_grid_nm"]), [])
+        return S
+
+    def test_an_input_pad_without_a_bridge_is_not_labelled_off_grid(self):
+        """At a 470 nm pitch the compact input pad places with no grid point on
+        it: it used to be labelled at its centre, B at (1325, 1940)."""
+        self.assert_drawn_on_grid(self.nand2(CFG, gate_pitch_nm=470, routing_grid_nm=420))
+
+    def test_a_rail_label_moves_to_a_grid_row_on_its_rail(self):
+        S = self.assert_drawn_on_grid(self.nand2(CFG, routing_grid_nm=380))
+        self.assertEqual([y for _, _, y, t in S.labels if t == "VDD"], [3420])
+
+    def test_a_rail_with_no_grid_point_is_refused(self):
+        """VDD spans y = 3210..3510: no multiple of 400 falls on it."""
+        assert_place_error(self, self.nand2(self.PILOT, routing_grid_nm=400),
+                           "rail VDD has no grid point on its Metal1", cli=True)
+
+
 class MultiFinger(unittest.TestCase):
     def test_two_finger_inverter_places(self):
         S, W, H = layout_of(cell_named("sg13g2_inv_2"))
