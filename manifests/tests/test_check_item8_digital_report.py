@@ -11,6 +11,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import check_item8_digital_report as checker
+import run_benchmark
 
 BASELINE_LABELS = [
     "Post-synthesis cell area (row 10)",
@@ -146,31 +147,91 @@ def _rewire(tmp_path, monkeypatch, edit_benchmark=None, edit_inventory=None):
     return root
 
 
+def _uncite(*rows):
+    def edit(inv):
+        for row in rows:
+            inv["citations"].pop(row)
+        inv["uncited_rows"] = [{"row": row, "issue": 286} for row in rows]
+
+    return edit
+
+
+def _unmeasured_report(tmp_path, monkeypatch, numbers, status, sentence):
+    lines = []
+    for line in checker.REPORT.read_text().splitlines():
+        if line.startswith(tuple(f"| {n} |" for n in numbers)):
+            line = "| " + " | ".join([line.split("|")[1].strip(), "x", "-", "-", "-", "-", "unmeasured"]) + " |"
+        lines.append(line)
+    text = "\n".join(lines).replace("rows 10-12: owned, measured", f"rows 10-12: owned, {status}")
+    report = tmp_path / "REPORT.md"
+    report.write_text(text + "\n" + sentence)
+    monkeypatch.setattr(checker, "REPORT", report)
+
+
 @pytest.mark.parametrize("name", ["own", "baseline"])
-def test_missing_leg_leaves_rows_unmeasured(tmp_path, monkeypatch, name):
-    def drop(bench):
-        bench["legs"][name] = None
+def test_missing_leg_fails_cited_rows(tmp_path, monkeypatch, name):
+    _rewire(tmp_path, monkeypatch, lambda bench: bench["legs"].update({name: None}))
+    assert checker.main() == 1
 
-    _rewire(tmp_path, monkeypatch, drop)
-    assert checker.main() == 1  # rows stay cited although a leg is gone
 
-    _rewire(tmp_path, monkeypatch, drop, lambda inv: inv.update(uncited_rows=[{"row": r, "issue": 286} for r in ROWS])
-            or inv["citations"].update({r: [] for r in ROWS}))
-    assert checker.main() == 1  # a row cannot be both cited and uncited
+@pytest.mark.parametrize("row", ROWS)
+def test_row_without_citations_fails(tmp_path, monkeypatch, row):
+    _rewire(tmp_path, monkeypatch, None, lambda inv: inv["citations"].update({row: []}))
+    assert checker.main() == 1
+
+
+def test_incomplete_energy_pair_leaves_only_row_11_unmeasured(tmp_path, monkeypatch):
+    root = _rewire(tmp_path, monkeypatch)
+    (root / BENCH_RECORD / "own/activity.json").unlink()
+    assert checker.main() == 1  # row 11 cannot stay cited
+
+    root = _rewire(tmp_path, monkeypatch, None, _uncite(ROWS[1]))
+    (root / BENCH_RECORD / "own/activity.json").unlink()
+    _unmeasured_report(tmp_path, monkeypatch, [11], "partly measured", "**Row 10 misses its target; row 12 meets it.**")
+    assert checker.main() == 0
 
 
 def test_uncited_rows_pass_without_a_benchmark(tmp_path, monkeypatch):
-    def uncite(inv):
-        for row in ROWS:
-            inv["citations"].pop(row)
-        inv["uncited_rows"] = [{"row": row, "issue": 286} for row in ROWS]
-
-    _rewire(tmp_path, monkeypatch, None, uncite)
+    _rewire(tmp_path, monkeypatch, None, _uncite(*ROWS))
     assert checker.main() == 1  # the report still prints measured rows
-    report = tmp_path / "REPORT.md"
-    report.write_text(checker.REPORT.read_text().replace("rows 10-12: owned, measured", "rows 10-12: owned, unmeasured"))
-    monkeypatch.setattr(checker, "REPORT", report)
+    _unmeasured_report(tmp_path, monkeypatch, [10, 11, 12], "unmeasured", "")
     assert checker.main() == 0
+
+
+@pytest.mark.parametrize("key", ["area", "energy", "delay"])
+def test_stored_ratio_must_match(tmp_path, monkeypatch, key):
+    _rewire(tmp_path, monkeypatch, lambda bench: bench["ratios_own_over_baseline"].update({key: 999}))
+    assert checker.main() == 1
+
+
+@pytest.mark.parametrize("file", ["activity.json", "sta.request.json", "../vectors.txt"])
+def test_energy_stimulus_and_annotations_are_checked(tmp_path, monkeypatch, file):
+    root = _rewire(tmp_path, monkeypatch)
+    path = root / BENCH_RECORD / "own" / file
+    if file == "../vectors.txt":
+        path = root / BENCH_RECORD / "vectors.txt"
+        path.write_text("00 00 0\n" + path.read_text().split("\n", 1)[1])
+    else:
+        data = json.loads(path.read_text())
+        pins = data["constraints"]["power_activity_pins"] if file == "sta.request.json" else list(data.values())
+        pins[0]["duty"] += 0.01
+        path.write_text(json.dumps(data))
+    assert checker.main() == 1
+
+
+def test_netlist_with_unmapped_logic_has_no_census(tmp_path):
+    netlist = tmp_path / "add8.v"
+    netlist.write_text("module add8(a, y);\n  assign y = a[0] & a[1];\nendmodule\n")
+    assert checker.netlist_census(netlist) is None
+
+
+def test_runner_census_rejects_unmapped_cells(tmp_path):
+    if not shutil.which("yosys"):
+        pytest.skip("yosys not installed")
+    netlist = tmp_path / "add8.v"
+    netlist.write_text("module add8(input a, input b, output y);\n  assign y = a & b;\nendmodule\n")
+    with pytest.raises(SystemExit, match="outside its Liberty"):
+        run_benchmark.netlist_cells(netlist, {}, tmp_path)
 
 
 def test_paired_values_cannot_be_swapped_or_edited(tmp_path, monkeypatch):

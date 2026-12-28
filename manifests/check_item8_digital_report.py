@@ -11,7 +11,10 @@ inventory. Stdlib only."""
 
 import hashlib
 import json
+import re
 import sys
+import tempfile
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,7 +29,7 @@ PAR_FILE = ROOT / PAR
 STA_FILE = ROOT / STA
 
 sys.path.insert(0, str(ROOT / "flow" / "benchmark"))
-from run_benchmark import TARGETS, liberty_cells  # noqa: E402
+from run_benchmark import SEED, TARGETS, VECTOR_COUNT, liberty_cells, write_vectors  # noqa: E402
 
 AREA_QUANTITY = "Post-synthesis cell area (row 10)"
 CORNER_METRICS = (
@@ -171,48 +174,82 @@ def _digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def recompute_leg(bench, record, name):
-    """Recompute one leg of the paired benchmark from its committed inputs.
+def netlist_census(netlist):
+    """Instance count per cell type of a mapped netlist; None if it holds other logic."""
+    text = netlist.read_text()
+    if re.search(r"^\s*(always\b|initial\b|assign\b[^;]*=[^;]*[&|^~!?+])", text, re.MULTILINE):
+        return None
+    return dict(Counter(re.findall(r"^\s*(?!module\b)(\w+)\s+\S+\s*\($", text, re.MULTILINE)))
 
-    Area is counts x Liberty `area`; delay is the worst path's arrival minus its
-    input delay; energy is the annotated power times the stimulus window.
-    """
+
+def area_of_leg(bench, record, name):
+    """Row 10: instance counts of the mapped netlist x Liberty `area`."""
     leg = bench["legs"][name]
     liberty = ROOT / leg["liberty"]
+    netlist = record / name / "add8.v"
     cells = liberty_cells(liberty)
-    counts = leg["instance_counts_by_type"]
-    if _digest(liberty) != leg["liberty_sha256"]:
-        print(f"{name}: Liberty digest does not match benchmark.json.")
-        return None
-    if _digest(record / name / "add8.v") != leg["netlist_sha256"]:
-        print(f"{name}: netlist digest does not match benchmark.json.")
-        return None
-    if set(counts) - set(cells) or not leg["cells_in_liberty"] or leg["equivalence"] != "equivalent":
-        print(f"{name}: mapped netlist is not proven or uses a cell outside its Liberty.")
+    counts = netlist_census(netlist)
+    if (
+        _digest(liberty) != leg["liberty_sha256"]
+        or _digest(netlist) != leg["netlist_sha256"]
+        or counts is None
+        or counts != leg["instance_counts_by_type"]
+        or set(counts) - set(cells)
+        or sum(counts.values()) != leg["instance_count"]
+        or not leg["cells_in_liberty"]
+        or leg["equivalence"] != "equivalent"
+    ):
         return None
     area = sum(n * cells[t]["area_um2"] for t, n in counts.items())
+    return leg["area_um2"] if abs(area - leg["area_um2"]) <= 1e-6 else None
+
+
+def energy_of_leg(bench, record, name):
+    """Row 11: annotated power x stimulus window, with the stimulus and annotations checked."""
+    leg = bench["legs"][name]
+    stimulus, constraints = bench["stimulus"], bench["constraints"]
+    sta = json.loads((record / name / "sta.json").read_text())
+    activity = json.loads((record / name / "activity.json").read_text())
+    request = json.loads((record / name / "sta.request.json").read_text())
+    annotated = [
+        {"pins": [pin], "activity": round(a["activity"], 6), "duty": round(a["duty"], 6)}
+        for pin, a in sorted(activity.items())
+    ]
+    with tempfile.TemporaryDirectory() as scratch:
+        expected = Path(scratch) / "vectors.txt"
+        write_vectors(expected)
+        same_vectors = expected.read_bytes() == (record / "vectors.txt").read_bytes()
+    energy = sta["power_breakdown_mw"]["total"] * stimulus["vector_count"] * constraints["clock_period_ns"]
+    if (
+        not same_vectors
+        or (stimulus["seed"], stimulus["vector_count"]) != (SEED, VECTOR_COUNT)
+        or not annotated
+        or request["constraints"]["power_activity_pins"] != annotated
+        or any(a["activity"] != a["toggles"] / VECTOR_COUNT for a in activity.values())
+        or len(activity) != leg["activity_pins"]
+        or sum(a["toggles"] for a in activity.values()) != leg["activity_toggles"]
+        or sta["power_basis"]["activity_source"] != "pins"
+        or abs(energy - leg["energy_pj"]) > 1e-6
+    ):
+        return None
+    return leg["energy_pj"]
+
+
+def delay_of_leg(bench, record, name):
+    """Row 12: the worst path's arrival minus its input delay."""
+    stored = bench["legs"][name]["worst_setup_path"]["data_path_delay_ns"]
     sta = json.loads((record / name / "sta.json").read_text())
     stages = sta["worst_setup_path"]["stages"]["stages"]
-    delay = round(stages[-1]["path_ns"] - stages[0]["path_ns"], 6)
-    stimulus, constraints = bench["stimulus"], bench["constraints"]
-    energy = round(
-        sta["power_breakdown_mw"]["total"] * stimulus["vector_count"] * constraints["clock_period_ns"], 6
-    )
-    if (
-        sta["power_basis"]["activity_source"] != "pins"
-        or abs(area - leg["area_um2"]) > 1e-6
-        or abs(delay - leg["worst_setup_path"]["data_path_delay_ns"]) > 1e-6
-        or abs(energy - leg["energy_pj"]) > 1e-6
-        or sum(counts.values()) != leg["instance_count"]
-    ):
-        print(f"{name}: benchmark.json disagrees with its Liberty, netlist or sta.json.")
-        return None
-    return {
-        "area": f"{leg['area_um2']}",
-        "energy": f"{leg['energy_pj']}",
-        "delay": f"{leg['worst_setup_path']['data_path_delay_ns']}",
-        "instances": leg["instance_count"],
-    }
+    return stored if abs(stages[-1]["path_ns"] - stages[0]["path_ns"] - stored) <= 1e-6 else None
+
+
+RECOMPUTE = {"area": area_of_leg, "energy": energy_of_leg, "delay": delay_of_leg}
+#: quantity -> the per-leg files a cited row must name, besides benchmark.json
+ROW_INPUTS = {
+    "area": ("add8.v",),
+    "energy": ("sta.json", "activity.json"),
+    "delay": ("sta.json",),
+}
 
 
 ROW_NUMBERS = {"area": 10, "energy": 11, "delay": 12}
@@ -223,7 +260,7 @@ def summary_sentence(met):
     order = ("area", "energy", "delay")
 
     def clause(keys, verb, pronoun):
-        nums = [ROW_NUMBERS[k] for k in order if met[k] is (verb == "meet")]
+        nums = [ROW_NUMBERS[k] for k in order if met.get(k) is (verb == "meet")]
         if not nums:
             return None
         listed = [str(n) for n in nums]
@@ -236,57 +273,76 @@ def summary_sentence(met):
     if miss is None:
         return f"**{meet[0].upper() + meet[1:]}{' their target' if ' and ' in meet else ' its target'}.**"
     if meet is None:
-        return f"**{miss[0].upper() + miss[1:]} their target.**"
+        return f"**{miss[0].upper() + miss[1:]}{' their target' if ' and ' in miss else ' its target'}.**"
     return f"**{miss[0].upper() + miss[1:]} their target; {meet} it.**"
 
 
+def check_paired_row(row_id, key, files, row):
+    """Recompute one cited row from its own pair of inputs; return whether it meets, or None."""
+    bench_files = [f for f in files if f.endswith("/benchmark.json")]
+    if len(bench_files) != 1:
+        print(f"{row_id}: must cite one paired benchmark record.")
+        return None
+    record_rel = bench_files[0].removesuffix("/benchmark.json")
+    required = {bench_files[0]} | {
+        f"{record_rel}/{name}/{f}" for name in ("own", "baseline") for f in ROW_INPUTS[key]
+    }
+    if set(files) != required:
+        print(f"{row_id}: citations must be exactly {sorted(required)}.")
+        return None
+    record = ROOT / record_rel
+    bench = json.loads((ROOT / bench_files[0]).read_text())
+    values = {}
+    for name in ("own", "baseline"):
+        try:
+            values[name] = RECOMPUTE[key](bench, record, name)
+        except (KeyError, TypeError, OSError, IndexError, ValueError):
+            values[name] = None
+        if values[name] is None:
+            print(f"{row_id}: the {name} leg is incomplete or does not recompute.")
+            return None
+    own, base = values["own"], values["baseline"]
+    # The verdict is taken on the unrounded ratio; four places are for display only.
+    exact = own / base
+    met = exact <= TARGETS[key]
+    if bench["ratios_own_over_baseline"].get(key) != round(exact, 4) or bench["meets_target"].get(key) is not met:
+        print(f"{row_id}: benchmark.json ratio or verdict differs from the recomputed pair.")
+        return None
+    cell = {name: f"{values[name]}" for name in values}
+    if key == "area":
+        cell = {name: f"{v} ({bench['legs'][name]['instance_count']})" for name, v in cell.items()}
+    expected = (cell["own"], cell["baseline"], f"{exact:.4f}x", f"<= {TARGETS[key]:.2f}x", "met" if met else "miss")
+    if row is None or row[2:] != expected:
+        print(f"{row_id}: report row differs from the recomputed pair.")
+        return None
+    return met
+
+
 def check_paired_rows(inv, text):
-    """Recompute rows 10-12 and require each cited row to be a complete pair."""
-    cited = {row: row in inv.get("citations", {}) for row in PAIR_ROWS}
+    """Each of rows 10-12 is either a complete recomputed pair or declared unmeasured."""
+    citations = inv.get("citations", {})
     uncited = {entry["row"] for entry in inv.get("uncited_rows", [])}
-    bench_files = sorted(
-        {f for row in PAIR_ROWS if cited[row] for f in inv["citations"][row] if f.endswith("/benchmark.json")}
-    )
-    legs = None
-    if bench_files:
-        if len(bench_files) != 1:
-            print("Rows 10-12 must cite one paired benchmark record.")
+    rows = {row[0]: row for row in table_rows(text, PAIR_HEADING) if len(row) == 7}
+    met = {}
+    for row_id, (key, _) in PAIR_ROWS.items():
+        is_cited = row_id in citations
+        if is_cited == (row_id in uncited):
+            print(f"{row_id}: must be exactly one of cited or uncited.")
             return False
-        record = (ROOT / bench_files[0]).parent
-        bench = json.loads((ROOT / bench_files[0]).read_text())
-        legs = {
-            name: bench["legs"].get(name) is not None and recompute_leg(bench, record, name)
-            for name in ("own", "baseline")
-        }
-        if not all(legs.values()):
-            print("A leg of the paired benchmark is missing or does not recompute.")
-            return False
-        rows = table_rows(text, PAIR_HEADING)
-        ratios = {}
-        for (row_id, (key, _)), row in zip(PAIR_ROWS.items(), rows):
-            own, base = legs["own"][key], legs["baseline"][key]
-            ratio = f"{float(own) / float(base):.4f}"
-            met = float(ratio) <= TARGETS[key]
-            ratios[key] = met
-            cells_own = f"{own} ({legs['own']['instances']})" if key == "area" else own
-            cells_base = f"{base} ({legs['baseline']['instances']})" if key == "area" else base
-            if row[0] != row_id.split("-")[2] or row[2:4] != (cells_own, cells_base) or row[4] != f"{ratio}x" or (
-                row[5], row[6]
-            ) != (f"<= {TARGETS[key]:.2f}x", "met" if met else "miss"):
-                print(f"Report row {row[0]} differs from the recomputed pair.")
+        row = rows.get(str(ROW_NUMBERS[key]))
+        if is_cited:
+            met[key] = check_paired_row(row_id, key, citations[row_id], row)
+            if met[key] is None:
                 return False
-        if ratios != bench["meets_target"]:
-            print("benchmark.json verdicts differ from the recomputed ratios.")
+        elif row is not None and row[-1] != "unmeasured":
+            print(f"{row_id}: the report prints a result for an uncited row.")
             return False
-        if summary_sentence(ratios) not in text:
-            print("Report summary sentence does not match the recomputed verdicts.")
-            return False
-    for row_id, is_cited in cited.items():
-        if is_cited == (row_id in uncited) or (is_cited and legs is None):
-            print(f"{row_id}: citation and uncited_rows disagree on whether its pair is complete.")
-            return False
-    if ("rows 10-12: owned, measured" in text.lower()) != (legs is not None):
-        print("Report measured status for rows 10-12 disagrees with the inventory.")
+    status = "measured" if len(met) == len(PAIR_ROWS) else "partly measured" if met else "unmeasured"
+    if f"rows 10-12: owned, {status}" not in text.lower():
+        print(f"Report status for rows 10-12 must read {status!r}.")
+        return False
+    if met and summary_sentence(met) not in text:
+        print("Report summary sentence does not match the recomputed verdicts.")
         return False
     return True
 

@@ -25,13 +25,13 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from itertools import pairwise
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PDK_VARIANT = "ihp-sg13g2"
 RTL = ROOT / "rtl/add8.v"
-TECHMAP = Path(__file__).with_name("own_nand_techmap.v")
 LEGS = {
     "own": {
         "cell_library": "sg13g2_stdcells",
@@ -155,25 +155,48 @@ def blackbox_declarations(cells: dict) -> str:
 # --- synthesis -----------------------------------------------------------------------------
 
 
-def own_synthesis(cells: dict, work: Path) -> Path:
-    """Map with ABC's generic NAND basis, bound to this library's two cell classes.
+#: Entries ABC's `&nf` needs to run at all (it segfaults on a genlib without constant and
+#: buffer gates). They are no cell of either library, so a netlist that instantiated one
+#: would fail the census.
+ABC_PLACEHOLDERS = (
+    "GATE ABC_ZERO 1 Y=CONST0;",
+    "GATE ABC_ONE 1 Y=CONST1;",
+    "GATE ABC_BUF 1000 Y=A; PIN * NONINV 1 999 100 0 100 0",
+)
 
-    ABC's `read_lib` refuses a Liberty with fewer than three cell classes, so the
-    own leg cannot be liberty-mapped; the ABC script and delay target are the ones
-    Yosys runs for `-liberty`, over a unit-delay NAND/NOT genlib instead.
+
+def genlib(cells: dict) -> str:
+    """ABC gate library of a Liberty's cells: each cell's area and function, unit pin delay."""
+    lines = list(ABC_PLACEHOLDERS)
+    for name, cell in sorted(cells.items()):
+        outputs = [(p, v["function"]) for p, v in cell["pins"].items() if v["direction"] == "output"]
+        if len(outputs) != 1:
+            raise SystemExit(f"{name}: only single-output cells can be mapped")
+        pin, function = outputs[0]
+        lines.append(f"GATE {name} {cell['area_um2']} {pin}={function}; PIN * UNKNOWN 1 999 1 0 1 0")
+    return "\n".join(lines) + "\n"
+
+
+def synthesize(cells: dict, work: Path) -> Path:
+    """Map `rtl/add8.v` onto one Liberty's cells; the script is the same on both legs.
+
+    ABC's `read_lib` refuses a Liberty with fewer than three cell classes (the own
+    view has two), so neither leg is liberty-mapped: both use a gate library
+    generated from their Liberty, with unit pin delays, no driving cell, no output
+    load, and no buffering or sizing.
     """
-    (work / "cells_blackbox.v").write_text(blackbox_declarations(cells))
+    (work / "cells.genlib").write_text(genlib(cells))
     script = "\n".join([
-        f"read_verilog {RTL}",
+        "read_verilog add8_rtl.v",
         "hierarchy -check -top add8",
         "synth -top add8 -noabc",
-        f"abc -g NAND -D {ABC_DELAY_TARGET_PS}",
-        f"techmap -map {TECHMAP}",
+        f"abc -genlib cells.genlib -D {ABC_DELAY_TARGET_PS}",
         "opt_clean -purge",
         "stat",
-        f"write_verilog -noattr {work / 'add8.v'}",
+        "write_verilog -noattr add8.v",
         "",
     ])
+    shutil.copyfile(RTL, work / "add8_rtl.v")
     (work / "synthesize.ys").write_text(script)
     run(["yosys", "-q", "-l", "yosys.log", "synthesize.ys"], work)
     return work / "add8.v"
@@ -206,38 +229,16 @@ def overlay_root(leg: dict, work: Path, installed: Path) -> Path:
     return work / "overlay"
 
 
-def baseline_synthesis(leg: dict, work: Path, installed: Path) -> tuple[Path, dict]:
-    """Map the baseline view with `klt synthesize`, as `sim.characterize.baseline` does."""
-    request = json.loads((ROOT / "flow/request-synth.json").read_text())
-    request["sources"] = [str(RTL)]
-    request["pdk"] = {"cell_library": leg["cell_library"], "corner": leg["corner"]}
-    (work / "synthesize.request.json").write_text(json.dumps(request, indent=2) + "\n")
-    proc = run(
-        ["klt", "synthesize", "--format", "json", "--verify-equivalence", "--pdk", PDK_VARIANT,
-         "--pdk-root", str(overlay_root(leg, work, installed)), "synthesize.request.json"],
-        work, "klt-synthesize.log",
-    )
-    report = json.loads(proc.stdout)
-    if report["status"] != "ok" or report["equivalence"]["status"] != "equivalent":
-        raise SystemExit(f"baseline synthesis: {report['status']}, {report['equivalence']}")
-    digest = "sha256:" + sha256(leg["lib"])
-    if report["provenance"]["deck"]["content_hash"] != digest:
-        raise SystemExit("klt synthesize did not use the baseline view")
-    netlists = [p for p in (work / ".klt/synthesize").glob("*/add8_synth.v") if sha256(p) == report["netlist_sha256"]]
-    if len(netlists) != 1:
-        raise SystemExit("cannot find the synthesized netlist by its recorded digest")
-    shutil.copyfile(netlists[0], work / "add8.v")
-    shutil.rmtree(work / ".klt")
-    shutil.rmtree(work / "overlay")
-    return work / "add8.v", report
-
-
 def netlist_cells(netlist: Path, cells: dict, work: Path) -> dict[str, int]:
     """Instance count per cell type, read back by Yosys with the cells declared from the Liberty."""
     (work / "cells_blackbox.v").write_text(blackbox_declarations(cells))
     run(["yosys", "-q", "-p", f"read_verilog cells_blackbox.v {netlist}; hierarchy -top add8; tee -o stat.json stat -json"], work)
     by_type = json.loads((work / "stat.json").read_text())["modules"]["\\add8"]["num_cells_by_type"]
-    return {cell.lstrip("\\"): n for cell, n in by_type.items() if cell.lstrip("\\") in cells}
+    counts = {cell.lstrip("\\"): n for cell, n in by_type.items()}
+    unknown = sorted(set(counts) - set(cells))
+    if unknown:
+        raise SystemExit(f"{netlist.name} instantiates cells outside its Liberty: {', '.join(unknown)}")
+    return counts
 
 
 def prove_equivalent(netlist: Path, cells: dict, work: Path) -> str:
@@ -453,8 +454,8 @@ def render_record(b: dict) -> str:
             f"- Liberty: `{leg['liberty']}` (sha256 `{leg['liberty_sha256']}`)",
             f"- Netlist: `{name}/add8.v` (sha256 `{leg['netlist_sha256']}`), {leg['instance_count']} instances:",
             "  " + ", ".join(f"{k} x{n}" for k, n in leg["instance_counts_by_type"].items()),
-            f"- ABC: {leg['abc']['library']}, delay target {leg['abc']['delay_target_ps']} ps"
-            + (f", driving cell {leg['abc']['driving_cell']}, load {leg['abc']['load_ff']} fF" if leg['abc']['driving_cell'] else ", no driving cell or load"),
+            f"- ABC: {leg['abc']['library']}, delay target {leg['abc']['delay_target_ps']} ps,"
+            " no driving cell, load, buffering or sizing",
             f"- Equivalence to `rtl/add8.v` (Yosys miter + SAT, cells expanded to their Liberty functions): {leg['equivalence']}",
             f"- Every instantiated cell is defined in the Liberty: {leg['cells_in_liberty']}",
             f"- Mapped cell area: {leg['area_um2']} um2 (sum of counts x Liberty `area`)",
@@ -504,8 +505,9 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     record = args.record.resolve()
     record.mkdir(parents=True, exist_ok=False)
-    scratch = args.scratch.resolve()
-    scratch.mkdir(parents=True, exist_ok=True)
+    args.scratch.mkdir(parents=True, exist_ok=True)
+    # A directory of this invocation's own: concurrent runs and existing files are never touched.
+    scratch = Path(tempfile.mkdtemp(prefix="run-", dir=args.scratch.resolve()))
     vectors = write_vectors(record / "vectors.txt")
     tools = {
         "yosys": tool_version(["yosys", "-V"], r"Yosys (\S+)"),
@@ -517,19 +519,13 @@ def main(argv=None) -> int:
     legs = {}
     for name, leg in LEGS.items():
         work = scratch / name
-        shutil.rmtree(work, ignore_errors=True)
-        work.mkdir(parents=True)
+        work.mkdir()
         cells = liberty_cells(leg["lib"])
         out = record / name
         out.mkdir()
-        if name == "own":
-            netlist, synth_report = own_synthesis(cells, work), None
-            shutil.copyfile(work / "synthesize.ys", out / "synthesize.ys")
-            shutil.copyfile(work / "yosys.log", out / "yosys.log")
-        else:
-            netlist, synth_report = baseline_synthesis(leg, work, installed)
-            (out / "synthesize.json").write_text(json.dumps(synth_report, indent=2, sort_keys=True) + "\n")
-            shutil.copyfile(work / "synthesize.request.json", out / "synthesize.request.json")
+        netlist = synthesize(cells, work)
+        for generated in ("cells.genlib", "synthesize.ys", "yosys.log"):
+            shutil.copyfile(work / generated, out / generated)
         shutil.copyfile(netlist, out / "add8.v")
         counts = netlist_cells(out / "add8.v", cells, work)
         equivalence = prove_equivalent(out / "add8.v", cells, work)
@@ -545,23 +541,16 @@ def main(argv=None) -> int:
         for generated in sorted((work / "sta").glob("*.tcl")):
             shutil.copyfile(generated, out / generated.name)
         legs[name] = leg_summary(name, leg, cells, out / "add8.v", counts, equivalence, report, activity)
-        legs[name]["abc"] = (
-            {"library": "generic NAND/NOT genlib (ABC read_lib refuses a Liberty with fewer than "
-                        "three cell classes)", "driving_cell": None, "load_ff": None,
-             "delay_target_ps": ABC_DELAY_TARGET_PS}
-            if synth_report is None else
-            {"library": "liberty", **{k: synth_report["abc_constr"][k] for k in ("driving_cell", "load_ff")},
-             "delay_target_ps": synth_report["clock_targets"]["delay_target_ps"]}
-        )
-        if synth_report is not None and abs(synth_report["area_um2"] - legs[name]["area_um2"]) > 1e-6:
-            raise SystemExit("klt synthesize area disagrees with counts x Liberty areas")
+        legs[name]["abc"] = {"library": "genlib generated from the leg's Liberty (cell area and function, "
+                                        "unit pin delay)", "driving_cell": None, "load_ff": None,
+                             "buffering_sizing": False, "delay_target_ps": ABC_DELAY_TARGET_PS}
     own, base = legs["own"], legs["baseline"]
-    ratios = {
-        "area": round(own["area_um2"] / base["area_um2"], 4),
-        "energy": round(own["energy_pj"] / base["energy_pj"], 4),
-        "delay": round(own["worst_setup_path"]["data_path_delay_ns"]
-                       / base["worst_setup_path"]["data_path_delay_ns"], 4),
+    exact = {
+        "area": own["area_um2"] / base["area_um2"],
+        "energy": own["energy_pj"] / base["energy_pj"],
+        "delay": own["worst_setup_path"]["data_path_delay_ns"] / base["worst_setup_path"]["data_path_delay_ns"],
     }
+    ratios = {k: round(v, 4) for k, v in exact.items()}
     summary = {
         "schema_version": 1,
         "kind": "generic",
@@ -579,7 +568,7 @@ def main(argv=None) -> int:
         "legs": legs,
         "ratios_own_over_baseline": ratios,
         "targets": TARGETS,
-        "meets_target": {k: ratios[k] <= TARGETS[k] for k in ratios},
+        "meets_target": {k: exact[k] <= TARGETS[k] for k in exact},
     }
     (record / "benchmark.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
     (record / "RECORD.md").write_text(render_record(summary))
