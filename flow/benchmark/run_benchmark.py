@@ -11,7 +11,11 @@ zero-delay gate-level simulation of the same seeded vector set. Stdlib only.
     python3 flow/benchmark/run_benchmark.py [--scratch DIR] [--record DIR]
 
 The record directory receives the mapped netlists, the tool reports, the vectors,
-the activity annotation and `benchmark.json`; nothing outside it is written.
+the activity annotation and `benchmark.json`. It is staged beside its destination
+and appears there only after both legs succeed, so a failed run can be retried
+with the same `--record`; an existing destination is never overwritten. Outside
+it only the scratch directory is written. The scratch path may not contain
+whitespace (`klt sta`'s OpenROAD scripts cannot read such a path).
 """
 
 from __future__ import annotations
@@ -230,9 +234,12 @@ def overlay_root(leg: dict, work: Path, installed: Path) -> Path:
 
 
 def netlist_cells(netlist: Path, cells: dict, work: Path) -> dict[str, int]:
-    """Instance count per cell type, read back by Yosys with the cells declared from the Liberty."""
+    """Instance count per cell type, read back by Yosys with the cells declared from the Liberty.
+
+    `netlist` is named relative to `work`: a Yosys command splits on whitespace.
+    """
     (work / "cells_blackbox.v").write_text(blackbox_declarations(cells))
-    run(["yosys", "-q", "-p", f"read_verilog cells_blackbox.v {netlist}; hierarchy -top add8; tee -o stat.json stat -json"], work)
+    run(["yosys", "-q", "-p", f"read_verilog cells_blackbox.v {netlist.name}; hierarchy -top add8; tee -o stat.json stat -json"], work)
     by_type = json.loads((work / "stat.json").read_text())["modules"]["\\add8"]["num_cells_by_type"]
     counts = {cell.lstrip("\\"): n for cell, n in by_type.items()}
     unknown = sorted(set(counts) - set(cells))
@@ -508,18 +515,37 @@ def main(argv=None) -> int:
     ap.add_argument("--record", type=Path, required=True, help="record directory to write")
     args = ap.parse_args(argv)
     record = args.record.resolve()
-    record.mkdir(parents=True, exist_ok=False)
-    args.scratch.mkdir(parents=True, exist_ok=True)
+    scratch_root = args.scratch.resolve()
+    if any(c.isspace() for c in str(scratch_root)):
+        ap.error(f"scratch path {str(scratch_root)!r} contains whitespace, which `klt sta`'s OpenROAD "
+                 "scripts cannot read; pass --scratch (or set TMPDIR) to a path without it")
+    if record.exists():
+        ap.error(f"record {str(record)!r} already exists; records are never overwritten")
+    scratch_root.mkdir(parents=True, exist_ok=True)
     # A directory of this invocation's own: concurrent runs and existing files are never touched.
-    scratch = Path(tempfile.mkdtemp(prefix="run-", dir=args.scratch.resolve()))
+    scratch = Path(tempfile.mkdtemp(prefix="run-", dir=scratch_root))
+    record.parent.mkdir(parents=True, exist_ok=True)
+    # Beside the destination, so publishing is one rename.
+    with tempfile.TemporaryDirectory(prefix=".staging-", dir=record.parent) as holder:
+        staged = Path(holder) / "record"
+        staged.mkdir()
+        summary = build_record(staged, scratch)
+        # Fails if another run published a record here in the meantime.
+        staged.rename(record)
+    print(json.dumps({"ratios": summary["ratios_own_over_baseline"], "meets": summary["meets_target"]}, indent=1))
+    return 0 if summary["status"] == "pass" else 1
+
+
+def build_record(record: Path, scratch: Path) -> dict:
+    """Run both legs, writing every record file into `record`; returns `benchmark.json`'s content."""
     vectors = write_vectors(record / "vectors.txt")
     tools = {
         "yosys": tool_version(["yosys", "-V"], r"Yosys (\S+)"),
-        "openroad": subprocess.run(["openroad", "-version"], capture_output=True, text=True, check=False).stdout.strip().splitlines()[0],
+        "openroad": tool_version(["openroad", "-version"], r"(\S[^\n]*?)\s*(?:\n|$)"),
         "klt": tool_version(["klt", "--version"], r"klt (\S+)"),
         "iverilog": tool_version(["iverilog", "-V"], r"Icarus Verilog version (\S+)"),
     }
-    installed = installed_pdk(record)
+    installed = installed_pdk(scratch)
     legs = {}
     for name, leg in LEGS.items():
         work = scratch / name
@@ -531,8 +557,8 @@ def main(argv=None) -> int:
         for generated in ("cells.genlib", "synthesize.ys", "yosys.log"):
             shutil.copyfile(work / generated, out / generated)
         shutil.copyfile(netlist, out / "add8.v")
-        counts = netlist_cells(out / "add8.v", cells, work)
-        equivalence = prove_equivalent(out / "add8.v", cells, work)
+        counts = netlist_cells(netlist, cells, work)
+        equivalence = prove_equivalent(netlist, cells, work)
         shutil.copyfile(work / "equiv.ys", out / "equiv.ys")
         shutil.copyfile(work / "equiv.log", out / "equiv.log")
         activity = simulate(out / "add8.v", cells, work, record / "vectors.txt")
@@ -576,8 +602,7 @@ def main(argv=None) -> int:
     }
     (record / "benchmark.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
     (record / "RECORD.md").write_text(render_record(summary))
-    print(json.dumps({"ratios": ratios, "meets": summary["meets_target"]}, indent=1))
-    return 0 if summary["status"] == "pass" else 1
+    return summary
 
 
 if __name__ == "__main__":

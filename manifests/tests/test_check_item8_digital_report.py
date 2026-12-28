@@ -3,6 +3,7 @@
 import hashlib
 import itertools
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -314,15 +315,20 @@ def test_stale_summary_fails_a_partial_report(tmp_path, monkeypatch):
 
 
 def test_area_only_report_needs_no_timing_report(tmp_path, monkeypatch):
-    """With a timing report missing, row 10 is still measured and attestable."""
-    checker_source = Path(checker.__file__)
-    root = _rewire(tmp_path, monkeypatch, None, _uncite(*ROWS[1:]))
-    (root / BENCH_RECORD / "own/sta.json").unlink()
-    _unmeasured_report(tmp_path, monkeypatch, [11, 12], "partly measured", "**Row 10 misses its target.**")
+    """With a timing report missing, row 10 is still measured."""
+    _area_only(tmp_path, monkeypatch)
     assert checker.main() == 0
 
-    if not shutil.which("klt"):
-        pytest.skip("klt not installed")
+
+@pytest.mark.skipif(
+    not os.environ.get("KLT_ATTEST"),
+    reason="set KLT_ATTEST to a klt whose attester accepts the item 8 inventory",
+)
+def test_area_only_report_is_attestable(tmp_path, monkeypatch):
+    """The same case through a real attester, chosen explicitly and never taken from PATH."""
+    checker_source = Path(checker.__file__)
+    root = _area_only(tmp_path, monkeypatch)
+    assert checker.main() == 0
     shutil.copy(checker.REPORT, root / checker.REPORT_REL)
     (root / "manifests/inventories").mkdir(parents=True)
     shutil.copy(checker_source, root / "manifests")
@@ -332,7 +338,7 @@ def test_area_only_report_needs_no_timing_report(tmp_path, monkeypatch):
     (root / "manifests/inventories/item8.digital.json").write_text(json.dumps(inv))
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
     attest = subprocess.run(
-        ["klt", "signoff", "--attest", "8", "--inventory", "manifests/inventories/item8.digital.json", "-o", "out.json"],
+        [os.environ["KLT_ATTEST"], "signoff", "--attest", "8", "--inventory", "manifests/inventories/item8.digital.json", "-o", "out.json"],
         cwd=root, capture_output=True, text=True, timeout=120,
     )
     assert attest.returncode == 0, attest.stdout + attest.stderr
