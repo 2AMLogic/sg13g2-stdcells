@@ -163,7 +163,7 @@ goes on to its channel-track count (`nor2`, `or2`, `nor3`, `a21oi`) or, once
 #386 drew side-by-side same-gate devices and #387 bridged the n-well opening
 they met next, to the poly bridge (`xor2`, `xnor2`, `mux2`). The break
 geometry itself is measured clean on the recorded `break-pmos-p420` control
-(DRC clean, LVS match, `layout/drc/controls/`). The placement model is what
+(DRC clean on the curated deck, LVS match, `layout/drc/controls/`). The placement model is what
 holds the generator to 9 of the 23 cells probed above (row 5 targets 40);
 `layout/example_config.json`, which lists four of those nine, is what holds
 the committed count at 4.
@@ -265,7 +265,8 @@ gone.
   place since #349 and #256, `nor4_1` since #384; the rest stop on the poly bridge limit (the
   n-well notch is bridged since #387) — see the placement table above).
   Overlaps the Now cell additions, which edit the same file. Done when those
-  cells are generated, DRC-clean and LVS-matched.
+  cells are generated, DRC-clean on the curated deck (not on the PDK's maximal
+  deck, spec 0005) and LVS-matched.
 - **`nor2` placement.** Done when `nor2_1` and `nor2_2` generate without
   relaxing a rule; the PR states whether the fix is sizing or geometry. On
   the example config both still stop at `nets ['Y', 'n1'] need 2 channel

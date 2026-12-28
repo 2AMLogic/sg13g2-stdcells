@@ -1,0 +1,17 @@
+{
+  "schema": "klt.drc.request/1",
+  "_comment": "issue #494: the PDK's maximal SG13G2 deck on a shipped cell. A recorded FAIL: the run is expected to report violations.",
+  "file": "../../../gds/sg13g2_inv_4.gds",
+  "engine": "klayout",
+  "deck_file": "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_maximal.drc",
+  "top": "sg13g2_inv_4",
+  "deck_vars": {
+    "topcell": "sg13g2_inv_4"
+  },
+  "min_klayout_version": "0.30.12",
+  "timeout_s": 300,
+  "expect_rule_categories_file": "../sg13g2_maximal.categories.txt",
+  "expect_deck_hash": "sha256:9516612355c2d96aaffd15281727816b52cda43beffbcc54df42488aaac812db",
+  "output": "sg13g2_inv_4.maximal.json",
+  "portable_paths": true
+}

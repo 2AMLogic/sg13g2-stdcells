@@ -23,8 +23,10 @@ Design stage: layout-DRC-LVS-clean
      — describing what this repo has produced and recorded evidence for, never
      what it is aiming at. One token; not a range, not a hedge, not prose. -->
 
-**Four combinational cells are generated, DRC-clean and LVS-matched.** Nothing
-has been taped out, and nothing has been measured in silicon. Every claim below
+**Four combinational cells are generated, DRC-clean on the curated `klt drc`
+`sg13g2` deck and LVS-matched.** On the IHP PDK's own `sg13g2_maximal.drc`
+they are not clean: see the DRC bullet. Nothing has been taped out, and
+nothing has been measured in silicon. Every claim below
 names the tracked file that records it; counts are as of `623982b`, 2026-12-15,
 and are re-derived from those files rather than restated here where they move.
 
@@ -35,10 +37,30 @@ and are re-derived from those files rather than restated here where they move.
   outputs under `--check`.
 - **Four cells** — `sg13g2_inv_1`, `sg13g2_inv_2`, `sg13g2_inv_4`,
   `sg13g2_nand2_1` — with GDS in `layout/gds/`.
-- **DRC clean**, `klt drc`: every per-cell report in `layout/drc/` reads
-  `status: "clean"`, `violation_count: 0` (the notch controls under
-  `layout/drc/controls/` are negative evidence and read `violations` by
-  construction).
+- **DRC clean on the curated `sg13g2` deck**, `klt drc`: every per-cell report
+  in `layout/drc/` reads `status: "clean"`, `violation_count: 0` (the notch
+  controls under `layout/drc/controls/` are negative evidence and read
+  `violations` by construction). That deck does not model five rules of the
+  PDK's own `sg13g2_maximal.drc`, and **all four shipped cells fail them on
+  it**: `Cnt.f`, `M1.c1`, `pSD.i`, `pSD.j` and `M1.d` (violations: `inv_1` 15,
+  `inv_2` 28, `inv_4` 50 in `layout/pilot/drc/shipped/`; `nand2_1` 37, the
+  negative control of `layout/pilot/drc/sg13g2_nand2_1.maximal.json`). The
+  `sg13cmos5l` cells under `layout/drc/folded-stack/` are not clean on
+  `sg13cmos5l_maximal.drc` either, by a supplementary run that is not a record:
+  no report or deck hash is committed for it (`layout/README.md`).
+- **Those verdicts are standalone.** Two shipped-settings `sg13g2_nand2_1` cells
+  side by side fail the curated deck (`psd.space.1`,
+  `layout/pilot/abut/drc/shipped_row.json`).
+- **One pilot cell clean standalone on both decks, not abutted**: `layout/pilot/` holds a generator-drawn
+  `sg13g2_nand2_1` that reads `status: "clean"` under `klt drc --deck sg13g2`
+  and, through `klt drc --engine klayout`, under `sg13g2_maximal.drc`
+  (`sha256:9516612355c2...`, KLayout 0.30.12), and `status: "match"` under
+  `klt lvs`. Placed against a copy of itself it fails both decks
+  (`layout/pilot/abut/drc/`), and side by side its width puts the neighbour's pins off the
+  0.42 um grid. It is 2320 nm wide, against 1680 nm shipped, and nothing else was
+  redrawn. Spec 0005 (#494) is `RATIFIED (0005-R1); 0005-R2 proposed`: the
+  two-deck standalone requirement is in force, and the four shipped cells do
+  not yet meet it; the placed verdict (0005-R2) is not ratified.
 - **LVS matched**, `klt lvs`: every report in `layout/lvs/` reads
   `status: "match"`, `error_count: 0`, `body_verification.status: "verified"`.
 - **Pre-layout SPICE characterization**:
@@ -84,8 +106,8 @@ and are re-derived from those files rather than restated here where they move.
   functional-verification` run on the routed `add8` netlist
   (`flow/records/20261203-d0b7a0a/RECORD.md`).
 
-All four cells pass DRC and match their schematics in LVS, placing the library
-at `Design stage: layout-DRC-LVS-clean`. The `extracted-verified` stage
+All four cells pass the curated deck's DRC and match their schematics in LVS,
+placing the library at `Design stage: layout-DRC-LVS-clean`. The `extracted-verified` stage
 requires passing post-layout checks on the cells. Their PEX reports have
 failing rows, so the analog half of T1 #7 is `[UNMET] reason: check_failed`:
 `sim/item7/records/20261214-054847-d1adf7e.md`, re-run against the
