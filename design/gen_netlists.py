@@ -202,13 +202,15 @@ class Cell:
         self.proc = proc
         self.min_finger_nm = min_finger_nm
         self.devices = []  # (kind, drain, gate, source, w_nm, ng)
+        self.finger_floor = {}  # device index -> shortest finger an override allows it
         self.counter = 0
 
     def node(self, hint="n"):
         self.counter += 1
         return f"{hint}{self.counter}"
 
-    def add(self, kind, d, g, s, w_nm):
+    def fold(self, kind, w_nm):
+        """The fewest equal fingers of `w_nm` within the kind's finger cap."""
         cap = self.proc["finger_max_n"] if kind == "n" else self.proc["finger_max_p"]
         grid = grid_nm(self.proc)
         ng = 1
@@ -216,10 +218,23 @@ class Cell:
             ng += 1
             if ng > w_nm // grid:
                 raise ValueError(f"no finger split of {w_nm} nm fits finger cap {cap} nm on the {grid} nm grid")
+        return ng
+
+    def add(self, kind, d, g, s, w_nm, override=None):
+        """`override` is the unit width an output-stage override gave this
+        device, None where the process unit width stands."""
+        ng = self.fold(kind, w_nm)
+        if override is not None:
+            self.finger_floor[len(self.devices)] = override // self.fold(kind, override)
         self.devices.append((kind, d, g, s, w_nm, ng))
 
     def reconcile_gate_fingers(self):
         """Share the largest count on a gate if every width admits that fold.
+
+        Likewise a device an output-stage override sized is not folded into
+        fingers shorter than the override width's own fold (issue #530: 1680 nm
+        is two 840 nm fingers, so it does not become three 560 nm ones). Its
+        count still counts towards what the gate's other devices share.
 
         A device whose share would fold it below `min_finger_nm` (the height a
         diffusion contact needs, supplied by the layout rules) keeps its own
@@ -231,25 +246,26 @@ class Cell:
         unequal = {gate for _, _, gate, _, w_nm, _ in self.devices if w_nm % (top[gate] * grid)}
         floor = self.min_finger_nm
         self.devices = [(kind, drn, gate, src, w_nm,
-                         ng if gate in unequal or (floor and w_nm // top[gate] < floor) else top[gate])
-                        for kind, drn, gate, src, w_nm, ng in self.devices]
+                         ng if gate in unequal or w_nm // top[gate] < max(floor, self.finger_floor.get(i, 0))
+                         else top[gate])
+                        for i, (kind, drn, gate, src, w_nm, ng) in enumerate(self.devices)]
 
-    def network(self, tree, kind, top, bot, signal, unit, scale, outside=0):
+    def network(self, tree, kind, top, bot, signal, unit, scale, outside=0, override=None):
         """Emit tree between top and bot. `kind` n: AND=series; p: AND=parallel."""
         if tree[0] == "lit":
-            self.add(kind, top, signal(tree), bot, unit * scale * (outside + 1))
+            self.add(kind, top, signal(tree), bot, unit * scale * (outside + 1), override)
             return
         series = (tree[0] == "and") == (kind == "n")
         kids = tree[1]
         if not series:
             for k in kids:
-                self.network(k, kind, top, bot, signal, unit, scale, outside)
+                self.network(k, kind, top, bot, signal, unit, scale, outside, override)
             return
         ds = [depth_for(k, kind) for k in kids]
         nodes = [top] + [self.node() for _ in kids[:-1]] + [bot]
         for i, k in enumerate(kids):
             others = sum(ds) - ds[i]
-            self.network(k, kind, nodes[i], nodes[i + 1], signal, unit, scale, outside + others)
+            self.network(k, kind, nodes[i], nodes[i + 1], signal, unit, scale, outside + others, override)
 
     def unit(self, kind, units):
         """A device kind's unit width: the stage's override (`units`) when it
@@ -259,8 +275,9 @@ class Cell:
 
     def stage(self, g, out, signal, scale, units=None):
         p = self.proc
-        self.network(g, "n", out, p["vss_net"], signal, self.unit("n", units), scale)
-        self.network(g, "p", out, p["vdd_net"], signal, self.unit("p", units), scale)
+        for kind, rail in (("n", p["vss_net"]), ("p", p["vdd_net"])):
+            self.network(g, kind, out, rail, signal, self.unit(kind, units), scale,
+                         override=(units or {}).get(kind))
 
     def mux_tree(self, cell, pin, scale, units=None):
         """A 4:1 multiplexer as three inverting 2:1 stages (issue #496): two
@@ -284,15 +301,15 @@ class Cell:
             wn, wp = self.unit("n", stage_units) * stage_scale, self.unit("p", stage_units) * stage_scale
             for drain, gate, source in ((out, inverted[s], n1), (n1, a, p["vss_net"]),
                                         (out, s, n2), (n2, b, p["vss_net"])):
-                self.add("n", drain, gate, source, wn)
+                self.add("n", drain, gate, source, wn, (stage_units or {}).get("n"))
             for drain, gate, source in ((out, inverted[s], n3), (out, a, n3),
                                         (n3, s, p["vdd_net"]), (n3, b, p["vdd_net"])):
-                self.add("p", drain, gate, source, wp)
+                self.add("p", drain, gate, source, wp, (stage_units or {}).get("p"))
 
     def inverter(self, a, y, scale, units=None):
         p = self.proc
-        self.add("n", y, a, p["vss_net"], self.unit("n", units) * scale)
-        self.add("p", y, a, p["vdd_net"], self.unit("p", units) * scale)
+        for kind, rail in (("n", p["vss_net"]), ("p", p["vdd_net"])):
+            self.add(kind, y, a, rail, self.unit(kind, units) * scale, (units or {}).get(kind))
 
 
 def contact_floor_nm(layout):

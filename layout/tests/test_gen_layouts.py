@@ -7806,21 +7806,22 @@ class OutputStageSizingLayout(unittest.TestCase):
     case (design/tests/fixtures/s5l_output_pmos.json: the 40-cell SG13CMOS5L
     catalog, its process and its one-track row, output PMOS 1680 nm on NAND3,
     NAND3B and NAND4). Each cell is drawn alone under the fixture's own
-    override and its outcome is recorded: a cell the wider pull-up still fits
-    is drawn with the resized fingers, and the three consumer cells, which
-    place at baseline, refuse naming the channel-track limit. The layout
-    honours the override or names why it cannot; it never falls back to the
-    unresized cell."""
+    override and its outcome is recorded. The three consumer cells draw each
+    output PMOS as two 840 nm fingers at their baseline width (issue #530),
+    with committed DRC and LVS evidence under layout/{drc,lvs}/output-stage/.
+    The layout never falls back to the unresized cell."""
 
     PROC, LAY = S5L_OUTPUT_PMOS["process"], S5L_OUTPUT_PMOS["layout"]
     LAYERS = {k: tuple(v) for k, v in LAY["layers"].items()}
     # cell -> width_nm (baseline, 1680 nm output PMOS): the cells of the catalog the wider pull-up still fits
     PLACES = {"s5l_inv_1": (1260, 1680), "s5l_nand2_1": (3780, 3780), "s5l_buf_1": (1680, 3360)}
-    # the consumer's three: the exact limit each refuses once resized
-    REFUSES = {
-        "s5l_nand3_1": "nets ['Y', 'n1', 'n2'] need 3 channel tracks, config allows 1",
-        "s5l_nand3b_1": "nets ['Y', 'n1', 'n2', 'A_N_b'] need 4 channel tracks, config allows 1",
-        "s5l_nand4_1": "nets ['Y', 'n1', 'n2', 'n3'] need 4 channel tracks, config allows 1",
+    # the consumer's three: (width_nm, NMOS channels of 740 nm, resized PMOS
+    # channels of 840 nm, other PMOS channels of 1120 nm). The width is the
+    # baseline's. NAND3B's one 1120 nm PMOS is its input inverter.
+    CONSUMER = {
+        "s5l_nand3_1": (4620, 9, 6, 0),
+        "s5l_nand3b_1": (6300, 10, 6, 1),
+        "s5l_nand4_1": (11340, 16, 8, 0),
     }
 
     def alone(self, name, sizing=True):
@@ -7870,18 +7871,60 @@ class OutputStageSizingLayout(unittest.TestCase):
         S, _, _ = draw(self.sized("s5l_buf_1"))
         self.assertEqual(self.pmos_fingers(S, 3360), {1120, 840})
 
-    def test_the_consumer_cells_place_at_baseline_and_refuse_once_resized(self):
-        """The recorded layout outcome of the three resized cells: each places
-        unresized on the pinned one-track row, and resized each refuses naming
-        the channel tracks it needs against the one the config allows."""
-        for name, limit in self.REFUSES.items():
+    def channels(self, shapes, height):
+        """Drawn (NMOS, PMOS) channel widths: each gate stripe's crossings of
+        each strip's diffusion, the tap bands crossing none."""
+        boxes = lambda layer: [b[1:] for b in shapes.boxes if b[0] == layer]  # noqa: E731
+        found = [Counter(), Counter()]
+        for px0, py0, px1, py1 in set(boxes("gatpoly")):
+            heights = {(ay0, ay1) for ax0, ay0, ax1, ay1 in boxes("activ")
+                       if ax0 <= px0 and px1 <= ax1 and py0 < ay0 and ay1 < py1}
+            for ay0, ay1 in heights:
+                found[ay0 > height // 2][ay1 - ay0] += 1
+        return found
+
+    def test_the_consumer_cells_draw_two_840_nm_fingers_per_output_pmos(self):
+        """Reference and drawing agree: every resized device is ng=2 in the
+        netlist and two 840 nm channels in the layout; every other width stays."""
+        for name, (width, nmos, resized, other) in self.CONSUMER.items():
             with self.subTest(cell=name):
-                S, width, _ = gl.layout_cell(self.alone(name, sizing=False)["cells"][0], self.PROC, self.LAY)
-                self.assertGreater(width, 0)
+                cfg, plain = self.alone(name), self.alone(name, sizing=False)
+                cell = cfg["cells"][0]
+                units = gl.gn.output_stage_units(cfg, cell)
+                self.assertEqual(units, {"n": None, "p": 1680})
+                floor = gl.gn.contact_floor_nm(self.LAY)
+                built = gl.gn.build(cell, self.PROC, floor, units)
+                before = gl.gn.build(cell, self.PROC, floor)
+                self.assertEqual([d[:4] for d in built.devices], [d[:4] for d in before.devices])
+                self.assertEqual({d[4:] for d in built.devices if d[0] == "p" and d[1] == "Y"}, {(1680, 2)})
+                self.assertEqual([d for d in built.devices if d[0] == "n" or d[1] != "Y"],
+                                 [d for d in before.devices if d[0] == "n" or d[1] != "Y"])
+                S, W, H = gl.layout_cell(cell, self.PROC, self.LAY, units)
+                self.assertEqual((W, H), (width, 3360))
+                self.assertEqual(gl.layout_cell(plain["cells"][0], self.PROC, self.LAY)[1:], (width, 3360))
+                self.assertEqual(self.channels(S, H), [Counter({740: nmos}), Counter({840: resized}) + Counter({1120: other})])
+
+    def test_the_committed_evidence_is_what_the_generators_produce(self):
+        """Tool-free (CI has no klt): the committed GDS and reference netlist
+        regenerate byte for byte from the fixture, and the DRC and LVS reports
+        grade those bytes."""
+        drc_dir, lvs_dir = LAYOUT / "drc" / "output-stage", LAYOUT / "lvs" / "output-stage"
+        for name in self.CONSUMER:
+            with self.subTest(cell=name):
                 cfg = self.alone(name)
-                self.assertEqual(gl.gn.output_stage_units(cfg, cfg["cells"][0]), {"n": None, "p": 1680})
-                msg = assert_place_error(self, cfg, limit, cli=True)
-                self.assertEqual(msg, f"cell {name!r}: {limit}")
+                gds = (drc_dir / f"{name}.gds").read_bytes()
+                spice = (lvs_dir / f"{name}.spice").read_bytes()
+                self.assertEqual(gl.generate(cfg), {f"{name}.gds": gds})
+                self.assertEqual(gl.gn.generate(cfg, f"{name}.json")[f"{name}.spice"].encode(), spice)
+                drc = json.loads((drc_dir / f"{name}.json").read_text())
+                self.assertEqual((drc["status"], drc["violation_count"], drc["deck"]), ("clean", 0, "sg13cmos5l"))
+                self.assertEqual(drc["provenance"]["input"]["content_hash"], "sha256:" + hashlib.sha256(gds).hexdigest())
+                lvs = json.loads((lvs_dir / f"{name}.json").read_text())
+                self.assertEqual((lvs["status"], lvs["error_count"], lvs["body_verification"]["status"]),
+                                 ("match", 0, "verified"))
+                self.assertEqual(lvs["counts"]["devices"]["matched"], lvs["counts"]["devices"]["reference"])
+                self.assertEqual(lvs["environment"]["layout_sha256"], hashlib.sha256(gds).hexdigest())
+                self.assertEqual(lvs["environment"]["reference_sha256"], hashlib.sha256(spice).hexdigest())
 
     def test_invalid_sizing_exits_2_on_the_shared_validation_path(self):
         """A selector naming no cell of the config is refused before any GDS is

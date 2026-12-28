@@ -519,7 +519,7 @@ class OutputStageSizingTest(unittest.TestCase):
     S5L = json.loads(FIXTURE.read_text())
     PMOS = S5L["process"]["pmos_model"]
     # consumer cell -> (its output PMOS devices, the finger count they fold to)
-    RESIZED = {"s5l_nand3_1": (3, 3), "s5l_nand3b_1": (3, 3), "s5l_nand4_1": (4, 4)}
+    RESIZED = {"s5l_nand3_1": (3, 2), "s5l_nand3b_1": (3, 2), "s5l_nand4_1": (4, 2)}
 
     def plain(self):
         cfg = copy.deepcopy(self.S5L)
@@ -568,7 +568,8 @@ class OutputStageSizingTest(unittest.TestCase):
 
     def test_resized_devices_fold_within_the_finger_cap(self):
         """A 1680 nm device under the 1200 nm cap is at least two fingers on the
-        5 nm grid; the count is the one its gate shares with the NMOS (3 / 3 / 4)."""
+        5 nm grid, and stays two beside an NMOS of three or four fingers: the
+        gate's shared count would fold it under 840 nm (issue #530)."""
         proc = self.S5L["process"]
         for cell, (_, ng) in self.RESIZED.items():
             _, devs = parse_netlist(gn.generate(self.S5L, self.FIXTURE.name)[f"{cell}.spice"])
@@ -577,6 +578,14 @@ class OutputStageSizingTest(unittest.TestCase):
             self.assertGreaterEqual(ng, 2)
             self.assertLessEqual(1680 // ng, proc["finger_max_p"], cell)
             self.assertEqual(1680 % (ng * proc["grid_nm"]), 0, cell)
+
+    def test_a_resized_device_still_takes_a_shared_count_that_keeps_its_fingers(self):
+        """NAND2 drive 2: 3360 nm would fold in three, and takes the NMOS's
+        four because those fingers are still the override's 840 nm."""
+        cfg = self.plain()
+        cfg["sizing"] = {"output_stage": {"cells": {"s5l_nand2_2": {"unit_p_nm": 1680}}}}
+        _, devs = parse_netlist(gn.generate(cfg, self.FIXTURE.name)["s5l_nand2_2.spice"])
+        self.assertEqual({(p["w"], p["ng"]) for m, _, _, _, p in devs if m == self.PMOS}, {("3360n", "4")})
 
     def test_both_selector_forms_reach_their_cells(self):
         cells = {c["name"]: c for c in self.S5L["cells"]}
@@ -615,7 +624,7 @@ class OutputStageSizingTest(unittest.TestCase):
     def test_fixture_scale_applies_after_the_override(self):
         text = gn.generate(self.S5L, self.FIXTURE.name, HALF, FIXTURE_HEADER)["s5l_nand3_1.spice"]
         self.assertEqual({(p["w"], p["ng"]) for m, d, _, _, p in parse_netlist(text)[1] if m == self.PMOS and d == "Y"},
-                         {("840n", "3")})
+                         {("840n", "2")})
 
     def test_invalid_and_unmatched_selectors_are_refused(self):
         """Named, never silent: a width that is not a positive int on the grid,

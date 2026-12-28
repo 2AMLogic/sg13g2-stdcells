@@ -110,7 +110,8 @@ the process unit width, except for the stage that drives the pin where a
 [`sizing.output_stage`](#output-stage-sizing-override-sizingoutput_stage)
 override names the cell. Devices on one gate net share its largest finger
 count if every width divides into that many fingers on the process grid.
-Otherwise each device keeps its own count. The layout draws the resulting
+Otherwise each device keeps its own count. A device an `output_stage`
+override sizes has one more limit on the shared count (below). The layout draws the resulting
 netlist finger counts and total widths.
 
 **Mux tree (optional cell key `"topology": "mux_tree"`, issue #496).** The
@@ -149,8 +150,15 @@ touching its input inverters or any other cell.
   least one is required.
 - **Scaling.** The drive and stack compensation apply on top (width =
   override × stage scale × longest series path), and the result is
-  finger-split and gate-reconciled like any other width. A `--scale-w`
-  fixture set scales the overridden widths too, after the fold.
+  finger-split like any other width. A `--scale-w` fixture set scales the
+  overridden widths too, after the fold.
+- **Fingers.** An overridden device takes a larger count from the other
+  devices on its gate only while its fingers stay at least as wide as the
+  override width's own fold (the fewest fingers within the cap). Under a
+  1200 nm cap 1680 nm folds to 840 nm fingers, so a 1680 nm device beside a
+  three-finger NMOS stays at two fingers instead of becoming three of 560 nm,
+  while a 3360 nm device beside a four-finger NMOS becomes four of 840 nm.
+  The other devices on the gate may still take its count.
 - **Validation**, in `validate()`, so both generators refuse the same way
   (exit `2`): the width is a positive integer on the process grid; a `cells`
   key names a cell of the config and a `families` key a family of it. Every

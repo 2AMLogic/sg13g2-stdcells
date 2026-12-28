@@ -1,0 +1,1178 @@
+{
+  "schema_version": 3,
+  "engine": "klayout",
+  "layout": {
+    "path": "layout/drc/output-stage/s5l_nand4_1.gds",
+    "scope": "repo"
+  },
+  "label_layers": {
+    "metal0": [
+      8,
+      25
+    ]
+  },
+  "reference": {
+    "path": "layout/lvs/output-stage/s5l_nand4_1.spice",
+    "scope": "repo"
+  },
+  "top": "s5l_nand4_1",
+  "reference_top": "S5L_NAND4_1",
+  "reference_conversion": {
+    "form": "subckt-call",
+    "deck": "sg13cmos5l",
+    "device_map": null
+  },
+  "parameter_tolerance": null,
+  "options": {
+    "combine_devices": true,
+    "combine_devices_per_circuit": null,
+    "combine_devices_max_attempts": 25,
+    "flatten_layout": false,
+    "flatten_reference": false,
+    "netgen_setup": null,
+    "parameter_tolerance": null,
+    "compare_parameters": null,
+    "power_connectivity": null,
+    "anchor_top_level_pins": null,
+    "strict_top_level_pin_count": false,
+    "compare_mos_flavour": false,
+    "ignore_mos_bulk": false,
+    "supply_nets": [
+      "GND",
+      "VCC",
+      "VDD",
+      "VGND",
+      "VPWR",
+      "VSS"
+    ],
+    "finfet_bulk": null,
+    "normalize_stacks": false
+  },
+  "hints_applied": null,
+  "constant_nets_applied": null,
+  "status": "match",
+  "power_connectivity": {
+    "status": "unchecked",
+    "reason": "reference.form is 'subckt-call', whose reference netlist carries its own power/ground pins and nets -- they take part in the ordinary compare, so this check (which exists to cover the signal-only 'gate-level-verilog' form) does not apply",
+    "power_pins": [],
+    "power_pins_derivation": null,
+    "instance_count": 0,
+    "expected_nets": null,
+    "unchecked_expected_pins": [],
+    "excluded_pins": [],
+    "well_pin_method": null,
+    "substrate_pin_method": null,
+    "findings": [],
+    "finding_count": 0
+  },
+  "body_verification": {
+    "status": "verified",
+    "reason": null,
+    "device_classes": [],
+    "device_count": 0,
+    "inspected_count": 8,
+    "findings": [],
+    "finding_count": 0
+  },
+  "top_level_pin_anchoring": {
+    "enabled": false,
+    "anchored_pin_count": 0
+  },
+  "device_parameter_coverage": [
+    {
+      "class": "nfet",
+      "device_kind": "mos",
+      "layout_devices": 4,
+      "reference_devices": 4,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ],
+      "warning_absent_reason": "The ['AD', 'AS', 'PD', 'PS'] parameter(s) of this mos class are *secondary* -- KLayout declares them non-primary and kdb.NetlistComparer compares primary parameters only -- so none of them took part in this compare and each is NOT verified: they could differ between the two sides by any amount and this run would still report 'match'. No device.geometry_not_compared entry is raised for them. That warning is reserved for resistor and capacitor classes, whose whole geometry sits outside a default compare; a MOS class's L/W are primary and compared by default, so a warning here would land on essentially every klt lvs run. The compared parameter(s) in this run were ['L', 'W']. Only this block names these secondary parameters: mismatches[] and category_counts carry nothing about them, so a gate that must reject an unverified parameter has to read not_compared (see docs/cli/lvs.md, 'device.geometry_not_compared')."
+    },
+    {
+      "class": "pfet",
+      "device_kind": "mos",
+      "layout_devices": 4,
+      "reference_devices": 4,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ],
+      "warning_absent_reason": "The ['AD', 'AS', 'PD', 'PS'] parameter(s) of this mos class are *secondary* -- KLayout declares them non-primary and kdb.NetlistComparer compares primary parameters only -- so none of them took part in this compare and each is NOT verified: they could differ between the two sides by any amount and this run would still report 'match'. No device.geometry_not_compared entry is raised for them. That warning is reserved for resistor and capacitor classes, whose whole geometry sits outside a default compare; a MOS class's L/W are primary and compared by default, so a warning here would land on essentially every klt lvs run. The compared parameter(s) in this run were ['L', 'W']. Only this block names these secondary parameters: mismatches[] and category_counts carry nothing about them, so a gate that must reject an unverified parameter has to read not_compared (see docs/cli/lvs.md, 'device.geometry_not_compared')."
+    }
+  ],
+  "reference_parameter_coverage": [
+    {
+      "class": "nfet",
+      "device_kind": "mos",
+      "cards": 4,
+      "read": [
+        "l",
+        "m",
+        "w"
+      ],
+      "ignored": [],
+      "dropped": [
+        "ng"
+      ]
+    },
+    {
+      "class": "pfet",
+      "device_kind": "mos",
+      "cards": 4,
+      "read": [
+        "l",
+        "m",
+        "w"
+      ],
+      "ignored": [],
+      "dropped": [
+        "ng"
+      ]
+    }
+  ],
+  "mismatches_omitted": false,
+  "mismatch_count": 2,
+  "error_count": 0,
+  "category_counts": {
+    "reference.parameter_dropped": 2
+  },
+  "category_error_counts": {},
+  "counts": {
+    "nets": {
+      "layout": 10,
+      "reference": 10,
+      "matched": 10
+    },
+    "devices": {
+      "layout": 8,
+      "reference": 8,
+      "matched": 8
+    },
+    "pins": {
+      "layout": 7,
+      "reference": 7,
+      "matched": 7
+    }
+  },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [],
+    "layout_only_pins_count": 0,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [],
+  "warnings": [],
+  "device_classes": [
+    "nfet",
+    "pfet",
+    "cap_cmomi",
+    "cap_cmomf",
+    "resistor",
+    "inductor",
+    "inductor3"
+  ],
+  "environment": {
+    "engine": "klayout",
+    "engine_version": "0.30.14",
+    "netgen_binary": null,
+    "layout_sha256": "67db2f52e7725904fc13c37cbb8c844349e37f0257c44b4c90f4cf5f82e115d6",
+    "reference_sha256": "67281ce1c6b39318017f49bb7832462c07da76090d854794cb1720765de8174b",
+    "reference_netlist_closure": [
+      {
+        "path": "layout/lvs/output-stage/s5l_nand4_1.spice",
+        "scope": "repo",
+        "sha256": "67281ce1c6b39318017f49bb7832462c07da76090d854794cb1720765de8174b"
+      }
+    ],
+    "extracted_netlist": null
+  },
+  "provenance": {
+    "klt_version": "0.10.15.dev615+ga14b44f11295",
+    "klt_git_commit": "a14b44f112950352b0c3ee8b27615917e21b952c",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@a14b44f112950352b0c3ee8b27615917e21b952c",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": {
+      "name": "sg13cmos5l",
+      "content_hash": "sha256:418c3ca27bfa5003ac09f169eeb794e4f6cc6941770d625ed7aa8b6c8a0ef86a",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:67db2f52e7725904fc13c37cbb8c844349e37f0257c44b4c90f4cf5f82e115d6",
+      "role": "layout"
+    },
+    "klayout_version_mismatch": false
+  },
+  "mismatches": [
+    {
+      "category": "reference.parameter_dropped",
+      "severity": "warning",
+      "description": "reference device class 'nfet' was converted from 4 subcircuit-call card(s) (request.reference.form: \"subckt-call\") and the conversion did not carry instance parameter(s) 'ng' on XMN0 in 's5l_nand4_1', XMN1 in 's5l_nand4_1', XMN2 in 's5l_nand4_1' and 1 more -- each was dropped before the compare, which ran as if the card did not state it: a 'match' does not confirm the layout agrees with it, and a simulator reading the same card may see a different device. Parameters the conversion read for this class: 'l', 'm', 'w'. Take a parameter the card should not state out of the reference, or set options.strict_reference_parameters to fail the run on it (see docs/cli/lvs.md, 'reference.parameter_dropped')",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "nfet"
+      },
+      "property": null,
+      "details": {
+        "device_kind": "mos",
+        "cards": 4,
+        "read_parameters": [
+          "l",
+          "m",
+          "w"
+        ],
+        "ignored_parameters": [],
+        "dropped_parameters": [
+          {
+            "parameter": "ng",
+            "instance_count": 4,
+            "instances": [
+              {
+                "instance": "XMN0",
+                "circuit": "s5l_nand4_1"
+              },
+              {
+                "instance": "XMN1",
+                "circuit": "s5l_nand4_1"
+              },
+              {
+                "instance": "XMN2",
+                "circuit": "s5l_nand4_1"
+              },
+              {
+                "instance": "XMN3",
+                "circuit": "s5l_nand4_1"
+              }
+            ],
+            "instances_truncated": false
+          }
+        ]
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "reference.parameter_dropped",
+      "severity": "warning",
+      "description": "reference device class 'pfet' was converted from 4 subcircuit-call card(s) (request.reference.form: \"subckt-call\") and the conversion did not carry instance parameter(s) 'ng' on XMP0 in 's5l_nand4_1', XMP1 in 's5l_nand4_1', XMP2 in 's5l_nand4_1' and 1 more -- each was dropped before the compare, which ran as if the card did not state it: a 'match' does not confirm the layout agrees with it, and a simulator reading the same card may see a different device. Parameters the conversion read for this class: 'l', 'm', 'w'. Take a parameter the card should not state out of the reference, or set options.strict_reference_parameters to fail the run on it (see docs/cli/lvs.md, 'reference.parameter_dropped')",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "pfet"
+      },
+      "property": null,
+      "details": {
+        "device_kind": "mos",
+        "cards": 4,
+        "read_parameters": [
+          "l",
+          "m",
+          "w"
+        ],
+        "ignored_parameters": [],
+        "dropped_parameters": [
+          {
+            "parameter": "ng",
+            "instance_count": 4,
+            "instances": [
+              {
+                "instance": "XMP0",
+                "circuit": "s5l_nand4_1"
+              },
+              {
+                "instance": "XMP1",
+                "circuit": "s5l_nand4_1"
+              },
+              {
+                "instance": "XMP2",
+                "circuit": "s5l_nand4_1"
+              },
+              {
+                "instance": "XMP3",
+                "circuit": "s5l_nand4_1"
+              }
+            ],
+            "instances_truncated": false
+          }
+        ]
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    }
+  ],
+  "net_correspondence": [
+    {
+      "layout": "A",
+      "layout_id": 0,
+      "layout_structural_id": "$1.g,$17.g",
+      "layout_circuit": "s5l_nand4_1",
+      "layout_anchor": {
+        "cell": "s5l_nand4_1",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.565,
+          "bottom": 0.15,
+          "right": 0.695,
+          "top": 3.21
+        }
+      },
+      "reference": "A",
+      "reference_id": 0,
+      "reference_structural_id": "N0.g,P0.g",
+      "reference_circuit": "S5L_NAND4_1",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "B",
+      "layout_id": 1,
+      "layout_structural_id": "$19.g,$5.g",
+      "layout_circuit": "s5l_nand4_1",
+      "layout_anchor": {
+        "cell": "s5l_nand4_1",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 3.42,
+          "bottom": 1.82,
+          "right": 3.72,
+          "top": 2.12
+        }
+      },
+      "reference": "B",
+      "reference_id": 1,
+      "reference_structural_id": "N1.g,P1.g",
+      "reference_circuit": "S5L_NAND4_1",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "C",
+      "layout_id": 2,
+      "layout_structural_id": "$21.g,$9.g",
+      "layout_circuit": "s5l_nand4_1",
+      "layout_anchor": {
+        "cell": "s5l_nand4_1",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 6.36,
+          "bottom": 1.82,
+          "right": 6.66,
+          "top": 2.12
+        }
+      },
+      "reference": "C",
+      "reference_id": 2,
+      "reference_structural_id": "N2.g,P2.g",
+      "reference_circuit": "S5L_NAND4_1",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "D",
+      "layout_id": 3,
+      "layout_structural_id": "$13.g,$23.g",
+      "layout_circuit": "s5l_nand4_1",
+      "layout_anchor": {
+        "cell": "s5l_nand4_1",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 9.3,
+          "bottom": 1.82,
+          "right": 9.6,
+          "top": 2.12
+        }
+      },
+      "reference": "D",
+      "reference_id": 3,
+      "reference_structural_id": "N3.g,P3.g",
+      "reference_circuit": "S5L_NAND4_1",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "\\$7",
+      "layout_id": 5,
+      "layout_structural_id": "$1.d,$5.s",
+      "layout_circuit": "s5l_nand4_1",
+      "layout_anchor": {
+        "cell": "s5l_nand4_1",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.76,
+          "bottom": 0.81,
+          "right": 0.92,
+          "top": 0.97
+        }
+      },
+      "reference": "N1",
+      "reference_id": 7,
+      "reference_structural_id": "N0.s,N1.d",
+      "reference_circuit": "S5L_NAND4_1",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$8",
+      "layout_id": 6,
+      "layout_structural_id": "$5.d,$9.s",
+      "layout_circuit": "s5l_nand4_1",
+      "layout_anchor": {
+        "cell": "s5l_nand4_1",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 3.7,
+          "bottom": 0.47,
+          "right": 3.86,
+          "top": 0.63
+        }
+      },
+      "reference": "N2",
+      "reference_id": 8,
+      "reference_structural_id": "N1.s,N2.d",
+      "reference_circuit": "S5L_NAND4_1",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$9",
+      "layout_id": 7,
+      "layout_structural_id": "$13.s,$9.d",
+      "layout_circuit": "s5l_nand4_1",
+      "layout_anchor": {
+        "cell": "s5l_nand4_1",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 6.64,
+          "bottom": 0.81,
+          "right": 6.8,
+          "top": 0.97
+        }
+      },
+      "reference": "N3",
+      "reference_id": 9,
+      "reference_structural_id": "N2.s,N3.d",
+      "reference_circuit": "S5L_NAND4_1",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 8,
+      "layout_structural_id": "$17.b,$17.d,$19.b,$19.d,$21.b,$21.d,$23.b,$23.d",
+      "layout_circuit": "s5l_nand4_1",
+      "layout_anchor": {
+        "cell": "s5l_nand4_1",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.34,
+          "bottom": 3.35,
+          "right": 0.5,
+          "top": 3.51
+        }
+      },
+      "reference": "VDD",
+      "reference_id": 5,
+      "reference_structural_id": "P0.b,P0.s,P1.b,P1.s,P2.b,P2.s,P3.b,P3.s",
+      "reference_circuit": "S5L_NAND4_1",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 9,
+      "layout_structural_id": "$1.b,$13.b,$13.d,$5.b,$9.b",
+      "layout_circuit": "s5l_nand4_1",
+      "layout_anchor": {
+        "cell": "s5l_nand4_1",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.34,
+          "bottom": -0.15,
+          "right": 0.5,
+          "top": 0.01
+        }
+      },
+      "reference": "VSS",
+      "reference_id": 6,
+      "reference_structural_id": "N0.b,N1.b,N2.b,N3.b,N3.s",
+      "reference_circuit": "S5L_NAND4_1",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "Y",
+      "layout_id": 4,
+      "layout_structural_id": "$1.s,$17.s,$19.s,$21.s,$23.s",
+      "layout_circuit": "s5l_nand4_1",
+      "layout_anchor": {
+        "cell": "s5l_nand4_1",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.34,
+          "bottom": 0.47,
+          "right": 0.5,
+          "top": 0.63
+        }
+      },
+      "reference": "Y",
+      "reference_id": 4,
+      "reference_structural_id": "N0.d,P0.d,P1.d,P2.d,P3.d",
+      "reference_circuit": "S5L_NAND4_1",
+      "reference_anchor": null,
+      "pin": true
+    }
+  ],
+  "device_correspondence": [
+    {
+      "reference": {
+        "circuit": "S5L_NAND4_1",
+        "class": "NFET",
+        "name": "N0",
+        "members": [
+          {
+            "name": "N0",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "S5L_NAND4_1",
+              "device": "N0",
+              "instance": "XMN0"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "s5l_nand4_1",
+        "class": "nfet",
+        "name": "$1",
+        "members": [
+          {
+            "class": "nfet",
+            "name": "$1",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 0.63,
+              "y_um": 0.72
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$1",
+              "instance": null
+            }
+          },
+          {
+            "class": "nfet",
+            "name": "$2",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 1.05,
+              "y_um": 0.72
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$2",
+              "instance": null
+            }
+          },
+          {
+            "class": "nfet",
+            "name": "$3",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 1.47,
+              "y_um": 0.72
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$3",
+              "instance": null
+            }
+          },
+          {
+            "class": "nfet",
+            "name": "$4",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 1.89,
+              "y_um": 0.72
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$4",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "S5L_NAND4_1",
+        "class": "NFET",
+        "name": "N1",
+        "members": [
+          {
+            "name": "N1",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "S5L_NAND4_1",
+              "device": "N1",
+              "instance": "XMN1"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "s5l_nand4_1",
+        "class": "nfet",
+        "name": "$5",
+        "members": [
+          {
+            "class": "nfet",
+            "name": "$5",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 3.57,
+              "y_um": 0.72
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$5",
+              "instance": null
+            }
+          },
+          {
+            "class": "nfet",
+            "name": "$6",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 3.99,
+              "y_um": 0.72
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$6",
+              "instance": null
+            }
+          },
+          {
+            "class": "nfet",
+            "name": "$7",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 4.41,
+              "y_um": 0.72
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$7",
+              "instance": null
+            }
+          },
+          {
+            "class": "nfet",
+            "name": "$8",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 4.83,
+              "y_um": 0.72
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$8",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "S5L_NAND4_1",
+        "class": "NFET",
+        "name": "N2",
+        "members": [
+          {
+            "name": "N2",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "S5L_NAND4_1",
+              "device": "N2",
+              "instance": "XMN2"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "s5l_nand4_1",
+        "class": "nfet",
+        "name": "$9",
+        "members": [
+          {
+            "class": "nfet",
+            "name": "$10",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 6.93,
+              "y_um": 0.72
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$10",
+              "instance": null
+            }
+          },
+          {
+            "class": "nfet",
+            "name": "$11",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 7.35,
+              "y_um": 0.72
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$11",
+              "instance": null
+            }
+          },
+          {
+            "class": "nfet",
+            "name": "$12",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 7.77,
+              "y_um": 0.72
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$12",
+              "instance": null
+            }
+          },
+          {
+            "class": "nfet",
+            "name": "$9",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 6.51,
+              "y_um": 0.72
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$9",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "S5L_NAND4_1",
+        "class": "NFET",
+        "name": "N3",
+        "members": [
+          {
+            "name": "N3",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "S5L_NAND4_1",
+              "device": "N3",
+              "instance": "XMN3"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "s5l_nand4_1",
+        "class": "nfet",
+        "name": "$13",
+        "members": [
+          {
+            "class": "nfet",
+            "name": "$13",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 9.45,
+              "y_um": 0.72
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$13",
+              "instance": null
+            }
+          },
+          {
+            "class": "nfet",
+            "name": "$14",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 9.87,
+              "y_um": 0.72
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$14",
+              "instance": null
+            }
+          },
+          {
+            "class": "nfet",
+            "name": "$15",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 10.29,
+              "y_um": 0.72
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$15",
+              "instance": null
+            }
+          },
+          {
+            "class": "nfet",
+            "name": "$16",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 10.71,
+              "y_um": 0.72
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$16",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "S5L_NAND4_1",
+        "class": "PFET",
+        "name": "P0",
+        "members": [
+          {
+            "name": "P0",
+            "class": "PFET",
+            "placement": null,
+            "source": {
+              "circuit": "S5L_NAND4_1",
+              "device": "P0",
+              "instance": "XMP0"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "s5l_nand4_1",
+        "class": "pfet",
+        "name": "$17",
+        "members": [
+          {
+            "class": "pfet",
+            "name": "$17",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 0.63,
+              "y_um": 2.61
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$17",
+              "instance": null
+            }
+          },
+          {
+            "class": "pfet",
+            "name": "$18",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 1.05,
+              "y_um": 2.61
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$18",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "S5L_NAND4_1",
+        "class": "PFET",
+        "name": "P1",
+        "members": [
+          {
+            "name": "P1",
+            "class": "PFET",
+            "placement": null,
+            "source": {
+              "circuit": "S5L_NAND4_1",
+              "device": "P1",
+              "instance": "XMP1"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "s5l_nand4_1",
+        "class": "pfet",
+        "name": "$19",
+        "members": [
+          {
+            "class": "pfet",
+            "name": "$19",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 3.57,
+              "y_um": 2.61
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$19",
+              "instance": null
+            }
+          },
+          {
+            "class": "pfet",
+            "name": "$20",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 3.99,
+              "y_um": 2.61
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$20",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "S5L_NAND4_1",
+        "class": "PFET",
+        "name": "P2",
+        "members": [
+          {
+            "name": "P2",
+            "class": "PFET",
+            "placement": null,
+            "source": {
+              "circuit": "S5L_NAND4_1",
+              "device": "P2",
+              "instance": "XMP2"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "s5l_nand4_1",
+        "class": "pfet",
+        "name": "$21",
+        "members": [
+          {
+            "class": "pfet",
+            "name": "$21",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 6.51,
+              "y_um": 2.61
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$21",
+              "instance": null
+            }
+          },
+          {
+            "class": "pfet",
+            "name": "$22",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 6.93,
+              "y_um": 2.61
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$22",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "S5L_NAND4_1",
+        "class": "PFET",
+        "name": "P3",
+        "members": [
+          {
+            "name": "P3",
+            "class": "PFET",
+            "placement": null,
+            "source": {
+              "circuit": "S5L_NAND4_1",
+              "device": "P3",
+              "instance": "XMP3"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "s5l_nand4_1",
+        "class": "pfet",
+        "name": "$23",
+        "members": [
+          {
+            "class": "pfet",
+            "name": "$23",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 9.45,
+              "y_um": 2.61
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$23",
+              "instance": null
+            }
+          },
+          {
+            "class": "pfet",
+            "name": "$24",
+            "placement": {
+              "cell": "s5l_nand4_1",
+              "instance_path": [],
+              "x_um": 9.87,
+              "y_um": 2.61
+            },
+            "source": {
+              "circuit": "s5l_nand4_1",
+              "device": "$24",
+              "instance": null
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "timing": {
+    "stages": {
+      "extract_layout": 0.032,
+      "reference_preparation": 0.011,
+      "netlist_preparation": 0.014,
+      "compare": 0.008
+    },
+    "total_seconds": 0.148,
+    "unattributed_seconds": 0.084,
+    "extract_layout": {
+      "stages": {
+        "read_layout": 0.002,
+        "l2n_extract_netlist": 0.002,
+        "region_preparation": 0.013,
+        "netlist_postprocess": 0.012,
+        "device_extraction": 0.0,
+        "diagnostics": 0.0,
+        "unsupported_devices": 0.0,
+        "unmodeled_marker_diagnostic": 0.0,
+        "extract_layout": 0.002
+      },
+      "total_seconds": 0.032,
+      "unattributed_seconds": 0.0
+    }
+  }
+}
