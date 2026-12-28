@@ -29,7 +29,16 @@ PAR_FILE = ROOT / PAR
 STA_FILE = ROOT / STA
 
 sys.path.insert(0, str(ROOT / "flow" / "benchmark"))
-from run_benchmark import SEED, TARGETS, VECTOR_COUNT, liberty_cells, write_vectors  # noqa: E402
+import run_benchmark  # noqa: E402
+from run_benchmark import (  # noqa: E402
+    CONSTRAINTS,
+    LEGS,
+    SEED,
+    TARGETS,
+    VECTOR_COUNT,
+    liberty_cells,
+    write_vectors,
+)
 
 AREA_QUANTITY = "Post-synthesis cell area (row 10)"
 CORNER_METRICS = (
@@ -204,13 +213,50 @@ def area_of_leg(bench, record, name):
     return leg["area_um2"] if abs(area - leg["area_um2"]) <= 1e-6 else None
 
 
+def sta_of_leg(bench, record, name):
+    """The leg's STA report and request, only if the report was produced from the leg's
+    netlist, Liberty and that request, under the shared constraints; else None."""
+    leg = bench["legs"][name]
+    spec = LEGS[name]
+    sta = json.loads((record / name / "sta.json").read_text())
+    request = json.loads((record / name / "sta.request.json").read_text())
+    netlist_hash = _digest(record / name / "add8.v")
+    liberty_hash = _digest(ROOT / leg["liberty"])
+    constraints = dict(request["constraints"])
+    constraints.pop("power_activity_pins", None)
+    # klt's `request_sha256`: the request as canonical (sorted, compact) JSON.
+    canonical = json.dumps(request, sort_keys=True, separators=(",", ":")).encode()
+    provenance = sta["provenance"]
+    if (
+        sta["status"] != "ok"
+        or leg["liberty"] != str(spec["lib"].relative_to(run_benchmark.ROOT))
+        or liberty_hash != leg["liberty_sha256"]
+        or netlist_hash != leg["netlist_sha256"]
+        or provenance["input"]["content_hash"] != f"sha256:{netlist_hash}"
+        or provenance["deck"]["content_hash"] != f"sha256:{liberty_hash}"
+        or provenance["request_sha256"] != hashlib.sha256(canonical).hexdigest()
+        or constraints != CONSTRAINTS
+        or bench["constraints"] != CONSTRAINTS
+        or {k: v for k, v in request.items() if k != "constraints"}
+        != {
+            "verilog": "add8.v",
+            "hdl_toplevel": "add8",
+            "pdk": {"cell_library": spec["cell_library"], "corner": spec["corner"]},
+        }
+    ):
+        return None
+    return sta, request
+
+
 def energy_of_leg(bench, record, name):
     """Row 11: annotated power x stimulus window, with the stimulus and annotations checked."""
     leg = bench["legs"][name]
     stimulus, constraints = bench["stimulus"], bench["constraints"]
-    sta = json.loads((record / name / "sta.json").read_text())
+    bound = sta_of_leg(bench, record, name)
+    if bound is None:
+        return None
+    sta, request = bound
     activity = json.loads((record / name / "activity.json").read_text())
-    request = json.loads((record / name / "sta.request.json").read_text())
     annotated = [
         {"pins": [pin], "activity": round(a["activity"], 6), "duty": round(a["duty"], 6)}
         for pin, a in sorted(activity.items())
@@ -238,7 +284,10 @@ def energy_of_leg(bench, record, name):
 def delay_of_leg(bench, record, name):
     """Row 12: the worst path's arrival minus its input delay."""
     stored = bench["legs"][name]["worst_setup_path"]["data_path_delay_ns"]
-    sta = json.loads((record / name / "sta.json").read_text())
+    bound = sta_of_leg(bench, record, name)
+    if bound is None:
+        return None
+    sta, _ = bound
     stages = sta["worst_setup_path"]["stages"]["stages"]
     return stored if abs(stages[-1]["path_ns"] - stages[0]["path_ns"] - stored) <= 1e-6 else None
 

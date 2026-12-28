@@ -169,11 +169,14 @@ each netlist under one constraint set (10 ns virtual clock, 2 ns input and
 output delays, 0.1 ns input transition, 6 fF output load, no wire-load model)
 with per-pin switching activity from an Icarus zero-delay simulation of the
 same 1000 seeded vectors (seed 1, `benchmark` writes `vectors.txt`), applied
-through `constraints.power_activity_pins`. Area is counts x Liberty `area`,
+through `constraints.power_activity_pins`. The energy window starts with the first
+vector already applied: toggles cover the transitions between consecutive vectors,
+not the change from all-zero inputs to the first one. Area is counts x Liberty `area`,
 energy is `power_breakdown_mw.total` x vectors x clock period (mW·ns = pJ),
 delay is the worst path's arrival minus its input delay.
 
 Limits, identical on both legs: functional toggles only (no glitch activity),
 pin capacitance only (no wires), and no sizing on the own leg (two cell
 classes, one NAND drive). `python3 manifests/check_item8_digital_report.py`
-recomputes every figure in the item 8 report from the record.
+recomputes every figure in the item 8 report from the record, and rejects a timing
+report whose netlist, Liberty or request digest differs from the leg's own.

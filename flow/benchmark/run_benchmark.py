@@ -281,7 +281,9 @@ def write_vectors(path: Path) -> list[int]:
 
 
 TESTBENCH = """`timescale 1ns/1ps
-// Applies one vector per {period} ns cycle, {count} cycles from t = 0. Inputs start at 0.
+// Applies one vector per {period} ns cycle, {count} cycles from t = 0. The first vector is
+// applied at t = 0, so the recorded window starts in that vector's state: toggles cover the
+// transitions between consecutive vectors, not the one from the all-zero declaration values.
 module tb;
   reg clk = 0;
   reg [7:0] a = 0, b = 0;
@@ -484,7 +486,9 @@ def render_record(b: dict) -> str:
     lines += [
         "", "## Stimulus and derivation", "",
         f"- Seed {b['stimulus']['seed']}, {b['stimulus']['vector_count']} ordered vectors on a[7:0], b[7:0], cin (`vectors.txt`, one per"
-        f" {b['constraints']['clock_period_ns']} ns cycle; inputs start at 0), window {b['stimulus']['window_ns']} ns.",
+        f" {b['constraints']['clock_period_ns']} ns cycle), window {b['stimulus']['window_ns']} ns.",
+        "- The energy window starts with the first vector already applied (t = 0): toggles cover the transitions"
+        " between consecutive vectors, and the change from all-zero inputs to the first vector is not counted.",
         f"- Activity source: {b['stimulus']['activity_source']}; per-pin toggle counts and duty in `<leg>/activity.json`,",
         "  annotated to OpenSTA through `klt sta` `constraints.power_activity_pins` (`power_basis.activity_source: pins`).",
         f"- {b['stimulus']['energy_derivation']}.",

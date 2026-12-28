@@ -1,5 +1,6 @@
 """The attested report and inventory must associate each number with its source."""
 
+import hashlib
 import itertools
 import json
 import shutil
@@ -283,3 +284,35 @@ def test_row_10_liberty_areas_match_the_placement_checked_view():
     own = run_benchmark.liberty_cells(run_benchmark.LEGS["own"]["lib"])
     assert own
     assert {n: c["area_um2"] for n, c in own.items()} == {n: checked[n]["area_um2"] for n in own}
+
+
+def test_sta_report_of_another_netlist_fails(tmp_path, monkeypatch):
+    record = _rewire(tmp_path, monkeypatch) / BENCH_RECORD
+    superseded = checker.run_benchmark.ROOT / "flow/records/20261228-39bba18/baseline/sta.json"
+    shutil.copyfile(superseded, record / "baseline/sta.json")
+    assert checker.main() == 1
+
+
+@pytest.mark.parametrize("name", ["own", "baseline"])
+def test_sta_request_edited_after_the_run_fails(tmp_path, monkeypatch, name):
+    record = _rewire(tmp_path, monkeypatch) / BENCH_RECORD
+    path = record / name / "sta.request.json"
+    request = json.loads(path.read_text())
+    request["constraints"]["clock_period_ns"] = 5.0
+    path.write_text(json.dumps(request))
+    assert checker.main() == 1
+
+
+@pytest.mark.parametrize("name", ["own", "baseline"])
+def test_leg_timed_under_other_constraints_fails(tmp_path, monkeypatch, name):
+    """A self-consistent report and request still have to use the shared constraints."""
+    record = _rewire(tmp_path, monkeypatch) / BENCH_RECORD
+    path = record / name / "sta.request.json"
+    request = json.loads(path.read_text())
+    request["constraints"]["output_load_pf"] = 0.012
+    path.write_text(json.dumps(request))
+    report = json.loads((record / name / "sta.json").read_text())
+    canonical = json.dumps(request, sort_keys=True, separators=(",", ":")).encode()
+    report["provenance"]["request_sha256"] = hashlib.sha256(canonical).hexdigest()
+    (record / name / "sta.json").write_text(json.dumps(report))
+    assert checker.main() == 1
