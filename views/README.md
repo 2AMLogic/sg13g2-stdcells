@@ -125,6 +125,6 @@ own corner name. It runs `klt synthesize --verify-equivalence` and checks
 the reported Liberty digest, all mapped types and the equivalence verdict before
 publishing. The 10 ns target, `sg13g2_buf_4` driver and 6 fF load describe
 this mapping check. The paired benchmark ([flow](../flow/README.md#add8-benchmark-issue-286),
-[record `20261228-39bba18`](../flow/records/20261228-39bba18/RECORD.md)) times
+[record `20261228-aa243f1`](../flow/records/20261228-aa243f1/RECORD.md)) times
 both legs under identical OpenROAD constraints; the view was re-measured with
 the four-cell view's klt revision in `20261228-050327-2f392aa.md`.

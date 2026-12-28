@@ -66,7 +66,7 @@ and are re-derived from those files rather than restated here where they move.
   `flow/records/20261107-a1a4ec6/drc.json` (`clean`) and
   `flow/records/20261104-df96543/lvs.json` (`match`).
 - **The paired `add8` benchmark (spec rows 10-12, issue #286)**:
-  `flow/records/20261228-39bba18/benchmark.json`, this library's four TT cells
+  `flow/records/20261228-aa243f1/benchmark.json`, this library's four TT cells
   against the `klt characterize` re-characterized `sg13g2_stdcell` view, one
   Yosys/ABC/OpenROAD flow post-synthesis. Own / baseline: area 495.3312 /
   411.8688 um2 (1.2026x, row 10 misses <= 1.00x), energy 219.647 / 155.32 pJ
@@ -139,7 +139,7 @@ Deliberately not being built yet, and what each waits on:
   row 9's target); the two-corner stretch goal waits on a multi-corner
   `klt characterize` run and the evidence record for it.
 - **Benchmark rows 10 and 11.** The first paired measurement
-  (`flow/records/20261228-39bba18`, four cells) misses the area and energy
+  (`flow/records/20261228-aa243f1`, four cells) misses the area and energy
   bounds and meets the delay bound; ABC can map this library only through its
   NAND/NOT gate basis because `read_lib` refuses a Liberty with fewer than
   three cell classes. Re-measuring waits on more combinational families; no
