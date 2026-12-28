@@ -276,11 +276,20 @@ gone.
   `spec/0004-second-intra-cell-routing-layer.md` (`Status: RATIFIED`) place
   since issue #384, by geometry and on Metal1 alone -- no cell is drawn on a
   second layer, and the row's Metal2 trial has not been needed.
-- **Cell area in the Liberty view** (row 10 needs it). Done when each cell
-  in the `.lib` has an `area` derived from the generated layout.
+- **Cell area in the Liberty view** (row 10 needs it). Done (#510): each cell
+  in the `.lib` carries one `area` equal to its LEF `SIZE` width × height,
+  derived from the generated layout's placement outline and re-applied by
+  `layout/gen_abstracts.py` after every characterization
+  ([views/README.md](views/README.md)).
 - **LEF abstracts in `views/`** with the 0.42 um track definition the
-  benchmark basis requires. No longer blocked on LVS: the four committed
-  cells are matched (row 8).
+  benchmark basis requires. Done (#510): `views/sg13g2_stdcells.lef` is
+  generated from the config and the shipped GDS, and the 0.42 um track setup
+  is the one `flow/lef-smoke/smoke.tcl` builds from the site before
+  `make_tracks` (the stock tech LEF pitches Metal2 and Metal4 at 0.48 um).
+  `flow/records/20261228-c4e1012` places and detail-routes every shipped
+  cell's signal pins on it with no inaccessible pin, unrouted net or router
+  violation — a pin-access check, not a DRC signoff. Pointing the benchmark
+  run itself at this LEF (instead of the stock library) is still to do.
 
 ## Later
 

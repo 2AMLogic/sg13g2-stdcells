@@ -14,6 +14,8 @@ pins both files).
 ```
 python3 layout/gen_layouts.py --config layout/example_config.json           # write layout/gds/*.gds
 python3 layout/gen_layouts.py --config layout/example_config.json --check   # freshness
+python3 layout/gen_abstracts.py --config layout/example_config.json           # views/sg13g2_stdcells.lef + Liberty areas
+python3 layout/gen_abstracts.py --config layout/example_config.json --check   # freshness
 python3 -m unittest discover -s layout/tests                                # tests
 python3 layout/run_lvs.py --config layout/example_config.json               # LVS -> layout/lvs/
 python3 layout/run_erc.py --config layout/example_config.json               # ERC -> layout/erc/
@@ -26,6 +28,27 @@ placed, or its finished drawing breaks one of the config's own rules (stderr
 names the cell and the reason; no GDS is written for any cell).
 Output is byte-deterministic (own GDSII writer, zero timestamps, sorted shapes),
 so `--check` is a byte compare.
+
+## `gen_abstracts.py` — LEF abstract and Liberty placement areas (issue #510)
+
+Reads the same config and the committed `gds/*.gds` it produced (never the
+placement engine) and writes `views/sg13g2_stdcells.lef`: one `SITE` (gate
+pitch × row height) and one `MACRO` per cell whose `SIZE` is the supply rails'
+span, whose `PIN` ports are the drawn Metal1 of each labelled net, and whose
+`OBS` is the Metal1 no label touches. Nets are attributed through Metal1 /
+Cont / GatPoly connectivity (same-layer contact, or a Cont between layers; a
+Metal1 crossing over poly is not a contact, and diffusion is not a conductor
+here — a strip runs through every node of its device). The same run inserts
+`area : <width × height>;` as the first attribute of every configured cell in
+the in-house TT Liberty and leaves every other byte alone; `--check` rebuilds
+both in memory and writes nothing. Exit codes as for `gen_layouts.py`, with `3`
+naming a cell that cannot be abstracted (a pin without labelled Metal1, rails
+off the row or the site grid, a component carrying two labels). The abstract is
+checked against its own stream before it is written or compared
+(`check_geometry`: ports covered by their net's Metal1, obstructions on drawn
+Metal1 and clear of every port, all Metal1 accounted for); the tests attack
+that check with shifted ports. Stdlib only. The contract and the regeneration
+sequence are in [views/README.md](../views/README.md).
 
 ### Config contract (`schema_version` 1)
 

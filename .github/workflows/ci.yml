@@ -32,6 +32,8 @@ jobs:
         run: ./check-ci.sh netlists
       - name: layouts are fresh
         run: ./check-ci.sh layouts
+      - name: LEF abstract and Liberty areas are fresh
+        run: ./check-ci.sh views
       - name: evidence check accepts the committed record
         run: ./check-ci.sh evidence-accept
       - name: evidence check rejects the negative control

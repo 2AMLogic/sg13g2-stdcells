@@ -1,0 +1,67 @@
+{
+  "status": "pass",
+  "openroad": {
+    "version": "26Q3-1510-g6cb3f2b704",
+    "image": "openroad/orfs@sha256:bb7f31697fb8466ab61852fc796376cc16d9df38f762ccb733218b8a5e55824b"
+  },
+  "pdk": {
+    "name": "IHP-Open-PDK",
+    "variant": "ihp-sg13g2",
+    "version": "0.3.0",
+    "store_sha256": "b3943b5757f106b62bf54d3477f76e4ea6deed9ff3e9772dab598e03b9f4b863"
+  },
+  "inputs": {
+    "tech_lef": {
+      "path": "/home/ubuntu/share/pdk/ihp-sg13g2/libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef",
+      "sha256": "a12fecdead5721dc3bd14fb75bd0915c61afba064e38af8c7b69d59d9da05080"
+    },
+    "cell_lef": {
+      "path": "views/sg13g2_stdcells.lef",
+      "sha256": "977e9505139335d4d6300b7b1bc4637ffce62a4f98edee32961dd75c088cb7d7"
+    },
+    "liberty": {
+      "path": "views/sg13g2_stdcells_tt_1p20v_25c.lib",
+      "sha256": "cfbcc5d13d870534f9ddfd09a6a2d8f5eeb237d54f5afb9f4f3f09a06391d376"
+    },
+    "netlist": {
+      "path": "flow/lef-smoke/smoke.v",
+      "sha256": "ce1db86033370d53d1e8c8ad88f6cf9b1906d5004bcb6b4b885bf5e56535ed03"
+    },
+    "script": {
+      "path": "flow/lef-smoke/smoke.tcl",
+      "sha256": "944b36a17ffd5b82576635dd9a5a39f835c834d2f40057f7fb059d88ac706ac6"
+    }
+  },
+  "track_setup": {
+    "site_um": "0.42",
+    "layers": [
+      "Metal1",
+      "Metal2",
+      "Metal3",
+      "Metal4",
+      "Metal5"
+    ],
+    "pitch_um": "0.42",
+    "all_layers_at_site_pitch": 1
+  },
+  "placement": {
+    "instances": 16,
+    "utilization": "0.810",
+    "check": "legal"
+  },
+  "pin_access": {
+    "std_cell_pins": 36,
+    "std_cell_pins_without_access_point": 0,
+    "valid_via_access_points": 38,
+    "valid_planar_access_points": 0
+  },
+  "route": {
+    "exit_status": 0,
+    "design_is_routed": 1,
+    "drt_violations": 0,
+    "drc_report_violations": 0,
+    "nets": 24,
+    "complete": 1,
+    "wire_length": "182"
+  }
+}

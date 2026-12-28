@@ -5,8 +5,44 @@ derived from the corner's supply/temperature pairing in
 `sim.harness.corners.CHAR_CORNER_PVT` (`sim.characterize.request.library_view_name`):
 `sg13g2_stdcells_<corner>_<supply>v_<temp>c`, with negative temperatures
 spelling `m` for minus — so TT/1.20 V/25 C is `sg13g2_stdcells_tt_1p20v_25c.lib`
-and FF/1.32 V/-40 C is `sg13g2_stdcells_ff_1p32v_m40c.lib`. LEF abstracts are
-future work (ROADMAP.md).
+and FF/1.32 V/-40 C is `sg13g2_stdcells_ff_1p32v_m40c.lib`.
+
+## LEF: `sg13g2_stdcells.lef`
+
+One LEF abstract per configured cell, generated from
+`layout/example_config.json` and the committed production GDS in `layout/gds/`
+by `layout/gen_abstracts.py`. Do not edit it by hand; regenerate (this also
+applies the Liberty areas of the next section):
+
+```
+python3 layout/gen_abstracts.py --config layout/example_config.json           # write views/sg13g2_stdcells.lef, apply areas
+python3 layout/gen_abstracts.py --config layout/example_config.json --check   # freshness (CI's `views` stage)
+```
+
+The file holds one `SITE` (`CoreSite`, the config's gate pitch by its row
+height, 0.42 × 3.36 um) and one `MACRO` per cell. Everything in a `MACRO` is
+read from the cell's GDS, so a newly configured cell needs no generator change
+once its GDS exists: `SIZE` is the supply rails' common span (the rails run the
+full cell width and are centred on the row edges), `SYMMETRY X Y` follows from
+that, and each `PIN` port is the drawn Metal1 of the net the GDS labels with
+the pin's name — attributed through the conductor stack Metal1 / Cont / GatPoly,
+so a gate's pads are one net although only one pad carries the label, while a
+Metal1 crossing over poly is not a contact. Pin names, directions and uses come
+from the config (`inputs`, `outputs`, `process.vdd_net` / `vss_net`). Metal1
+no label touches is internal wiring (the `nand2`'s series-stack node) and is
+the macro's `OBS`. Before writing or comparing anything, the generator checks
+the abstract against the stream it came from: every port covered by its own
+net's Metal1, every obstruction on drawn Metal1 and clear of every port, and
+the two together accounting for all of the cell's Metal1.
+
+OpenROAD reads the file together with the PDK's `sg13g2_tech.lef`; the two
+never load side by side with the stock `sg13g2_stdcell.lef`, whose macros carry
+the same names. Pin access on this geometry is recorded by
+[`flow/lef-smoke/run.sh`](../flow/lef-smoke/run.sh) (issue #510):
+[`records/20261228-c4e1012`](../flow/records/20261228-c4e1012/RECORD.md) places
+and detail-routes every shipped cell's signal pins on the 0.42 um track setup
+with no inaccessible pin, unrouted net or router violation. That is a
+pin-access check, not a foundry DRC signoff.
 
 ## Liberty: `sg13g2_stdcells_tt_1p20v_25c.lib`
 
@@ -15,17 +51,36 @@ NLDM Liberty at TT / 1.20 V / 25 C for the cells in `layout/example_config.json`
 
 ```
 python3 -m sim.characterize --pdk-dir <ihp-sg13g2 dir>
+python3 layout/gen_abstracts.py --config layout/example_config.json
 ```
 
-The command regenerates each cell's SPICE with `design/gen_netlists.py` from the
+The first command regenerates each cell's SPICE with `design/gen_netlists.py` from the
 same config, runs one `cells`-form `klt characterize` request (a single corner,
 so it runs locally), rewrites the `.lib` and its `.lib.provenance` sidecar
 (klt version, repo commit, corner, config path and SHA-256, the IHP-Open-PDK
 commit the `--pdk-dir` checkout was at, evidence record id), and appends a
-record under `sim/characterize/records/`. Combinational arcs only. The
-`--pdk-dir` must be a clean IHP-Open-PDK git checkout — the run refuses
-otherwise, and how to make one at the pinned commit is in the root README
-("Reproducing the characterization").
+record under `sim/characterize/records/`. Combinational arcs only. It writes
+no `area`. The `--pdk-dir` must be a clean IHP-Open-PDK git checkout — the run
+refuses otherwise, and how to make one at the pinned commit is in the root
+README ("Reproducing the characterization").
+
+The second command re-applies the placement areas: `klt characterize` has just
+rewritten the view, so run it after every characterization (for another corner,
+add `--lib views/<that view>.lib`). Each cell carries exactly one `area`, in
+um^2, equal to its LEF `SIZE` width × height — the placement outline, not the
+full drawn bounding box, which includes the rail and well overhangs. It is the
+first attribute of the cell group, and removing those generated lines
+reproduces `klt characterize`'s output byte for byte: the timing tables are
+untouched. `python3 -m sim.characterize.check_library` checks the view against
+its sidecar and does not look at `area`; `layout/gen_abstracts.py --check` is
+what pins it.
+
+| Cell | Placement size (um) | Area (um^2) |
+| --- | --- | ---: |
+| `sg13g2_inv_1` | 1.26 × 3.36 | 4.2336 |
+| `sg13g2_inv_2` | 1.68 × 3.36 | 5.6448 |
+| `sg13g2_inv_4` | 2.52 × 3.36 | 8.4672 |
+| `sg13g2_nand2_1` | 1.68 × 3.36 | 5.6448 |
 
 The committed four-cell view used klt's default 2 ns settling window.
 The shared request now specifies 3 ns for both libraries because the

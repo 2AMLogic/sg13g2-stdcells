@@ -18,6 +18,8 @@
 #                    width-scaled known-bad fixtures under sim/yield/ (the
 #                    full campaign's four cells and the pilot's two)
 #   layouts          generated layouts are fresh
+#   views            the LEF abstract and the Liberty placement areas under
+#                    views/ are fresh (derived from the config and the GDS)
 #   evidence-accept  the evidence check accepts the committed flow record
 #   evidence-reject  the evidence check rejects the negative control
 #   evidence-sta-fv-accept  the six-argument evidence check (gates 4 STA and 5
@@ -47,7 +49,7 @@ cd "$(dirname "$0")"
 # The flow record CI gates on. Repointing CI at a newer record is this one line.
 FLOW_RECORD=flow/records/20261104-df96543
 
-ALL_STAGES="tests attestations manifest-pins netlists layouts evidence-accept evidence-reject evidence-sta-fv-accept evidence-sta-fv-reject evidence-sdf-fv-accept evidence-sdf-fv-reject request-fv-sdf"
+ALL_STAGES="tests attestations manifest-pins netlists layouts views evidence-accept evidence-reject evidence-sta-fv-accept evidence-sta-fv-reject evidence-sdf-fv-accept evidence-sdf-fv-reject request-fv-sdf"
 
 stage_tests() {
   python3 -m pytest design/tests layout/tests sim manifests/tests
@@ -102,6 +104,14 @@ stage_layouts() {
   # The recorded notch controls (layout/drc/controls/*.gds) are evidence and
   # get the same freshness check as the shipped GDS (issue #120).
   python3 layout/gen_controls.py --check
+}
+
+# The LEF abstract under views/ is generated from the config and the shipped
+# GDS, and the in-house TT Liberty's placement areas come from the same
+# outlines (issue #510). The check rebuilds both in memory, compares bytes,
+# and writes nothing; stdlib Python only, no OpenROAD and no PDK.
+stage_views() {
+  python3 layout/gen_abstracts.py --config layout/example_config.json --check
 }
 
 stage_evidence_accept() {
@@ -190,6 +200,7 @@ run_stage() {
     manifest-pins) stage_manifest_pins ;;
     netlists) stage_netlists ;;
     layouts) stage_layouts ;;
+    views) stage_views ;;
     evidence-accept) stage_evidence_accept ;;
     evidence-reject) stage_evidence_reject ;;
     evidence-sta-fv-accept) stage_evidence_sta_fv_accept ;;

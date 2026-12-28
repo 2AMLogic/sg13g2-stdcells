@@ -42,6 +42,7 @@ library (sg13g2_stdcells_tt_1p20v_25c) {
     index_2 ("0.001, 0.003, 0.01, 0.03, 0.1");
   }
   cell (sg13g2_inv_1) {
+    area : 4.2336;
     cell_leakage_power : 41.4199;
     leakage_power () {
       value : 26.348;
@@ -138,6 +139,7 @@ library (sg13g2_stdcells_tt_1p20v_25c) {
     }
   }
   cell (sg13g2_inv_2) {
+    area : 5.6448;
     cell_leakage_power : 82.8616;
     leakage_power () {
       value : 52.1628;
@@ -234,6 +236,7 @@ library (sg13g2_stdcells_tt_1p20v_25c) {
     }
   }
   cell (sg13g2_inv_4) {
+    area : 8.4672;
     cell_leakage_power : 165.745;
     leakage_power () {
       value : 103.793;
@@ -330,6 +333,7 @@ library (sg13g2_stdcells_tt_1p20v_25c) {
     }
   }
   cell (sg13g2_nand2_1) {
+    area : 5.6448;
     cell_leakage_power : 77.2622;
     leakage_power () {
       value : 35.9651;

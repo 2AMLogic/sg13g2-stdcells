@@ -73,6 +73,32 @@ citation; the `20261210-8def458` re-run on klt `0.10.1.dev1514` (issue
 #392) and the 20261107 `drc.json` are superseded for that item and kept
 unchanged.)
 
+## LEF pin-access smoke (issue #510)
+
+`lef-smoke/run.sh` is an OpenROAD run, not a klt flow: `klt place-and-route`
+selects the stock PDK library, so its records cannot speak for this library's
+own abstract. It reads the installed IHP-Open-PDK's `sg13g2_tech.lef`
+unmodified together with `views/sg13g2_stdcells.lef` and the TT Liberty,
+builds the 0.42 um × 0.42 um track setup (spec rows 2 and 4) by setting the
+vertical Metal2 and Metal4 to the LEF site's pitch before `make_tracks` —
+overriding only the track grid leaves `place_pins` on the layer's own 0.48 um
+pitch — and places and detail-routes `lef-smoke/smoke.v`: four of each shipped
+cell, chained so every signal pin sits on a routed net, at 81 % utilisation so
+the cells abut. The run passes only if the placement is legal, every
+standard-cell pin has an access point (`#stdCellPinNoAp = 0`), the design is
+fully routed and the detailed router reports no violation. It records
+`lef-smoke.json` (every figure, with each input's sha256), the session log, the
+routed `DEF` and the violation report under `records/<id>/`, and
+`layout/tests/test_gen_abstracts.py` ties the committed LEF to the latest
+passing record: a changed LEF needs a new run.
+
+```
+PDK_ROOT=<dir holding ihp-sg13g2> flow/lef-smoke/run.sh
+```
+
+Record: `records/20261228-c4e1012/RECORD.md`. This exercises pin access on the
+shipped geometry; it is not a `klt drc`/LVS signoff and not a benchmark result.
+
 ## Post-route verification (T1 item 7, issue #176)
 
 `request-par.json` sets `post_route_spef` and `post_route_sdf`, so
