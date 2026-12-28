@@ -54,32 +54,60 @@ class Command(unittest.TestCase):
 
 
 class Grading(unittest.TestCase):
+    """cell_ok takes the configured rails and the parsed spec -- the one
+    verdict the CLI grades run and check reports with. Every failure fixture
+    is otherwise clean, so each fails for the one reason it names."""
+
+    SUPPLIES = ["VDD", "VSS"]
+    SPEC = {"ties": [{"name": "nwell_tap"}, {"name": "substrate_tap"}]}
     CLEAN = {"erc_status": "clean", "erc_finding_count": 0,
              "nets": [{"name": "VDD", "matched_islands": 1, "expected_islands": 1},
                       {"name": "VSS", "matched_islands": 1, "expected_islands": 1}],
-             "erc_coverage": {"skipped": []}}
+             "erc_coverage": {"checked": ['erc.missing_tie:["nwell_tap"]',
+                                          'erc.missing_tie:["substrate_tap"]'],
+                              "skipped": []}}
     MISSING_TIE = {"rule": "erc.missing_tie", "net": "VDD", "layer": "nwell_tap"}
 
-    def test_cell_ok(self):
-        self.assertTrue(run_erc.cell_ok(self.CLEAN))
+    def grade(self, report, supplies=SUPPLIES, spec=SPEC):
+        return run_erc.cell_ok(report, supplies, spec)
 
-    def test_cell_ok_rejects_each_failure_mode(self):
-        def vary(**over):
-            rep = json.loads(json.dumps(self.CLEAN))
-            for k, v in over.items():
-                if k.endswith(".*"):
-                    rep[k[:-2]] = v
-                else:
-                    rep[k] = v
-            return rep
-        self.assertFalse(run_erc.cell_ok(vary(erc_status="clean_partial")))
-        self.assertFalse(run_erc.cell_ok(vary(erc_finding_count=1,
+    def vary(self, **over):
+        rep = json.loads(json.dumps(self.CLEAN))
+        for k, v in over.items():
+            if k.endswith(".*"):
+                rep[k[:-2]] = v
+            else:
+                rep[k] = v
+        return rep
+
+    def test_cell_ok(self):
+        self.assertTrue(self.grade(self.CLEAN))
+
+    def test_cell_ok_rejects_an_unclean_or_degenerate_report(self):
+        self.assertFalse(self.grade(self.vary(erc_status="clean_partial")))
+        self.assertFalse(self.grade(self.vary(erc_finding_count=1,
                                               erc_findings=[self.MISSING_TIE])))
-        self.assertFalse(run_erc.cell_ok(vary(**{"nets.*": [
-            {"name": "VDD", "matched_islands": 2, "expected_islands": 1},
-            {"name": "VSS", "matched_islands": 1, "expected_islands": 1}]})))
-        self.assertFalse(run_erc.cell_ok(vary(**{"erc_coverage.*": {"skipped": [
-            {"id": "erc.missing_tie", "reason": "degenerate_tap_declaration"}]}})))
+        self.assertFalse(self.grade(self.vary(**{"erc_coverage.*": {
+            "checked": self.CLEAN["erc_coverage"]["checked"],
+            "skipped": [{"id": "erc.missing_tie", "reason": "degenerate_tap_declaration"}]}})))
+
+    def test_cell_ok_requires_exactly_the_configured_rails_one_island_each(self):
+        vdd, vss = self.CLEAN["nets"]
+
+        def nets(*rows):
+            return self.grade(self.vary(**{"nets.*": list(rows)}))
+        self.assertFalse(nets(vdd, {**vss, "name": "GND"}))
+        self.assertFalse(nets(vdd))
+        self.assertFalse(nets({**vdd, "matched_islands": 2}, vss))
+        self.assertFalse(nets({**vdd, "expected_islands": 2}, vss))
+        self.assertFalse(nets({**vdd, "matched_islands": 2, "expected_islands": 2}, vss))
+        self.assertFalse(self.grade(self.CLEAN, supplies=["VDD", "GND"]))
+
+    def test_cell_ok_requires_every_declared_tie_checked(self):
+        self.assertFalse(self.grade(self.vary(**{"erc_coverage.*": {
+            "checked": self.CLEAN["erc_coverage"]["checked"][:1], "skipped": []}})))
+        self.assertFalse(self.grade(self.CLEAN, spec={
+            "ties": self.SPEC["ties"] + [{"name": "third_tap"}]}))
 
     def test_control_ok_requires_missing_tie(self):
         self.assertFalse(run_erc.control_ok({"erc_findings": []}))
@@ -122,10 +150,11 @@ class RecordedEvidence(unittest.TestCase):
 
     def test_every_cell_clean_one_island_per_supply_no_skipped_tie(self):
         # the spec committed beside the reports is the one they ran with
+        spec = json.loads((LAYOUT / "erc-spec.json").read_text())
         spec_sha = run_erc.sha(LAYOUT / "erc-spec.json")
         seen = 0
         for name, rep in self.reports():
-            self.assertTrue(run_erc.cell_ok(rep), name)
+            self.assertTrue(run_erc.cell_ok(rep, ["VDD", "VSS"], spec), name)
             self.assertEqual(rep["erc_status"], "clean", name)
             self.assertEqual(run_erc.supply_islands(rep),
                              [("VDD", 1, 1), ("VSS", 1, 1)], name)
@@ -333,6 +362,13 @@ class CheckMode(unittest.TestCase):
         self.edit(self.record / "sg13g2_inv_1.json", lambda d: d["nets"].pop())
         rc, err = self.run_check()
         self.assertEqual(rc, 1)
+
+    def test_ordinary_cell_with_an_unchecked_tie_fails_check(self):
+        def untie(d):
+            d["erc_coverage"]["checked"].remove('erc.missing_tie:["substrate_tap"]')
+        self.edit(self.record / "sg13g2_inv_1.json", untie)
+        rc, err = self.run_check()
+        self.assertEqual((rc, err.count("not a clean supply/tie verdict")), (1, 1))
 
     def test_cell_ok_requires_configured_rails_and_ties(self):
         rep = json.loads((LAYOUT / "erc" / "sg13g2_inv_1.json").read_text())

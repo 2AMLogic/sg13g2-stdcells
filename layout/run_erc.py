@@ -117,25 +117,21 @@ def spec_problems(spec, supplies):
     return bad
 
 
-def cell_ok(report, supplies=None, spec=None):
-    """erc_status clean, one island per supply, zero findings, no skipped tie.
+def cell_ok(report, supplies, spec):
+    """erc_status clean, zero findings, exactly the configured rails with one
+    matched and expected island each, no skipped tie, and every tie the spec
+    declares in the checked set.
 
-    With `supplies` the report must name exactly those rails, one island each;
-    with `spec` every tie it declares must be in the report's checked set."""
-    if not (report.get("erc_status") == "clean"
+    `supplies` is [vdd_net, vss_net] from the config; `spec` is the parsed
+    spec document main validated with spec_problems."""
+    isl = supply_islands(report)
+    checked = set(report.get("erc_coverage", {}).get("checked", []))
+    return (report.get("erc_status") == "clean"
             and report.get("erc_finding_count") == 0
-            and all(m == e for _, m, e in supply_islands(report))
-            and not degenerate_ties(report)):
-        return False
-    if supplies is not None:
-        isl = supply_islands(report)
-        if sorted(n for n, _, _ in isl) != sorted(supplies) or any(m != 1 for _, m, _ in isl):
-            return False
-    if spec is not None:
-        checked = set(report.get("erc_coverage", {}).get("checked", []))
-        if not set(tie_check_ids(spec)) <= checked:
-            return False
-    return True
+            and sorted(n for n, _, _ in isl) == sorted(supplies)
+            and all(m == e == 1 for _, m, e in isl)
+            and not degenerate_ties(report)
+            and set(tie_check_ids(spec)) <= checked)
 
 
 def control_ok(report):
@@ -203,9 +199,8 @@ def check_report(report_path):
                           capture_output=True, text=True)
 
 
-def do_check(cells, out, streams, spec, gds, supplies, spec_doc=None):
+def do_check(cells, out, streams, spec, gds, supplies, spec_doc):
     bad = []
-    spec_doc = toolchain_pin.load_json(spec) if spec_doc is None else spec_doc
     ctl = controls(streams)
     checked = [(c, pathlib.Path(out) / f"{c}.json", pathlib.Path(gds) / f"{c}.gds")
                for c in cells]
