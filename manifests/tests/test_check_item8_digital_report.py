@@ -161,7 +161,8 @@ def _unmeasured_report(tmp_path, monkeypatch, numbers, status, sentence):
     lines = []
     for line in checker.REPORT.read_text().splitlines():
         if line.startswith(tuple(f"| {n} |" for n in numbers)):
-            line = "| " + " | ".join([line.split("|")[1].strip(), "x", "-", "-", "-", "-", "unmeasured"]) + " |"
+            cells = [cell.strip() for cell in line.strip("|").split("|")]
+            line = "| " + " | ".join([*cells[:2], "-", "-", "-", cells[5], "unmeasured"]) + " |"
         lines.append(line)
     text = "\n".join(lines).replace("rows 10-12: owned, measured", f"rows 10-12: owned, {status}")
     report = tmp_path / "REPORT.md"
@@ -191,6 +192,56 @@ def test_incomplete_energy_pair_leaves_only_row_11_unmeasured(tmp_path, monkeypa
     (root / BENCH_RECORD / "own/activity.json").unlink()
     _unmeasured_report(tmp_path, monkeypatch, [11], "partly measured", "**Row 10 misses its target; row 12 meets it.**")
     assert checker.main() == 0
+
+
+@pytest.mark.parametrize(
+    "column, value",
+    [(2, "219.647"), (3, "155.32"), (4, "1.4142x"), (6, "miss")],
+    ids=["missing-leg-value", "other-leg-value", "ratio", "verdict"],
+)
+def test_unmeasured_row_prints_no_result(tmp_path, monkeypatch, column, value):
+    root = _rewire(tmp_path, monkeypatch, None, _uncite(ROWS[1]))
+    (root / BENCH_RECORD / "own/activity.json").unlink()
+    _unmeasured_report(tmp_path, monkeypatch, [11], "partly measured", "**Row 10 misses its target; row 12 meets it.**")
+    assert checker.main() == 0
+    lines = checker.REPORT.read_text().splitlines()
+    index = next(i for i, line in enumerate(lines) if line.startswith("| 11 |"))
+    cells = [cell.strip() for cell in lines[index].strip("|").split("|")]
+    cells[column] = value
+    lines[index] = "| " + " | ".join(cells) + " |"
+    checker.REPORT.write_text("\n".join(lines))
+    assert checker.main() == 1
+
+
+ROW_11 = "| 11 | Energy over 1000 vectors, pJ | 219.647 | 155.32 | 1.4142x | <= 1.00x | miss |"
+BAD_ROW_11 = ROW_11.replace("1.4142x | <= 1.00x | miss", "0.9000x | <= 1.00x | met")
+
+
+@pytest.mark.parametrize(
+    "replacement",
+    [
+        ROW_11.replace(", pJ", ", nJ"),  # wrong unit
+        f"{BAD_ROW_11}\n{ROW_11}",  # contradictory duplicate before the row
+        f"{ROW_11}\n{BAD_ROW_11}",  # ... and after it
+        f"{ROW_11}\n{BAD_ROW_11} extra |",  # malformed duplicate
+        f" {BAD_ROW_11}\n{ROW_11}",  # indented row, which Markdown still renders
+        "",  # row dropped
+    ],
+)
+def test_measured_row_must_appear_once_with_its_unit(tmp_path, monkeypatch, replacement):
+    text = checker.REPORT.read_text()
+    assert text.count(ROW_11) == 1
+    report = tmp_path / "REPORT.md"
+    report.write_text(text.replace(ROW_11, replacement))
+    monkeypatch.setattr(checker, "REPORT", report)
+    assert checker.main() == 1
+
+
+def test_second_pair_table_fails(tmp_path, monkeypatch):
+    report = tmp_path / "REPORT.md"
+    report.write_text(f"{checker.REPORT.read_text()}\n{checker.PAIR_HEADING}\n|---|\n{BAD_ROW_11}\n")
+    monkeypatch.setattr(checker, "REPORT", report)
+    assert checker.main() == 1
 
 
 def test_uncited_rows_pass_without_a_benchmark(tmp_path, monkeypatch):

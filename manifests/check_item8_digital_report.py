@@ -51,6 +51,12 @@ PAIR_ROWS = {
     "spec-row-11-benchmark-energy": ("energy", "energy_pj"),
     "spec-row-12-benchmark-clock-period": ("delay", None),
 }
+#: benchmark quantity -> the report row's quantity label, which names its unit
+ROW_LABELS = {
+    "area": "Mapped cell area, um2 (instances)",
+    "energy": "Energy over 1000 vectors, pJ",
+    "delay": "Worst input-to-output data-path delay, ns",
+}
 PAIR_HEADING = "| Row | Quantity (TT) | Own | Re-characterized baseline | Own / baseline | Target | Verdict |"
 
 
@@ -354,30 +360,47 @@ def check_paired_row(row_id, key, files, row):
     if key == "area":
         cell = {name: f"{v} ({bench['legs'][name]['instance_count']})" for name, v in cell.items()}
     expected = (cell["own"], cell["baseline"], f"{exact:.4f}x", f"<= {TARGETS[key]:.2f}x", "met" if met else "miss")
-    if row is None or row[2:] != expected:
+    if row[2:] != expected:
         print(f"{row_id}: report row differs from the recomputed pair.")
         return None
     return met
+
+
+def pair_table(text):
+    """The report's rows 10-12 keyed by row number; None unless the table appears once and
+    holds each row exactly once, with its quantity label, and nothing else."""
+    rows = table_rows(text, PAIR_HEADING)
+    labels = {str(ROW_NUMBERS[key]): label for key, label in ROW_LABELS.items()}
+    if (
+        text.splitlines().count(PAIR_HEADING) != 1
+        or sorted(row[0] for row in rows) != sorted(labels)
+        or any(len(row) != 7 or row[1] != labels[row[0]] for row in rows)
+    ):
+        return None
+    return {row[0]: row for row in rows}
 
 
 def check_paired_rows(inv, text):
     """Each of rows 10-12 is either a complete recomputed pair or declared unmeasured."""
     citations = inv.get("citations", {})
     uncited = {entry["row"] for entry in inv.get("uncited_rows", [])}
-    rows = {row[0]: row for row in table_rows(text, PAIR_HEADING) if len(row) == 7}
+    rows = pair_table(text)
+    if rows is None:
+        print("The rows 10-12 table must hold each row once, with its quantity and unit.")
+        return False
     met = {}
     for row_id, (key, _) in PAIR_ROWS.items():
         is_cited = row_id in citations
         if is_cited == (row_id in uncited):
             print(f"{row_id}: must be exactly one of cited or uncited.")
             return False
-        row = rows.get(str(ROW_NUMBERS[key]))
+        row = rows[str(ROW_NUMBERS[key])]
         if is_cited:
             met[key] = check_paired_row(row_id, key, citations[row_id], row)
             if met[key] is None:
                 return False
-        elif row is not None and row[-1] != "unmeasured":
-            print(f"{row_id}: the report prints a result for an uncited row.")
+        elif row[2:] != ("-", "-", "-", f"<= {TARGETS[key]:.2f}x", "unmeasured"):
+            print(f"{row_id}: an uncited row must print no value or ratio and read unmeasured.")
             return False
     status = "measured" if len(met) == len(PAIR_ROWS) else "partly measured" if met else "unmeasured"
     if f"rows 10-12: owned, {status}" not in text.lower():
