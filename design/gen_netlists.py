@@ -224,8 +224,8 @@ class Cell:
         """`override` is the unit width an output-stage override gave this
         device, None where the process unit width stands."""
         ng = self.fold(kind, w_nm)
-        if override is not None:
-            self.finger_floor[len(self.devices)] = override // self.fold(kind, override)
+        if override is not None and (folds := self.fold(kind, override)) > 1:
+            self.finger_floor[len(self.devices)] = override // folds
         self.devices.append((kind, d, g, s, w_nm, ng))
 
     def reconcile_gate_fingers(self):
@@ -234,7 +234,8 @@ class Cell:
         Likewise a device an output-stage override sized is not folded into
         fingers shorter than the override width's own fold (issue #530: 1680 nm
         is two 840 nm fingers, so it does not become three 560 nm ones). Its
-        count still counts towards what the gate's other devices share.
+        count still counts towards what the gate's other devices share. A width
+        within the finger cap has no fold of its own and sets no such limit.
 
         A device whose share would fold it below `min_finger_nm` (the height a
         diffusion contact needs, supplied by the layout rules) keeps its own

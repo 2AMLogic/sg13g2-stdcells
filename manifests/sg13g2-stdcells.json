@@ -8,7 +8,7 @@
   "evidence": {
     "1.analog": {
       "file": "manifests/envelopes/item1.analog.attest.json",
-      "content_hash": "sha256:b5a0c5b6e6154a8c702efa60127a04b2f28ab25a0a75e3a705db10e814a0ab52"
+      "content_hash": "sha256:c61f6582539195bec6c886b4eb5dc83dd44df0bab5989cf509d2476038c9ad23"
     },
     "1.digital": "flow/records/20261104-df96543/synthesize.json",
     "2.analog": {

@@ -158,7 +158,9 @@ touching its input inverters or any other cell.
   1200 nm cap 1680 nm folds to 840 nm fingers, so a 1680 nm device beside a
   three-finger NMOS stays at two fingers instead of becoming three of 560 nm,
   while a 3360 nm device beside a four-finger NMOS becomes four of 840 nm.
-  The other devices on the gate may still take its count.
+  The other devices on the gate may still take its count. An override width
+  within the cap has no fold of its own and sets no such limit: an 1120 nm
+  PMOS override on NAND2 still shares the NMOS's two fingers.
 - **Validation**, in `validate()`, so both generators refuse the same way
   (exit `2`): the width is a positive integer on the process grid; a `cells`
   key names a cell of the config and a `families` key a family of it. Every

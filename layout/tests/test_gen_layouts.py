@@ -7904,6 +7904,19 @@ class OutputStageSizingLayout(unittest.TestCase):
                 self.assertEqual(gl.layout_cell(plain["cells"][0], self.PROC, self.LAY)[1:], (width, 3360))
                 self.assertEqual(self.channels(S, H), [Counter({740: nmos}), Counter({840: resized}) + Counter({1120: other})])
 
+    def test_an_override_within_the_cap_still_places(self):
+        """NAND2 and NOR2 fit one channel track only with the output device on
+        its gate's shared two-finger fold, which a one-finger override keeps."""
+        for name, key, width in (("s5l_nand2_1", "unit_p_nm", 1120), ("s5l_nand2_1", "unit_p_nm", 1140),
+                                 ("s5l_nor2_1", "unit_n_nm", 740)):
+            with self.subTest(cell=name, width=width):
+                cfg = self.alone(name, sizing=False)
+                plain = gl.generate(cfg)
+                cfg["sizing"] = {"output_stage": {"cells": {name: {key: width}}}}
+                sized = gl.generate(cfg)
+                if width != 1140:  # the unit width itself: the same bytes
+                    self.assertEqual(sized, plain)
+
     def test_the_committed_evidence_is_what_the_generators_produce(self):
         """Tool-free (CI has no klt): the committed GDS and reference netlist
         regenerate byte for byte from the fixture, and the DRC and LVS reports

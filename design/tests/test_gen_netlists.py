@@ -587,6 +587,21 @@ class OutputStageSizingTest(unittest.TestCase):
         _, devs = parse_netlist(gn.generate(cfg, self.FIXTURE.name)["s5l_nand2_2.spice"])
         self.assertEqual({(p["w"], p["ng"]) for m, _, _, _, p in devs if m == self.PMOS}, {("3360n", "4")})
 
+    def test_an_override_within_the_cap_keeps_the_shared_gate_fold(self):
+        """A width that fits one finger has no fold of its own to protect, so
+        the netlist is the one the gate's shared count gives without it."""
+        for name, key, width in (("s5l_nand2_1", "unit_p_nm", 1120), ("s5l_nand2_1", "unit_p_nm", 1140),
+                                 ("s5l_nor2_1", "unit_n_nm", 740)):
+            with self.subTest(cell=name, width=width):
+                cfg = self.plain()
+                plain = gn.generate(cfg, self.FIXTURE.name)[f"{name}.spice"]
+                cfg["sizing"] = {"output_stage": {"cells": {name: {key: width}}}}
+                sized = gn.generate(cfg, self.FIXTURE.name)[f"{name}.spice"]
+                _, devs = parse_netlist(sized)
+                self.assertEqual({p["ng"] for *_, p in devs}, {"2"})
+                if width != 1140:  # the unit width itself: nothing changes at all
+                    self.assertEqual(parse_netlist(sized)[1], parse_netlist(plain)[1])
+
     def test_both_selector_forms_reach_their_cells(self):
         cells = {c["name"]: c for c in self.S5L["cells"]}
         self.assertEqual(gn.output_stage_units(self.S5L, cells["s5l_nand3_1"]), {"n": None, "p": 1680})
