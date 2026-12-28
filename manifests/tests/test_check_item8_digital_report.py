@@ -121,7 +121,7 @@ def test_misbound_inventory_area_fails(tmp_path, monkeypatch):
     assert checker.main() == 1
 
 
-BENCH_RECORD = "flow/records/20261228-39bba18"
+BENCH_RECORD = "flow/records/20261228-aa243f1"
 ROWS = ("spec-row-10-benchmark-cell-area", "spec-row-11-benchmark-energy", "spec-row-12-benchmark-clock-period")
 
 
@@ -184,6 +184,7 @@ def test_incomplete_energy_pair_leaves_only_row_11_unmeasured(tmp_path, monkeypa
     root = _rewire(tmp_path, monkeypatch)
     (root / BENCH_RECORD / "own/activity.json").unlink()
     assert checker.main() == 1  # row 11 cannot stay cited
+    monkeypatch.undo()
 
     root = _rewire(tmp_path, monkeypatch, None, _uncite(ROWS[1]))
     (root / BENCH_RECORD / "own/activity.json").unlink()

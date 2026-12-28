@@ -244,14 +244,6 @@ def delay_of_leg(bench, record, name):
 
 
 RECOMPUTE = {"area": area_of_leg, "energy": energy_of_leg, "delay": delay_of_leg}
-#: quantity -> the per-leg files a cited row must name, besides benchmark.json
-ROW_INPUTS = {
-    "area": ("add8.v",),
-    "energy": ("sta.json", "activity.json"),
-    "delay": ("sta.json",),
-}
-
-
 ROW_NUMBERS = {"area": 10, "energy": 11, "delay": 12}
 
 
@@ -272,9 +264,10 @@ def summary_sentence(met):
     miss, meet = clause(("area", "energy", "delay"), "miss", None), clause(("area", "energy", "delay"), "meet", None)
     if miss is None:
         return f"**{meet[0].upper() + meet[1:]}{' their target' if ' and ' in meet else ' its target'}.**"
+    target = "their target" if " and " in miss else "its target"
     if meet is None:
-        return f"**{miss[0].upper() + miss[1:]}{' their target' if ' and ' in miss else ' its target'}.**"
-    return f"**{miss[0].upper() + miss[1:]} their target; {meet} it.**"
+        return f"**{miss[0].upper() + miss[1:]} {target}.**"
+    return f"**{miss[0].upper() + miss[1:]} {target}; {meet} it.**"
 
 
 def check_paired_row(row_id, key, files, row):
@@ -284,9 +277,9 @@ def check_paired_row(row_id, key, files, row):
         print(f"{row_id}: must cite one paired benchmark record.")
         return None
     record_rel = bench_files[0].removesuffix("/benchmark.json")
-    required = {bench_files[0]} | {
-        f"{record_rel}/{name}/{f}" for name in ("own", "baseline") for f in ROW_INPUTS[key]
-    }
+    # klt accepts only envelopes as citations, so a row names its record's summary and both
+    # timing reports; the other inputs (netlists, activity, vectors) are read from that record.
+    required = {bench_files[0]} | {f"{record_rel}/{name}/sta.json" for name in ("own", "baseline")}
     if set(files) != required:
         print(f"{row_id}: citations must be exactly {sorted(required)}.")
         return None

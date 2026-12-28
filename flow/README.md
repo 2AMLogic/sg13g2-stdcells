@@ -152,20 +152,19 @@ Cold start: `PDK_ROOT=<dir containing ihp-sg13g2> flow/run.sh`.
 the shared 3 ns request) against the re-characterized `sg13g2_stdcell` view,
 one flow for both legs, post-synthesis
 (the stage the ratified benchmark basis fixes). Record:
-[`records/20261228-39bba18`](records/20261228-39bba18/RECORD.md).
+[`records/20261228-aa243f1`](records/20261228-aa243f1/RECORD.md).
 
 ```
 PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/benchmark/run_benchmark.py --record flow/records/<new id>
 ```
 
-Per leg: Yosys `synth -noabc` then ABC's standard `&nf` script with a 10000 ps
-delay target — the baseline against its Liberty (`klt synthesize --verify-equivalence`,
-driving cell `sg13g2_buf_4`, 6 fF load), the own library against the generic
-NAND/NOT genlib bound to `sg13g2_nand2_1` and `sg13g2_inv_1`
-(`benchmark/own_nand_techmap.v`) because ABC's `read_lib` refuses a Liberty
-with fewer than three cell classes. A Yosys miter + SAT proof against
-`rtl/add8.v` (cells expanded to their Liberty functions) and a cell-set check
-against the Liberty gate every netlist. `klt sta` in netlist mode then times
+Both legs run one Yosys script: `synth -noabc`, then ABC's standard `&nf` script
+with a 10000 ps delay target over a genlib generated from the leg's own Liberty
+(cell area and function, unit pin delay; no driving cell, load, buffering or
+sizing). ABC's `read_lib` refuses a Liberty with fewer than three cell classes,
+so neither leg is liberty-mapped. A Yosys miter + SAT proof against
+`rtl/add8.v` (cells expanded to their Liberty functions) and a cell census that
+rejects anything outside the Liberty gate every netlist. `klt sta` in netlist mode then times
 each netlist under one constraint set (10 ns virtual clock, 2 ns input and
 output delays, 0.1 ns input transition, 6 fF output load, no wire-load model)
 with per-pin switching activity from an Icarus zero-delay simulation of the

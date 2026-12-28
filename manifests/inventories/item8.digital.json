@@ -1,132 +1,123 @@
 {
-  "schema_version": 1,
-  "kind": "t1-attestation-inventory",
-  "t1_item": 8,
-  "description": "Stock sg13g2_stdcell reference for add8 under Benchmark basis item 1 of spec/0001-target-specification.md (the baseline entry cites the PDK-shipped Liberty flow), plus the paired post-synthesis measurement of spec rows 10-12 against the re-characterized sg13g2_stdcell baseline (issue #286, record flow/records/20261228-39bba18): area from the mapped netlists and each leg's Liberty, energy from the klt sta power under seeded-vector activity, delay from the worst input-to-output path. Rows 10 and 11 miss their target and row 12 meets it.",
-  "report": "flow/records/20261123-item8-digital/REPORT.md",
-  "spec_rows": [
-    "spec-row-10-benchmark-cell-area",
-    "spec-row-11-benchmark-energy",
-    "spec-row-12-benchmark-clock-period",
-    "benchmark-basis-1-pdk-shipped-liberty"
+ "schema_version": 1,
+ "kind": "t1-attestation-inventory",
+ "t1_item": 8,
+ "description": "Stock sg13g2_stdcell reference for add8 under Benchmark basis item 1 of spec/0001-target-specification.md (the baseline entry cites the PDK-shipped Liberty flow), plus the paired post-synthesis measurement of spec rows 10-12 against the re-characterized sg13g2_stdcell baseline (issue #286, record flow/records/20261228-aa243f1): area from the mapped netlists and each leg's Liberty, energy from the klt sta power under seeded-vector activity, delay from the worst input-to-output path. Rows 10 and 11 miss their target and row 12 meets it.",
+ "report": "flow/records/20261123-item8-digital/REPORT.md",
+ "spec_rows": [
+  "spec-row-10-benchmark-cell-area",
+  "spec-row-11-benchmark-energy",
+  "spec-row-12-benchmark-clock-period",
+  "benchmark-basis-1-pdk-shipped-liberty"
+ ],
+ "citations": {
+  "benchmark-basis-1-pdk-shipped-liberty": [
+   "flow/records/20261104-df96543/synthesize.json",
+   "flow/records/20261121-be3a384/place-and-route.json",
+   "flow/records/20261121-be3a384/sta.json"
   ],
-  "citations": {
-    "benchmark-basis-1-pdk-shipped-liberty": [
-      "flow/records/20261104-df96543/synthesize.json",
-      "flow/records/20261121-be3a384/place-and-route.json",
-      "flow/records/20261121-be3a384/sta.json"
-    ],
-    "spec-row-10-benchmark-cell-area": [
-      "flow/records/20261228-39bba18/benchmark.json",
-      "flow/records/20261228-39bba18/own/sta.json",
-      "flow/records/20261228-39bba18/baseline/sta.json",
-      "flow/records/20261228-39bba18/baseline/synthesize.json"
-    ],
-    "spec-row-11-benchmark-energy": [
-      "flow/records/20261228-39bba18/benchmark.json",
-      "flow/records/20261228-39bba18/own/sta.json",
-      "flow/records/20261228-39bba18/baseline/sta.json",
-      "flow/records/20261228-39bba18/baseline/synthesize.json"
-    ],
-    "spec-row-12-benchmark-clock-period": [
-      "flow/records/20261228-39bba18/benchmark.json",
-      "flow/records/20261228-39bba18/own/sta.json",
-      "flow/records/20261228-39bba18/baseline/sta.json",
-      "flow/records/20261228-39bba18/baseline/synthesize.json"
-    ]
-  },
-  "uncited_rows": [],
-  "envelope_checks": {
-    "flow/records/20261104-df96543/synthesize.json": {
-      "argv": [
-        "python3",
-        "manifests/check_item8_digital_report.py"
-      ]
-    },
-    "flow/records/20261121-be3a384/place-and-route.json": {
-      "argv": [
-        "python3",
-        "manifests/check_item8_digital_report.py"
-      ]
-    },
-    "flow/records/20261121-be3a384/sta.json": {
-      "argv": [
-        "python3",
-        "manifests/check_item8_digital_report.py"
-      ]
-    },
-    "flow/records/20261228-39bba18/benchmark.json": {
-      "argv": [
-        "python3",
-        "manifests/check_item8_digital_report.py"
-      ]
-    },
-    "flow/records/20261228-39bba18/own/sta.json": {
-      "argv": [
-        "python3",
-        "manifests/check_item8_digital_report.py"
-      ]
-    },
-    "flow/records/20261228-39bba18/baseline/sta.json": {
-      "argv": [
-        "python3",
-        "manifests/check_item8_digital_report.py"
-      ]
-    },
-    "flow/records/20261228-39bba18/baseline/synthesize.json": {
-      "argv": [
-        "python3",
-        "manifests/check_item8_digital_report.py"
-      ]
-    }
-  },
-  "corners": [
-    "typ_1p20V_25C",
-    "fast_1p32V_m40C",
-    "slow_1p08V_125C"
+  "spec-row-10-benchmark-cell-area": [
+   "flow/records/20261228-aa243f1/benchmark.json",
+   "flow/records/20261228-aa243f1/own/sta.json",
+   "flow/records/20261228-aa243f1/baseline/sta.json"
   ],
-  "metrics": {
-    "typ_1p20V_25C": {
-      "area": {
-        "envelope": "flow/records/20261104-df96543/synthesize.json",
-        "field": "area_um2"
-      },
-      "fmax": {
-        "envelope": "flow/records/20261121-be3a384/sta.json",
-        "field": "corners.0.fmax_mhz"
-      },
-      "power": {
-        "envelope": "flow/records/20261121-be3a384/sta.json",
-        "field": "corners.0.estimated_power_mw"
-      }
-    },
-    "fast_1p32V_m40C": {
-      "area": {
-        "envelope": "flow/records/20261104-df96543/synthesize.json",
-        "field": "area_um2"
-      },
-      "fmax": {
-        "envelope": "flow/records/20261121-be3a384/sta.json",
-        "field": "corners.1.fmax_mhz"
-      },
-      "power": {
-        "envelope": "flow/records/20261121-be3a384/sta.json",
-        "field": "corners.1.estimated_power_mw"
-      }
-    },
-    "slow_1p08V_125C": {
-      "area": {
-        "envelope": "flow/records/20261104-df96543/synthesize.json",
-        "field": "area_um2"
-      },
-      "fmax": {
-        "envelope": "flow/records/20261121-be3a384/sta.json",
-        "field": "corners.2.fmax_mhz"
-      },
-      "power": {
-        "envelope": "flow/records/20261121-be3a384/sta.json",
-        "field": "corners.2.estimated_power_mw"
-      }
-    }
+  "spec-row-11-benchmark-energy": [
+   "flow/records/20261228-aa243f1/benchmark.json",
+   "flow/records/20261228-aa243f1/own/sta.json",
+   "flow/records/20261228-aa243f1/baseline/sta.json"
+  ],
+  "spec-row-12-benchmark-clock-period": [
+   "flow/records/20261228-aa243f1/benchmark.json",
+   "flow/records/20261228-aa243f1/own/sta.json",
+   "flow/records/20261228-aa243f1/baseline/sta.json"
+  ]
+ },
+ "uncited_rows": [],
+ "envelope_checks": {
+  "flow/records/20261104-df96543/synthesize.json": {
+   "argv": [
+    "python3",
+    "manifests/check_item8_digital_report.py"
+   ]
+  },
+  "flow/records/20261121-be3a384/place-and-route.json": {
+   "argv": [
+    "python3",
+    "manifests/check_item8_digital_report.py"
+   ]
+  },
+  "flow/records/20261121-be3a384/sta.json": {
+   "argv": [
+    "python3",
+    "manifests/check_item8_digital_report.py"
+   ]
+  },
+  "flow/records/20261228-aa243f1/benchmark.json": {
+   "argv": [
+    "python3",
+    "manifests/check_item8_digital_report.py"
+   ]
+  },
+  "flow/records/20261228-aa243f1/own/sta.json": {
+   "argv": [
+    "python3",
+    "manifests/check_item8_digital_report.py"
+   ]
+  },
+  "flow/records/20261228-aa243f1/baseline/sta.json": {
+   "argv": [
+    "python3",
+    "manifests/check_item8_digital_report.py"
+   ]
   }
+ },
+ "corners": [
+  "typ_1p20V_25C",
+  "fast_1p32V_m40C",
+  "slow_1p08V_125C"
+ ],
+ "metrics": {
+  "typ_1p20V_25C": {
+   "area": {
+    "envelope": "flow/records/20261104-df96543/synthesize.json",
+    "field": "area_um2"
+   },
+   "fmax": {
+    "envelope": "flow/records/20261121-be3a384/sta.json",
+    "field": "corners.0.fmax_mhz"
+   },
+   "power": {
+    "envelope": "flow/records/20261121-be3a384/sta.json",
+    "field": "corners.0.estimated_power_mw"
+   }
+  },
+  "fast_1p32V_m40C": {
+   "area": {
+    "envelope": "flow/records/20261104-df96543/synthesize.json",
+    "field": "area_um2"
+   },
+   "fmax": {
+    "envelope": "flow/records/20261121-be3a384/sta.json",
+    "field": "corners.1.fmax_mhz"
+   },
+   "power": {
+    "envelope": "flow/records/20261121-be3a384/sta.json",
+    "field": "corners.1.estimated_power_mw"
+   }
+  },
+  "slow_1p08V_125C": {
+   "area": {
+    "envelope": "flow/records/20261104-df96543/synthesize.json",
+    "field": "area_um2"
+   },
+   "fmax": {
+    "envelope": "flow/records/20261121-be3a384/sta.json",
+    "field": "corners.2.fmax_mhz"
+   },
+   "power": {
+    "envelope": "flow/records/20261121-be3a384/sta.json",
+    "field": "corners.2.estimated_power_mw"
+   }
+  }
+ }
 }

@@ -1,0 +1,922 @@
+{
+  "verilog": "add8.v",
+  "hdl_toplevel": "add8",
+  "pdk": {
+    "cell_library": "sg13g2_stdcell",
+    "corner": "add8_baseline_tt_1p20v_25c"
+  },
+  "constraints": {
+    "clock_port": "clk",
+    "clock_period_ns": 10.0,
+    "input_delay_ns": 2.0,
+    "output_delay_ns": 2.0,
+    "input_transition_ns": 0.1,
+    "output_load_pf": 0.006,
+    "report_path_stages": true,
+    "power_activity_pins": [
+      {
+        "pins": [
+          "_30_/A"
+        ],
+        "activity": 0.474,
+        "duty": 0.516
+      },
+      {
+        "pins": [
+          "_30_/B"
+        ],
+        "activity": 0.525,
+        "duty": 0.493
+      },
+      {
+        "pins": [
+          "_30_/Y"
+        ],
+        "activity": 0.41,
+        "duty": 0.734
+      },
+      {
+        "pins": [
+          "_31_/A"
+        ],
+        "activity": 0.474,
+        "duty": 0.516
+      },
+      {
+        "pins": [
+          "_31_/B"
+        ],
+        "activity": 0.525,
+        "duty": 0.493
+      },
+      {
+        "pins": [
+          "_31_/Y"
+        ],
+        "activity": 0.375,
+        "duty": 0.257
+      },
+      {
+        "pins": [
+          "_32_/A"
+        ],
+        "activity": 0.531,
+        "duty": 0.51
+      },
+      {
+        "pins": [
+          "_32_/B"
+        ],
+        "activity": 0.484,
+        "duty": 0.473
+      },
+      {
+        "pins": [
+          "_32_/Y"
+        ],
+        "activity": 0.525,
+        "duty": 0.511
+      },
+      {
+        "pins": [
+          "_33_/A"
+        ],
+        "activity": 0.504,
+        "duty": 0.478
+      },
+      {
+        "pins": [
+          "_33_/B"
+        ],
+        "activity": 0.508,
+        "duty": 0.501
+      },
+      {
+        "pins": [
+          "_33_/Y"
+        ],
+        "activity": 0.38,
+        "duty": 0.252
+      },
+      {
+        "pins": [
+          "_34_/A"
+        ],
+        "activity": 0.514,
+        "duty": 0.489
+      },
+      {
+        "pins": [
+          "_34_/B"
+        ],
+        "activity": 0.506,
+        "duty": 0.509
+      },
+      {
+        "pins": [
+          "_34_/X"
+        ],
+        "activity": 0.392,
+        "duty": 0.253
+      },
+      {
+        "pins": [
+          "_35_/A"
+        ],
+        "activity": 0.497,
+        "duty": 0.512
+      },
+      {
+        "pins": [
+          "_35_/B"
+        ],
+        "activity": 0.453,
+        "duty": 0.513
+      },
+      {
+        "pins": [
+          "_35_/Y"
+        ],
+        "activity": 0.361,
+        "duty": 0.745
+      },
+      {
+        "pins": [
+          "_36_/A"
+        ],
+        "activity": 0.499,
+        "duty": 0.474
+      },
+      {
+        "pins": [
+          "_36_/B"
+        ],
+        "activity": 0.523,
+        "duty": 0.516
+      },
+      {
+        "pins": [
+          "_36_/X"
+        ],
+        "activity": 0.394,
+        "duty": 0.247
+      },
+      {
+        "pins": [
+          "_37_/A"
+        ],
+        "activity": 0.494,
+        "duty": 0.486
+      },
+      {
+        "pins": [
+          "_37_/B"
+        ],
+        "activity": 0.503,
+        "duty": 0.509
+      },
+      {
+        "pins": [
+          "_37_/Y"
+        ],
+        "activity": 0.365,
+        "duty": 0.738
+      },
+      {
+        "pins": [
+          "_38_/A"
+        ],
+        "activity": 0.485,
+        "duty": 0.479
+      },
+      {
+        "pins": [
+          "_38_/B"
+        ],
+        "activity": 0.487,
+        "duty": 0.527
+      },
+      {
+        "pins": [
+          "_38_/X"
+        ],
+        "activity": 0.362,
+        "duty": 0.241
+      },
+      {
+        "pins": [
+          "_39_/A"
+        ],
+        "activity": 0.485,
+        "duty": 0.479
+      },
+      {
+        "pins": [
+          "_39_/B"
+        ],
+        "activity": 0.487,
+        "duty": 0.527
+      },
+      {
+        "pins": [
+          "_39_/X"
+        ],
+        "activity": 0.35,
+        "duty": 0.765
+      },
+      {
+        "pins": [
+          "_40_/A_N"
+        ],
+        "activity": 0.362,
+        "duty": 0.241
+      },
+      {
+        "pins": [
+          "_40_/B"
+        ],
+        "activity": 0.35,
+        "duty": 0.765
+      },
+      {
+        "pins": [
+          "_40_/Y"
+        ],
+        "activity": 0.49,
+        "duty": 0.476
+      },
+      {
+        "pins": [
+          "_41_/A1"
+        ],
+        "activity": 0.511,
+        "duty": 0.481
+      },
+      {
+        "pins": [
+          "_41_/A2"
+        ],
+        "activity": 0.35,
+        "duty": 0.765
+      },
+      {
+        "pins": [
+          "_41_/B1"
+        ],
+        "activity": 0.362,
+        "duty": 0.241
+      },
+      {
+        "pins": [
+          "_41_/Y"
+        ],
+        "activity": 0.503,
+        "duty": 0.516
+      },
+      {
+        "pins": [
+          "_42_/A"
+        ],
+        "activity": 0.494,
+        "duty": 0.486
+      },
+      {
+        "pins": [
+          "_42_/B"
+        ],
+        "activity": 0.503,
+        "duty": 0.509
+      },
+      {
+        "pins": [
+          "_42_/Y"
+        ],
+        "activity": 0.392,
+        "duty": 0.267
+      },
+      {
+        "pins": [
+          "_43_/A"
+        ],
+        "activity": 0.494,
+        "duty": 0.486
+      },
+      {
+        "pins": [
+          "_43_/B"
+        ],
+        "activity": 0.503,
+        "duty": 0.509
+      },
+      {
+        "pins": [
+          "_43_/X"
+        ],
+        "activity": 0.487,
+        "duty": 0.471
+      },
+      {
+        "pins": [
+          "_44_/A1"
+        ],
+        "activity": 0.503,
+        "duty": 0.516
+      },
+      {
+        "pins": [
+          "_44_/A2"
+        ],
+        "activity": 0.392,
+        "duty": 0.267
+      },
+      {
+        "pins": [
+          "_44_/B1"
+        ],
+        "activity": 0.365,
+        "duty": 0.738
+      },
+      {
+        "pins": [
+          "_44_/Y"
+        ],
+        "activity": 0.48,
+        "duty": 0.471
+      },
+      {
+        "pins": [
+          "_45_/A"
+        ],
+        "activity": 0.499,
+        "duty": 0.474
+      },
+      {
+        "pins": [
+          "_45_/B"
+        ],
+        "activity": 0.523,
+        "duty": 0.516
+      },
+      {
+        "pins": [
+          "_45_/X"
+        ],
+        "activity": 0.394,
+        "duty": 0.743
+      },
+      {
+        "pins": [
+          "_46_/A_N"
+        ],
+        "activity": 0.394,
+        "duty": 0.247
+      },
+      {
+        "pins": [
+          "_46_/B"
+        ],
+        "activity": 0.394,
+        "duty": 0.743
+      },
+      {
+        "pins": [
+          "_46_/Y"
+        ],
+        "activity": 0.522,
+        "duty": 0.504
+      },
+      {
+        "pins": [
+          "_47_/A1"
+        ],
+        "activity": 0.48,
+        "duty": 0.471
+      },
+      {
+        "pins": [
+          "_47_/A2"
+        ],
+        "activity": 0.394,
+        "duty": 0.743
+      },
+      {
+        "pins": [
+          "_47_/B1"
+        ],
+        "activity": 0.394,
+        "duty": 0.247
+      },
+      {
+        "pins": [
+          "_47_/Y"
+        ],
+        "activity": 0.512,
+        "duty": 0.521
+      },
+      {
+        "pins": [
+          "_48_/A"
+        ],
+        "activity": 0.497,
+        "duty": 0.512
+      },
+      {
+        "pins": [
+          "_48_/B"
+        ],
+        "activity": 0.453,
+        "duty": 0.513
+      },
+      {
+        "pins": [
+          "_48_/Y"
+        ],
+        "activity": 0.335,
+        "duty": 0.23
+      },
+      {
+        "pins": [
+          "_49_/A"
+        ],
+        "activity": 0.497,
+        "duty": 0.512
+      },
+      {
+        "pins": [
+          "_49_/B"
+        ],
+        "activity": 0.453,
+        "duty": 0.513
+      },
+      {
+        "pins": [
+          "_49_/X"
+        ],
+        "activity": 0.49,
+        "duty": 0.515
+      },
+      {
+        "pins": [
+          "_50_/A1"
+        ],
+        "activity": 0.512,
+        "duty": 0.521
+      },
+      {
+        "pins": [
+          "_50_/A2"
+        ],
+        "activity": 0.335,
+        "duty": 0.23
+      },
+      {
+        "pins": [
+          "_50_/B1"
+        ],
+        "activity": 0.361,
+        "duty": 0.745
+      },
+      {
+        "pins": [
+          "_50_/Y"
+        ],
+        "activity": 0.507,
+        "duty": 0.504
+      },
+      {
+        "pins": [
+          "_51_/A"
+        ],
+        "activity": 0.514,
+        "duty": 0.489
+      },
+      {
+        "pins": [
+          "_51_/B"
+        ],
+        "activity": 0.506,
+        "duty": 0.509
+      },
+      {
+        "pins": [
+          "_51_/X"
+        ],
+        "activity": 0.396,
+        "duty": 0.745
+      },
+      {
+        "pins": [
+          "_52_/A_N"
+        ],
+        "activity": 0.392,
+        "duty": 0.253
+      },
+      {
+        "pins": [
+          "_52_/B"
+        ],
+        "activity": 0.396,
+        "duty": 0.745
+      },
+      {
+        "pins": [
+          "_52_/Y"
+        ],
+        "activity": 0.526,
+        "duty": 0.508
+      },
+      {
+        "pins": [
+          "_53_/A1"
+        ],
+        "activity": 0.507,
+        "duty": 0.504
+      },
+      {
+        "pins": [
+          "_53_/A2"
+        ],
+        "activity": 0.396,
+        "duty": 0.745
+      },
+      {
+        "pins": [
+          "_53_/B1"
+        ],
+        "activity": 0.392,
+        "duty": 0.253
+      },
+      {
+        "pins": [
+          "_53_/Y"
+        ],
+        "activity": 0.528,
+        "duty": 0.49
+      },
+      {
+        "pins": [
+          "_54_/A1"
+        ],
+        "activity": 0.504,
+        "duty": 0.478
+      },
+      {
+        "pins": [
+          "_54_/A2"
+        ],
+        "activity": 0.508,
+        "duty": 0.501
+      },
+      {
+        "pins": [
+          "_54_/B1"
+        ],
+        "activity": 0.507,
+        "duty": 0.504
+      },
+      {
+        "pins": [
+          "_54_/B2"
+        ],
+        "activity": 0.396,
+        "duty": 0.745
+      },
+      {
+        "pins": [
+          "_54_/C1"
+        ],
+        "activity": 0.392,
+        "duty": 0.253
+      },
+      {
+        "pins": [
+          "_54_/Y"
+        ],
+        "activity": 0.5,
+        "duty": 0.377
+      },
+      {
+        "pins": [
+          "_55_/A"
+        ],
+        "activity": 0.525,
+        "duty": 0.511
+      },
+      {
+        "pins": [
+          "_55_/B"
+        ],
+        "activity": 0.38,
+        "duty": 0.252
+      },
+      {
+        "pins": [
+          "_55_/C"
+        ],
+        "activity": 0.5,
+        "duty": 0.377
+      },
+      {
+        "pins": [
+          "_55_/Y"
+        ],
+        "activity": 0.395,
+        "duty": 0.25
+      },
+      {
+        "pins": [
+          "_56_/A1"
+        ],
+        "activity": 0.531,
+        "duty": 0.51
+      },
+      {
+        "pins": [
+          "_56_/A2"
+        ],
+        "activity": 0.484,
+        "duty": 0.473
+      },
+      {
+        "pins": [
+          "_56_/B1"
+        ],
+        "activity": 0.395,
+        "duty": 0.25
+      },
+      {
+        "pins": [
+          "_56_/Y"
+        ],
+        "activity": 0.522,
+        "duty": 0.503
+      },
+      {
+        "pins": [
+          "_57_/A1"
+        ],
+        "activity": 0.41,
+        "duty": 0.734
+      },
+      {
+        "pins": [
+          "_57_/A2"
+        ],
+        "activity": 0.522,
+        "duty": 0.503
+      },
+      {
+        "pins": [
+          "_57_/B1"
+        ],
+        "activity": 0.375,
+        "duty": 0.257
+      },
+      {
+        "pins": [
+          "_57_/Y"
+        ],
+        "activity": 0.501,
+        "duty": 0.501
+      },
+      {
+        "pins": [
+          "_58_/A"
+        ],
+        "activity": 0.474,
+        "duty": 0.516
+      },
+      {
+        "pins": [
+          "_58_/B"
+        ],
+        "activity": 0.525,
+        "duty": 0.493
+      },
+      {
+        "pins": [
+          "_58_/X"
+        ],
+        "activity": 0.495,
+        "duty": 0.477
+      },
+      {
+        "pins": [
+          "_59_/A"
+        ],
+        "activity": 0.522,
+        "duty": 0.503
+      },
+      {
+        "pins": [
+          "_59_/B"
+        ],
+        "activity": 0.495,
+        "duty": 0.477
+      },
+      {
+        "pins": [
+          "_59_/Y"
+        ],
+        "activity": 0.503,
+        "duty": 0.504
+      },
+      {
+        "pins": [
+          "_60_/A1"
+        ],
+        "activity": 0.38,
+        "duty": 0.252
+      },
+      {
+        "pins": [
+          "_60_/A2"
+        ],
+        "activity": 0.5,
+        "duty": 0.377
+      },
+      {
+        "pins": [
+          "_60_/B1"
+        ],
+        "activity": 0.525,
+        "duty": 0.511
+      },
+      {
+        "pins": [
+          "_60_/Y"
+        ],
+        "activity": 0.392,
+        "duty": 0.741
+      },
+      {
+        "pins": [
+          "_61_/A"
+        ],
+        "activity": 0.395,
+        "duty": 0.25
+      },
+      {
+        "pins": [
+          "_61_/B_N"
+        ],
+        "activity": 0.392,
+        "duty": 0.741
+      },
+      {
+        "pins": [
+          "_61_/Y"
+        ],
+        "activity": 0.511,
+        "duty": 0.491
+      },
+      {
+        "pins": [
+          "_62_/A"
+        ],
+        "activity": 0.504,
+        "duty": 0.478
+      },
+      {
+        "pins": [
+          "_62_/B"
+        ],
+        "activity": 0.508,
+        "duty": 0.501
+      },
+      {
+        "pins": [
+          "_62_/X"
+        ],
+        "activity": 0.502,
+        "duty": 0.517
+      },
+      {
+        "pins": [
+          "_63_/A"
+        ],
+        "activity": 0.528,
+        "duty": 0.49
+      },
+      {
+        "pins": [
+          "_63_/B"
+        ],
+        "activity": 0.502,
+        "duty": 0.517
+      },
+      {
+        "pins": [
+          "_63_/Y"
+        ],
+        "activity": 0.49,
+        "duty": 0.485
+      },
+      {
+        "pins": [
+          "_64_/A"
+        ],
+        "activity": 0.507,
+        "duty": 0.504
+      },
+      {
+        "pins": [
+          "_64_/B"
+        ],
+        "activity": 0.526,
+        "duty": 0.508
+      },
+      {
+        "pins": [
+          "_64_/Y"
+        ],
+        "activity": 0.505,
+        "duty": 0.482
+      },
+      {
+        "pins": [
+          "_65_/A"
+        ],
+        "activity": 0.512,
+        "duty": 0.521
+      },
+      {
+        "pins": [
+          "_65_/B"
+        ],
+        "activity": 0.49,
+        "duty": 0.515
+      },
+      {
+        "pins": [
+          "_65_/Y"
+        ],
+        "activity": 0.512,
+        "duty": 0.496
+      },
+      {
+        "pins": [
+          "_66_/A"
+        ],
+        "activity": 0.48,
+        "duty": 0.471
+      },
+      {
+        "pins": [
+          "_66_/B"
+        ],
+        "activity": 0.522,
+        "duty": 0.504
+      },
+      {
+        "pins": [
+          "_66_/Y"
+        ],
+        "activity": 0.524,
+        "duty": 0.503
+      },
+      {
+        "pins": [
+          "_67_/A"
+        ],
+        "activity": 0.503,
+        "duty": 0.516
+      },
+      {
+        "pins": [
+          "_67_/B"
+        ],
+        "activity": 0.487,
+        "duty": 0.471
+      },
+      {
+        "pins": [
+          "_67_/Y"
+        ],
+        "activity": 0.484,
+        "duty": 0.537
+      },
+      {
+        "pins": [
+          "_68_/A"
+        ],
+        "activity": 0.511,
+        "duty": 0.481
+      },
+      {
+        "pins": [
+          "_68_/B"
+        ],
+        "activity": 0.49,
+        "duty": 0.476
+      },
+      {
+        "pins": [
+          "_68_/Y"
+        ],
+        "activity": 0.463,
+        "duty": 0.519
+      }
+    ]
+  }
+}

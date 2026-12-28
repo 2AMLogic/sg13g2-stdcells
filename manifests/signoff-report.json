@@ -10322,15 +10322,15 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:08735f860f673c4d92524fbc500bdcb055a38c1a4177d9ce39bc584774329f07",
+        "content_hash": "sha256:7a17fe854f0a55763c2c9c4bb14658c462df887bd3fcc1c53cb159287c5140d7",
         "input_verified": true,
         "exit_status": 0,
         "attestation": {
           "tool_produced": true,
           "producer": "klt signoff --attest",
-          "check_count": 23,
-          "passed_count": 23,
-          "description": "Stock sg13g2_stdcell reference for add8 under Benchmark basis item 1 of spec/0001-target-specification.md. The baseline entry cites the PDK-shipped Liberty flow. Its fixed mapped netlist has one post-synthesis area across all STA corners. Fmax is derived from the constrained combinational path and power is an engine-default activity proxy. Spec rows 10-12 are owned and unmeasured pending the matched-library benchmarks in #286."
+          "check_count": 32,
+          "passed_count": 32,
+          "description": "Stock sg13g2_stdcell reference for add8 under Benchmark basis item 1 of spec/0001-target-specification.md (the baseline entry cites the PDK-shipped Liberty flow), plus the paired post-synthesis measurement of spec rows 10-12 against the re-characterized sg13g2_stdcell baseline (issue #286, record flow/records/20261228-aa243f1): area from the mapped netlists and each leg's Liberty, energy from the klt sta power under seeded-vector activity, delay from the worst input-to-output path. Rows 10 and 11 miss their target and row 12 meets it."
         }
       }
     },

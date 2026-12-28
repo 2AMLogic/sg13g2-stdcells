@@ -1,16 +1,18 @@
 # T1 item 8 [digital]: add8 baseline characterization report (issue #177)
 
 Aggregates numbers already recorded under `flow/records/`; it measures nothing
-new and edits no record. Every figure is the **baseline leg on the stock
-`sg13g2_stdcell`** for the `add8` flow. It is not a result for this library's
-own cells, and no ETH Zurich / EZ130 figure appears here.
+new and edits no record. The rows 10-12 section below compares this library's
+own cells with a re-characterized `sg13g2_stdcell` baseline; the later
+"Baseline numbers" and per-corner tables are the **stock `sg13g2_stdcell`**
+only and are not results for this library. No ETH Zurich / EZ130 figure appears
+here.
 
 ## Spec rows 10-12: owned, measured against the re-characterized baseline
 
 Rows 10 (benchmark cell area vs `sg13g2_stdcell`), 11 (benchmark energy) and
 12 (benchmark clock period) of `spec/0001-target-specification.md` are ratios
 of this library's cells against the baseline. The paired post-synthesis
-measurement is record [`flow/records/20261228-39bba18`](../../flow/records/20261228-39bba18/RECORD.md)
+measurement is record [`flow/records/20261228-aa243f1`](../20261228-aa243f1/RECORD.md)
 (issue #286), produced by `flow/benchmark/run_benchmark.py`; `benchmark.json`
 there is the machine-readable source of every figure below and
 `python3 manifests/check_item8_digital_report.py` recomputes each one from
@@ -31,15 +33,21 @@ restated or changed.
   (`design/gen_netlists.py`) and the PDK's `sg13g2_stdcell.spice` respectively.
 - **Flow (item 2):** Yosys 0.67+post / ABC 1.01 and OpenROAD 26Q3-1510 through
   `klt sta`, same `rtl/add8.v` (sha256 `634aa17455f198c2…`), post-synthesis,
-  no placement or routing on either leg. ABC runs its standard `&nf` script
-  with a 10000 ps delay target on both legs: the baseline
-  maps against its Liberty (driving cell `sg13g2_buf_4`, 6 fF load); the own
-  library cannot be liberty-mapped because ABC's `read_lib` refuses a Liberty
-  with fewer than three cell classes, so it maps against the generic
-  NAND/NOT genlib and binds those primitives to `sg13g2_nand2_1` and
-  `sg13g2_inv_1`. Yosys proved each mapped netlist equivalent to the RTL
-  (miter + SAT, cells expanded to their Liberty functions) and every
-  instantiated cell is defined in its leg's Liberty.
+  no placement or routing on either leg. Both legs run the same synthesis
+  script and drive/load policy: `synth -noabc`, then ABC's standard `&nf` script
+  with a 10000 ps delay target over a genlib generated from the leg's own
+  Liberty (cell area and function, unit pin delay), with no driving cell, no
+  output load and no buffering or sizing. Neither leg is liberty-mapped, because
+  ABC's `read_lib` refuses the own view (fewer than three cell classes). The
+  effective genlib, script and log are kept per leg. Yosys proved each mapped
+  netlist equivalent to the RTL (miter + SAT, cells expanded to their Liberty
+  functions) and every instantiated cell is defined in its leg's Liberty.
+  This record supersedes [`20261228-39bba18`](../20261228-39bba18/RECORD.md),
+  whose two legs were mapped under different drive/load and sizing settings.
+- **Layout DRC qualification:** the measurement is post-synthesis and reads no
+  layout geometry, so it carries no DRC claim for the own cells. The DRC state
+  of the shipped layouts is the one `STATUS.md` records; the maximal-deck
+  work (issue #494) is separate and keeps those layouts byte-identical.
 - **Row 12 (item 3):** worst input-to-output path under a 10 ns virtual
   clock with 2 ns input and 2 ns output delays, a
   0.1 ns input transition and a 6 fF output load, at TT, on both legs.
@@ -65,8 +73,8 @@ Per-leg detail (both legs: no `max_capacitance` or `max_transition` violation):
 
 | Leg | Mapped cells | Area check: counts x Liberty `area`, um2 | Power, mW (internal / switching / leakage) | Worst path |
 |---|---|---|---|---|
-| own | sg13g2_inv_1 x37, sg13g2_nand2_1 x60 | 156.6432 + 338.688 = 495.3312 | 0.0219647 (0.00941263 / 0.012545 / 7.01878e-06) | `b[0]` -> `sum[7]`, 23 stages, slack 4.95896 ns |
-| baseline | 12 cell types, 39 instances | 411.8688 | 0.015532 (0.00831648 / 0.00721031 / 5.17672e-06) | `a[0]` -> `sum[7]`, 11 stages, slack 5.02925 ns |
+| own | sg13g2_inv_1 x37, sg13g2_nand2_1 x60 | 156.6432 + 338.688 = 495.3312 | 0.0219647 (0.00941263 / 0.012545 / 7.01878e-06) | `b[0]` -> `sum[7]`, 21 cell outputs, slack 4.95896 ns |
+| baseline | 12 cell types, 39 instances | 411.8688 | 0.015532 (0.00831648 / 0.00721031 / 5.17672e-06) | `a[0]` -> `sum[7]`, 9 cell outputs, slack 5.02925 ns |
 
 **Reading the result.** The own library has two functional classes (an
 inverter and a 2-input NAND), so the mapper builds every XOR and carry from
@@ -74,8 +82,8 @@ NAND2 and inverter pairs: 97 cells against the baseline's 39, and 1.20× the
 area even though each own cell is smaller than its baseline counterpart
 (`sg13g2_inv_1` 4.2336 vs 5.4432 um2, `sg13g2_nand2_1` 5.6448 vs 7.2576 um2).
 Energy scales with instance count and toggles (117519 vs 59918 pin toggles)
-and misses by the most. The 23-stage own path is only 7 % slower than the
-baseline's 11-stage path, inside row 12's one-sided bound. The thin cell set,
+and misses by the most. The own path (21 cell outputs) is only 7 % slower than the
+baseline's (9 cell outputs), inside row 12's one-sided bound. The thin cell set,
 not the cell designs, is the gap; rows 10-12 stay as measured until more
 families exist, and no cell was tuned to move a ratio.
 
