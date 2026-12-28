@@ -19,7 +19,7 @@ import toolchain_pin  # noqa: E402
 
 CONFIG = LAYOUT / "example_config.json"
 MANIFEST = ROOT / "manifests" / "sg13g2-stdcells.json"
-SHIPPED_DECK_RECORD = LAYOUT / "drc" / "records" / "20261215-247f00a" / "sg13g2_inv_1.json"
+SHIPPED_DECK_RECORD = LAYOUT / "drc" / "records" / "20261228-2304661" / "sg13g2_inv_1.json"
 
 
 def committed_sha(path):
@@ -382,14 +382,15 @@ class CitedRecord(unittest.TestCase):
             cell = pathlib.Path(group[0]["file"]).stem
             self.assertEqual(group[1], self.cited(cell))
 
-    def test_the_shipped_deck_record_is_the_pinned_builds_and_the_item_3_citation(self):
+    def test_the_shipped_deck_record_is_the_pinned_builds_and_an_item_3_citation(self):
         """`shipped_deck()` stands in for the deck the pinned build ships, so
-        the DRC report it reads must itself be that build's, and be the one
-        report `evidence["3.analog"]` cites: two pointers at one report."""
+        the DRC report it reads must itself be that build's, and be one of the
+        reports `evidence["3.analog"]` cites. test_analog_drc_citations.py
+        holds the whole citation list to the cell list."""
         drc = json.loads(SHIPPED_DECK_RECORD.read_text())
         self.assertEqual(drc["provenance"]["klt_version"], pinned_klt())
-        self.assertEqual(json.loads(MANIFEST.read_text())["evidence"]["3.analog"],
-                         SHIPPED_DECK_RECORD.relative_to(ROOT).as_posix())
+        cited = [m["file"] for m in json.loads(MANIFEST.read_text())["evidence"]["3.analog"]]
+        self.assertIn(SHIPPED_DECK_RECORD.relative_to(ROOT).as_posix(), cited)
 
 
 class DoCheckTest(unittest.TestCase):

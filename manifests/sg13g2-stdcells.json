@@ -10,7 +10,10 @@
       "file": "manifests/envelopes/item1.analog.attest.json",
       "content_hash": "sha256:27ed2d74ac826863b67fc3e32d511b01517669990024847ab8ee1d0952286f62"
     },
-    "1.digital": "flow/records/20261104-df96543/synthesize.json",
+    "1.digital": {
+      "file": "manifests/envelopes/item1.digital.attest.json",
+      "content_hash": "sha256:2e1a5f645f8e35e4f6da61631894eb43e77220b83f52cda55710165e05cc632e"
+    },
     "2.analog": {
       "file": "manifests/envelopes/item2.analog.attest.json",
       "content_hash": "sha256:404f3d2b5d60a6ba18e788cceeb2dc1642e1ac51a6ea1b226b789c7807416fa2"
@@ -19,7 +22,24 @@
       "file": "flow/records/20261107-a1a4ec6/layout-attest.json",
       "content_hash": "sha256:3a3336d6ce0bf0383fad65c3ad885f68a3cbbd83fde0971721a5daea61f2f1fd"
     },
-    "3.analog": "layout/drc/records/20261215-247f00a/sg13g2_inv_1.json",
+    "3.analog": [
+      {
+        "file": "layout/drc/records/20261228-2304661/sg13g2_inv_1.json",
+        "content_hash": "sha256:e5942af435743be27558fe427f8990c28d376d20ae7b86f13263e701e805f217"
+      },
+      {
+        "file": "layout/drc/records/20261228-2304661/sg13g2_inv_2.json",
+        "content_hash": "sha256:73f8d732af84184311bd628d3c4645ba01a2c670f8c617dbbd35bcd6d3510b85"
+      },
+      {
+        "file": "layout/drc/records/20261228-2304661/sg13g2_inv_4.json",
+        "content_hash": "sha256:9ef5817bbba510eab7091681449a5b6bf1e4df852a4d65a85f2265bdd03bd448"
+      },
+      {
+        "file": "layout/drc/records/20261228-2304661/sg13g2_nand2_1.json",
+        "content_hash": "sha256:12f02067276b8d3c9d583ceaf18c7b76e1e459371aa28256cd85dd01796d5868"
+      }
+    ],
     "3.digital": "flow/records/20261215-0e8b4d0/drc.json",
     "4.analog": [
       "layout/lvs/records/20261215-247f00a/sg13g2_inv_1.json",

@@ -4597,3 +4597,15 @@ items met**, with `T1 #9 [analog]` `[MET]` and `T1 #11 [analog]` `[MET]`,
 `groups: 4/4`; `klt signoff --check` reports `status: match`. This supersedes
 the build named in the `b507f4f` paragraph above, which stays as the record of
 that merge.
+
+**Per-cell item 3 citations and the digital item 1 attestation (#534).**
+`evidence["3.analog"]` now cites one pinned DRC report per configured cell, from
+`drc/records/20261228-2304661/`; `tests/test_analog_drc_citations.py` fails on
+a missing cell or pin, so a new cell needs its own report here.
+`SHIPPED_DECK_RECORD` points at the same record. `evidence["1.digital"]` cites
+`manifests/envelopes/item1.digital.attest.json`, attested from
+`manifests/inventories/item1.digital.json`, which binds `rtl/add8.v`,
+`flow/request-synth.json` and the netlist of
+`flow/records/20261210-a2ba5ec/` by recorded digest. An edit to any of them
+needs a re-synthesis record before re-attesting; the check itself runs no
+synthesis or physical design tool.
