@@ -189,7 +189,7 @@ classes, one NAND drive). `python3 manifests/check_item8_digital_report.py`
 recomputes every figure in the item 8 report from the record, and rejects a timing
 report whose netlist, Liberty or request digest differs from the leg's own.
 
-## Configured comparisons (issue #518)
+## Configured comparisons (issues #518, #521)
 
 `benchmark/run_benchmark.py --config` runs the same mapping, proof and timing
 policy over any number of clockless combinational designs and any number of
@@ -203,17 +203,41 @@ PDK_ROOT=<dir> python3 flow/benchmark/run_benchmark.py --config flow/benchmark/c
 python3 flow/benchmark/run_benchmark.py --record flow/records/<id> --check
 ```
 
-The design's top is its file stem. Every design runs through every leg, each in
-its own work directory (`<scratch>/<design>/<leg>/`) and record directory
-(`<record>/<design>/<leg>/`). The PDK variant is resolved from `pdk.root`
-(default `$PDK_ROOT/<variant>`, else klt's resolver) and its Liberty, cell LEF,
-technology LEF and `synth_exclude.cells` are named relative to that directory;
-a leg naming `library: "pdk"` uses them, a leg naming `liberty` (and `lef`) is a
-local library whose paths are relative to the repository root. When `pdk.commit`
-is set the installed version stamp (the artifact store's `.pdk-store.json`, the
-fetched release's `.fetched-version`, else klt's) must start with it, and an
-install whose stamp cannot be read is refused; this is checked before any tool
-runs, so nothing is published on a mismatch. `comparisons` lists
+Every design runs through every leg, each in its own work directory
+(`<scratch>/<design>/<leg>/`) and record directory (`<record>/<design>/<leg>/`),
+both named by the design's top module. A design is either an RTL path, whose file
+stem is the top (`"rtl/mul4.v"`), or an object naming the RTL, the top module and
+the reason the design is in the comparison:
+
+```json
+"designs": ["rtl/mul4.v",
+            {"rtl": "rtl/arith.v", "top": "multi_out", "why": "two outputs, one a vector: each needs its own proof"}]
+```
+
+`top` must be a Verilog identifier the RTL declares, `why` one line; two designs
+may not share a top. The rationale is published as the design's `why` in
+`benchmark.json` and in `RECORD.md`, and the top names every script, directory and
+record entry of the design: synthesis (`hierarchy -top`), the census read-back,
+the miter, `link_design` and the record's own tree. Paths resolve against the
+project root: the repository root for a configuration inside the repository, or
+the configuration's own directory for one outside it, so another project runs a
+pinned copy of this runner on its own checkout without editing it:
+
+```
+PDK_ROOT=<dir> python3 <pinned sg13g2-stdcells>/flow/benchmark/run_benchmark.py --config <port>/compare.json --record <port>/records/<id>
+```
+
+Here `<port>/compare.json` names the port's `rtl/`, `views/` and legs relative to
+its own directory (absolute paths and `$VAR` expansions work as everywhere).
+The PDK variant is resolved from `pdk.root` (default `$PDK_ROOT/<variant>`, else
+klt's resolver) and its Liberty, cell LEF, technology LEF and
+`synth_exclude.cells` are named relative to that directory; a leg naming
+`library: "pdk"` uses them, a leg naming `liberty` (and `lef`) is a local library
+whose paths are relative to the project root. When `pdk.commit` is set the
+installed version stamp (the artifact store's `.pdk-store.json`, the fetched
+release's `.fetched-version`, else klt's) must start with it, and an install
+whose stamp cannot be read is refused; this is checked before any tool runs, so
+nothing is published on a mismatch. `comparisons` lists
 `[numerator, denominator]` leg pairs and `control` a leg paired with its repeat.
 Record: [`records/20261228-629d72c`](records/20261228-629d72c/RECORD.md).
 
@@ -239,7 +263,14 @@ the shared policy: `synth -noabc`, then ABC's standard `&nf` script with the
 function, unit pin delay; no driving cell, load, buffering or sizing). A text
 census rejects any instance outside the selected set and any logic left
 unmapped (`assign` of an expression, `always`), Yosys reads the counts back,
-and a Yosys miter + SAT proof against the design's RTL gates every netlist.
+and a Yosys miter + SAT proof against the design's RTL gates every netlist --
+one proof per output port of the RTL, a vector port as a whole. The miter
+exposes each output as `gold_<output>` and `gate_<output>`; each
+`sat -prove gold_<output> gate_<output>` runs between a marker naming the output
+in `equiv.log`, without `-verify`, so one run reports every output. The record
+names every output's verdict; an unproven output fails the run naming it, with
+its counterexample in the log, and nothing is published. A netlist that lacks
+an output, or resizes one, cannot be mitred at all.
 
 Timing adds no clock pin and runs no activity simulation: `openroad -no_init
 -exit` reads the leg's Liberty, the technology and cell LEF and the netlist,
@@ -253,23 +284,33 @@ cross-checked against the slack. The inputs are copied beside the script and
 named relatively: the containerised `openroad` sees only its invocation
 directory and `$PDK_ROOT`, and the recorded `sta.tcl` names no host path.
 
-`benchmark.json` (schema 2, `kind: comparison`) records the tool versions, the
+`benchmark.json` (schema 3, `kind: comparison`) records the tool versions, the
 settings, every input's sha256 (RTL, Liberty, LEF, `synth_exclude.cells`, the
 configuration, which is copied to `config.json`) and every artifact's, plus per
-design and leg the eligible set, the exclusions, counts by type, each type's
-area contribution, the total area, the worst path, the comparison ratios and
-the control. The control leg must reproduce counts, area and delay exactly
+design its rationale and per leg the eligible set, the exclusions, counts by
+type, each type's area contribution, the total area, the proof verdict per
+output (`equivalence.outputs`), the worst path, the comparison ratios and the
+control. The control leg must reproduce counts, area and delay exactly
 (ratios 1.00 and 1.00); a mismatch fails the run and nothing is published, like
 every other failure.
 
 `--check` is read-only and runs no EDA tool: it re-hashes every input and
 artifact against `benchmark.json`, then recomputes the selection, the genlib,
-the counts from the netlist text, the areas from the LEF, the delay from the
-saved timing JSON, the ratios and the control, and reports every difference.
-`manifests/tests/test_run_benchmark.py` covers the parsers, the selection rules,
-the LEF-area independence from Liberty `area`, the commit pin, the control and
-census failures, and `--check` on an intact record, a changed input, a changed
-artifact and an edited figure.
+the counts from the netlist text, the areas from the LEF, the per-output
+verdicts from the proof log (`equiv.ys` must be the miter of this netlist for
+exactly the outputs the log proves, those must be all the miter's outputs and
+every output the netlist declares, and the recorded verdicts must be the log's),
+the delay from the saved timing JSON, the ratios and the control, and reports
+every difference. A record of schema 2 (written before the per-output proofs,
+like `20261228-629d72c`) verifies by its one aggregate proof per leg, as it was
+written. A record from another project resolves its files against the directory
+of the recorded configuration path. `manifests/tests/test_run_benchmark.py`
+covers the parsers, the selection rules, the LEF-area independence from Liberty
+`area`, the commit pin, the control and census failures, the design metadata,
+the per-output verdicts and their failure case (with a real Yosys when one is
+installed), the other-project path resolution, and `--check` on an intact
+record, a changed input, a changed artifact, an edited figure, edited
+per-output evidence and a proof that covers fewer outputs than the netlist.
 
 Limits: pre-route synthesis figures under one constraint set (no wires, no
 sizing), so the ratios compare libraries under the flow, not placements; the

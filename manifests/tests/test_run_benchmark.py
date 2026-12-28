@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -364,23 +365,52 @@ def comparison(tmp_path, monkeypatch):
 NETLIST = ("module top(a, b, c, y);\n  input a;\n  input b;\n  input c;\n  output y;\n"
            "  wire _00_;\n  wire _01_;\n  nand2 _02_ (.A(a), .B(b), .Y(_00_));\n  inv _03_ (.A(_00_), .Y(_01_));\n"
            "  nand2 _04_ (.A(_01_), .B(c), .Y(y));\nendmodule\n")
+#: The same cells with a second output `z`, the inverter's.
+NETLIST_YZ = (NETLIST.replace("module top(a, b, c, y);", "module top(a, b, c, y, z);")
+              .replace("  output y;\n", "  output y;\n  output z;\n").replace("  wire _01_;\n", "")
+              .replace(".Y(_01_));", ".Y(z));").replace(".A(_01_), .B(c)", ".A(z), .B(c)"))
 
 
-def _fake_eda(monkeypatch):
-    """Stand-ins for yosys and openroad: a fixed mapped netlist, a passing proof and a timing
-    report whose delay follows the Liberty, so equal legs time equal and others differ."""
-    state = {"calls": [], "perturb": None, "klt_version": "store:f7bca32694fe3d58"}
+def _fake_eda(monkeypatch, outputs=None):
+    """Stand-ins for yosys and openroad: a fixed mapped netlist, per-output proofs of each
+    top's outputs (`outputs`, per top; `["y"]` by default) and a timing report whose delay
+    follows the Liberty, so equal legs time equal and others differ. `state["corrupt"]` =
+    (top, output) leaves that output unproven in every proof log of that design."""
+    state = {"calls": [], "commands": [], "perturb": None, "klt_version": "store:f7bca32694fe3d58",
+             "outputs": {"top": ["y"], **(outputs or {})}, "corrupt": None}
+
+    def top_of(text, command):
+        return re.search(rf"{command} (\w+)", text)[1]
 
     def run(argv, cwd, log=None, env=None):
         cwd = Path(cwd)
         state["calls"].append(argv[0])
+        state["commands"].append(" ".join(argv))
         if argv[0] == "yosys" and "synthesize.ys" in argv:
-            (cwd / "top.v").write_text(NETLIST)
+            top = top_of((cwd / "synthesize.ys").read_text(), "hierarchy -check -top")
+            netlist = NETLIST_YZ if "z" in state["outputs"][top] else NETLIST
+            (cwd / f"{top}.v").write_text(netlist.replace("module top(", f"module {top}("))
             (cwd / "yosys.log").write_text("")
         elif argv[0] == "yosys" and argv[-1].endswith("stat -json"):
-            (cwd / "stat.json").write_text(json.dumps({"modules": {"\\top": {"num_cells_by_type": {"\\nand2": 2, "\\inv": 1}}}}))
+            top = top_of(argv[-1], "hierarchy -top")
+            (cwd / "stat.json").write_text(json.dumps({"modules": {f"\\{top}": {"num_cells_by_type": {"\\nand2": 2, "\\inv": 1}}}}))
+        elif argv[0] == "yosys" and "write_json" in argv[-1]:
+            # The RTL's ports, as the runner asks for them before writing the proof script.
+            top = top_of(argv[-1], "hierarchy -check -top")
+            ports = {p: {"direction": "input", "bits": [2 + i]} for i, p in enumerate(("a", "b", "c"))}
+            ports.update({p: {"direction": "output", "bits": [9 + i]} for i, p in enumerate(state["outputs"][top])})
+            (cwd / re.search(r"write_json (\S+)", argv[-1])[1]).write_text(json.dumps({"modules": {top: {"ports": ports}}}))
         elif argv[0] == "yosys":
-            (cwd / "equiv.log").write_text("SAT proof finished - no model found: SUCCESS!\n")
+            # One proof per `sat -prove` the script holds, in a segment its marker names.
+            script = (cwd / "equiv.ys").read_text()
+            top = re.search(r"rename (\w+) gold", script)[1]
+            proven = re.findall(r"^log === PROOF (\S+) ===$", script, re.MULTILINE)
+            lines = [f"miter/gold_{o}" for o in proven] + [f"miter/gate_{o}" for o in proven] + ["miter/trigger"]
+            for o in proven:
+                verdict = "model found: FAIL!" if state["corrupt"] == (top, o) else "no model found: SUCCESS!"
+                lines += [f"=== PROOF {o} ===", "Setting up SAT problem:", f"Import proof-constraint: \\gold_{o} = \\gate_{o}",
+                          "Solving problem with 65 variables and 159 clauses..", f"SAT proof finished - {verdict}"]
+            (cwd / "equiv.log").write_text("\n".join(lines) + "\n")
         elif argv[0] == "openroad":
             liberty = next(p for p in cwd.iterdir() if p.suffix == ".lib")
             digest = int(run_benchmark.sha256(liberty)[:6], 16)
@@ -417,10 +447,13 @@ def test_comparison_runs_every_design_through_every_leg_and_checks_read_only(com
     assert summary["kind"] == "comparison" and summary["status"] == "pass"
     assert summary["pdk"]["version"] == "f7bca32694fe3d58" and summary["pdk"]["commit"] == "f7bca32694fe3d58"
     legs = summary["designs"]["top"]["legs"]
-    assert set(legs) == set(config["legs"]) and tools["calls"][:4] == ["yosys", "yosys", "yosys", "openroad"]
+    assert set(legs) == set(config["legs"]) and summary["schema_version"] == 3
+    # Per leg: synth, the census read-back, the RTL's ports, the proof, then openroad.
+    assert tools["calls"][:5] == ["yosys"] * 4 + ["openroad"]
     for name, leg in legs.items():
         assert (record / "top" / name / "top.v").is_file() and (record / "top" / name / "selection.json").is_file()
-        assert leg["instance_counts_by_type"] == {"inv": 1, "nand2": 2} and leg["equivalence"] == "equivalent"
+        assert leg["instance_counts_by_type"] == {"inv": 1, "nand2": 2}
+        assert leg["equivalence"] == {"verdict": "equivalent", "outputs": {"y": "proven"}}
         # LEF macro width x height, never the Liberty's 777 or none.
         assert leg["cell_area_um2"] == {n: 6.0 for n in leg["eligible_cells"]}
         assert leg["area_um2"] == 18.0 and leg["area_by_type_um2"] == {"inv": 6.0, "nand2": 12.0}
@@ -516,7 +549,7 @@ def test_config_without_control_publishes_and_exits_zero(comparison, tmp_path, c
 
 def test_control_mismatch_fails_the_run_and_publishes_nothing(comparison, tmp_path):
     repo, config_path, config, tools = comparison
-    tools["perturb"] = 16  # the sixteenth call: openroad on the fourth (control) leg of the only design
+    tools["perturb"] = 20  # the twentieth call: openroad on the fourth (control) leg of the only design
     record = tmp_path / "records" / "run"
     with pytest.raises(SystemExit, match="control leg pdk_control does not reproduce pdk: data_path_delay_ns differ"):
         _run(repo, config_path, record, tmp_path)
@@ -576,6 +609,13 @@ def test_missing_pdk_file_or_leg_input_is_reported_before_any_tool_runs(comparis
     (lambda c: c.update({"constraints": {"clock_port": "clk"}}), "constraints may only set"),
     (lambda c: c["legs"]["pdk_restricted"].update({"allowlist": ["inv", "ghost"]}), "outside its Liberty"),
     (lambda c: c.update({"designs": ["rtl/other.v"]}), "is not a file"),
+    (lambda c: c.update({"designs": [{"rtl": "rtl/top.v"}]}), "names rtl, top and why"),
+    (lambda c: c.update({"designs": [{"rtl": "rtl/top.v", "top": "top", "why": " "}]}), "names rtl, top and why"),
+    (lambda c: c.update({"designs": [{"rtl": "rtl/top.v", "top": "top", "why": "x", "extra": 1}]}), "names rtl, top and why"),
+    (lambda c: c.update({"designs": [{"rtl": "rtl/top.v", "top": "2bad", "why": "x"}]}), "is not a Verilog identifier"),
+    (lambda c: c.update({"designs": [{"rtl": "rtl/top.v", "top": "other", "why": "x"}]}), "declares no module other \\(the configured top\\)"),
+    (lambda c: c.update({"designs": [{"rtl": "rtl/top.v", "top": "top", "why": "two\nlines"}]}), "why must be one line"),
+    (lambda c: c.update({"designs": ["rtl/top.v", {"rtl": "rtl/top.v", "top": "top", "why": "x"}]}), "two designs share the top name top"),
     (lambda c: c["pdk"].update({"variant": None}), "pdk must name variant"),
     (lambda c: c.pop("comparisons"), "at least one"),
 ])
@@ -586,6 +626,16 @@ def test_config_validation_rejects_malformed_configurations(comparison, tmp_path
     with pytest.raises(SystemExit, match=message):
         _run(repo, config_path, tmp_path / "records" / "run", tmp_path)
     assert tools["calls"] == []
+
+
+def test_config_problems_are_reported_under_the_configurations_name(comparison, tmp_path):
+    """A design that fails its file check still has the configuration named above the problem."""
+    repo, config_path, config, tools = comparison
+    config["designs"] = ["rtl/top.v", {"rtl": "rtl/other.v", "top": "other", "why": "a file that is not there"}]
+    config_path.write_text(json.dumps(config))
+    with pytest.raises(SystemExit) as refused:
+        _run(repo, config_path, tmp_path / "records" / "run", tmp_path)
+    assert str(refused.value).startswith(f"{config_path}:\n  design rtl/other.v is not a file")
 
 
 def test_leg_with_no_eligible_cell_fails_before_mapping(comparison, tmp_path):
@@ -616,6 +666,247 @@ def test_netlist_outside_the_selected_set_or_left_unmapped_fails_the_leg(compari
         assert not (tmp_path / "records" / "run").exists()
 
 
+# --- design metadata, per-output proof evidence and the project root (issue #521) -----------
+
+#: A two-output design, a vector and a scalar, whose top `calc` is not its file stem.
+CALC = ("module calc(input [1:0] a, input [1:0] b, output [1:0] y, output z);\n"
+        "  assign y = a ^ b;\n  assign z = |a;\nendmodule\n")
+CALC_WHY = "a vector and a scalar output under a top that is not the file stem"
+
+
+def _add_calc(repo, config):
+    (repo / "rtl/arithmetic.v").write_text(CALC)
+    config["designs"].append({"rtl": "rtl/arithmetic.v", "top": "calc", "why": CALC_WHY})
+
+
+def _edit_summary(record, edit):
+    """Edit a record's benchmark.json through `edit(summary)` and write it back."""
+    path = record / "benchmark.json"
+    summary = json.loads(path.read_text())
+    edit(summary)
+    path.write_text(json.dumps(summary))
+
+
+def _rehash(record, summary, top, name, *artifacts):
+    """Let benchmark.json vouch for edited artifacts, as a consistent edit would."""
+    leg = summary["designs"][top]["legs"][name]
+    for artifact in artifacts:
+        leg["artifacts"][artifact] = run_benchmark.sha256(record / top / name / artifact)
+
+
+def test_design_entry_names_its_top_and_rationale(comparison, tmp_path):
+    """A `{rtl, top, why}` design runs under its top everywhere, beside the string design."""
+    repo, config_path, config, tools = comparison
+    tools["outputs"]["calc"] = ["y", "z"]
+    _add_calc(repo, config)
+    config_path.write_text(json.dumps(config))
+    record = tmp_path / "records" / "run"
+    assert _run(repo, config_path, record, tmp_path) == 0
+    summary = json.loads((record / "benchmark.json").read_text())
+    assert sorted(summary["designs"]) == ["calc", "top"] and summary["schema_version"] == 3
+    calc = summary["designs"]["calc"]
+    assert calc["why"] == CALC_WHY and calc["rtl"]["path"] == "rtl/arithmetic.v"
+    assert summary["designs"]["top"]["why"] is None
+    assert sorted(p.name for p in record.iterdir()) == ["RECORD.md", "benchmark.json", "calc", "config.json", "top"]
+    proofs = "log === PROOF y ===\nsat -prove gold_y gate_y -show-ports miter\nlog === PROOF z ===\nsat -prove gold_z gate_z -show-ports miter\n"
+    for name in config["legs"]:
+        out = record / "calc" / name
+        assert (out / "calc.v").is_file() and not (out / "arithmetic.v").exists()
+        assert "hierarchy -check -top calc" in (out / "synthesize.ys").read_text()
+        equiv = (out / "equiv.ys").read_text()
+        assert ("hierarchy -top calc" in equiv and "rename calc gold" in equiv and "read_verilog calc_rtl.v" in equiv
+                and proofs in equiv)
+        assert "link_design calc" in (out / "sta.tcl").read_text()
+        assert calc["legs"][name]["equivalence"] == {"verdict": "equivalent", "outputs": {"y": "proven", "z": "proven"}}
+    assert any("read_verilog cells_blackbox.v calc.v; hierarchy -top calc;" in c for c in tools["commands"])
+    md = (record / "RECORD.md").read_text()
+    assert "## Design `calc`" in md and f"Rationale: {CALC_WHY}." in md
+    assert "`calc` (`rtl/arithmetic.v`, top `calc`, not the file stem `arithmetic`): " in md
+    assert "equivalence to the RTL, output by output: equivalent (y: proven; z: proven)" in md
+    assert run_benchmark.main(["--record", str(record), "--check"]) == 0
+
+
+@pytest.mark.parametrize("output", ["z", "y"])
+def test_unproven_output_fails_the_run_and_names_the_output(comparison, tmp_path, output):
+    """A corrupted output, scalar or vector, fails the run naming itself; nothing is published."""
+    repo, config_path, config, tools = comparison
+    tools["outputs"]["calc"] = ["y", "z"]
+    tools["corrupt"] = ("calc", output)
+    _add_calc(repo, config)
+    config_path.write_text(json.dumps(config))
+    record = tmp_path / "records" / "run"
+    with pytest.raises(SystemExit, match=rf"calc\.v is not equivalent to the RTL: unproven output {output} "):
+        _run(repo, config_path, record, tmp_path)
+    assert list(record.parent.iterdir()) == []  # no record and no staging left over
+    # One run reported every output: the other one was still proved.
+    [log] = (tmp_path / "scratch").glob("run-*/calc/own/equiv.log")
+    other = {"y": "z", "z": "y"}[output]
+    assert run_benchmark.proof_verdicts(log.read_text()) == {output: "unproven", other: "proven"}
+    tools["corrupt"] = None
+    assert _run(repo, config_path, record, tmp_path) == 0  # the same --record is usable
+
+
+def test_proof_log_parser_reads_each_outputs_verdict():
+    log = ("miter/trigger\nmiter/gate_y\nmiter/gold_y\nmiter/gold_z\n=== PROOF y ===\nSetting up SAT problem:\n"
+           "Import proof-constraint: \\gold_y = \\gate_y\nSAT proof finished - no model found: SUCCESS!\n"
+           "=== PROOF z ===\nImport proof-constraint: \\gold_z = \\gate_z\nSAT proof finished - model found: FAIL!\n")
+    assert run_benchmark.miter_outputs(log) == {"y", "z"}
+    assert list(run_benchmark.proof_verdicts(log)) == ["y", "z"]  # script order
+    assert run_benchmark.proof_verdicts(log) == {"y": "proven", "z": "unproven"}
+    assert run_benchmark.proof_verdicts("no proof ran") == {} and run_benchmark.miter_outputs("") == set()
+    with pytest.raises(ValueError, match="segment of y constrains another output"):
+        run_benchmark.proof_verdicts(log.replace("\\gold_y = \\gate_y", "\\gold_y = \\gate_z"))
+    with pytest.raises(ValueError, match="segment of z holds no SAT verdict"):
+        run_benchmark.proof_verdicts(log.replace("SAT proof finished - model found: FAIL!\n", ""))
+
+
+@pytest.mark.parametrize("damage, expected", [
+    ("verdict", "top/own: the recorded equivalence differs from the proof log's per-output verdicts"),
+    ("dropped", "top/own: the recorded equivalence differs from the proof log's per-output verdicts"),
+    ("log", "top/own: the proof log leaves y unproven"),
+    ("listing", "top/own: the miter's gold outputs y, z are not the proven outputs y"),
+    ("constraint", "top/own: the evidence does not recompute (ValueError('the proof segment of y constrains another output'))"),
+    ("segment", "top/own: the evidence does not recompute (ValueError('the proof segment of y holds no SAT verdict'))"),
+    ("script", "top/own: equiv.ys is not the per-output miter of this netlist against the RTL for the outputs the log proves"),
+])
+def test_check_rejects_edited_per_output_evidence(comparison, tmp_path, capsys, damage, expected):
+    """A record whose per-output verdicts are not what its proof log and script say fails --check."""
+    repo, config_path, config, tools = comparison
+    record = tmp_path / "records" / "run"
+    assert _run(repo, config_path, record, tmp_path) == 0
+    out = record / "top/own"
+    log_path, script_path = out / "equiv.log", out / "equiv.ys"
+    log = log_path.read_text()
+    if damage == "verdict":
+        _edit_summary(record, lambda s: s["designs"]["top"]["legs"]["own"]["equivalence"]["outputs"].update({"y": "unproven"}))
+    elif damage == "dropped":
+        _edit_summary(record, lambda s: s["designs"]["top"]["legs"]["own"]["equivalence"].update({"outputs": {}}))
+    elif damage == "log":
+        log_path.write_text(log.replace("no model found: SUCCESS!", "model found: FAIL!"))
+    elif damage == "listing":
+        log_path.write_text(log.replace("miter/gold_y\n", "miter/gold_y\nmiter/gold_z\n"))
+    elif damage == "constraint":
+        log_path.write_text(log.replace("\\gold_y = \\gate_y", "\\gold_y = \\gate_z"))
+    elif damage == "segment":
+        log_path.write_text(log.replace("SAT proof finished - no model found: SUCCESS!\n", ""))
+    else:
+        script_path.write_text(script_path.read_text().replace("select -list miter/o:*\n", ""))
+    _edit_summary(record, lambda s: _rehash(record, s, "top", "own", "equiv.log", "equiv.ys"))
+    capsys.readouterr()
+    assert run_benchmark.main(["--record", str(record), "--check"]) == 1
+    assert expected in capsys.readouterr().err
+
+
+def test_check_refuses_a_proof_that_covers_fewer_outputs_than_the_netlist(comparison, tmp_path, capsys):
+    """Log and script edited consistently, to prove one of two outputs, still fail --check:
+    the proven outputs must be every output the recorded netlist declares."""
+    repo, config_path, config, tools = comparison
+    tools["outputs"]["calc"] = ["y", "z"]
+    _add_calc(repo, config)
+    config_path.write_text(json.dumps(config))
+    record = tmp_path / "records" / "run"
+    assert _run(repo, config_path, record, tmp_path) == 0
+    out = record / "calc" / "own"
+    log = (out / "equiv.log").read_text()
+    # Drop z's proof from the log, from the miter's listing in it, and from the script.
+    log = log[:log.index("=== PROOF z ===")].replace("miter/gold_z\n", "").replace("miter/gate_z\n", "")
+    (out / "equiv.log").write_text(log)
+    (out / "equiv.ys").write_text((out / "equiv.ys").read_text()
+                                  .replace("log === PROOF z ===\nsat -prove gold_z gate_z -show-ports miter\n", ""))
+
+    def drop_z(summary):
+        del summary["designs"]["calc"]["legs"]["own"]["equivalence"]["outputs"]["z"]
+        _rehash(record, summary, "calc", "own", "equiv.log", "equiv.ys")
+
+    _edit_summary(record, drop_z)
+    capsys.readouterr()
+    assert run_benchmark.main(["--record", str(record), "--check"]) == 1
+    err = capsys.readouterr().err
+    # The one problem of the leg: the consistent edit satisfies every other check.
+    assert [line for line in err.splitlines() if line.startswith("calc/own:")] == [
+        "calc/own: the proven outputs y are not every output of the netlist, y, z"]
+
+
+def test_rationale_is_published_on_one_line(comparison, tmp_path):
+    """A rationale with surrounding whitespace passes the one-line rule and is published stripped."""
+    repo, config_path, config, tools = comparison
+    tools["outputs"]["calc"] = ["y", "z"]
+    (repo / "rtl/arithmetic.v").write_text(CALC)
+    config["designs"] = [{"rtl": "rtl/arithmetic.v", "top": "calc", "why": "  padded rationale  \n"}]
+    config_path.write_text(json.dumps(config))
+    record = tmp_path / "records" / "run"
+    assert _run(repo, config_path, record, tmp_path) == 0
+    assert json.loads((record / "benchmark.json").read_text())["designs"]["calc"]["why"] == "padded rationale"
+    assert "Rationale: padded rationale.\n" in (record / "RECORD.md").read_text()
+    assert run_benchmark.main(["--record", str(record), "--check"]) == 0
+
+
+def test_check_verifies_a_schema_2_record_by_its_aggregate_proof(comparison, tmp_path, capsys):
+    """A record written before the per-output proofs (issue #518) still verifies as it was."""
+    repo, config_path, config, tools = comparison
+    record = tmp_path / "records" / "run"
+    assert _run(repo, config_path, record, tmp_path) == 0
+
+    def to_schema_2(summary):
+        summary["schema_version"] = run_benchmark.LEGACY_SCHEMA_VERSION
+        for top, design in summary["designs"].items():
+            del design["why"]
+            for name, leg in design["legs"].items():
+                (record / top / name / "equiv.ys").write_text(run_benchmark.miter_script(
+                    leg["netlist"], top, "miter -equiv -flatten -make_assert gold gate miter",
+                    "sat -verify -prove-asserts -show-ports miter"))
+                (record / top / name / "equiv.log").write_text("SAT proof finished - no model found: SUCCESS!\n")
+                leg["equivalence"] = "equivalent"
+                _rehash(record, summary, top, name, "equiv.ys", "equiv.log")
+
+    _edit_summary(record, to_schema_2)
+    capsys.readouterr()
+    assert run_benchmark.main(["--record", str(record), "--check"]) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "pass"
+    (record / "top/pdk/equiv.log").write_text("SAT proof finished - model found: FAIL!\n")
+    _edit_summary(record, lambda s: _rehash(record, s, "top", "pdk", "equiv.log"))
+    assert run_benchmark.main(["--record", str(record), "--check"]) == 1
+    assert "top/pdk: the proof log does not show a successful SAT proof" in capsys.readouterr().err
+
+
+def test_another_project_runs_the_runner_on_its_own_checkout(comparison, tmp_path, monkeypatch):
+    """A configuration outside the runner's repository resolves its relative paths against its
+    own directory, so a port compares its own RTL and views without editing the runner."""
+    repo, config_path, config, tools = comparison  # `repo` stands for the pinned runner's checkout
+    port = tmp_path / "port"
+    (port / "rtl").mkdir(parents=True)
+    (port / "views").mkdir()
+    (port / "rtl/top.v").write_text("module top(input a, input b, input c, output y);\n  assign y = a & (b | ~c);\nendmodule\n")
+    (port / "rtl/other.v").write_text("module other(output y);\n  assign y = 1;\nendmodule\n")
+    shutil.copyfile(repo / "views/own.lib", port / "views/own.lib")
+    shutil.copyfile(repo / "views/own.lef", port / "views/own.lef")
+    tools["outputs"]["other"] = ["y"]
+    monkeypatch.setenv("PORT_ROOT", str(port))
+    config["designs"] = [{"rtl": "rtl/top.v", "top": "top", "why": "the port's own copy of the design"},
+                         {"rtl": "$PORT_ROOT/rtl/other.v", "top": "other", "why": "named through an environment variable"}]
+    port_config = port / "compare.json"
+    port_config.write_text(json.dumps(config))
+    record = tmp_path / "records" / "port"
+    assert _run(repo, port_config, record, tmp_path) == 0
+    summary = json.loads((record / "benchmark.json").read_text())
+    assert summary["config"]["path"] == str(port_config)
+    top = summary["designs"]["top"]
+    # The port's file, never the runner's of the same relative name.
+    assert top["rtl"] == {"path": "rtl/top.v", "sha256": run_benchmark.sha256(port / "rtl/top.v"), "in": "repo"}
+    assert top["rtl"]["sha256"] != run_benchmark.sha256(repo / "rtl/top.v")
+    assert top["legs"]["own"]["liberty"] == {"path": "views/own.lib", "sha256": run_benchmark.sha256(port / "views/own.lib"), "in": "repo"}
+    assert top["legs"]["own"]["lef"][0]["path"] == "views/own.lef" and top["legs"]["pdk"]["liberty"]["in"] == "pdk"
+    assert top["why"] == "the port's own copy of the design"
+    assert summary["designs"]["other"]["rtl"]["path"] == "rtl/other.v"
+    assert f"Configuration: `{port_config}`" in (record / "RECORD.md").read_text()
+    assert run_benchmark.main(["--record", str(record), "--check"]) == 0
+    # Inside the runner's repository the same relative paths still mean the runner's files.
+    record = tmp_path / "records" / "in-repo"
+    assert _run(repo, config_path, record, tmp_path) == 0
+    own = json.loads((record / "benchmark.json").read_text())["designs"]["top"]["legs"]["own"]
+    assert own["liberty"]["sha256"] == run_benchmark.sha256(repo / "views/own.lib")
+
+
 def test_check_refuses_a_legacy_record(tmp_path):
     (tmp_path / "r").mkdir()
     (tmp_path / "r/benchmark.json").write_text(json.dumps({"kind": "generic", "schema_version": 1}))
@@ -637,6 +928,39 @@ def test_miter_rejects_a_corrupted_output(tmp_path):
         run_benchmark.prove_equivalent(netlist, {"nand2": cells["nand2"]}, tmp_path, "top", rtl)
     netlist.write_text("module top(a, b, y);\n  input a, b;\n  output y;\n  wire n;\n  nand2 g1 (.A(a), .B(b), .Y(n));\n  inv g2 (.A(n), .Y(y));\nendmodule\n")
     assert run_benchmark.prove_equivalent(netlist, {"nand2": cells["nand2"], "inv": cells["inv"]}, tmp_path, "top", rtl) == "equivalent"
+
+
+@pytest.mark.skipif(not shutil.which("yosys"), reason="yosys not installed")
+def test_per_output_proof_names_the_unproven_output_with_real_yosys(tmp_path):
+    """A valid mapping proves every output; a corrupted one, vector or scalar, fails naming itself."""
+    rtl = tmp_path / "arithmetic.v"
+    rtl.write_text(CALC)
+    cells = run_benchmark.liberty_cells(_liberty(tmp_path / "l.lib"))
+    selected = {n: cells[n] for n in ("nand2", "inv", "nor2")}
+    xor = "nand2 gn{0} (.A(a[{0}]), .B(b[{0}]), .Y(n{0}));\n  nand2 gp{0} (.A(a[{0}]), .B(n{0}), .Y(p{0}));\n  nand2 gq{0} (.A(b[{0}]), .B(n{0}), .Y(q{0}));\n  "
+    header = "module calc(a, b, y, z);\n  input [1:0] a, b;\n  output [1:0] y;\n  output z;\n  "
+    good = header + "wire n0, n1, p0, p1, q0, q1, s;\n  " + xor.format(0) + xor.format(1) + "nand2 gy0 (.A(p0), .B(q0), .Y(y[0]));\n  nand2 gy1 (.A(p1), .B(q1), .Y(y[1]));\n  nor2 gr (.A(a[0]), .B(a[1]), .Y(s));\n  inv gg (.A(s), .Y(z));\nendmodule\n"
+    netlist = tmp_path / "calc.v"
+    netlist.write_text(good)
+    assert run_benchmark.prove_outputs(netlist, selected, tmp_path, "calc", rtl) == {
+        "verdict": "equivalent", "outputs": {"y": "proven", "z": "proven"}}
+    assert "model found: FAIL!" not in (tmp_path / "equiv.log").read_text()
+    # The scalar output: z = ~(a[0] & a[1]) is not |a.
+    netlist.write_text(good.replace("nor2 gr (.A(a[0]), .B(a[1]), .Y(s));\n  inv gg (.A(s), .Y(z));", "nand2 gr (.A(a[0]), .B(a[1]), .Y(z));"))
+    with pytest.raises(SystemExit, match="calc.v is not equivalent to the RTL: unproven output z"):
+        run_benchmark.prove_outputs(netlist, selected, tmp_path, "calc", rtl)
+    log = run_benchmark.proof_verdicts((tmp_path / "equiv.log").read_text())
+    assert log == {"y": "proven", "z": "unproven"}
+    assert "model found: FAIL!" in (tmp_path / "equiv.log").read_text()  # the counterexample is on record
+    # One bit of the vector output: y[1] = nor(p1, q1) is not the xor's last NAND.
+    netlist.write_text(good.replace("nand2 gy1 (.A(p1), .B(q1), .Y(y[1]));", "nor2 gy1 (.A(p1), .B(q1), .Y(y[1]));"))
+    with pytest.raises(SystemExit, match="unproven output y "):
+        run_benchmark.prove_outputs(netlist, selected, tmp_path, "calc", rtl)
+    assert run_benchmark.proof_verdicts((tmp_path / "equiv.log").read_text()) == {"y": "unproven", "z": "proven"}
+    # A netlist lacking an output cannot be mitred at all.
+    netlist.write_text(good.replace("  inv gg (.A(s), .Y(z));\n", "").replace("output z;", "").replace("a, b, y, z", "a, b, y"))
+    with pytest.raises(SystemExit, match="did not run"):
+        run_benchmark.prove_outputs(netlist, selected, tmp_path, "calc", rtl)
 
 
 @pytest.mark.skipif(not shutil.which("yosys"), reason="yosys not installed")
