@@ -237,6 +237,27 @@ def test_measured_row_must_appear_once_with_its_unit(tmp_path, monkeypatch, repl
     assert checker.main() == 1
 
 
+@pytest.mark.parametrize(
+    "trailing",
+    [
+        f" {BAD_ROW_11}",  # indented
+        BAD_ROW_11.lstrip("| "),  # no opening pipe
+        f"\t{BAD_ROW_11}",
+        f"\x0c\n{BAD_ROW_11}",  # a form feed does not end a line or the table
+        f"\xa0\n{BAD_ROW_11}",  # nor is a no-break space a blank line
+    ],
+    ids=["indented", "no-opening-pipe", "tab", "form-feed", "no-break-space"],
+)
+def test_row_trailing_the_pair_table_fails(tmp_path, monkeypatch, trailing):
+    text = checker.REPORT.read_text()
+    last = next(line for line in text.splitlines() if line.startswith("| 12 |"))
+    assert text.count(f"{last}\n\n") == 1
+    report = tmp_path / "REPORT.md"
+    report.write_text(text.replace(f"{last}\n", f"{last}\n{trailing}\n"))
+    monkeypatch.setattr(checker, "REPORT", report)
+    assert checker.main() == 1
+
+
 def test_second_pair_table_fails(tmp_path, monkeypatch):
     report = tmp_path / "REPORT.md"
     report.write_text(f"{checker.REPORT.read_text()}\n{checker.PAIR_HEADING}\n|---|\n{BAD_ROW_11}\n")

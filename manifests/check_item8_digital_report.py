@@ -65,16 +65,23 @@ def _is_index(token):
 
 
 def table_rows(text, heading):
-    """Read the rows of a Markdown table with the given column headings."""
-    lines = iter(text.splitlines())
+    """Read the rows of a Markdown table with the given column headings.
+
+    The table must end at a blank line or the end of the file. Markdown also renders
+    indented rows and rows without an opening pipe, so any other line directly after
+    the rows rejects the whole table (no rows) instead of being silently dropped.
+    """
+    lines = iter(text.split("\n"))
     for line in lines:
         if line == heading:
             break
     next(lines, None)  # column separators
     rows = []
     for line in lines:
-        if not line.startswith("|"):
+        if not line.strip(" \t"):
             break
+        if not line.startswith("|"):
+            return []
         rows.append(tuple(cell.strip() for cell in line.strip("|").split("|")))
     return rows
 
