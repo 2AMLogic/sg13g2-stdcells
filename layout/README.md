@@ -3477,7 +3477,10 @@ and in `STATUS.md`, for the four shipped cells and for the folded-stack
 directory, is the curated `klt drc --deck sg13g2` (or `sg13cmos5l`) deck. On
 the IHP PDK's own `sg13g2_maximal.drc` those four cells are **not** clean: the
 deck reports `Cnt.f`, `M1.c1`, `pSD.i`, `pSD.j` and `M1.d` on each of them, the
-five rules the curated deck lists in `coverage.unmodeled_rules`. Spec 0005
+five rules the curated deck lists in `coverage.unmodeled_rules` (reports:
+`pilot/drc/shipped/` for the three inverters, the pilot report's negative
+control for `nand2_1`). For the folded-stack directory the maximal-deck result
+is a supplementary run, not a record. Spec 0005
 (proposed, issue #494) would amend row 7 to require both decks; until it is
 ratified the shipped cells stay as they are. One pilot cell is clean on both:
 see [Pilot on the maximal deck](#pilot-on-the-maximal-deck-issue-494).

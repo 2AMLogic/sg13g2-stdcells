@@ -28,7 +28,9 @@ cells meet it as written: every report under `layout/drc/` is `clean` on
 klt's curated `sg13g2` deck. They do not meet the IHP PDK's own
 `sg13g2_maximal.drc`. That deck reports five rules on each of them, and the
 curated deck lists the same five in its `coverage.unmodeled_rules`: it never
-checked them.
+checked them. The maximal-deck reports are in
+`layout/pilot/drc/shipped/` (`inv_1` 15 violations, `inv_2` 28, `inv_4` 50) and,
+for `nand2_1`, in the pilot report's negative control (37).
 
 | Rule | What the maximal deck asks | Why the shipped cells fail it |
 |---|---|---|
@@ -70,7 +72,10 @@ Definitions:
   pin label of the neighbour, after its translation or mirror, lies on a
   multiple of 0.42 um on both axes. Checking the cell alone does not show
   this. For upright copies with the same local pin phase it requires an
-  abutment width that is a multiple of 420 nm.
+  abutment width that is a multiple of 420 nm. This constrains the pitch, not
+  only one cell: a width of k pitches of 580 nm is a multiple of 420 nm only
+  when k is a multiple of 21, so at the pilot's pitch no practical cell keeps a
+  neighbour's pins on grid without padding.
 - **The deck is identified by its bytes.** A maximal-deck record names the
   deck's sha256 and the KLayout application version that ran it, and asserts
   the first: the run fails unless the deck is the bytes that were measured.
@@ -154,6 +159,14 @@ cells sit 260 nm apart (`pSD.b`), so they must reach the cell edges or stand
 further inside them. The cell width also has to keep a neighbour's pins on the
 grid; 2320 nm does not. None of these redraws has been drawn or measured; this
 record does not choose one.
+
+The sibling `asap7-stdcells` has faced both questions: its accepted record 0008
+takes the taps out of the logic cells into a tap cell wide enough that the
+implant-width rules hold alone and in a row, and keeps pins on the track grid
+by putting them only at odd sites. This record neither adopts nor rejects that
+answer. It was reached on another process, no tap cell has been drawn or
+measured here, and 0005-R1 does not depend on the choice. The record that
+ratifies 0005-R2 has to take it or say why not.
 
 ## Scope that is named but not shown to be feasible
 

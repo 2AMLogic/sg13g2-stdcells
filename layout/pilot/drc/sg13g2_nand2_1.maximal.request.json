@@ -1,9 +1,9 @@
 {
   "schema": "klt.drc.request/1",
-  "_comment": "issue #494: the PDK's maximal SG13G2 deck on the pilot cell, through klt drc's klayout engine. deck_file is this host's PDK copy; the report records it as its $PDK_ROOT/ token, and expect_deck_hash fails the run if those bytes are not the deck the pilot was measured on.",
+  "_comment": "issue #494: the PDK's maximal SG13G2 deck on the pilot cell, through klt drc's klayout engine. deck_file is taken under $PDK_ROOT, and expect_deck_hash fails the run if those bytes are not the deck the pilot was measured on.",
   "file": "../gds/sg13g2_nand2_1.gds",
   "engine": "klayout",
-  "deck_file": "/home/ubuntu/share/pdk/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_maximal.drc",
+  "deck_file": "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_maximal.drc",
   "top": "sg13g2_nand2_1",
   "deck_vars": {
     "topcell": "sg13g2_nand2_1"

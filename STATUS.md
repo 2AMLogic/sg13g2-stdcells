@@ -42,11 +42,12 @@ and are re-derived from those files rather than restated here where they move.
   controls under `layout/drc/controls/` are negative evidence and read
   `violations` by construction). That deck does not model five rules of the
   PDK's own `sg13g2_maximal.drc`, and **all four shipped cells fail them on
-  it**: `Cnt.f`, `M1.c1`, `pSD.i`, `pSD.j` and `M1.d` (37 violations on
-  `sg13g2_nand2_1`, recorded as the negative control of
-  `layout/pilot/drc/sg13g2_nand2_1.maximal.json`). The same goes for the
-  `sg13cmos5l` cells under `layout/drc/folded-stack/`, on
-  `sg13cmos5l_maximal.drc` (`layout/README.md`).
+  it**: `Cnt.f`, `M1.c1`, `pSD.i`, `pSD.j` and `M1.d` (violations: `inv_1` 15,
+  `inv_2` 28, `inv_4` 50 in `layout/pilot/drc/shipped/`; `nand2_1` 37, the
+  negative control of `layout/pilot/drc/sg13g2_nand2_1.maximal.json`). The
+  `sg13cmos5l` cells under `layout/drc/folded-stack/` are not clean on
+  `sg13cmos5l_maximal.drc` either, by a supplementary run that is not a record:
+  no report or deck hash is committed for it (`layout/README.md`).
 - **Those verdicts are standalone.** Two shipped-settings `sg13g2_nand2_1` cells
   side by side fail the curated deck (`psd.space.1`,
   `layout/pilot/abut/drc/shipped_row.json`).

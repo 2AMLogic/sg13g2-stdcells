@@ -7939,6 +7939,25 @@ class MaximalDeckPilot(unittest.TestCase):
         self.assertEqual((drc["coverage_assertion"]["missing_names"], drc["coverage_assertion"]["unexpected_names"]),
                          ([], []))
 
+    def test_the_shipped_inverters_fail_the_maximal_deck_as_recorded(self):
+        for cell, count in (("inv_1", 15), ("inv_2", 28), ("inv_4", 50)):
+            with self.subTest(cell=cell):
+                name = f"sg13g2_{cell}"
+                drc = json.loads((PILOT_ROOT / "drc" / "shipped" / f"{name}.maximal.json").read_text())
+                gds = (PILOT_ROOT.parent / "gds" / f"{name}.gds").read_bytes()
+                self.assertEqual((drc["status"], drc["violation_count"]), ("violations", count))
+                self.assertEqual(sorted(drc["rule_counts"]), self.FIVE)
+                self.assertEqual(drc["provenance"]["input"]["content_hash"],
+                                 "sha256:" + hashlib.sha256(gds).hexdigest())
+                self.assertEqual(drc["provenance"]["deck"]["content_hash"], self.MAXIMAL_DECK)
+                self.assertIs(drc["coverage_assertion"]["satisfied"], True)
+
+    def test_the_signoff_report_qualifies_the_shipped_cells_drc_claim(self):
+        report = json.loads((PILOT_ROOT.parents[1] / "manifests" / "signoff-report.json").read_text())
+        item = next(i for i in report["items"] if (i["id"], i["partition"]) == (3, "analog"))
+        for word in ["curated klt sg13g2 deck only", "sg13g2_maximal.drc", *self.FIVE]:
+            self.assertIn(word, item["partition_boundary"])
+
     def test_the_pilot_matches_its_netlist(self):
         lvs = self.lvs
         self.assertEqual((lvs["status"], lvs["error_count"], lvs["mismatch_count"]), ("match", 0, 0))

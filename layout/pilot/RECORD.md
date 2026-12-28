@@ -18,6 +18,7 @@ unedited.
 | `layout/pilot/drc/sg13g2_nand2_1.json` | curated deck: `klt drc --deck sg13g2`, `status: clean`, 0 violations |
 | `layout/pilot/drc/sg13g2_nand2_1.maximal.request.json` | the maximal-deck run as a `klt.drc.request/1` document |
 | `layout/pilot/drc/sg13g2_nand2_1.maximal.json` | maximal deck: `status: clean`, 0 violations; the shipped cell as negative control |
+| `layout/pilot/drc/shipped/` | maximal-deck requests and reports for the shipped `inv_1`, `inv_2`, `inv_4`: `violations`, 15 / 28 / 50, the five rules on each (klt `0.10.15.dev437+g99c35f732e61`, KLayout 0.30.12). `nand2_1`, 37, is the pilot report's negative control |
 | `layout/pilot/drc/sg13g2_maximal.categories.txt` | the maximal deck's 272 rule categories (`klt drc --list-rule-categories` on an empty layout) |
 | `layout/pilot/abut.py`, `layout/pilot/abut/` | the abutted placements and their DRC reports on both decks |
 | `layout/pilot/lvs/sg13g2_nand2_1.json`, `layout/pilot/lvs/netlists/sg13g2_nand2_1.spice` | `klt lvs` report, `status: match`, and the reference netlist it was compared with |
@@ -142,9 +143,12 @@ From the repository root on the klt build above:
 
 ## Reproduce
 
-`deck_file` in the request names this host's PDK copy by absolute path;
-point it at yours. The report records the deck as its `$PDK_ROOT/` token, and
-`expect_deck_hash` fails the run if the bytes differ.
+`deck_file` in the requests is taken under `$PDK_ROOT`, and `expect_deck_hash`
+fails the run if the bytes differ. The committed pilot report was produced
+before the request used that token (it named one host's copy by path); the
+re-pointed request was replayed to a scratch output on klt
+`0.10.15.dev437+g99c35f732e61`, KLayout 0.30.12, and read `clean`, 0
+violations. The report was not rewritten.
 
 ```sh
 python3 layout/gen_layouts.py --config layout/pilot/config.json
@@ -154,6 +158,9 @@ deck=$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_maximal.d
 klt drc --engine klayout --deck-file "$deck" --list-rule-categories \
   > layout/pilot/drc/sg13g2_maximal.categories.txt
 klt drc layout/pilot/drc/sg13g2_nand2_1.maximal.request.json --format json
+for c in inv_1 inv_2 inv_4; do  # recorded FAILs: each exits 3
+  klt drc layout/pilot/drc/shipped/sg13g2_$c.maximal.request.json --format json
+done
 python3 layout/run_lvs.py --config layout/pilot/config.json --out layout/pilot/lvs
 python3 layout/pilot/abut.py
 for n in pilot_row pilot_row_my pilot_vss pilot_vdd shipped_row shipped_row_my shipped_vss shipped_vdd; do
