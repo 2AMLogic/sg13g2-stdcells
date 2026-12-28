@@ -1,0 +1,182 @@
+$ openroad -no_init -exit sta.tcl
+
+OpenROAD 26Q3-1510-g6cb3f2b704 
+Features included (+) or not (-): +GPU +GUI +Python
+This program is licensed under the BSD-3 license. See the LICENSE file for details.
+Components of this program may be licensed under more restrictive licenses which must be honored.
+[INFO ODB-0227] LEF file: 0_sg13g2_tech.lef, created 19 layers, 70 vias
+[INFO ODB-0227] LEF file: 1_sg13g2_stdcell.lef, created 84 library cells
+{"checks": [
+{
+  "type": "output_delay",
+  "path_group": "clk",
+  "path_type": "max",
+  "startpoint": "a[4]",
+  "endpoint": "y[0]",
+  "source_clock": "clk",
+  "source_clock_edge": "rise",
+  "source_path": [
+    {
+      "instance": "",
+      "cell": "boolmix",
+      "verilog_src": "",
+      "pin": "a[4]",
+      "arrival": 2.000e-09,
+      "capacitance": 1.317e-14,
+      "slew": 1.000e-10
+    },
+    {
+      "instance": "_21_",
+      "cell": "sg13g2_xor2_1",
+      "verilog_src": "",
+      "pin": "_21_/A",
+      "net": "a[4]",
+      "arrival": 2.000e-09,
+      "slew": 1.000e-10
+    },
+    {
+      "instance": "_21_",
+      "cell": "sg13g2_xor2_1",
+      "verilog_src": "",
+      "pin": "_21_/X",
+      "net": "_05_",
+      "arrival": 2.144e-09,
+      "capacitance": 6.753e-15,
+      "slew": 8.833e-11
+    },
+    {
+      "instance": "_23_",
+      "cell": "sg13g2_xnor2_1",
+      "verilog_src": "",
+      "pin": "_23_/A",
+      "net": "_05_",
+      "arrival": 2.144e-09,
+      "slew": 8.833e-11
+    },
+    {
+      "instance": "_23_",
+      "cell": "sg13g2_xnor2_1",
+      "verilog_src": "",
+      "pin": "_23_/Y",
+      "net": "_07_",
+      "arrival": 2.298e-09,
+      "capacitance": 1.329e-14,
+      "slew": 1.439e-10
+    },
+    {
+      "instance": "_24_",
+      "cell": "sg13g2_nor2_1",
+      "verilog_src": "",
+      "pin": "_24_/B",
+      "net": "_07_",
+      "arrival": 2.298e-09,
+      "slew": 1.439e-10
+    },
+    {
+      "instance": "_24_",
+      "cell": "sg13g2_nor2_1",
+      "verilog_src": "",
+      "pin": "_24_/Y",
+      "net": "_08_",
+      "arrival": 2.367e-09,
+      "capacitance": 5.709e-15,
+      "slew": 4.798e-11
+    },
+    {
+      "instance": "_25_",
+      "cell": "sg13g2_xnor2_1",
+      "verilog_src": "",
+      "pin": "_25_/B",
+      "net": "_08_",
+      "arrival": 2.367e-09,
+      "slew": 4.798e-11
+    },
+    {
+      "instance": "_25_",
+      "cell": "sg13g2_xnor2_1",
+      "verilog_src": "",
+      "pin": "_25_/Y",
+      "net": "_09_",
+      "arrival": 2.460e-09,
+      "capacitance": 3.320e-15,
+      "slew": 4.710e-11
+    },
+    {
+      "instance": "_26_",
+      "cell": "sg13g2_o21ai_1",
+      "verilog_src": "",
+      "pin": "_26_/A2",
+      "net": "_09_",
+      "arrival": 2.460e-09,
+      "slew": 4.710e-11
+    },
+    {
+      "instance": "_26_",
+      "cell": "sg13g2_o21ai_1",
+      "verilog_src": "",
+      "pin": "_26_/Y",
+      "net": "y[0]",
+      "arrival": 2.565e-09,
+      "capacitance": 6.000e-15,
+      "slew": 1.006e-10
+    },
+    {
+      "instance": "",
+      "cell": "boolmix",
+      "verilog_src": "",
+      "pin": "y[0]",
+      "arrival": 2.565e-09,
+      "slew": 1.006e-10
+    }
+  ],
+  "target_clock": "clk",
+  "target_clock_edge": "rise",
+  "data_arrival_time": 2.565e-09,
+  "crpr": 0.000e+00,
+  "margin": 2.000e-09,
+  "required_time": 8.000e-09,
+  "slack": 5.435e-09
+}
+]
+}
+input          61
+unannotated    14
+===POWER===
+{
+  "Sequential": {
+    "internal": 0.000000000e+00,
+    "switching": 0.000000000e+00,
+    "leakage": 0.000000000e+00,
+    "total": 0.000000000e+00
+  },
+  "Combinational": {
+    "internal": 3.646939831e-06,
+    "switching": 3.352390877e-06,
+    "leakage": 2.426098433e-09,
+    "total": 7.001756785e-06
+  },
+  "Clock": {
+    "internal": 0.000000000e+00,
+    "switching": 0.000000000e+00,
+    "leakage": 0.000000000e+00,
+    "total": 0.000000000e+00
+  },
+  "Macro": {
+    "internal": 0.000000000e+00,
+    "switching": 0.000000000e+00,
+    "leakage": 0.000000000e+00,
+    "total": 0.000000000e+00
+  },
+  "Pad": {
+    "internal": 0.000000000e+00,
+    "switching": 0.000000000e+00,
+    "leakage": 0.000000000e+00,
+    "total": 0.000000000e+00
+  },
+  "Total": {
+    "internal": 3.646939831e-06,
+    "switching": 3.352390877e-06,
+    "leakage": 2.426098433e-09,
+    "total": 7.001756785e-06
+  }
+}

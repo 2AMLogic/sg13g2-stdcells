@@ -1,0 +1,35 @@
+{
+  "_comment": "Configured comparison (issue #518; flow/README.md, Configured comparisons): this library's TT view against the installed sg13g2_stdcell over two clockless designs, with the PDK leg repeated as a control. Paths are relative to the repository root or, with in=pdk in the record, to the installed variant.",
+  "pdk": {
+    "variant": "ihp-sg13g2",
+    "root": "$PDK_ROOT/ihp-sg13g2",
+    "commit": "0.3.0",
+    "baseline_liberty": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib",
+    "cell_lef": "libs.ref/sg13g2_stdcell/lef/sg13g2_stdcell.lef",
+    "tech_lef": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef",
+    "synth_exclude": "libs.tech/librelane/sg13g2_stdcell/synth_exclude.cells"
+  },
+  "area_mode": "lef",
+  "designs": ["rtl/mul4.v", "rtl/boolmix.v"],
+  "legs": {
+    "own": {
+      "liberty": "views/sg13g2_stdcells_tt_1p20v_25c.lib",
+      "lef": ["views/sg13g2_stdcells.lef"]
+    },
+    "pdk_general": {"library": "pdk"},
+    "pdk_restricted": {
+      "library": "pdk",
+      "allowlist": ["sg13g2_inv_1", "sg13g2_inv_2", "sg13g2_inv_4", "sg13g2_nand2_1"]
+    },
+    "pdk_control": {"library": "pdk"}
+  },
+  "comparisons": [["own", "pdk_general"], ["own", "pdk_restricted"]],
+  "control": ["pdk_general", "pdk_control"],
+  "constraints": {
+    "clock_period_ns": 10.0,
+    "input_delay_ns": 2.0,
+    "output_delay_ns": 2.0,
+    "input_transition_ns": 0.1,
+    "output_load_pf": 0.006
+  }
+}

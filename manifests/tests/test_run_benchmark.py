@@ -2,6 +2,7 @@
 
 import json
 import os
+import random
 import re
 import subprocess
 import sys
@@ -390,13 +391,44 @@ NETLIST_YZ = (NETLIST.replace("module top(a, b, c, y);", "module top(a, b, c, y,
               .replace(".Y(_01_));", ".Y(z));").replace(".A(_01_), .B(c)", ".A(z), .B(c)"))
 
 
+def _fake_vcd(netlist, cycles):
+    """A VCD of every instance pin of a fake netlist: pin k changes `k % 3 + 1` times."""
+    lines = ["$timescale 1ns $end", "$scope module tb $end", "$scope module dut $end"]
+    changes, k = {}, 0
+    for instance, ports in re.findall(r"^\s*(?!module\b)\w+\s+(\w+)\s*\((.*)\);", netlist, re.MULTILINE):
+        lines.append(f"$scope module {instance} $end")
+        for pin in re.findall(r"\.(\w+)\(", ports):
+            lines.append(f"$var wire 1 n{k} {pin} $end")
+            for t in range(min(k % 3 + 1, cycles - 1) + 1):
+                changes.setdefault(t, []).append(f"{t % 2}n{k}")
+            k += 1
+        lines.append("$upscope $end")
+    lines += ["$upscope $end", "$upscope $end"]
+    for t in sorted(changes):
+        lines += [f"#{t}", *changes[t]]
+    return "\n".join(lines) + "\n"
+
+
+def _fake_power(script, liberty_digest, perturbed):
+    """A `report_activity_annotation` and `report_power -format json` transcript: switching and
+    internal power follow the annotated activity, the Liberty and the clock period."""
+    activity = [float(a) for a in re.findall(r"^set_power_activity .* -activity (\S+)", script, re.MULTILINE)]
+    period = float(re.search(r"-period (\S+)", script)[1])
+    switching = sum(activity) * (1 + liberty_digest % 7) * 1e-5 / period
+    parts = {"internal": switching / 2 + (1e-9 if perturbed else 0), "switching": switching, "leakage": 1e-9}
+    parts["total"] = sum(parts.values())
+    return (f"input {len(activity)}\nunannotated 4\n{run_benchmark.POWER_MARKER}\n"
+            + json.dumps({"Total": parts}) + "\n")
+
+
 def _fake_eda(monkeypatch, outputs=None):
-    """Stand-ins for yosys and openroad: a fixed mapped netlist, per-output proofs of each
+    """Stand-ins for yosys, Icarus and openroad: a fixed mapped netlist, per-output proofs of each
     top's outputs (`outputs`, per top; `["y"]` by default) and a timing report whose delay
     follows the Liberty, so equal legs time equal and others differ. `state["corrupt"]` =
-    (top, output) leaves that output unproven in every proof log of that design."""
+    (top, output) leaves that output unproven in every proof log of that design;
+    `state["perturb_power"]` = n changes the power openroad reports at the nth tool call."""
     state = {"calls": [], "commands": [], "perturb": None, "klt_version": "store:f7bca32694fe3d58",
-             "outputs": {"top": ["y"], **(outputs or {})}, "corrupt": None}
+             "outputs": {"top": ["y"], **(outputs or {})}, "corrupt": None, "perturb_power": None}
 
     def top_of(text, command):
         return re.search(rf"{command} (\w+)", text)[1]
@@ -430,19 +462,30 @@ def _fake_eda(monkeypatch, outputs=None):
                 lines += [f"=== PROOF {o} ===", "Setting up SAT problem:", f"Import proof-constraint: \\gold_{o} = \\gate_{o}",
                           "Solving problem with 65 variables and 159 clauses..", f"SAT proof finished - {verdict}"]
             (cwd / "equiv.log").write_text("\n".join(lines) + "\n")
+        elif argv[0] == "iverilog":
+            pass
+        elif argv[0] == "vvp":
+            testbench = (cwd / "tb.v").read_text()
+            top = re.search(r"^  (\w+) dut ", testbench, re.MULTILINE)[1]
+            cycles = int(re.search(r"repeat \((\d+)\)", testbench)[1])
+            (cwd / "tb.vcd").write_text(_fake_vcd((cwd / f"{top}.v").read_text(), cycles))
+            (cwd / "vvp.log").write_text(f"VECTORS_APPLIED {cycles}\n")
         elif argv[0] == "openroad":
             liberty = next(p for p in cwd.iterdir() if p.suffix == ".lib")
             digest = int(run_benchmark.sha256(liberty)[:6], 16)
             delay = 0.4 + digest % 300 / 1000
             if state["perturb"] == len(state["calls"]):
                 delay += 0.001
-            report = {"checks": [{"path_type": "max", "startpoint": "a", "endpoint": "y", "slack": (6.0 - delay) * 1e-09,
+            period = float(re.search(r"-period (\S+)", (cwd / "sta.tcl").read_text())[1])
+            report = {"checks": [{"path_type": "max", "startpoint": "a", "endpoint": "y", "slack": (period - 4.0 - delay) * 1e-09,
                                   "source_path": [{"instance": "", "pin": "a", "arrival": 2e-09},
                                                   {"instance": "_02_", "pin": "_02_/A", "arrival": 2e-09},
                                                   {"instance": "_02_", "pin": "_02_/Y", "arrival": 2.4e-09},
                                                   {"instance": "", "pin": "y", "arrival": (2.0 + delay) * 1e-09}]}]}
-            (cwd / "openroad.log").write_text("OpenROAD\n" + json.dumps(report))
-            return subprocess.CompletedProcess(argv, 0, json.dumps(report), "")
+            transcript = "OpenROAD\n" + json.dumps(report) + "\n" + _fake_power(
+                (cwd / "sta.tcl").read_text(), digest, state["perturb_power"] == len(state["calls"]))
+            (cwd / "openroad.log").write_text(transcript)
+            return subprocess.CompletedProcess(argv, 0, transcript, "")
         elif argv[0] == "klt":
             found = {"root": os.environ["PDK_ROOT"], "variant": "fx-fixture", "install": {"version": state["klt_version"]}}
             return subprocess.CompletedProcess(argv, 0, json.dumps(found), "")
@@ -466,9 +509,10 @@ def test_comparison_runs_every_design_through_every_leg_and_checks_read_only(com
     assert summary["kind"] == "comparison" and summary["status"] == "pass"
     assert summary["pdk"]["version"] == "f7bca32694fe3d58" and summary["pdk"]["commit"] == "f7bca32694fe3d58"
     legs = summary["designs"]["top"]["legs"]
-    assert set(legs) == set(config["legs"]) and summary["schema_version"] == 3
-    # Per leg: synth, the census read-back, the RTL's ports, the proof, then openroad.
-    assert tools["calls"][:5] == ["yosys"] * 4 + ["openroad"]
+    assert set(legs) == set(config["legs"]) and summary["schema_version"] == 4
+    # The design's ports once, then per leg: synth, the census read-back, the RTL's ports, the
+    # proof, the simulation and openroad.
+    assert tools["calls"][:8] == ["yosys"] * 5 + ["iverilog", "vvp", "openroad"]
     for name, leg in legs.items():
         assert (record / "top" / name / "top.v").is_file() and (record / "top" / name / "selection.json").is_file()
         assert leg["instance_counts_by_type"] == {"inv": 1, "nand2": 2}
@@ -485,10 +529,11 @@ def test_comparison_runs_every_design_through_every_leg_and_checks_read_only(com
     assert legs["own"]["synth_exclude"] is None and legs["own"]["liberty"]["in"] == "repo"
     assert legs["own"]["lef"] == [{"path": "views/own.lef", "sha256": run_benchmark.sha256(repo / "views/own.lef"), "in": "repo"}]
     design = summary["designs"]["top"]
-    assert design["ratios"]["own/pdk"] == {"area": 1.0, "delay": round(legs["own"]["worst_path"]["data_path_delay_ns"] / legs["pdk"]["worst_path"]["data_path_delay_ns"], 4)}
+    assert design["ratios"]["own/pdk"] == {"area": 1.0, "delay": round(legs["own"]["worst_path"]["data_path_delay_ns"] / legs["pdk"]["worst_path"]["data_path_delay_ns"], 4),
+                                          "energy": round(legs["own"]["energy_pj"] / legs["pdk"]["energy_pj"], 4)}
     assert design["ratios"]["own/pdk_restricted"]["area"] == 1.0
     assert design["control"] == {"legs": ["pdk", "pdk_control"], "identical": True, "differences": [],
-                                 "area_ratio": 1.0, "delay_ratio": 1.0, "netlists_identical": True}
+                                 "area_ratio": 1.0, "delay_ratio": 1.0, "energy_ratio": 1.0, "netlists_identical": True}
     assert "Control: leg `pdk_control` repeats `pdk`" in (record / "RECORD.md").read_text()
     # --check: intact record passes, tool-free, and writes nothing.
     before = {p: (p.stat().st_mtime_ns, run_benchmark.sha256(p)) for p in record.rglob("*") if p.is_file()}
@@ -498,7 +543,8 @@ def test_comparison_runs_every_design_through_every_leg_and_checks_read_only(com
     assert tools["calls"] == []
     after = {p: (p.stat().st_mtime_ns, run_benchmark.sha256(p)) for p in record.rglob("*") if p.is_file()}
     assert after == before
-    assert json.loads(capsys.readouterr().out) == {"record": str(record), "status": "pass", "problems": 0}
+    assert json.loads(capsys.readouterr().out) == {"record": str(record), "status": "pass", "problems": 0,
+                                                   "scope": run_benchmark.SCOPES[False]}
 
 
 @pytest.mark.parametrize("damage", ["input", "artifact", "figure", "pdk_stamp", "unlisted", "settings", "digest"])
@@ -568,7 +614,7 @@ def test_config_without_control_publishes_and_exits_zero(comparison, tmp_path, c
 
 def test_control_mismatch_fails_the_run_and_publishes_nothing(comparison, tmp_path):
     repo, config_path, config, tools = comparison
-    tools["perturb"] = 20  # the twentieth call: openroad on the fourth (control) leg of the only design
+    tools["perturb"] = 29  # the 29th call: openroad on the fourth (control) leg of the only design
     record = tmp_path / "records" / "run"
     with pytest.raises(SystemExit, match="control leg pdk_control does not reproduce pdk: data_path_delay_ns differ"):
         _run(repo, config_path, record, tmp_path)
@@ -722,7 +768,7 @@ def test_design_entry_names_its_top_and_rationale(comparison, tmp_path):
     record = tmp_path / "records" / "run"
     assert _run(repo, config_path, record, tmp_path) == 0
     summary = json.loads((record / "benchmark.json").read_text())
-    assert sorted(summary["designs"]) == ["calc", "top"] and summary["schema_version"] == 3
+    assert sorted(summary["designs"]) == ["calc", "top"] and summary["schema_version"] == 4
     calc = summary["designs"]["calc"]
     assert calc["why"] == CALC_WHY and calc["rtl"]["path"] == "rtl/arithmetic.v"
     assert summary["designs"]["top"]["why"] is None
@@ -860,6 +906,18 @@ def test_rationale_is_published_on_one_line(comparison, tmp_path):
     assert run_benchmark.main(["--record", str(record), "--check"]) == 0
 
 
+def _strip_energy(out, leg):
+    """Turn a leg into one written before energy: no activity, power or annotation."""
+    for key in ("power_mw", "energy_pj", "activity_pins", "activity_toggles"):
+        del leg[key]
+    for name in ("activity.json", "power.json", "tb.v"):
+        (out / name).unlink()
+        del leg["artifacts"][name]
+    script = (out / "sta.tcl").read_text()
+    (out / "sta.tcl").write_text(script[:script.index("set_power_activity")])
+    leg["artifacts"]["sta.tcl"] = run_benchmark.sha256(out / "sta.tcl")
+
+
 def test_check_verifies_a_schema_2_record_by_its_aggregate_proof(comparison, tmp_path, capsys):
     """A record written before the per-output proofs (issue #518) still verifies as it was."""
     repo, config_path, config, tools = comparison
@@ -869,8 +927,12 @@ def test_check_verifies_a_schema_2_record_by_its_aggregate_proof(comparison, tmp
     def to_schema_2(summary):
         summary["schema_version"] = run_benchmark.LEGACY_SCHEMA_VERSION
         for top, design in summary["designs"].items():
-            del design["why"]
+            del design["why"], design["stimulus"]
+            for ratio in design["ratios"].values():
+                del ratio["energy"]
+            del design["control"]["energy_ratio"]
             for name, leg in design["legs"].items():
+                _strip_energy(record / top / name, leg)
                 (record / top / name / "equiv.ys").write_text(run_benchmark.miter_script(
                     leg["netlist"], top, "miter -equiv -flatten -make_assert gold gate miter",
                     "sat -verify -prove-asserts -show-ports miter"))
@@ -989,3 +1051,209 @@ def test_yosys_readback_counts_the_selected_cells(tmp_path):
     cells = run_benchmark.liberty_cells(_liberty(tmp_path / "l.lib"))
     assert run_benchmark.netlist_cells(netlist, {"nand2": cells["nand2"], "inv": cells["inv"]}, tmp_path, "top",
                                        "the selected set") == {"inv": 1, "nand2": 1}
+
+
+# --- energy: stimulus, activity, power and the committed records (issue #535) ---------------
+
+REPO = Path(__file__).resolve().parents[2]
+#: The committed comparisons the dependency-free CI verifies from their own files: the one
+#: written before energy, and the one that carries it.
+LEGACY_RECORD = REPO / "flow/records/20261228-629d72c"
+ENERGY_RECORD = REPO / "flow/records/20261228-cca350a"
+
+
+@pytest.mark.parametrize("stimulus, seed, count", [(None, 1, 1000), ({"seed": 7, "vector_count": 64}, 7, 64)])
+def test_every_leg_applies_the_seeded_vectors_and_energy_follows_the_settings(comparison, tmp_path, stimulus, seed, count):
+    repo, config_path, config, tools = comparison
+    if stimulus:
+        config.update({"stimulus": stimulus, "constraints": {"clock_period_ns": 4.0, "output_load_pf": 0.009}})
+    config_path.write_text(json.dumps(config))
+    record = tmp_path / "records" / "run"
+    assert _run(repo, config_path, record, tmp_path) == 0
+    summary = json.loads((record / "benchmark.json").read_text())
+    assert summary["settings"]["stimulus"] == {"seed": seed, "vector_count": count}
+    rng = random.Random(seed)
+    assert (record / "top/vectors.txt").read_text() == "".join(f"{rng.getrandbits(3):x}\n" for _ in range(count))
+    period = 4.0 if stimulus else 10.0
+    design = summary["designs"]["top"]
+    assert design["stimulus"]["inputs"] == [{"name": n, "width": 1} for n in "abc"]
+    for name, leg in design["legs"].items():
+        out = record / "top" / name
+        testbench = (out / "tb.v").read_text()
+        assert f"repeat ({count})" in testbench and "top dut (.a(stim[2:2]), .b(stim[1:1]), .c(stim[0:0]));" in testbench
+        activity = json.loads((out / "activity.json").read_text())
+        script = (out / "sta.tcl").read_text()
+        assert f"-period {period}\n" in script and f"set_load {0.009 if stimulus else 0.006} " in script
+        for pin, a in activity.items():
+            assert a["activity"] == round(a["toggles"] / count, 9)
+            assert f"set_power_activity -pins [get_pins {{{pin}}}] -activity {a['activity']} -duty {a['duty']}\n" in script
+        power = leg["power_mw"]
+        assert power["total"] == pytest.approx(power["internal"] + power["switching"] + power["leakage"])
+        assert leg["energy_pj"] == pytest.approx(power["total"] * count * period, abs=1e-6)
+        assert leg["activity_pins"] == len(activity) == 8
+
+
+@pytest.mark.parametrize("stimulus", [{"seed": -1}, {"vector_count": 1}, {"seed": True}, {"vectors": 9}, [1]])
+def test_config_rejects_a_malformed_stimulus(comparison, tmp_path, stimulus):
+    repo, config_path, config, tools = comparison
+    config["stimulus"] = stimulus
+    config_path.write_text(json.dumps(config))
+    with pytest.raises(SystemExit, match="stimulus may only set"):
+        _run(repo, config_path, tmp_path / "records" / "run", tmp_path)
+    assert tools["calls"] == []
+
+
+def test_control_with_unequal_energy_publishes_nothing(comparison, tmp_path):
+    repo, config_path, config, tools = comparison
+    tools["perturb_power"] = 29  # openroad on the control leg
+    record = tmp_path / "records" / "run"
+    with pytest.raises(SystemExit, match="control leg pdk_control does not reproduce pdk: power_mw"):
+        _run(repo, config_path, record, tmp_path)
+    assert list(record.parent.iterdir()) == []
+
+
+@pytest.mark.parametrize("damage, expected", [
+    ("missing", "the energy evidence activity.json is not recorded"),
+    ("annotation", "OpenSTA did not annotate the activity of exactly"),
+    ("vectors", "vectors.txt is not the vector sequence of the recorded seed and count"),
+    ("activity", "activity.json holds an inconsistent toggle count, activity or duty"),
+    ("power", "power.json differs from the power report in openroad.log"),
+])
+def test_check_rejects_missing_or_inconsistent_energy_evidence(comparison, tmp_path, capsys, damage, expected):
+    repo, config_path, config, tools = comparison
+    record = tmp_path / "records" / "run"
+    assert _run(repo, config_path, record, tmp_path) == 0
+    out = record / "top/own"
+
+    def edit(summary):
+        design = summary["designs"]["top"]
+        if damage == "missing":
+            (out / "activity.json").unlink()
+            del design["legs"]["own"]["artifacts"]["activity.json"]
+        elif damage == "annotation":
+            log = out / "openroad.log"
+            log.write_text(log.read_text().replace("input 8", "input 7"))
+            _rehash(record, summary, "top", "own", "openroad.log")
+        elif damage == "vectors":
+            vectors = record / "top/vectors.txt"
+            vectors.write_text("0\n" * 1000)
+            design["stimulus"]["sha256"] = run_benchmark.sha256(vectors)
+        elif damage == "activity":
+            path = out / "activity.json"
+            activity = json.loads(path.read_text())
+            next(iter(activity.values()))["activity"] = 0.9
+            path.write_text(json.dumps(activity))
+            _rehash(record, summary, "top", "own", "activity.json")
+        else:
+            path = out / "power.json"
+            power = json.loads(path.read_text())
+            power["Total"] = {k: 2 * v for k, v in power["Total"].items()}
+            path.write_text(json.dumps(power))
+            _rehash(record, summary, "top", "own", "power.json")
+
+    _edit_summary(record, edit)
+    capsys.readouterr()
+    assert run_benchmark.main(["--record", str(record), "--check"]) == 1
+    assert expected in capsys.readouterr().err
+
+
+@pytest.mark.skipif(not (shutil.which("iverilog") and shutil.which("vvp")), reason="Icarus not installed")
+def test_activity_from_a_real_simulation_counts_toggles_between_vectors(tmp_path):
+    """Four vectors through an inverter and a NAND, counted by hand."""
+    cells = run_benchmark.liberty_cells(_liberty(tmp_path / "l.lib"))
+    (tmp_path / "cells_func.v").write_text(run_benchmark.function_models({n: cells[n] for n in ("inv", "nand2")}))
+    netlist = tmp_path / "top.v"
+    netlist.write_text("module top(a, y);\n  input [1:0] a;\n  output y;\n  wire n;\n"
+                       "  inv g1 (.A(a[1]), .Y(n));\n  nand2 g2 (.A(n), .B(a[0]), .Y(y));\nendmodule\n")
+    vectors = tmp_path / "v.txt"
+    vectors.write_text("0\n1\n3\n2\n")  # a[1] = 0 0 1 1, a[0] = 0 1 1 0
+    activity = run_benchmark.simulate_activity(netlist, tmp_path, vectors, "top", [{"name": "a", "width": 2}], 4)
+    assert {pin: (a["toggles"], a["duty"]) for pin, a in activity.items()} == {
+        "g1/A": (1, 0.5), "g1/Y": (1, 0.5), "g2/A": (1, 0.5), "g2/B": (2, 0.5), "g2/Y": (2, 0.75)}
+
+
+def _check_record_local(record, capsys):
+    capsys.readouterr()
+    status = run_benchmark.main(["--record", str(record), "--check", "--record-local"])
+    captured = capsys.readouterr()
+    return status, json.loads(captured.out), captured.err
+
+
+@pytest.mark.parametrize("record, schema", [(LEGACY_RECORD, 3), (ENERGY_RECORD, 4)])
+def test_committed_comparison_verifies_without_tools_or_pdk(record, schema, monkeypatch, capsys):
+    monkeypatch.delenv("PDK_ROOT", raising=False)
+    monkeypatch.setattr(run_benchmark, "run", lambda *a, **k: pytest.fail("a tool ran"))
+    summary = json.loads((record / "benchmark.json").read_text())
+    assert summary["schema_version"] in ((2, 3) if schema == 3 else (4,))
+    assert sorted(summary["designs"]) == ["boolmix", "mul4"]
+    status, out, err = _check_record_local(record, capsys)
+    assert (status, out["status"], err) == (0, "pass", "")
+    assert out["scope"].startswith("record-local")
+    for design in summary["designs"].values():
+        assert sorted(design["legs"]) == ["own", "pdk_control", "pdk_general", "pdk_restricted"]
+        assert all(("energy" in r) == (schema == 4) for r in design["ratios"].values())
+
+
+def _committed_copy(tmp_path):
+    record = tmp_path / "record"
+    shutil.copytree(ENERGY_RECORD, record)
+    return record
+
+
+@pytest.mark.parametrize("damage, expected", [
+    ("energy", "mul4/own: the recorded power or energy differs from the power report"),
+    ("energy_ratio", "mul4: the own/pdk_general ratios differ from the legs' figures"),
+    ("area", "mul4/own: the area figures differ from counts x cell area"),
+    ("delay", "mul4/own: the worst path differs from the saved timing report"),
+    ("bytes", "mul4/own: artifact activity.json changed since the run"),
+    ("vectors", "mul4: vectors.txt is missing or changed since the run"),
+])
+def test_committed_comparison_rejects_edits(tmp_path, capsys, damage, expected):
+    record = _committed_copy(tmp_path)
+
+    def edit(summary):
+        design = summary["designs"]["mul4"]
+        leg = design["legs"]["own"]
+        if damage == "energy":
+            leg["energy_pj"] += 1.0
+        elif damage == "energy_ratio":
+            design["ratios"]["own/pdk_general"]["energy"] = 0.5
+        elif damage == "area":
+            leg["area_um2"] += 1.0
+        elif damage == "delay":
+            leg["worst_path"]["data_path_delay_ns"] += 0.1
+
+    if damage in ("bytes", "vectors"):
+        path = record / ("mul4/own/activity.json" if damage == "bytes" else "mul4/vectors.txt")
+        path.write_bytes(path.read_bytes() + b" ")
+    else:
+        _edit_summary(record, edit)
+    status, _, err = _check_record_local(record, capsys)
+    assert status == 1 and expected in err
+
+
+def test_committed_comparison_rejects_a_control_with_unequal_energy(tmp_path, capsys):
+    """Power, energy and ratios edited consistently on the control leg: only the control objects."""
+    record = _committed_copy(tmp_path)
+    out = record / "mul4/pdk_control"
+
+    def edit(summary):
+        design = summary["designs"]["mul4"]
+        leg = design["legs"]["pdk_control"]
+        power = json.loads((out / "power.json").read_text())
+        for key in ("switching", "total"):
+            power["Total"][key] += 1e-6
+        (out / "power.json").write_text(json.dumps(power))
+        log = (out / "openroad.log").read_text()
+        head = log[:log.index(run_benchmark.POWER_MARKER)]
+        (out / "openroad.log").write_text(f"{head}{run_benchmark.POWER_MARKER}\n{json.dumps(power)}\n")
+        leg.update(run_benchmark.leg_energy(power, 1000, 10.0))
+        design["control"]["energy_ratio"] = run_benchmark._leg_ratios(
+            design["legs"], ("pdk_general", "pdk_control"), True)["energy"]
+        _rehash(record, summary, "mul4", "pdk_control", "power.json", "openroad.log")
+
+    _edit_summary(record, edit)
+    status, _, err = _check_record_local(record, capsys)
+    assert status == 1
+    assert "mul4: control leg pdk_control does not reproduce pdk_general: power_mw, energy_pj differ" in err
+    assert "mul4/pdk_control:" not in err

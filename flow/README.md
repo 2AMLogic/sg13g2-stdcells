@@ -201,6 +201,7 @@ helpers.
 ```
 PDK_ROOT=<dir> python3 flow/benchmark/run_benchmark.py --config flow/benchmark/configs/<config>.json --record flow/records/<new id>
 python3 flow/benchmark/run_benchmark.py --record flow/records/<id> --check
+python3 flow/benchmark/run_benchmark.py --record flow/records/<id> --check --record-local
 ```
 
 Every design runs through every leg, each in its own work directory
@@ -239,7 +240,24 @@ release's `.fetched-version`, else klt's) must start with it, and an install
 whose stamp cannot be read is refused; this is checked before any tool runs, so
 nothing is published on a mismatch. `comparisons` lists
 `[numerator, denominator]` leg pairs and `control` a leg paired with its repeat.
-Record: [`records/20261228-629d72c`](records/20261228-629d72c/RECORD.md).
+Records: [`records/20261228-cca350a`](records/20261228-cca350a/RECORD.md) (area,
+delay and energy) and [`records/20261228-629d72c`](records/20261228-629d72c/RECORD.md)
+(area and delay, written before energy).
+
+Results of `20261228-cca350a`, ratios own / other (seed 1, 1000 vectors, 10 ns).
+Both are **installed PDK Liberty** comparisons against the shipped
+`sg13g2_stdcell` view, not the re-characterized baseline that
+`spec/0001-target-specification.md` bounds in rows 10-12, so none is a verdict on
+those rows:
+
+| Design | Against | Area | Delay | Energy | Energy, own / other (pJ) |
+|---|---|---|---|---|---|
+| `mul4` | `pdk_general` | 1.0308x | 1.0738x | 1.0762x | 236.666056 / 219.904105 |
+| `mul4` | `pdk_restricted` | 0.7778x | 0.9234x | 0.8930x | 236.666056 / 265.013132 |
+| `boolmix` | `pdk_general` | 1.3481x | 0.9894x | 1.5122x | 105.878653 / 70.017568 |
+| `boolmix` | `pdk_restricted` | 0.7778x | 0.9317x | 0.9032x | 105.878653 / 117.220334 |
+
+`pdk_control` repeats `pdk_general` and reads 1.00x on all three for both designs.
 
 Per leg the runner reads the Liberty and the LEF, selects the mapping set and
 records it with every excluded cell and its reason in `selection.json`:
@@ -272,7 +290,21 @@ names every output's verdict; an unproven output fails the run naming it, with
 its counterexample in the log, and nothing is published. A netlist that lacks
 an output, or resizes one, cannot be mitred at all.
 
-Timing adds no clock pin and runs no activity simulation: `openroad -no_init
+Energy is spec row 11's metric, total energy over seeded vectors. Each design gets
+one `<design>/vectors.txt`: `vector_count` words of Python
+`random.Random(seed).getrandbits` over the RTL's input ports concatenated in
+declaration order, first port most significant. The configuration sets them as
+`"stimulus": {"seed": 1, "vector_count": 1000}` (the defaults). Every leg applies
+those vectors, in order, to its netlist in a zero-delay Icarus simulation
+(`<leg>/tb.v`, one vector per cycle), which yields toggles per cycle and duty for
+every instance pin (`<leg>/activity.json`). The timing session annotates each pin
+with `set_power_activity` and runs `report_power` under the same virtual period
+and output load (`<leg>/power.json`; the run fails unless OpenSTA reports exactly
+that many annotated pins). `energy_pj` is total power (internal + switching +
+leakage, mW) x vectors x period (ns), and every comparison records its
+numerator / denominator `energy` ratio. The VCD is not kept.
+
+Timing adds no clock pin: `openroad -no_init
 -exit` reads the leg's Liberty, the technology and cell LEF and the netlist,
 creates one virtual clock with no clock port, applies the same constraints on
 every leg (`constraints`: 10 ns clock, 2 ns input and output delays, 0.1 ns
@@ -284,14 +316,14 @@ cross-checked against the slack. The inputs are copied beside the script and
 named relatively: the containerised `openroad` sees only its invocation
 directory and `$PDK_ROOT`, and the recorded `sta.tcl` names no host path.
 
-`benchmark.json` (schema 3, `kind: comparison`) records the tool versions, the
+`benchmark.json` (schema 4, `kind: comparison`) records the tool versions, the
 settings, every input's sha256 (RTL, Liberty, LEF, `synth_exclude.cells`, the
 configuration, which is copied to `config.json`) and every artifact's, plus per
 design its rationale and per leg the eligible set, the exclusions, counts by
 type, each type's area contribution, the total area, the proof verdict per
-output (`equivalence.outputs`), the worst path, the comparison ratios and the
-control. The control leg must reproduce counts, area and delay exactly
-(ratios 1.00 and 1.00); a mismatch fails the run and nothing is published, like
+output (`equivalence.outputs`), the worst path, activity totals, power by component
+and energy, the comparison ratios and the control. The control leg must reproduce
+counts, area, delay and energy exactly (ratios 1.00); a mismatch fails the run and nothing is published, like
 every other failure.
 
 `--check` is read-only and runs no EDA tool: it re-hashes every input and
@@ -301,7 +333,22 @@ verdicts from the proof log (`equiv.ys` must be the miter of this netlist for
 exactly the outputs the log proves, those must be all the miter's outputs and
 every output the netlist declares, and the recorded verdicts must be the log's),
 the delay from the saved timing JSON, the ratios and the control, and reports
-every difference. A record of schema 2 (written before the per-output proofs,
+every difference. For energy it regenerates the vectors and the testbench, checks
+that the activity covers every instance pin and is what `sta.tcl` annotated, that
+`power.json` is the report in `openroad.log`, and recomputes power, energy and the
+energy ratios; a schema 4 record without that evidence fails. It does not
+re-simulate, so it takes the toggle counts themselves as recorded (hashed).
+
+`--check --record-local` reads only the record directory, for a machine without
+the PDK: it checks the configuration and artifact hashes and recomputes the same
+figures, taking the selection and cell areas from the record (checked against its
+own `selection.json`, genlib and function models). The RTL, Liberty, LEF and
+`synth_exclude.cells` are not read, so it says nothing about whether they still
+match; the output's `scope` says which check ran. The pytest stage of CI verifies
+`20261228-629d72c` and `20261228-cca350a` this way.
+
+A record of schema 3 (no energy) verifies without the energy checks, and one of
+schema 2 (written before the per-output proofs,
 like `20261228-629d72c`) verifies by its one aggregate proof per leg, as it was
 written. A record from another project resolves its files against the directory
 of the recorded configuration path. `manifests/tests/test_run_benchmark.py`
@@ -310,8 +357,14 @@ covers the parsers, the selection rules, the LEF-area independence from Liberty
 the per-output verdicts and their failure case (with a real Yosys when one is
 installed), the other-project path resolution, and `--check` on an intact
 record, a changed input, a changed artifact, an edited figure, edited
-per-output evidence and a proof that covers fewer outputs than the netlist.
+per-output evidence and a proof that covers fewer outputs than the netlist; the
+stimulus with default and other settings, energy arithmetic, an unequal-energy
+control, missing or inconsistent energy evidence, activity counted from a real
+simulation (with Icarus, when installed), and the two committed records with
+edited copies of the newer one.
 
 Limits: pre-route synthesis figures under one constraint set (no wires, no
 sizing), so the ratios compare libraries under the flow, not placements; the
-delay excludes the I/O delays and is not a clock period.
+delay excludes the I/O delays and is not a clock period. Energy counts functional
+toggles only (no glitches), pin capacitance only, and the power of cell instances:
+charging a net driven directly by an input port is not included.

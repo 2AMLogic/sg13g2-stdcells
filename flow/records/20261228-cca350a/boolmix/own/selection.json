@@ -1,0 +1,16 @@
+{
+ "area_mode": "lef",
+ "cell_area_um2": {
+  "sg13g2_inv_1": 4.2336,
+  "sg13g2_inv_2": 5.6448,
+  "sg13g2_inv_4": 8.4672,
+  "sg13g2_nand2_1": 5.6448
+ },
+ "eligible_cells": [
+  "sg13g2_inv_1",
+  "sg13g2_inv_2",
+  "sg13g2_inv_4",
+  "sg13g2_nand2_1"
+ ],
+ "excluded_cells": {}
+}

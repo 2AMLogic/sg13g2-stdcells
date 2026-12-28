@@ -96,6 +96,15 @@ and are re-derived from those files rather than restated here where they move.
   input-to-output delay 1.041045 / 0.97075 ns (1.0724x, row 12 meets <= 1.10x).
   Both Liberty views come from klt 0.10.4 at IHP-Open-PDK `5cccb161` with the
   shared 3 ns settling window.
+- **Configured comparisons with energy (issue #535)**:
+  `flow/records/20261228-cca350a/benchmark.json`, `mul4` and `boolmix`, area /
+  delay / total energy over 1000 seeded vectors at 10 ns, post-synthesis. These
+  are **installed PDK Liberty** comparisons against the shipped `sg13g2_stdcell`
+  view, not the re-characterized baseline of spec rows 10-12, and so change no
+  row verdict. Own / PDK general mapping set: `mul4` 1.0308x / 1.0738x / 1.0762x,
+  `boolmix` 1.3481x / 0.9894x / 1.5122x. Own / PDK restricted to its `inv` and
+  `nand2_1`: `mul4` 0.7778x / 0.9234x / 0.8930x, `boolmix` 0.7778x / 0.9317x /
+  0.9032x. The repeated PDK control leg reads 1.00x throughout.
 - **A graded signoff verdict**: `manifests/signoff-report.txt`, produced by
   `klt signoff` against klayout-tools' own `docs/design-evidence-tiers.md`. It
   reads `tier: none`; the current per-item T1 count is in that file rather than

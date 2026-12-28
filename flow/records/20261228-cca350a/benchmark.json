@@ -1,0 +1,1700 @@
+{
+  "config": {
+    "path": "flow/benchmark/configs/sg13g2-compare.json",
+    "sha256": "8623ef6a388ddba69ca47c675495a688278b6c777e45c7c6e80f49f794762644"
+  },
+  "designs": {
+    "boolmix": {
+      "control": {
+        "area_ratio": 1.0,
+        "delay_ratio": 1.0,
+        "differences": [],
+        "energy_ratio": 1.0,
+        "identical": true,
+        "legs": [
+          "pdk_general",
+          "pdk_control"
+        ],
+        "netlists_identical": true
+      },
+      "legs": {
+        "own": {
+          "activity_pins": 133,
+          "activity_toggles": 59567,
+          "allowlist": null,
+          "area_by_type_um2": {
+            "sg13g2_inv_1": 59.2704,
+            "sg13g2_nand2_1": 197.568
+          },
+          "area_um2": 256.8384,
+          "artifacts": {
+            "activity.json": "63b04808d2fac70c41a54b2b9f8d91a9879054a0b6e9ac2bc97e009e4d9faa7c",
+            "boolmix.v": "ed114fa254d0c56e5a69c2f27ae8052f69c2ab6b48dc4bdc85c55a0c004f3560",
+            "cells.genlib": "9d0c569bdad875344a8df4b66b465c2ece9f1fa9153e238d2fdb66701b1a27c8",
+            "cells_func.v": "99c8b70fbfeb503a39de5db0c48e334c57869aef868ef6810f1126f284e9678c",
+            "equiv.log": "0397d070c2c4c0b064f5a3de0e2078040be074422126e25515399e8e9182bf23",
+            "equiv.ys": "fc361211872082afdd95c32b6a3695ca29c00e54d417ee774a23f573321010a7",
+            "openroad.log": "650bd63c05568891d590108208cb31663be78822ba2675c417d694ee87dc4dd1",
+            "power.json": "1953b1cc185c0b4686b3fa2624c1b2dcc1c0086d4c55c57b6a89cdf5591dcc1e",
+            "selection.json": "0ab2346de3c9ff12c0c95ad1733f80db0333223976d8ce0cb0a1321e58b1af1f",
+            "sta.json": "65413b5bfc858a04c64e7d9db07c71d3736bed01be9a1b585e5897493d071e03",
+            "sta.tcl": "f0b28df54538bee485cc5802145c6bfd614b17468770644c3007c2eda8e9301e",
+            "synthesize.ys": "96f67eb1607c4e3a18b25d70c12e4096f27bf5b4183f0095c1bf0de409059c78",
+            "tb.v": "789f702d241bf2c70a8877c2191d363ac38dfbf7e74260d3dce4770f5edf0eed",
+            "yosys.log": "966625e081292f0fa62f7531921137c3e20af036f1618c0009e4c3df85be62b5"
+          },
+          "cell_area_um2": {
+            "sg13g2_inv_1": 4.2336,
+            "sg13g2_inv_2": 5.6448,
+            "sg13g2_inv_4": 8.4672,
+            "sg13g2_nand2_1": 5.6448
+          },
+          "cells_in_selected_set": true,
+          "eligible_cells": [
+            "sg13g2_inv_1",
+            "sg13g2_inv_2",
+            "sg13g2_inv_4",
+            "sg13g2_nand2_1"
+          ],
+          "energy_pj": 105.878653,
+          "equivalence": {
+            "outputs": {
+              "y": "proven"
+            },
+            "verdict": "equivalent"
+          },
+          "exclude_patterns": [],
+          "excluded_cells": {},
+          "instance_count": 49,
+          "instance_counts_by_type": {
+            "sg13g2_inv_1": 14,
+            "sg13g2_nand2_1": 35
+          },
+          "lef": [
+            {
+              "in": "repo",
+              "path": "views/sg13g2_stdcells.lef",
+              "sha256": "977e9505139335d4d6300b7b1bc4637ffce62a4f98edee32961dd75c088cb7d7"
+            }
+          ],
+          "liberty": {
+            "in": "repo",
+            "path": "views/sg13g2_stdcells_tt_1p20v_25c.lib",
+            "sha256": "cfbcc5d13d870534f9ddfd09a6a2d8f5eeb237d54f5afb9f4f3f09a06391d376"
+          },
+          "netlist": "boolmix.v",
+          "netlist_sha256": "ed114fa254d0c56e5a69c2f27ae8052f69c2ab6b48dc4bdc85c55a0c004f3560",
+          "power_mw": {
+            "internal": 0.00468620965,
+            "leakage": 3.693239e-06,
+            "switching": 0.005897962637,
+            "total": 0.01058786529
+          },
+          "synth_exclude": null,
+          "tech_lef": {
+            "in": "pdk",
+            "path": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef",
+            "sha256": "a12fecdead5721dc3bd14fb75bd0915c61afba064e38af8c7b69d59d9da05080"
+          },
+          "worst_path": {
+            "arrival_ns": 2.559,
+            "cells_on_path": 12,
+            "data_path_delay_ns": 0.559,
+            "endpoint": "y[0]",
+            "slack_ns": 5.441,
+            "startpoint": "a[5]"
+          }
+        },
+        "pdk_control": {
+          "activity_pins": 61,
+          "activity_toggles": 28669,
+          "allowlist": null,
+          "area_by_type_um2": {
+            "sg13g2_a21oi_1": 9.072,
+            "sg13g2_inv_1": 5.4432,
+            "sg13g2_mux2_1": 18.144,
+            "sg13g2_nand2_1": 36.288,
+            "sg13g2_nor2_1": 21.7728,
+            "sg13g2_o21ai_1": 27.216,
+            "sg13g2_xnor2_1": 29.0304,
+            "sg13g2_xor2_1": 43.5456
+          },
+          "area_um2": 190.512,
+          "artifacts": {
+            "activity.json": "a84fe8353bc6b634b7176971f7a62b62a42446352b94df6abe6a20b3bf936837",
+            "boolmix.v": "411dc0823e7493e40d723ed37d0712ad0bfea3dddbf5d7d55e30a32864a3bf5d",
+            "cells.genlib": "fb340cfb1a562e187e353b77523c0e4db6aa5fec1d51bdc18e905281c867b470",
+            "cells_func.v": "ba9c0eb28478550249a2ac2e20dbbf0cddf70ce1bfa65015c889f83dfcd6dffe",
+            "equiv.log": "8f8e609eed8569324cee519e66594feb36576d4fb21cedd3003b4add03057d6c",
+            "equiv.ys": "fc361211872082afdd95c32b6a3695ca29c00e54d417ee774a23f573321010a7",
+            "openroad.log": "0f3c48bde49e5bd1680d695d9e82c366e09207cc33b98a4243972d59700b54ca",
+            "power.json": "9a914916c8b05efa52c60f165c458db18fef287e5ffcff6f7951eb3f6593f4ca",
+            "selection.json": "ecae8a8b109c4e9b1e621c4839f8417fb6d8daab08f9f9d9d28179520ee4cc98",
+            "sta.json": "3611c78c02cf1c1efef88cb5fc2c3a4f3ac8960d86a6f20aba6c2f316882f687",
+            "sta.tcl": "11f0713b299f23acf225739c092cca55b3c1ec6e1cec7a465a5b25402492e192",
+            "synthesize.ys": "96f67eb1607c4e3a18b25d70c12e4096f27bf5b4183f0095c1bf0de409059c78",
+            "tb.v": "789f702d241bf2c70a8877c2191d363ac38dfbf7e74260d3dce4770f5edf0eed",
+            "yosys.log": "2ffde7583682752e111881b706fe7ba2ce489ae7f881057a9780752d303b6bef"
+          },
+          "cell_area_um2": {
+            "sg13g2_a21o_1": 12.7008,
+            "sg13g2_a21o_2": 14.5152,
+            "sg13g2_a21oi_1": 9.072,
+            "sg13g2_a21oi_2": 14.5152,
+            "sg13g2_a221oi_1": 14.5152,
+            "sg13g2_a22oi_1": 10.8864,
+            "sg13g2_and2_1": 9.072,
+            "sg13g2_and2_2": 10.8864,
+            "sg13g2_and3_1": 12.7008,
+            "sg13g2_and3_2": 12.7008,
+            "sg13g2_and4_1": 14.5152,
+            "sg13g2_and4_2": 16.3296,
+            "sg13g2_buf_1": 7.2576,
+            "sg13g2_buf_16": 45.36,
+            "sg13g2_buf_2": 9.072,
+            "sg13g2_buf_4": 14.5152,
+            "sg13g2_buf_8": 23.5872,
+            "sg13g2_dlygate4sd1_1": 14.5152,
+            "sg13g2_dlygate4sd2_1": 14.5152,
+            "sg13g2_dlygate4sd3_1": 16.3296,
+            "sg13g2_inv_1": 5.4432,
+            "sg13g2_inv_16": 34.4736,
+            "sg13g2_inv_2": 7.2576,
+            "sg13g2_inv_4": 10.8864,
+            "sg13g2_inv_8": 18.144,
+            "sg13g2_mux2_1": 18.144,
+            "sg13g2_mux2_2": 19.9584,
+            "sg13g2_mux4_1": 38.1024,
+            "sg13g2_nand2_1": 7.2576,
+            "sg13g2_nand2_2": 10.8864,
+            "sg13g2_nand2b_1": 9.072,
+            "sg13g2_nand2b_2": 14.5152,
+            "sg13g2_nand3_1": 9.072,
+            "sg13g2_nand3b_1": 12.7008,
+            "sg13g2_nand4_1": 10.8864,
+            "sg13g2_nor2_1": 7.2576,
+            "sg13g2_nor2_2": 10.8864,
+            "sg13g2_nor2b_1": 9.072,
+            "sg13g2_nor2b_2": 12.7008,
+            "sg13g2_nor3_1": 9.072,
+            "sg13g2_nor3_2": 16.3296,
+            "sg13g2_nor4_1": 10.8864,
+            "sg13g2_nor4_2": 21.7728,
+            "sg13g2_o21ai_1": 9.072,
+            "sg13g2_or2_1": 9.072,
+            "sg13g2_or2_2": 10.8864,
+            "sg13g2_or3_1": 12.7008,
+            "sg13g2_or3_2": 14.5152,
+            "sg13g2_or4_1": 14.5152,
+            "sg13g2_or4_2": 16.3296,
+            "sg13g2_xnor2_1": 14.5152,
+            "sg13g2_xor2_1": 14.5152
+          },
+          "cells_in_selected_set": true,
+          "eligible_cells": [
+            "sg13g2_a21o_1",
+            "sg13g2_a21o_2",
+            "sg13g2_a21oi_1",
+            "sg13g2_a21oi_2",
+            "sg13g2_a221oi_1",
+            "sg13g2_a22oi_1",
+            "sg13g2_and2_1",
+            "sg13g2_and2_2",
+            "sg13g2_and3_1",
+            "sg13g2_and3_2",
+            "sg13g2_and4_1",
+            "sg13g2_and4_2",
+            "sg13g2_buf_1",
+            "sg13g2_buf_16",
+            "sg13g2_buf_2",
+            "sg13g2_buf_4",
+            "sg13g2_buf_8",
+            "sg13g2_dlygate4sd1_1",
+            "sg13g2_dlygate4sd2_1",
+            "sg13g2_dlygate4sd3_1",
+            "sg13g2_inv_1",
+            "sg13g2_inv_16",
+            "sg13g2_inv_2",
+            "sg13g2_inv_4",
+            "sg13g2_inv_8",
+            "sg13g2_mux2_1",
+            "sg13g2_mux2_2",
+            "sg13g2_mux4_1",
+            "sg13g2_nand2_1",
+            "sg13g2_nand2_2",
+            "sg13g2_nand2b_1",
+            "sg13g2_nand2b_2",
+            "sg13g2_nand3_1",
+            "sg13g2_nand3b_1",
+            "sg13g2_nand4_1",
+            "sg13g2_nor2_1",
+            "sg13g2_nor2_2",
+            "sg13g2_nor2b_1",
+            "sg13g2_nor2b_2",
+            "sg13g2_nor3_1",
+            "sg13g2_nor3_2",
+            "sg13g2_nor4_1",
+            "sg13g2_nor4_2",
+            "sg13g2_o21ai_1",
+            "sg13g2_or2_1",
+            "sg13g2_or2_2",
+            "sg13g2_or3_1",
+            "sg13g2_or3_2",
+            "sg13g2_or4_1",
+            "sg13g2_or4_2",
+            "sg13g2_xnor2_1",
+            "sg13g2_xor2_1"
+          ],
+          "energy_pj": 70.017568,
+          "equivalence": {
+            "outputs": {
+              "y": "proven"
+            },
+            "verdict": "equivalent"
+          },
+          "exclude_patterns": [],
+          "excluded_cells": {
+            "sg13g2_antennanp": "not_single_output",
+            "sg13g2_decap_4": "not_single_output",
+            "sg13g2_decap_8": "not_single_output",
+            "sg13g2_dfrbp_1": "ff",
+            "sg13g2_dfrbp_2": "synth_exclude",
+            "sg13g2_dfrbpq_1": "ff",
+            "sg13g2_dfrbpq_2": "ff",
+            "sg13g2_dlhq_1": "latch",
+            "sg13g2_dlhr_1": "latch",
+            "sg13g2_dlhrq_1": "latch",
+            "sg13g2_dllr_1": "latch",
+            "sg13g2_dllrq_1": "latch",
+            "sg13g2_ebufn_2": "function_not_of_all_inputs",
+            "sg13g2_ebufn_4": "function_not_of_all_inputs",
+            "sg13g2_ebufn_8": "function_not_of_all_inputs",
+            "sg13g2_einvn_2": "function_not_of_all_inputs",
+            "sg13g2_einvn_4": "function_not_of_all_inputs",
+            "sg13g2_einvn_8": "function_not_of_all_inputs",
+            "sg13g2_fill_1": "not_single_output",
+            "sg13g2_fill_2": "not_single_output",
+            "sg13g2_fill_4": "not_single_output",
+            "sg13g2_fill_8": "not_single_output",
+            "sg13g2_lgcp_1": "synth_exclude",
+            "sg13g2_sdfbbp_1": "synth_exclude",
+            "sg13g2_sdfrbp_1": "ff",
+            "sg13g2_sdfrbp_2": "ff",
+            "sg13g2_sdfrbpq_1": "ff",
+            "sg13g2_sdfrbpq_2": "ff",
+            "sg13g2_sighold": "synth_exclude",
+            "sg13g2_slgcp_1": "synth_exclude",
+            "sg13g2_tiehi": "not_boolean_function",
+            "sg13g2_tielo": "not_boolean_function"
+          },
+          "instance_count": 19,
+          "instance_counts_by_type": {
+            "sg13g2_a21oi_1": 1,
+            "sg13g2_inv_1": 1,
+            "sg13g2_mux2_1": 1,
+            "sg13g2_nand2_1": 5,
+            "sg13g2_nor2_1": 3,
+            "sg13g2_o21ai_1": 3,
+            "sg13g2_xnor2_1": 2,
+            "sg13g2_xor2_1": 3
+          },
+          "lef": [
+            {
+              "in": "pdk",
+              "path": "libs.ref/sg13g2_stdcell/lef/sg13g2_stdcell.lef",
+              "sha256": "c9bbc02d0c2cba3b15cd89a208750d25de882f02a2927ae78ba6422109fb01d0"
+            }
+          ],
+          "liberty": {
+            "in": "pdk",
+            "path": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib",
+            "sha256": "7677a8918689f452e80405ad16a83e744709342574f2aedcc507c2758986b396"
+          },
+          "netlist": "boolmix.v",
+          "netlist_sha256": "411dc0823e7493e40d723ed37d0712ad0bfea3dddbf5d7d55e30a32864a3bf5d",
+          "power_mw": {
+            "internal": 0.003646939831,
+            "leakage": 2.426098e-06,
+            "switching": 0.003352390877,
+            "total": 0.007001756785
+          },
+          "synth_exclude": {
+            "in": "pdk",
+            "path": "libs.tech/librelane/sg13g2_stdcell/synth_exclude.cells",
+            "sha256": "daa0ff683947cd49e0a59c832571bfb6d75759544956f4b962bf4630fab28789"
+          },
+          "tech_lef": {
+            "in": "pdk",
+            "path": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef",
+            "sha256": "a12fecdead5721dc3bd14fb75bd0915c61afba064e38af8c7b69d59d9da05080"
+          },
+          "worst_path": {
+            "arrival_ns": 2.565,
+            "cells_on_path": 5,
+            "data_path_delay_ns": 0.565,
+            "endpoint": "y[0]",
+            "slack_ns": 5.435,
+            "startpoint": "a[4]"
+          }
+        },
+        "pdk_general": {
+          "activity_pins": 61,
+          "activity_toggles": 28669,
+          "allowlist": null,
+          "area_by_type_um2": {
+            "sg13g2_a21oi_1": 9.072,
+            "sg13g2_inv_1": 5.4432,
+            "sg13g2_mux2_1": 18.144,
+            "sg13g2_nand2_1": 36.288,
+            "sg13g2_nor2_1": 21.7728,
+            "sg13g2_o21ai_1": 27.216,
+            "sg13g2_xnor2_1": 29.0304,
+            "sg13g2_xor2_1": 43.5456
+          },
+          "area_um2": 190.512,
+          "artifacts": {
+            "activity.json": "a84fe8353bc6b634b7176971f7a62b62a42446352b94df6abe6a20b3bf936837",
+            "boolmix.v": "411dc0823e7493e40d723ed37d0712ad0bfea3dddbf5d7d55e30a32864a3bf5d",
+            "cells.genlib": "fb340cfb1a562e187e353b77523c0e4db6aa5fec1d51bdc18e905281c867b470",
+            "cells_func.v": "ba9c0eb28478550249a2ac2e20dbbf0cddf70ce1bfa65015c889f83dfcd6dffe",
+            "equiv.log": "9e2fab2095e3faca4b5241e3992882d1caada6b53f45c8919e948ad9ee3c18e1",
+            "equiv.ys": "fc361211872082afdd95c32b6a3695ca29c00e54d417ee774a23f573321010a7",
+            "openroad.log": "0f3c48bde49e5bd1680d695d9e82c366e09207cc33b98a4243972d59700b54ca",
+            "power.json": "9a914916c8b05efa52c60f165c458db18fef287e5ffcff6f7951eb3f6593f4ca",
+            "selection.json": "ecae8a8b109c4e9b1e621c4839f8417fb6d8daab08f9f9d9d28179520ee4cc98",
+            "sta.json": "3611c78c02cf1c1efef88cb5fc2c3a4f3ac8960d86a6f20aba6c2f316882f687",
+            "sta.tcl": "11f0713b299f23acf225739c092cca55b3c1ec6e1cec7a465a5b25402492e192",
+            "synthesize.ys": "96f67eb1607c4e3a18b25d70c12e4096f27bf5b4183f0095c1bf0de409059c78",
+            "tb.v": "789f702d241bf2c70a8877c2191d363ac38dfbf7e74260d3dce4770f5edf0eed",
+            "yosys.log": "2e2851067d9577a9945222ac0b3e524bcf24a9726eb2790ec7841a43eb53b5db"
+          },
+          "cell_area_um2": {
+            "sg13g2_a21o_1": 12.7008,
+            "sg13g2_a21o_2": 14.5152,
+            "sg13g2_a21oi_1": 9.072,
+            "sg13g2_a21oi_2": 14.5152,
+            "sg13g2_a221oi_1": 14.5152,
+            "sg13g2_a22oi_1": 10.8864,
+            "sg13g2_and2_1": 9.072,
+            "sg13g2_and2_2": 10.8864,
+            "sg13g2_and3_1": 12.7008,
+            "sg13g2_and3_2": 12.7008,
+            "sg13g2_and4_1": 14.5152,
+            "sg13g2_and4_2": 16.3296,
+            "sg13g2_buf_1": 7.2576,
+            "sg13g2_buf_16": 45.36,
+            "sg13g2_buf_2": 9.072,
+            "sg13g2_buf_4": 14.5152,
+            "sg13g2_buf_8": 23.5872,
+            "sg13g2_dlygate4sd1_1": 14.5152,
+            "sg13g2_dlygate4sd2_1": 14.5152,
+            "sg13g2_dlygate4sd3_1": 16.3296,
+            "sg13g2_inv_1": 5.4432,
+            "sg13g2_inv_16": 34.4736,
+            "sg13g2_inv_2": 7.2576,
+            "sg13g2_inv_4": 10.8864,
+            "sg13g2_inv_8": 18.144,
+            "sg13g2_mux2_1": 18.144,
+            "sg13g2_mux2_2": 19.9584,
+            "sg13g2_mux4_1": 38.1024,
+            "sg13g2_nand2_1": 7.2576,
+            "sg13g2_nand2_2": 10.8864,
+            "sg13g2_nand2b_1": 9.072,
+            "sg13g2_nand2b_2": 14.5152,
+            "sg13g2_nand3_1": 9.072,
+            "sg13g2_nand3b_1": 12.7008,
+            "sg13g2_nand4_1": 10.8864,
+            "sg13g2_nor2_1": 7.2576,
+            "sg13g2_nor2_2": 10.8864,
+            "sg13g2_nor2b_1": 9.072,
+            "sg13g2_nor2b_2": 12.7008,
+            "sg13g2_nor3_1": 9.072,
+            "sg13g2_nor3_2": 16.3296,
+            "sg13g2_nor4_1": 10.8864,
+            "sg13g2_nor4_2": 21.7728,
+            "sg13g2_o21ai_1": 9.072,
+            "sg13g2_or2_1": 9.072,
+            "sg13g2_or2_2": 10.8864,
+            "sg13g2_or3_1": 12.7008,
+            "sg13g2_or3_2": 14.5152,
+            "sg13g2_or4_1": 14.5152,
+            "sg13g2_or4_2": 16.3296,
+            "sg13g2_xnor2_1": 14.5152,
+            "sg13g2_xor2_1": 14.5152
+          },
+          "cells_in_selected_set": true,
+          "eligible_cells": [
+            "sg13g2_a21o_1",
+            "sg13g2_a21o_2",
+            "sg13g2_a21oi_1",
+            "sg13g2_a21oi_2",
+            "sg13g2_a221oi_1",
+            "sg13g2_a22oi_1",
+            "sg13g2_and2_1",
+            "sg13g2_and2_2",
+            "sg13g2_and3_1",
+            "sg13g2_and3_2",
+            "sg13g2_and4_1",
+            "sg13g2_and4_2",
+            "sg13g2_buf_1",
+            "sg13g2_buf_16",
+            "sg13g2_buf_2",
+            "sg13g2_buf_4",
+            "sg13g2_buf_8",
+            "sg13g2_dlygate4sd1_1",
+            "sg13g2_dlygate4sd2_1",
+            "sg13g2_dlygate4sd3_1",
+            "sg13g2_inv_1",
+            "sg13g2_inv_16",
+            "sg13g2_inv_2",
+            "sg13g2_inv_4",
+            "sg13g2_inv_8",
+            "sg13g2_mux2_1",
+            "sg13g2_mux2_2",
+            "sg13g2_mux4_1",
+            "sg13g2_nand2_1",
+            "sg13g2_nand2_2",
+            "sg13g2_nand2b_1",
+            "sg13g2_nand2b_2",
+            "sg13g2_nand3_1",
+            "sg13g2_nand3b_1",
+            "sg13g2_nand4_1",
+            "sg13g2_nor2_1",
+            "sg13g2_nor2_2",
+            "sg13g2_nor2b_1",
+            "sg13g2_nor2b_2",
+            "sg13g2_nor3_1",
+            "sg13g2_nor3_2",
+            "sg13g2_nor4_1",
+            "sg13g2_nor4_2",
+            "sg13g2_o21ai_1",
+            "sg13g2_or2_1",
+            "sg13g2_or2_2",
+            "sg13g2_or3_1",
+            "sg13g2_or3_2",
+            "sg13g2_or4_1",
+            "sg13g2_or4_2",
+            "sg13g2_xnor2_1",
+            "sg13g2_xor2_1"
+          ],
+          "energy_pj": 70.017568,
+          "equivalence": {
+            "outputs": {
+              "y": "proven"
+            },
+            "verdict": "equivalent"
+          },
+          "exclude_patterns": [],
+          "excluded_cells": {
+            "sg13g2_antennanp": "not_single_output",
+            "sg13g2_decap_4": "not_single_output",
+            "sg13g2_decap_8": "not_single_output",
+            "sg13g2_dfrbp_1": "ff",
+            "sg13g2_dfrbp_2": "synth_exclude",
+            "sg13g2_dfrbpq_1": "ff",
+            "sg13g2_dfrbpq_2": "ff",
+            "sg13g2_dlhq_1": "latch",
+            "sg13g2_dlhr_1": "latch",
+            "sg13g2_dlhrq_1": "latch",
+            "sg13g2_dllr_1": "latch",
+            "sg13g2_dllrq_1": "latch",
+            "sg13g2_ebufn_2": "function_not_of_all_inputs",
+            "sg13g2_ebufn_4": "function_not_of_all_inputs",
+            "sg13g2_ebufn_8": "function_not_of_all_inputs",
+            "sg13g2_einvn_2": "function_not_of_all_inputs",
+            "sg13g2_einvn_4": "function_not_of_all_inputs",
+            "sg13g2_einvn_8": "function_not_of_all_inputs",
+            "sg13g2_fill_1": "not_single_output",
+            "sg13g2_fill_2": "not_single_output",
+            "sg13g2_fill_4": "not_single_output",
+            "sg13g2_fill_8": "not_single_output",
+            "sg13g2_lgcp_1": "synth_exclude",
+            "sg13g2_sdfbbp_1": "synth_exclude",
+            "sg13g2_sdfrbp_1": "ff",
+            "sg13g2_sdfrbp_2": "ff",
+            "sg13g2_sdfrbpq_1": "ff",
+            "sg13g2_sdfrbpq_2": "ff",
+            "sg13g2_sighold": "synth_exclude",
+            "sg13g2_slgcp_1": "synth_exclude",
+            "sg13g2_tiehi": "not_boolean_function",
+            "sg13g2_tielo": "not_boolean_function"
+          },
+          "instance_count": 19,
+          "instance_counts_by_type": {
+            "sg13g2_a21oi_1": 1,
+            "sg13g2_inv_1": 1,
+            "sg13g2_mux2_1": 1,
+            "sg13g2_nand2_1": 5,
+            "sg13g2_nor2_1": 3,
+            "sg13g2_o21ai_1": 3,
+            "sg13g2_xnor2_1": 2,
+            "sg13g2_xor2_1": 3
+          },
+          "lef": [
+            {
+              "in": "pdk",
+              "path": "libs.ref/sg13g2_stdcell/lef/sg13g2_stdcell.lef",
+              "sha256": "c9bbc02d0c2cba3b15cd89a208750d25de882f02a2927ae78ba6422109fb01d0"
+            }
+          ],
+          "liberty": {
+            "in": "pdk",
+            "path": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib",
+            "sha256": "7677a8918689f452e80405ad16a83e744709342574f2aedcc507c2758986b396"
+          },
+          "netlist": "boolmix.v",
+          "netlist_sha256": "411dc0823e7493e40d723ed37d0712ad0bfea3dddbf5d7d55e30a32864a3bf5d",
+          "power_mw": {
+            "internal": 0.003646939831,
+            "leakage": 2.426098e-06,
+            "switching": 0.003352390877,
+            "total": 0.007001756785
+          },
+          "synth_exclude": {
+            "in": "pdk",
+            "path": "libs.tech/librelane/sg13g2_stdcell/synth_exclude.cells",
+            "sha256": "daa0ff683947cd49e0a59c832571bfb6d75759544956f4b962bf4630fab28789"
+          },
+          "tech_lef": {
+            "in": "pdk",
+            "path": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef",
+            "sha256": "a12fecdead5721dc3bd14fb75bd0915c61afba064e38af8c7b69d59d9da05080"
+          },
+          "worst_path": {
+            "arrival_ns": 2.565,
+            "cells_on_path": 5,
+            "data_path_delay_ns": 0.565,
+            "endpoint": "y[0]",
+            "slack_ns": 5.435,
+            "startpoint": "a[4]"
+          }
+        },
+        "pdk_restricted": {
+          "activity_pins": 133,
+          "activity_toggles": 59567,
+          "allowlist": [
+            "sg13g2_inv_1",
+            "sg13g2_inv_2",
+            "sg13g2_inv_4",
+            "sg13g2_nand2_1"
+          ],
+          "area_by_type_um2": {
+            "sg13g2_inv_1": 76.2048,
+            "sg13g2_nand2_1": 254.016
+          },
+          "area_um2": 330.2208,
+          "artifacts": {
+            "activity.json": "63b04808d2fac70c41a54b2b9f8d91a9879054a0b6e9ac2bc97e009e4d9faa7c",
+            "boolmix.v": "ed114fa254d0c56e5a69c2f27ae8052f69c2ab6b48dc4bdc85c55a0c004f3560",
+            "cells.genlib": "c766f96f2ebd5a09e1cb3fa6b0a21194955645c39dadaccc51ff4f08b3301aac",
+            "cells_func.v": "d4f38a858c5bcf6ac1ac96ba0a3c1a9123d868b21cf686e116eade803f8786b9",
+            "equiv.log": "e79ce813d29ab7f97543d4abcb317922fba3dc8c0b874b51582fd570eb6f96e3",
+            "equiv.ys": "fc361211872082afdd95c32b6a3695ca29c00e54d417ee774a23f573321010a7",
+            "openroad.log": "b9a3155fd3b8c631c93ecc80afd3ddf299b4ae35598b697e311ade94bbe12aed",
+            "power.json": "cbd76e8eb1f5269aafab60f6780df9f393ab35e71ae6cd4e178bd8eaa5a83a35",
+            "selection.json": "18633f25f80611b4d11d90b95c88fffcf73d34525ae9114773052758be7dca1a",
+            "sta.json": "b2cf1de1ae8dac69a151c7a7c799ecf836191392bd84460846f3d60cf3d394a7",
+            "sta.tcl": "f645654ac9ff010b52cab97b81307c6a09ea7185bb37b06b05068c1d3a59a741",
+            "synthesize.ys": "96f67eb1607c4e3a18b25d70c12e4096f27bf5b4183f0095c1bf0de409059c78",
+            "tb.v": "789f702d241bf2c70a8877c2191d363ac38dfbf7e74260d3dce4770f5edf0eed",
+            "yosys.log": "b6251c6035c1622efa66d0be2cbe62a4296d3f8056b6e87fe9fe1142ccc02ec1"
+          },
+          "cell_area_um2": {
+            "sg13g2_inv_1": 5.4432,
+            "sg13g2_inv_2": 7.2576,
+            "sg13g2_inv_4": 10.8864,
+            "sg13g2_nand2_1": 7.2576
+          },
+          "cells_in_selected_set": true,
+          "eligible_cells": [
+            "sg13g2_inv_1",
+            "sg13g2_inv_2",
+            "sg13g2_inv_4",
+            "sg13g2_nand2_1"
+          ],
+          "energy_pj": 117.220334,
+          "equivalence": {
+            "outputs": {
+              "y": "proven"
+            },
+            "verdict": "equivalent"
+          },
+          "exclude_patterns": [],
+          "excluded_cells": {
+            "sg13g2_a21o_1": "not_in_allowlist",
+            "sg13g2_a21o_2": "not_in_allowlist",
+            "sg13g2_a21oi_1": "not_in_allowlist",
+            "sg13g2_a21oi_2": "not_in_allowlist",
+            "sg13g2_a221oi_1": "not_in_allowlist",
+            "sg13g2_a22oi_1": "not_in_allowlist",
+            "sg13g2_and2_1": "not_in_allowlist",
+            "sg13g2_and2_2": "not_in_allowlist",
+            "sg13g2_and3_1": "not_in_allowlist",
+            "sg13g2_and3_2": "not_in_allowlist",
+            "sg13g2_and4_1": "not_in_allowlist",
+            "sg13g2_and4_2": "not_in_allowlist",
+            "sg13g2_antennanp": "not_single_output",
+            "sg13g2_buf_1": "not_in_allowlist",
+            "sg13g2_buf_16": "not_in_allowlist",
+            "sg13g2_buf_2": "not_in_allowlist",
+            "sg13g2_buf_4": "not_in_allowlist",
+            "sg13g2_buf_8": "not_in_allowlist",
+            "sg13g2_decap_4": "not_single_output",
+            "sg13g2_decap_8": "not_single_output",
+            "sg13g2_dfrbp_1": "ff",
+            "sg13g2_dfrbp_2": "synth_exclude",
+            "sg13g2_dfrbpq_1": "ff",
+            "sg13g2_dfrbpq_2": "ff",
+            "sg13g2_dlhq_1": "latch",
+            "sg13g2_dlhr_1": "latch",
+            "sg13g2_dlhrq_1": "latch",
+            "sg13g2_dllr_1": "latch",
+            "sg13g2_dllrq_1": "latch",
+            "sg13g2_dlygate4sd1_1": "not_in_allowlist",
+            "sg13g2_dlygate4sd2_1": "not_in_allowlist",
+            "sg13g2_dlygate4sd3_1": "not_in_allowlist",
+            "sg13g2_ebufn_2": "function_not_of_all_inputs",
+            "sg13g2_ebufn_4": "function_not_of_all_inputs",
+            "sg13g2_ebufn_8": "function_not_of_all_inputs",
+            "sg13g2_einvn_2": "function_not_of_all_inputs",
+            "sg13g2_einvn_4": "function_not_of_all_inputs",
+            "sg13g2_einvn_8": "function_not_of_all_inputs",
+            "sg13g2_fill_1": "not_single_output",
+            "sg13g2_fill_2": "not_single_output",
+            "sg13g2_fill_4": "not_single_output",
+            "sg13g2_fill_8": "not_single_output",
+            "sg13g2_inv_16": "not_in_allowlist",
+            "sg13g2_inv_8": "not_in_allowlist",
+            "sg13g2_lgcp_1": "synth_exclude",
+            "sg13g2_mux2_1": "not_in_allowlist",
+            "sg13g2_mux2_2": "not_in_allowlist",
+            "sg13g2_mux4_1": "not_in_allowlist",
+            "sg13g2_nand2_2": "not_in_allowlist",
+            "sg13g2_nand2b_1": "not_in_allowlist",
+            "sg13g2_nand2b_2": "not_in_allowlist",
+            "sg13g2_nand3_1": "not_in_allowlist",
+            "sg13g2_nand3b_1": "not_in_allowlist",
+            "sg13g2_nand4_1": "not_in_allowlist",
+            "sg13g2_nor2_1": "not_in_allowlist",
+            "sg13g2_nor2_2": "not_in_allowlist",
+            "sg13g2_nor2b_1": "not_in_allowlist",
+            "sg13g2_nor2b_2": "not_in_allowlist",
+            "sg13g2_nor3_1": "not_in_allowlist",
+            "sg13g2_nor3_2": "not_in_allowlist",
+            "sg13g2_nor4_1": "not_in_allowlist",
+            "sg13g2_nor4_2": "not_in_allowlist",
+            "sg13g2_o21ai_1": "not_in_allowlist",
+            "sg13g2_or2_1": "not_in_allowlist",
+            "sg13g2_or2_2": "not_in_allowlist",
+            "sg13g2_or3_1": "not_in_allowlist",
+            "sg13g2_or3_2": "not_in_allowlist",
+            "sg13g2_or4_1": "not_in_allowlist",
+            "sg13g2_or4_2": "not_in_allowlist",
+            "sg13g2_sdfbbp_1": "synth_exclude",
+            "sg13g2_sdfrbp_1": "ff",
+            "sg13g2_sdfrbp_2": "ff",
+            "sg13g2_sdfrbpq_1": "ff",
+            "sg13g2_sdfrbpq_2": "ff",
+            "sg13g2_sighold": "synth_exclude",
+            "sg13g2_slgcp_1": "synth_exclude",
+            "sg13g2_tiehi": "not_boolean_function",
+            "sg13g2_tielo": "not_boolean_function",
+            "sg13g2_xnor2_1": "not_in_allowlist",
+            "sg13g2_xor2_1": "not_in_allowlist"
+          },
+          "instance_count": 49,
+          "instance_counts_by_type": {
+            "sg13g2_inv_1": 14,
+            "sg13g2_nand2_1": 35
+          },
+          "lef": [
+            {
+              "in": "pdk",
+              "path": "libs.ref/sg13g2_stdcell/lef/sg13g2_stdcell.lef",
+              "sha256": "c9bbc02d0c2cba3b15cd89a208750d25de882f02a2927ae78ba6422109fb01d0"
+            }
+          ],
+          "liberty": {
+            "in": "pdk",
+            "path": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib",
+            "sha256": "7677a8918689f452e80405ad16a83e744709342574f2aedcc507c2758986b396"
+          },
+          "netlist": "boolmix.v",
+          "netlist_sha256": "ed114fa254d0c56e5a69c2f27ae8052f69c2ab6b48dc4bdc85c55a0c004f3560",
+          "power_mw": {
+            "internal": 0.004590806384,
+            "leakage": 4.141937e-06,
+            "switching": 0.007127085155,
+            "total": 0.01172203338
+          },
+          "synth_exclude": {
+            "in": "pdk",
+            "path": "libs.tech/librelane/sg13g2_stdcell/synth_exclude.cells",
+            "sha256": "daa0ff683947cd49e0a59c832571bfb6d75759544956f4b962bf4630fab28789"
+          },
+          "tech_lef": {
+            "in": "pdk",
+            "path": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef",
+            "sha256": "a12fecdead5721dc3bd14fb75bd0915c61afba064e38af8c7b69d59d9da05080"
+          },
+          "worst_path": {
+            "arrival_ns": 2.6,
+            "cells_on_path": 12,
+            "data_path_delay_ns": 0.6,
+            "endpoint": "y[0]",
+            "slack_ns": 5.4,
+            "startpoint": "a[5]"
+          }
+        }
+      },
+      "ratios": {
+        "own/pdk_general": {
+          "area": 1.3481,
+          "delay": 0.9894,
+          "energy": 1.5122
+        },
+        "own/pdk_restricted": {
+          "area": 0.7778,
+          "delay": 0.9317,
+          "energy": 0.9032
+        }
+      },
+      "rtl": {
+        "in": "repo",
+        "path": "rtl/boolmix.v",
+        "sha256": "245047c6e431ae3c9d534c20ceee12c557f9b9a8526b826f8afa0a3b1f4eb035"
+      },
+      "stimulus": {
+        "file": "vectors.txt",
+        "inputs": [
+          {
+            "name": "a",
+            "width": 8
+          },
+          {
+            "name": "sel",
+            "width": 3
+          }
+        ],
+        "seed": 1,
+        "sha256": "896ce1a695cb9a70f72c8f92631ea0ee2818762298cef3e685967e581baa637e",
+        "vector_count": 1000
+      },
+      "why": null
+    },
+    "mul4": {
+      "control": {
+        "area_ratio": 1.0,
+        "delay_ratio": 1.0,
+        "differences": [],
+        "energy_ratio": 1.0,
+        "identical": true,
+        "legs": [
+          "pdk_general",
+          "pdk_control"
+        ],
+        "netlists_identical": true
+      },
+      "legs": {
+        "own": {
+          "activity_pins": 359,
+          "activity_toggles": 121713,
+          "allowlist": null,
+          "area_by_type_um2": {
+            "sg13g2_inv_1": 182.0448,
+            "sg13g2_nand2_1": 513.6768
+          },
+          "area_um2": 695.7216,
+          "artifacts": {
+            "activity.json": "b0b0a412b8ad616ebc4dea6fafdaa54ae51e32c568f7d4e98337e1b85d445644",
+            "cells.genlib": "9d0c569bdad875344a8df4b66b465c2ece9f1fa9153e238d2fdb66701b1a27c8",
+            "cells_func.v": "99c8b70fbfeb503a39de5db0c48e334c57869aef868ef6810f1126f284e9678c",
+            "equiv.log": "4cde132d691d8363e99fe5aea8b2e0b4e555c9f8b240e0329b0e9cedc3eff368",
+            "equiv.ys": "973b19991a27477fbf08fdddf4774858d880fbf6a014eacc14851b7e9dc8903f",
+            "mul4.v": "c87f22332a151bbeef0ea2a57a6438de68202f73aaeece666be12ebdf19513b9",
+            "openroad.log": "bcc0fcb5a501a7939341cfefdd13e5896f8f03d8b5f9a1ab5f7986a5de390e39",
+            "power.json": "34b2c24553679e8f5d7096f06fd05c799e799cdb1e5133df6aab2f1dbfd02a88",
+            "selection.json": "0ab2346de3c9ff12c0c95ad1733f80db0333223976d8ce0cb0a1321e58b1af1f",
+            "sta.json": "5b1aa892126fb0c1bf11545a75906c25da267371d5f41a20dbffde44356aedd5",
+            "sta.tcl": "20c0b494922ec52245f31848ddf4546031df3a54dbdf9fc825bb80dc189d749e",
+            "synthesize.ys": "b09f3c78b4af730db5c903901153be7ec6808193aefbb49314c1e70ac8cd2a8f",
+            "tb.v": "8e17e79b4303ea603d972dccf74ffb1f552823b7b34f8c2fcdb7c3d8dafd3736",
+            "yosys.log": "70dc273e970e29894f2962e7d186dfda1af3f6111de28686d4cfb35bbd8f9603"
+          },
+          "cell_area_um2": {
+            "sg13g2_inv_1": 4.2336,
+            "sg13g2_inv_2": 5.6448,
+            "sg13g2_inv_4": 8.4672,
+            "sg13g2_nand2_1": 5.6448
+          },
+          "cells_in_selected_set": true,
+          "eligible_cells": [
+            "sg13g2_inv_1",
+            "sg13g2_inv_2",
+            "sg13g2_inv_4",
+            "sg13g2_nand2_1"
+          ],
+          "energy_pj": 236.666056,
+          "equivalence": {
+            "outputs": {
+              "p": "proven"
+            },
+            "verdict": "equivalent"
+          },
+          "exclude_patterns": [],
+          "excluded_cells": {},
+          "instance_count": 134,
+          "instance_counts_by_type": {
+            "sg13g2_inv_1": 43,
+            "sg13g2_nand2_1": 91
+          },
+          "lef": [
+            {
+              "in": "repo",
+              "path": "views/sg13g2_stdcells.lef",
+              "sha256": "977e9505139335d4d6300b7b1bc4637ffce62a4f98edee32961dd75c088cb7d7"
+            }
+          ],
+          "liberty": {
+            "in": "repo",
+            "path": "views/sg13g2_stdcells_tt_1p20v_25c.lib",
+            "sha256": "cfbcc5d13d870534f9ddfd09a6a2d8f5eeb237d54f5afb9f4f3f09a06391d376"
+          },
+          "netlist": "mul4.v",
+          "netlist_sha256": "c87f22332a151bbeef0ea2a57a6438de68202f73aaeece666be12ebdf19513b9",
+          "power_mw": {
+            "internal": 0.01096652159,
+            "leakage": 9.895062e-06,
+            "switching": 0.01269018958,
+            "total": 0.02366660556
+          },
+          "synth_exclude": null,
+          "tech_lef": {
+            "in": "pdk",
+            "path": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef",
+            "sha256": "a12fecdead5721dc3bd14fb75bd0915c61afba064e38af8c7b69d59d9da05080"
+          },
+          "worst_path": {
+            "arrival_ns": 3.266,
+            "cells_on_path": 27,
+            "data_path_delay_ns": 1.266,
+            "endpoint": "p[6]",
+            "slack_ns": 4.734,
+            "startpoint": "b[2]"
+          }
+        },
+        "pdk_control": {
+          "activity_pins": 229,
+          "activity_toggles": 77470,
+          "allowlist": null,
+          "area_by_type_um2": {
+            "sg13g2_a21o_1": 25.4016,
+            "sg13g2_a21oi_1": 18.144,
+            "sg13g2_a221oi_1": 14.5152,
+            "sg13g2_a22oi_1": 32.6592,
+            "sg13g2_and2_1": 45.36,
+            "sg13g2_and3_1": 12.7008,
+            "sg13g2_and4_1": 14.5152,
+            "sg13g2_inv_1": 16.3296,
+            "sg13g2_nand2_1": 87.0912,
+            "sg13g2_nand2b_1": 45.36,
+            "sg13g2_nand3_1": 27.216,
+            "sg13g2_nand3b_1": 25.4016,
+            "sg13g2_nand4_1": 10.8864,
+            "sg13g2_nor2_1": 36.288,
+            "sg13g2_nor2b_1": 27.216,
+            "sg13g2_nor3_1": 9.072,
+            "sg13g2_o21ai_1": 27.216,
+            "sg13g2_or2_1": 27.216,
+            "sg13g2_or3_1": 12.7008,
+            "sg13g2_xnor2_1": 87.0912,
+            "sg13g2_xor2_1": 72.576
+          },
+          "area_um2": 674.9568,
+          "artifacts": {
+            "activity.json": "352060ac698ccc7f297f03fbf8f5a61240757cac1fcd0c05e998c3bf7da92cef",
+            "cells.genlib": "fb340cfb1a562e187e353b77523c0e4db6aa5fec1d51bdc18e905281c867b470",
+            "cells_func.v": "ba9c0eb28478550249a2ac2e20dbbf0cddf70ce1bfa65015c889f83dfcd6dffe",
+            "equiv.log": "6b08cd1932c5e1bf4e66bac717a9535ba5ed6c185de3be34ac024e5588bf287d",
+            "equiv.ys": "973b19991a27477fbf08fdddf4774858d880fbf6a014eacc14851b7e9dc8903f",
+            "mul4.v": "973f609b2062dca5c04af0492560bee95c497e7d56cb54e7ee4275a9efb4e820",
+            "openroad.log": "b32307e1180b4d4fd3cf93210ad2d2310d7cb0b777e8968bd7179a0937c620d8",
+            "power.json": "b4e9818cf77cf1f01a6f954356ef120bb30a2401b55a2f94794cb2425b5f8e75",
+            "selection.json": "ecae8a8b109c4e9b1e621c4839f8417fb6d8daab08f9f9d9d28179520ee4cc98",
+            "sta.json": "2fc2fac3eb7b2ed252944eb7b79340ef103fd3e7e3cb57ff2f5f9e1001d5867e",
+            "sta.tcl": "88e42183e646450ae9ca61bcc2a3568680bb646d038eea01c6af6b16043fe252",
+            "synthesize.ys": "b09f3c78b4af730db5c903901153be7ec6808193aefbb49314c1e70ac8cd2a8f",
+            "tb.v": "8e17e79b4303ea603d972dccf74ffb1f552823b7b34f8c2fcdb7c3d8dafd3736",
+            "yosys.log": "b96713936b0bb1a7e74b7aba6be2d831decae35156c06177be0c68ba832c877d"
+          },
+          "cell_area_um2": {
+            "sg13g2_a21o_1": 12.7008,
+            "sg13g2_a21o_2": 14.5152,
+            "sg13g2_a21oi_1": 9.072,
+            "sg13g2_a21oi_2": 14.5152,
+            "sg13g2_a221oi_1": 14.5152,
+            "sg13g2_a22oi_1": 10.8864,
+            "sg13g2_and2_1": 9.072,
+            "sg13g2_and2_2": 10.8864,
+            "sg13g2_and3_1": 12.7008,
+            "sg13g2_and3_2": 12.7008,
+            "sg13g2_and4_1": 14.5152,
+            "sg13g2_and4_2": 16.3296,
+            "sg13g2_buf_1": 7.2576,
+            "sg13g2_buf_16": 45.36,
+            "sg13g2_buf_2": 9.072,
+            "sg13g2_buf_4": 14.5152,
+            "sg13g2_buf_8": 23.5872,
+            "sg13g2_dlygate4sd1_1": 14.5152,
+            "sg13g2_dlygate4sd2_1": 14.5152,
+            "sg13g2_dlygate4sd3_1": 16.3296,
+            "sg13g2_inv_1": 5.4432,
+            "sg13g2_inv_16": 34.4736,
+            "sg13g2_inv_2": 7.2576,
+            "sg13g2_inv_4": 10.8864,
+            "sg13g2_inv_8": 18.144,
+            "sg13g2_mux2_1": 18.144,
+            "sg13g2_mux2_2": 19.9584,
+            "sg13g2_mux4_1": 38.1024,
+            "sg13g2_nand2_1": 7.2576,
+            "sg13g2_nand2_2": 10.8864,
+            "sg13g2_nand2b_1": 9.072,
+            "sg13g2_nand2b_2": 14.5152,
+            "sg13g2_nand3_1": 9.072,
+            "sg13g2_nand3b_1": 12.7008,
+            "sg13g2_nand4_1": 10.8864,
+            "sg13g2_nor2_1": 7.2576,
+            "sg13g2_nor2_2": 10.8864,
+            "sg13g2_nor2b_1": 9.072,
+            "sg13g2_nor2b_2": 12.7008,
+            "sg13g2_nor3_1": 9.072,
+            "sg13g2_nor3_2": 16.3296,
+            "sg13g2_nor4_1": 10.8864,
+            "sg13g2_nor4_2": 21.7728,
+            "sg13g2_o21ai_1": 9.072,
+            "sg13g2_or2_1": 9.072,
+            "sg13g2_or2_2": 10.8864,
+            "sg13g2_or3_1": 12.7008,
+            "sg13g2_or3_2": 14.5152,
+            "sg13g2_or4_1": 14.5152,
+            "sg13g2_or4_2": 16.3296,
+            "sg13g2_xnor2_1": 14.5152,
+            "sg13g2_xor2_1": 14.5152
+          },
+          "cells_in_selected_set": true,
+          "eligible_cells": [
+            "sg13g2_a21o_1",
+            "sg13g2_a21o_2",
+            "sg13g2_a21oi_1",
+            "sg13g2_a21oi_2",
+            "sg13g2_a221oi_1",
+            "sg13g2_a22oi_1",
+            "sg13g2_and2_1",
+            "sg13g2_and2_2",
+            "sg13g2_and3_1",
+            "sg13g2_and3_2",
+            "sg13g2_and4_1",
+            "sg13g2_and4_2",
+            "sg13g2_buf_1",
+            "sg13g2_buf_16",
+            "sg13g2_buf_2",
+            "sg13g2_buf_4",
+            "sg13g2_buf_8",
+            "sg13g2_dlygate4sd1_1",
+            "sg13g2_dlygate4sd2_1",
+            "sg13g2_dlygate4sd3_1",
+            "sg13g2_inv_1",
+            "sg13g2_inv_16",
+            "sg13g2_inv_2",
+            "sg13g2_inv_4",
+            "sg13g2_inv_8",
+            "sg13g2_mux2_1",
+            "sg13g2_mux2_2",
+            "sg13g2_mux4_1",
+            "sg13g2_nand2_1",
+            "sg13g2_nand2_2",
+            "sg13g2_nand2b_1",
+            "sg13g2_nand2b_2",
+            "sg13g2_nand3_1",
+            "sg13g2_nand3b_1",
+            "sg13g2_nand4_1",
+            "sg13g2_nor2_1",
+            "sg13g2_nor2_2",
+            "sg13g2_nor2b_1",
+            "sg13g2_nor2b_2",
+            "sg13g2_nor3_1",
+            "sg13g2_nor3_2",
+            "sg13g2_nor4_1",
+            "sg13g2_nor4_2",
+            "sg13g2_o21ai_1",
+            "sg13g2_or2_1",
+            "sg13g2_or2_2",
+            "sg13g2_or3_1",
+            "sg13g2_or3_2",
+            "sg13g2_or4_1",
+            "sg13g2_or4_2",
+            "sg13g2_xnor2_1",
+            "sg13g2_xor2_1"
+          ],
+          "energy_pj": 219.904105,
+          "equivalence": {
+            "outputs": {
+              "p": "proven"
+            },
+            "verdict": "equivalent"
+          },
+          "exclude_patterns": [],
+          "excluded_cells": {
+            "sg13g2_antennanp": "not_single_output",
+            "sg13g2_decap_4": "not_single_output",
+            "sg13g2_decap_8": "not_single_output",
+            "sg13g2_dfrbp_1": "ff",
+            "sg13g2_dfrbp_2": "synth_exclude",
+            "sg13g2_dfrbpq_1": "ff",
+            "sg13g2_dfrbpq_2": "ff",
+            "sg13g2_dlhq_1": "latch",
+            "sg13g2_dlhr_1": "latch",
+            "sg13g2_dlhrq_1": "latch",
+            "sg13g2_dllr_1": "latch",
+            "sg13g2_dllrq_1": "latch",
+            "sg13g2_ebufn_2": "function_not_of_all_inputs",
+            "sg13g2_ebufn_4": "function_not_of_all_inputs",
+            "sg13g2_ebufn_8": "function_not_of_all_inputs",
+            "sg13g2_einvn_2": "function_not_of_all_inputs",
+            "sg13g2_einvn_4": "function_not_of_all_inputs",
+            "sg13g2_einvn_8": "function_not_of_all_inputs",
+            "sg13g2_fill_1": "not_single_output",
+            "sg13g2_fill_2": "not_single_output",
+            "sg13g2_fill_4": "not_single_output",
+            "sg13g2_fill_8": "not_single_output",
+            "sg13g2_lgcp_1": "synth_exclude",
+            "sg13g2_sdfbbp_1": "synth_exclude",
+            "sg13g2_sdfrbp_1": "ff",
+            "sg13g2_sdfrbp_2": "ff",
+            "sg13g2_sdfrbpq_1": "ff",
+            "sg13g2_sdfrbpq_2": "ff",
+            "sg13g2_sighold": "synth_exclude",
+            "sg13g2_slgcp_1": "synth_exclude",
+            "sg13g2_tiehi": "not_boolean_function",
+            "sg13g2_tielo": "not_boolean_function"
+          },
+          "instance_count": 68,
+          "instance_counts_by_type": {
+            "sg13g2_a21o_1": 2,
+            "sg13g2_a21oi_1": 2,
+            "sg13g2_a221oi_1": 1,
+            "sg13g2_a22oi_1": 3,
+            "sg13g2_and2_1": 5,
+            "sg13g2_and3_1": 1,
+            "sg13g2_and4_1": 1,
+            "sg13g2_inv_1": 3,
+            "sg13g2_nand2_1": 12,
+            "sg13g2_nand2b_1": 5,
+            "sg13g2_nand3_1": 3,
+            "sg13g2_nand3b_1": 2,
+            "sg13g2_nand4_1": 1,
+            "sg13g2_nor2_1": 5,
+            "sg13g2_nor2b_1": 3,
+            "sg13g2_nor3_1": 1,
+            "sg13g2_o21ai_1": 3,
+            "sg13g2_or2_1": 3,
+            "sg13g2_or3_1": 1,
+            "sg13g2_xnor2_1": 6,
+            "sg13g2_xor2_1": 5
+          },
+          "lef": [
+            {
+              "in": "pdk",
+              "path": "libs.ref/sg13g2_stdcell/lef/sg13g2_stdcell.lef",
+              "sha256": "c9bbc02d0c2cba3b15cd89a208750d25de882f02a2927ae78ba6422109fb01d0"
+            }
+          ],
+          "liberty": {
+            "in": "pdk",
+            "path": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib",
+            "sha256": "7677a8918689f452e80405ad16a83e744709342574f2aedcc507c2758986b396"
+          },
+          "netlist": "mul4.v",
+          "netlist_sha256": "973f609b2062dca5c04af0492560bee95c497e7d56cb54e7ee4275a9efb4e820",
+          "power_mw": {
+            "internal": 0.01063688342,
+            "leakage": 8.587376e-06,
+            "switching": 0.01134493959,
+            "total": 0.02199041046
+          },
+          "synth_exclude": {
+            "in": "pdk",
+            "path": "libs.tech/librelane/sg13g2_stdcell/synth_exclude.cells",
+            "sha256": "daa0ff683947cd49e0a59c832571bfb6d75759544956f4b962bf4630fab28789"
+          },
+          "tech_lef": {
+            "in": "pdk",
+            "path": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef",
+            "sha256": "a12fecdead5721dc3bd14fb75bd0915c61afba064e38af8c7b69d59d9da05080"
+          },
+          "worst_path": {
+            "arrival_ns": 3.179,
+            "cells_on_path": 9,
+            "data_path_delay_ns": 1.179,
+            "endpoint": "p[7]",
+            "slack_ns": 4.821,
+            "startpoint": "b[3]"
+          }
+        },
+        "pdk_general": {
+          "activity_pins": 229,
+          "activity_toggles": 77470,
+          "allowlist": null,
+          "area_by_type_um2": {
+            "sg13g2_a21o_1": 25.4016,
+            "sg13g2_a21oi_1": 18.144,
+            "sg13g2_a221oi_1": 14.5152,
+            "sg13g2_a22oi_1": 32.6592,
+            "sg13g2_and2_1": 45.36,
+            "sg13g2_and3_1": 12.7008,
+            "sg13g2_and4_1": 14.5152,
+            "sg13g2_inv_1": 16.3296,
+            "sg13g2_nand2_1": 87.0912,
+            "sg13g2_nand2b_1": 45.36,
+            "sg13g2_nand3_1": 27.216,
+            "sg13g2_nand3b_1": 25.4016,
+            "sg13g2_nand4_1": 10.8864,
+            "sg13g2_nor2_1": 36.288,
+            "sg13g2_nor2b_1": 27.216,
+            "sg13g2_nor3_1": 9.072,
+            "sg13g2_o21ai_1": 27.216,
+            "sg13g2_or2_1": 27.216,
+            "sg13g2_or3_1": 12.7008,
+            "sg13g2_xnor2_1": 87.0912,
+            "sg13g2_xor2_1": 72.576
+          },
+          "area_um2": 674.9568,
+          "artifacts": {
+            "activity.json": "352060ac698ccc7f297f03fbf8f5a61240757cac1fcd0c05e998c3bf7da92cef",
+            "cells.genlib": "fb340cfb1a562e187e353b77523c0e4db6aa5fec1d51bdc18e905281c867b470",
+            "cells_func.v": "ba9c0eb28478550249a2ac2e20dbbf0cddf70ce1bfa65015c889f83dfcd6dffe",
+            "equiv.log": "e7525a1b2bff29eb20749f99cc1e25933abbfe81c9ffb12c7847b245964f799e",
+            "equiv.ys": "973b19991a27477fbf08fdddf4774858d880fbf6a014eacc14851b7e9dc8903f",
+            "mul4.v": "973f609b2062dca5c04af0492560bee95c497e7d56cb54e7ee4275a9efb4e820",
+            "openroad.log": "b32307e1180b4d4fd3cf93210ad2d2310d7cb0b777e8968bd7179a0937c620d8",
+            "power.json": "b4e9818cf77cf1f01a6f954356ef120bb30a2401b55a2f94794cb2425b5f8e75",
+            "selection.json": "ecae8a8b109c4e9b1e621c4839f8417fb6d8daab08f9f9d9d28179520ee4cc98",
+            "sta.json": "2fc2fac3eb7b2ed252944eb7b79340ef103fd3e7e3cb57ff2f5f9e1001d5867e",
+            "sta.tcl": "88e42183e646450ae9ca61bcc2a3568680bb646d038eea01c6af6b16043fe252",
+            "synthesize.ys": "b09f3c78b4af730db5c903901153be7ec6808193aefbb49314c1e70ac8cd2a8f",
+            "tb.v": "8e17e79b4303ea603d972dccf74ffb1f552823b7b34f8c2fcdb7c3d8dafd3736",
+            "yosys.log": "9a8acfa86025221898f6156f63cd3943fb49c57961960b8f866f4f1df5ad4df9"
+          },
+          "cell_area_um2": {
+            "sg13g2_a21o_1": 12.7008,
+            "sg13g2_a21o_2": 14.5152,
+            "sg13g2_a21oi_1": 9.072,
+            "sg13g2_a21oi_2": 14.5152,
+            "sg13g2_a221oi_1": 14.5152,
+            "sg13g2_a22oi_1": 10.8864,
+            "sg13g2_and2_1": 9.072,
+            "sg13g2_and2_2": 10.8864,
+            "sg13g2_and3_1": 12.7008,
+            "sg13g2_and3_2": 12.7008,
+            "sg13g2_and4_1": 14.5152,
+            "sg13g2_and4_2": 16.3296,
+            "sg13g2_buf_1": 7.2576,
+            "sg13g2_buf_16": 45.36,
+            "sg13g2_buf_2": 9.072,
+            "sg13g2_buf_4": 14.5152,
+            "sg13g2_buf_8": 23.5872,
+            "sg13g2_dlygate4sd1_1": 14.5152,
+            "sg13g2_dlygate4sd2_1": 14.5152,
+            "sg13g2_dlygate4sd3_1": 16.3296,
+            "sg13g2_inv_1": 5.4432,
+            "sg13g2_inv_16": 34.4736,
+            "sg13g2_inv_2": 7.2576,
+            "sg13g2_inv_4": 10.8864,
+            "sg13g2_inv_8": 18.144,
+            "sg13g2_mux2_1": 18.144,
+            "sg13g2_mux2_2": 19.9584,
+            "sg13g2_mux4_1": 38.1024,
+            "sg13g2_nand2_1": 7.2576,
+            "sg13g2_nand2_2": 10.8864,
+            "sg13g2_nand2b_1": 9.072,
+            "sg13g2_nand2b_2": 14.5152,
+            "sg13g2_nand3_1": 9.072,
+            "sg13g2_nand3b_1": 12.7008,
+            "sg13g2_nand4_1": 10.8864,
+            "sg13g2_nor2_1": 7.2576,
+            "sg13g2_nor2_2": 10.8864,
+            "sg13g2_nor2b_1": 9.072,
+            "sg13g2_nor2b_2": 12.7008,
+            "sg13g2_nor3_1": 9.072,
+            "sg13g2_nor3_2": 16.3296,
+            "sg13g2_nor4_1": 10.8864,
+            "sg13g2_nor4_2": 21.7728,
+            "sg13g2_o21ai_1": 9.072,
+            "sg13g2_or2_1": 9.072,
+            "sg13g2_or2_2": 10.8864,
+            "sg13g2_or3_1": 12.7008,
+            "sg13g2_or3_2": 14.5152,
+            "sg13g2_or4_1": 14.5152,
+            "sg13g2_or4_2": 16.3296,
+            "sg13g2_xnor2_1": 14.5152,
+            "sg13g2_xor2_1": 14.5152
+          },
+          "cells_in_selected_set": true,
+          "eligible_cells": [
+            "sg13g2_a21o_1",
+            "sg13g2_a21o_2",
+            "sg13g2_a21oi_1",
+            "sg13g2_a21oi_2",
+            "sg13g2_a221oi_1",
+            "sg13g2_a22oi_1",
+            "sg13g2_and2_1",
+            "sg13g2_and2_2",
+            "sg13g2_and3_1",
+            "sg13g2_and3_2",
+            "sg13g2_and4_1",
+            "sg13g2_and4_2",
+            "sg13g2_buf_1",
+            "sg13g2_buf_16",
+            "sg13g2_buf_2",
+            "sg13g2_buf_4",
+            "sg13g2_buf_8",
+            "sg13g2_dlygate4sd1_1",
+            "sg13g2_dlygate4sd2_1",
+            "sg13g2_dlygate4sd3_1",
+            "sg13g2_inv_1",
+            "sg13g2_inv_16",
+            "sg13g2_inv_2",
+            "sg13g2_inv_4",
+            "sg13g2_inv_8",
+            "sg13g2_mux2_1",
+            "sg13g2_mux2_2",
+            "sg13g2_mux4_1",
+            "sg13g2_nand2_1",
+            "sg13g2_nand2_2",
+            "sg13g2_nand2b_1",
+            "sg13g2_nand2b_2",
+            "sg13g2_nand3_1",
+            "sg13g2_nand3b_1",
+            "sg13g2_nand4_1",
+            "sg13g2_nor2_1",
+            "sg13g2_nor2_2",
+            "sg13g2_nor2b_1",
+            "sg13g2_nor2b_2",
+            "sg13g2_nor3_1",
+            "sg13g2_nor3_2",
+            "sg13g2_nor4_1",
+            "sg13g2_nor4_2",
+            "sg13g2_o21ai_1",
+            "sg13g2_or2_1",
+            "sg13g2_or2_2",
+            "sg13g2_or3_1",
+            "sg13g2_or3_2",
+            "sg13g2_or4_1",
+            "sg13g2_or4_2",
+            "sg13g2_xnor2_1",
+            "sg13g2_xor2_1"
+          ],
+          "energy_pj": 219.904105,
+          "equivalence": {
+            "outputs": {
+              "p": "proven"
+            },
+            "verdict": "equivalent"
+          },
+          "exclude_patterns": [],
+          "excluded_cells": {
+            "sg13g2_antennanp": "not_single_output",
+            "sg13g2_decap_4": "not_single_output",
+            "sg13g2_decap_8": "not_single_output",
+            "sg13g2_dfrbp_1": "ff",
+            "sg13g2_dfrbp_2": "synth_exclude",
+            "sg13g2_dfrbpq_1": "ff",
+            "sg13g2_dfrbpq_2": "ff",
+            "sg13g2_dlhq_1": "latch",
+            "sg13g2_dlhr_1": "latch",
+            "sg13g2_dlhrq_1": "latch",
+            "sg13g2_dllr_1": "latch",
+            "sg13g2_dllrq_1": "latch",
+            "sg13g2_ebufn_2": "function_not_of_all_inputs",
+            "sg13g2_ebufn_4": "function_not_of_all_inputs",
+            "sg13g2_ebufn_8": "function_not_of_all_inputs",
+            "sg13g2_einvn_2": "function_not_of_all_inputs",
+            "sg13g2_einvn_4": "function_not_of_all_inputs",
+            "sg13g2_einvn_8": "function_not_of_all_inputs",
+            "sg13g2_fill_1": "not_single_output",
+            "sg13g2_fill_2": "not_single_output",
+            "sg13g2_fill_4": "not_single_output",
+            "sg13g2_fill_8": "not_single_output",
+            "sg13g2_lgcp_1": "synth_exclude",
+            "sg13g2_sdfbbp_1": "synth_exclude",
+            "sg13g2_sdfrbp_1": "ff",
+            "sg13g2_sdfrbp_2": "ff",
+            "sg13g2_sdfrbpq_1": "ff",
+            "sg13g2_sdfrbpq_2": "ff",
+            "sg13g2_sighold": "synth_exclude",
+            "sg13g2_slgcp_1": "synth_exclude",
+            "sg13g2_tiehi": "not_boolean_function",
+            "sg13g2_tielo": "not_boolean_function"
+          },
+          "instance_count": 68,
+          "instance_counts_by_type": {
+            "sg13g2_a21o_1": 2,
+            "sg13g2_a21oi_1": 2,
+            "sg13g2_a221oi_1": 1,
+            "sg13g2_a22oi_1": 3,
+            "sg13g2_and2_1": 5,
+            "sg13g2_and3_1": 1,
+            "sg13g2_and4_1": 1,
+            "sg13g2_inv_1": 3,
+            "sg13g2_nand2_1": 12,
+            "sg13g2_nand2b_1": 5,
+            "sg13g2_nand3_1": 3,
+            "sg13g2_nand3b_1": 2,
+            "sg13g2_nand4_1": 1,
+            "sg13g2_nor2_1": 5,
+            "sg13g2_nor2b_1": 3,
+            "sg13g2_nor3_1": 1,
+            "sg13g2_o21ai_1": 3,
+            "sg13g2_or2_1": 3,
+            "sg13g2_or3_1": 1,
+            "sg13g2_xnor2_1": 6,
+            "sg13g2_xor2_1": 5
+          },
+          "lef": [
+            {
+              "in": "pdk",
+              "path": "libs.ref/sg13g2_stdcell/lef/sg13g2_stdcell.lef",
+              "sha256": "c9bbc02d0c2cba3b15cd89a208750d25de882f02a2927ae78ba6422109fb01d0"
+            }
+          ],
+          "liberty": {
+            "in": "pdk",
+            "path": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib",
+            "sha256": "7677a8918689f452e80405ad16a83e744709342574f2aedcc507c2758986b396"
+          },
+          "netlist": "mul4.v",
+          "netlist_sha256": "973f609b2062dca5c04af0492560bee95c497e7d56cb54e7ee4275a9efb4e820",
+          "power_mw": {
+            "internal": 0.01063688342,
+            "leakage": 8.587376e-06,
+            "switching": 0.01134493959,
+            "total": 0.02199041046
+          },
+          "synth_exclude": {
+            "in": "pdk",
+            "path": "libs.tech/librelane/sg13g2_stdcell/synth_exclude.cells",
+            "sha256": "daa0ff683947cd49e0a59c832571bfb6d75759544956f4b962bf4630fab28789"
+          },
+          "tech_lef": {
+            "in": "pdk",
+            "path": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef",
+            "sha256": "a12fecdead5721dc3bd14fb75bd0915c61afba064e38af8c7b69d59d9da05080"
+          },
+          "worst_path": {
+            "arrival_ns": 3.179,
+            "cells_on_path": 9,
+            "data_path_delay_ns": 1.179,
+            "endpoint": "p[7]",
+            "slack_ns": 4.821,
+            "startpoint": "b[3]"
+          }
+        },
+        "pdk_restricted": {
+          "activity_pins": 359,
+          "activity_toggles": 121713,
+          "allowlist": [
+            "sg13g2_inv_1",
+            "sg13g2_inv_2",
+            "sg13g2_inv_4",
+            "sg13g2_nand2_1"
+          ],
+          "area_by_type_um2": {
+            "sg13g2_inv_1": 234.0576,
+            "sg13g2_nand2_1": 660.4416
+          },
+          "area_um2": 894.4992,
+          "artifacts": {
+            "activity.json": "b0b0a412b8ad616ebc4dea6fafdaa54ae51e32c568f7d4e98337e1b85d445644",
+            "cells.genlib": "c766f96f2ebd5a09e1cb3fa6b0a21194955645c39dadaccc51ff4f08b3301aac",
+            "cells_func.v": "d4f38a858c5bcf6ac1ac96ba0a3c1a9123d868b21cf686e116eade803f8786b9",
+            "equiv.log": "47ef4cfe559701e10656cf6adeea794f6d4eacfe9f9edb535fcab0d6b4424689",
+            "equiv.ys": "973b19991a27477fbf08fdddf4774858d880fbf6a014eacc14851b7e9dc8903f",
+            "mul4.v": "c87f22332a151bbeef0ea2a57a6438de68202f73aaeece666be12ebdf19513b9",
+            "openroad.log": "4dff128a3c6439a9a86c456d240be9f1ba6da788124e87bb82bf75a21b9dbac3",
+            "power.json": "8110e86262612ee610985b856537c484361a6af3507a585c1f7fcac057d24942",
+            "selection.json": "18633f25f80611b4d11d90b95c88fffcf73d34525ae9114773052758be7dca1a",
+            "sta.json": "47776439fdabeea88d41391dbe1671a1c361538dd7da17b6b636b15d22bb352e",
+            "sta.tcl": "5988dfab5ab660269d3b2080c9aec581826904140a4f193faa1e8337d6dbd4c2",
+            "synthesize.ys": "b09f3c78b4af730db5c903901153be7ec6808193aefbb49314c1e70ac8cd2a8f",
+            "tb.v": "8e17e79b4303ea603d972dccf74ffb1f552823b7b34f8c2fcdb7c3d8dafd3736",
+            "yosys.log": "44bf201a04604113f3e9cd444a6820316cad6fffaadaa284ebbc414722ee3346"
+          },
+          "cell_area_um2": {
+            "sg13g2_inv_1": 5.4432,
+            "sg13g2_inv_2": 7.2576,
+            "sg13g2_inv_4": 10.8864,
+            "sg13g2_nand2_1": 7.2576
+          },
+          "cells_in_selected_set": true,
+          "eligible_cells": [
+            "sg13g2_inv_1",
+            "sg13g2_inv_2",
+            "sg13g2_inv_4",
+            "sg13g2_nand2_1"
+          ],
+          "energy_pj": 265.013132,
+          "equivalence": {
+            "outputs": {
+              "p": "proven"
+            },
+            "verdict": "equivalent"
+          },
+          "exclude_patterns": [],
+          "excluded_cells": {
+            "sg13g2_a21o_1": "not_in_allowlist",
+            "sg13g2_a21o_2": "not_in_allowlist",
+            "sg13g2_a21oi_1": "not_in_allowlist",
+            "sg13g2_a21oi_2": "not_in_allowlist",
+            "sg13g2_a221oi_1": "not_in_allowlist",
+            "sg13g2_a22oi_1": "not_in_allowlist",
+            "sg13g2_and2_1": "not_in_allowlist",
+            "sg13g2_and2_2": "not_in_allowlist",
+            "sg13g2_and3_1": "not_in_allowlist",
+            "sg13g2_and3_2": "not_in_allowlist",
+            "sg13g2_and4_1": "not_in_allowlist",
+            "sg13g2_and4_2": "not_in_allowlist",
+            "sg13g2_antennanp": "not_single_output",
+            "sg13g2_buf_1": "not_in_allowlist",
+            "sg13g2_buf_16": "not_in_allowlist",
+            "sg13g2_buf_2": "not_in_allowlist",
+            "sg13g2_buf_4": "not_in_allowlist",
+            "sg13g2_buf_8": "not_in_allowlist",
+            "sg13g2_decap_4": "not_single_output",
+            "sg13g2_decap_8": "not_single_output",
+            "sg13g2_dfrbp_1": "ff",
+            "sg13g2_dfrbp_2": "synth_exclude",
+            "sg13g2_dfrbpq_1": "ff",
+            "sg13g2_dfrbpq_2": "ff",
+            "sg13g2_dlhq_1": "latch",
+            "sg13g2_dlhr_1": "latch",
+            "sg13g2_dlhrq_1": "latch",
+            "sg13g2_dllr_1": "latch",
+            "sg13g2_dllrq_1": "latch",
+            "sg13g2_dlygate4sd1_1": "not_in_allowlist",
+            "sg13g2_dlygate4sd2_1": "not_in_allowlist",
+            "sg13g2_dlygate4sd3_1": "not_in_allowlist",
+            "sg13g2_ebufn_2": "function_not_of_all_inputs",
+            "sg13g2_ebufn_4": "function_not_of_all_inputs",
+            "sg13g2_ebufn_8": "function_not_of_all_inputs",
+            "sg13g2_einvn_2": "function_not_of_all_inputs",
+            "sg13g2_einvn_4": "function_not_of_all_inputs",
+            "sg13g2_einvn_8": "function_not_of_all_inputs",
+            "sg13g2_fill_1": "not_single_output",
+            "sg13g2_fill_2": "not_single_output",
+            "sg13g2_fill_4": "not_single_output",
+            "sg13g2_fill_8": "not_single_output",
+            "sg13g2_inv_16": "not_in_allowlist",
+            "sg13g2_inv_8": "not_in_allowlist",
+            "sg13g2_lgcp_1": "synth_exclude",
+            "sg13g2_mux2_1": "not_in_allowlist",
+            "sg13g2_mux2_2": "not_in_allowlist",
+            "sg13g2_mux4_1": "not_in_allowlist",
+            "sg13g2_nand2_2": "not_in_allowlist",
+            "sg13g2_nand2b_1": "not_in_allowlist",
+            "sg13g2_nand2b_2": "not_in_allowlist",
+            "sg13g2_nand3_1": "not_in_allowlist",
+            "sg13g2_nand3b_1": "not_in_allowlist",
+            "sg13g2_nand4_1": "not_in_allowlist",
+            "sg13g2_nor2_1": "not_in_allowlist",
+            "sg13g2_nor2_2": "not_in_allowlist",
+            "sg13g2_nor2b_1": "not_in_allowlist",
+            "sg13g2_nor2b_2": "not_in_allowlist",
+            "sg13g2_nor3_1": "not_in_allowlist",
+            "sg13g2_nor3_2": "not_in_allowlist",
+            "sg13g2_nor4_1": "not_in_allowlist",
+            "sg13g2_nor4_2": "not_in_allowlist",
+            "sg13g2_o21ai_1": "not_in_allowlist",
+            "sg13g2_or2_1": "not_in_allowlist",
+            "sg13g2_or2_2": "not_in_allowlist",
+            "sg13g2_or3_1": "not_in_allowlist",
+            "sg13g2_or3_2": "not_in_allowlist",
+            "sg13g2_or4_1": "not_in_allowlist",
+            "sg13g2_or4_2": "not_in_allowlist",
+            "sg13g2_sdfbbp_1": "synth_exclude",
+            "sg13g2_sdfrbp_1": "ff",
+            "sg13g2_sdfrbp_2": "ff",
+            "sg13g2_sdfrbpq_1": "ff",
+            "sg13g2_sdfrbpq_2": "ff",
+            "sg13g2_sighold": "synth_exclude",
+            "sg13g2_slgcp_1": "synth_exclude",
+            "sg13g2_tiehi": "not_boolean_function",
+            "sg13g2_tielo": "not_boolean_function",
+            "sg13g2_xnor2_1": "not_in_allowlist",
+            "sg13g2_xor2_1": "not_in_allowlist"
+          },
+          "instance_count": 134,
+          "instance_counts_by_type": {
+            "sg13g2_inv_1": 43,
+            "sg13g2_nand2_1": 91
+          },
+          "lef": [
+            {
+              "in": "pdk",
+              "path": "libs.ref/sg13g2_stdcell/lef/sg13g2_stdcell.lef",
+              "sha256": "c9bbc02d0c2cba3b15cd89a208750d25de882f02a2927ae78ba6422109fb01d0"
+            }
+          ],
+          "liberty": {
+            "in": "pdk",
+            "path": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib",
+            "sha256": "7677a8918689f452e80405ad16a83e744709342574f2aedcc507c2758986b396"
+          },
+          "netlist": "mul4.v",
+          "netlist_sha256": "c87f22332a151bbeef0ea2a57a6438de68202f73aaeece666be12ebdf19513b9",
+          "power_mw": {
+            "internal": 0.01047032129,
+            "leakage": 1.1385528e-05,
+            "switching": 0.01601960685,
+            "total": 0.02650131319
+          },
+          "synth_exclude": {
+            "in": "pdk",
+            "path": "libs.tech/librelane/sg13g2_stdcell/synth_exclude.cells",
+            "sha256": "daa0ff683947cd49e0a59c832571bfb6d75759544956f4b962bf4630fab28789"
+          },
+          "tech_lef": {
+            "in": "pdk",
+            "path": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef",
+            "sha256": "a12fecdead5721dc3bd14fb75bd0915c61afba064e38af8c7b69d59d9da05080"
+          },
+          "worst_path": {
+            "arrival_ns": 3.371,
+            "cells_on_path": 27,
+            "data_path_delay_ns": 1.371,
+            "endpoint": "p[6]",
+            "slack_ns": 4.629,
+            "startpoint": "b[2]"
+          }
+        }
+      },
+      "ratios": {
+        "own/pdk_general": {
+          "area": 1.0308,
+          "delay": 1.0738,
+          "energy": 1.0762
+        },
+        "own/pdk_restricted": {
+          "area": 0.7778,
+          "delay": 0.9234,
+          "energy": 0.893
+        }
+      },
+      "rtl": {
+        "in": "repo",
+        "path": "rtl/mul4.v",
+        "sha256": "55e60bb99f83e62a8a0581b80d96a117ad3a7f355f28ec46a2e9881235685d45"
+      },
+      "stimulus": {
+        "file": "vectors.txt",
+        "inputs": [
+          {
+            "name": "a",
+            "width": 4
+          },
+          {
+            "name": "b",
+            "width": 4
+          }
+        ],
+        "seed": 1,
+        "sha256": "90d6d9770d94dd97b4145776ac0931834941828aa1cad04c6dfa1e695dc52150",
+        "vector_count": 1000
+      },
+      "why": null
+    }
+  },
+  "kind": "comparison",
+  "pdk": {
+    "cell_lef": {
+      "in": "pdk",
+      "path": "libs.ref/sg13g2_stdcell/lef/sg13g2_stdcell.lef",
+      "sha256": "c9bbc02d0c2cba3b15cd89a208750d25de882f02a2927ae78ba6422109fb01d0"
+    },
+    "commit": "0.3.0",
+    "liberty": {
+      "in": "pdk",
+      "path": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib",
+      "sha256": "7677a8918689f452e80405ad16a83e744709342574f2aedcc507c2758986b396"
+    },
+    "synth_exclude": {
+      "in": "pdk",
+      "path": "libs.tech/librelane/sg13g2_stdcell/synth_exclude.cells",
+      "sha256": "daa0ff683947cd49e0a59c832571bfb6d75759544956f4b962bf4630fab28789"
+    },
+    "tech_lef": {
+      "in": "pdk",
+      "path": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef",
+      "sha256": "a12fecdead5721dc3bd14fb75bd0915c61afba064e38af8c7b69d59d9da05080"
+    },
+    "variant": "ihp-sg13g2",
+    "version": "0.3.0"
+  },
+  "schema_version": 4,
+  "settings": {
+    "abc": {
+      "buffering_sizing": false,
+      "delay_target_ps": 10000,
+      "driving_cell": null,
+      "library": "genlib generated from each leg's selected cells (cell area and Liberty function, unit pin delay)",
+      "load_ff": null,
+      "script": "synth -noabc; abc -genlib <leg> -D 10000"
+    },
+    "area_mode": "lef",
+    "comparisons": [
+      [
+        "own",
+        "pdk_general"
+      ],
+      [
+        "own",
+        "pdk_restricted"
+      ]
+    ],
+    "constraints": {
+      "clock_period_ns": 10.0,
+      "input_delay_ns": 2.0,
+      "input_transition_ns": 0.1,
+      "output_delay_ns": 2.0,
+      "output_load_pf": 0.006
+    },
+    "control": [
+      "pdk_general",
+      "pdk_control"
+    ],
+    "energy": {
+      "activity": "zero-delay gate-level simulation (Icarus), one vector per cycle: toggles per cycle and high-time fraction of every instance pin, functional toggles only (no glitching)",
+      "derivation": "energy_pj = total power in mW x vector_count x clock_period_ns (mW*ns = pJ); total power is internal + switching + leakage",
+      "power": "set_power_activity on every instance pin, then report_power in the timing session, under the same virtual period, output load and absent parasitics",
+      "stimulus": "per design, `vector_count` words of Python random.Random(seed).getrandbits over the RTL's input ports concatenated in declaration order (first port most significant); every leg applies the same ordered vectors"
+    },
+    "proof": "Yosys miter -equiv -make_outputs of the mapped netlist (cells expanded to their Liberty functions) against the design's RTL, then one sat -prove gold_<output> gate_<output> per output port of the RTL, a vector port as a whole: the record names every output's verdict and an unproven output fails the run; the census rejects any instance outside the selected set and any logic left unmapped",
+    "selection": "single-output combinational cells (no ff, latch or statetable group) whose output `function` is a Boolean expression naming every input pin and nothing else, not matched by `exclude_patterns`, not listed in `synth_exclude`, on the leg's `allowlist` when it names one, and -- in LEF area mode -- with a LEF macro of positive SIZE dimensions",
+    "stimulus": {
+      "seed": 1,
+      "vector_count": 1000
+    },
+    "timing": {
+      "clock": "one virtual clock with no clock port",
+      "delay": "worst path: arrival at the output port minus arrival at the input port, so the input and output delays are excluded; cross-checked against the slack",
+      "parasitics": "none: pin capacitance only, no wire load model, no estimation (pre-route)",
+      "report": "report_checks -path_delay max -format json",
+      "tool": "openroad -no_init -exit"
+    }
+  },
+  "status": "pass",
+  "tools": {
+    "iverilog": "13.0",
+    "openroad": "26Q3-1510-g6cb3f2b704",
+    "yosys": "0.67+post"
+  }
+}
