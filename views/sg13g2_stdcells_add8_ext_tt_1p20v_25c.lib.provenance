@@ -1,0 +1,87 @@
+{
+  "base_liberty": "views/sg13g2_stdcells_add8_own_tt_1p20v_25c.lib",
+  "base_liberty_sha256": "bad84cd82ccde33aa1317dffb1b39ce6e6b4e36b1323fa8d44f9b2d613f0bbe7",
+  "cells": {
+    "sg13g2_a21oi_1": {
+      "gds": "layout/folded/gds/sg13g2_a21oi_1.gds",
+      "gds_sha256": "e5380068ac9c3892e1771d563a3162cfa4e7903f7ea0840804182a5c8bf6f133",
+      "layout_config": "layout/folded/config.json",
+      "netlist": "sim/characterize/add8_ext/sg13g2_a21oi_1.spice",
+      "netlist_sha256": "abf441b5d2bfd2d49cae3e1f4a92822cea12ceb7733c4efdc9995131c9418b92",
+      "tables_from": "20261229-035242-3733dd9"
+    },
+    "sg13g2_inv_1": {
+      "gds": "layout/gds/sg13g2_inv_1.gds",
+      "gds_sha256": "e5942af435743be27558fe427f8990c28d376d20ae7b86f13263e701e805f217",
+      "layout_config": "layout/example_config.json",
+      "netlist": "schematic (design/gen_netlists.py)",
+      "tables_from": "20261228-084638-2de5e05"
+    },
+    "sg13g2_inv_2": {
+      "gds": "layout/gds/sg13g2_inv_2.gds",
+      "gds_sha256": "73f8d732af84184311bd628d3c4645ba01a2c670f8c617dbbd35bcd6d3510b85",
+      "layout_config": "layout/example_config.json",
+      "netlist": "schematic (design/gen_netlists.py)",
+      "tables_from": "20261228-084638-2de5e05"
+    },
+    "sg13g2_inv_4": {
+      "gds": "layout/gds/sg13g2_inv_4.gds",
+      "gds_sha256": "9ef5817bbba510eab7091681449a5b6bf1e4df852a4d65a85f2265bdd03bd448",
+      "layout_config": "layout/example_config.json",
+      "netlist": "schematic (design/gen_netlists.py)",
+      "tables_from": "20261228-084638-2de5e05"
+    },
+    "sg13g2_nand2_1": {
+      "gds": "layout/gds/sg13g2_nand2_1.gds",
+      "gds_sha256": "12f02067276b8d3c9d583ceaf18c7b76e1e459371aa28256cd85dd01796d5868",
+      "layout_config": "layout/example_config.json",
+      "netlist": "schematic (design/gen_netlists.py)",
+      "tables_from": "20261228-084638-2de5e05"
+    },
+    "sg13g2_nor2_1": {
+      "gds": "layout/folded/gds/sg13g2_nor2_1.gds",
+      "gds_sha256": "c9b4e8b1fc877913e93daf233c59b86a3afe383ef2ad774c2c810bd912f72ecf",
+      "layout_config": "layout/folded/config.json",
+      "netlist": "sim/characterize/add8_ext/sg13g2_nor2_1.spice",
+      "netlist_sha256": "67e315c41ff615074e31ebf0231aec17bf8f1d35aa9271965ee72e0ff238435e",
+      "tables_from": "20261229-035242-3733dd9"
+    },
+    "sg13g2_o21ai_1": {
+      "gds": "layout/folded/gds/sg13g2_o21ai_1.gds",
+      "gds_sha256": "7d36638faa2f637a2adbf993589581b865f8a47044ff0c7a9527b29b7477c788",
+      "layout_config": "layout/folded/config.json",
+      "netlist": "sim/characterize/add8_ext/sg13g2_o21ai_1.spice",
+      "netlist_sha256": "ed6f342394656dd412e0cf9ddc471eec68f4fa0ee83ffcdeba85544285907089",
+      "tables_from": "20261229-035242-3733dd9"
+    }
+  },
+  "characterization": {
+    "cells": [
+      "sg13g2_nor2_1",
+      "sg13g2_a21oi_1",
+      "sg13g2_o21ai_1"
+    ],
+    "config": "layout/folded/config.json",
+    "config_sha256": "f276b6923908de1da73bb24370efb8bec847bcd1a2f27d0cb7aeaecb7b526204",
+    "corner": {
+      "name": "tt",
+      "process": "mos_tt",
+      "supply_v": 1.2,
+      "temperature_c": 25.0
+    },
+    "evidence_record": "20261229-035242-3733dd9",
+    "klt_version": "klt 0.10.4.dev57+gc10ca4b5f898",
+    "library": "sg13g2_stdcells_tt_1p20v_25c",
+    "pdk": {
+      "name": "IHP-Open-PDK",
+      "revision": "5cccb161f7492697cfa52eb14dc03beb00bdca9e"
+    },
+    "repo_commit": "3733dd968ee6b18ea8649d2ecde6795ca95a512e (dirty)",
+    "simulator": "ngspice-47"
+  },
+  "differs_from_base": [],
+  "lef": "views/sg13g2_stdcells_add8_ext.lef",
+  "lef_sha256": "ebed21b77f323740c35aa85c138f0baccae7bc718279325b3480ad63e56913ff",
+  "liberty_sha256": "6f0cb7a4c74d1651be67f84eb6d9bd2605977d23b3def1e242c50ac3566c3d48",
+  "library": "sg13g2_stdcells_add8_ext_tt_1p20v_25c"
+}

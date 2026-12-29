@@ -11,7 +11,9 @@ re-characterized `sg13g2_stdcell` baseline.
    delay target, proves the mapped netlist equivalent to the RTL, then times it with
    OpenROAD through `klt sta` (netlist mode, virtual clock, identical I/O constraints on
    both legs) under per-pin switching activity from one zero-delay gate-level simulation
-   of the same seeded vector set. Area is counts x Liberty `area`.
+   of the same seeded vector set. Area is counts x Liberty `area`. `--own-view ext` maps the
+own leg onto the larger cell set of issue #540; `--previous DIR` reports the change from an
+earlier record.
 
 2. A configured comparison of any number of clockless combinational designs over any
    number of named legs (issue #518), for a port pinning another PDK variant or comparing
@@ -79,6 +81,17 @@ LEGS = {
         "corner": "add8_baseline_tt_1p20v_25c",
         "lib": ROOT / "views/sg13g2_stdcell_add8_baseline_tt_1p20v_25c.lib",
         "lef": [],
+    },
+}
+#: The add8 pair with `nor2_1`, `a21oi_1` and `o21ai_1` added to the own leg (issue #540),
+#: selected by `--own-view ext`. The baseline leg is the same.
+OWN_VIEWS = {
+    "base": LEGS["own"],
+    "ext": {
+        "cell_library": "sg13g2_stdcells",
+        "corner": "add8_ext_tt_1p20v_25c",
+        "lib": ROOT / "views/sg13g2_stdcells_add8_ext_tt_1p20v_25c.lib",
+        "lef": [ROOT / "views/sg13g2_stdcells_add8_ext.lef"],
     },
 }
 #: Identical on both legs. 10 ns virtual clock and 2 ns I/O delays are the stock
@@ -2244,6 +2257,16 @@ def render_record(b: dict) -> str:
     ]
     for (row, label, ov, av), key in zip(rows, ("area", "energy", "delay")):
         lines.append(f"| {row} | {label} | {ov} | {av} | {r[key]}x | <= {b['targets'][key]:.2f}x | {'met' if b['meets_target'][key] else 'miss'} |")
+    if "previous" in b:
+        prev = b["previous"]
+        lines += [
+            "", f"## Change from `{prev['record']}`", "",
+            "Same method and baseline leg; the own leg's Liberty and LEF differ.", "",
+            "| Row | Quantity | Previous own | New own | Previous ratio | New ratio |",
+            "|---|---|---|---|---|---|",
+        ]
+        for (row, label, ov, _), key in zip(rows, ("area", "energy", "delay")):
+            lines.append(f"| {row} | {label} | {prev['own'][key]} | {ov} | {prev['ratios'][key]}x | {r[key]}x |")
     lines += [
         "", "## Stimulus and derivation", "",
         f"- Seed {b['stimulus']['seed']}, {b['stimulus']['vector_count']} ordered vectors on a[7:0], b[7:0], cin (`vectors.txt`, one per"
@@ -2255,7 +2278,9 @@ def render_record(b: dict) -> str:
         f"- {b['stimulus']['energy_derivation']}.",
         "", "## Reproduction", "",
         "```",
-        "PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/benchmark/run_benchmark.py --record <new record dir>",
+        "PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/benchmark/run_benchmark.py --record <new record dir>"
+        + (f" --own-view {b['own_view']}" if "own_view" in b else "")
+        + (f" --previous {b['previous']['record']}" if "previous" in b else ""),
         "```",
         "",
         '`flow/README.md` ("add8 benchmark") describes the flow and its limits.',
@@ -2273,8 +2298,14 @@ def main(argv=None) -> int:
                     help="read-only: re-verify an existing comparison record, running no tool")
     ap.add_argument("--record-local", action="store_true",
                     help="with --check: read only the record directory (no PDK, no recorded inputs)")
+    ap.add_argument("--own-view", choices=sorted(OWN_VIEWS), default="base",
+                    help="the add8 pair's own-leg Liberty and LEF (default: %(default)s)")
+    ap.add_argument("--previous", type=Path,
+                    help="an earlier add8 record to report the change in figures and ratios against")
     args = ap.parse_args(argv)
     record = args.record.resolve()
+    if (args.config or args.check) and (args.own_view != "base" or args.previous):
+        ap.error("--own-view and --previous apply to a run of the add8 pair only")
     if args.record_local and not args.check:
         ap.error("--record-local only qualifies --check")
     if args.check:
@@ -2310,7 +2341,7 @@ def main(argv=None) -> int:
             config_path = args.config.resolve()
             summary = build_comparison(staged, scratch, load_config(config_path), config_path)
         else:
-            summary = build_record(staged, scratch)
+            summary = build_record(staged, scratch, args.own_view, args.previous)
         # Fails if another run published a record here in the meantime.
         staged.rename(record)
     if args.config:
@@ -2322,8 +2353,23 @@ def main(argv=None) -> int:
     return 0 if summary["status"] == "pass" else 1
 
 
-def build_record(record: Path, scratch: Path) -> dict:
+def previous_figures(previous: Path) -> dict:
+    """The own-leg figures and ratios of an earlier add8 record, bound to its bytes."""
+    path = previous.resolve() / "benchmark.json"
+    data = json.loads(path.read_text())
+    own = data["legs"]["own"]
+    return {
+        "record": _relative(previous.resolve(), ROOT),
+        "benchmark_sha256": sha256(path),
+        "own": {"area": own["area_um2"], "energy": own["energy_pj"],
+                "delay": own["worst_setup_path"]["data_path_delay_ns"]},
+        "ratios": data["ratios_own_over_baseline"],
+    }
+
+
+def build_record(record: Path, scratch: Path, own_view: str = "base", previous: Path | None = None) -> dict:
     """Run both legs, writing every record file into `record`; returns `benchmark.json`'s content."""
+    earlier = previous_figures(previous) if previous else None
     vectors = write_vectors(record / "vectors.txt")
     tools = {
         "yosys": tool_version(["yosys", "-V"], r"Yosys (\S+)"),
@@ -2333,7 +2379,7 @@ def build_record(record: Path, scratch: Path) -> dict:
     }
     installed = installed_pdk(scratch)
     legs = {}
-    for name, leg in LEGS.items():
+    for name, leg in {**LEGS, "own": OWN_VIEWS[own_view]}.items():
         work = scratch / name
         work.mkdir()
         cells = liberty_cells(leg["lib"])
@@ -2386,6 +2432,10 @@ def build_record(record: Path, scratch: Path) -> dict:
         "targets": TARGETS,
         "meets_target": {k: exact[k] <= TARGETS[k] for k in exact},
     }
+    if own_view != "base":
+        summary["own_view"] = own_view
+    if earlier:
+        summary["previous"] = earlier
     (record / "benchmark.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
     (record / "RECORD.md").write_text(render_record(summary))
     return summary

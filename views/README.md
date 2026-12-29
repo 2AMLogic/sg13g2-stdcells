@@ -89,6 +89,31 @@ the same four cells under the request's shared 3 ns window
 (`20261228-084638-2de5e05.md`, with placement areas applied), so both
 benchmark legs come from klt `0.10.4.dev57+gc10ca4b5f898` at IHP-Open-PDK `5cccb161`.
 
+## Extended add8 view
+
+[`sg13g2_stdcells_add8_ext_tt_1p20v_25c.lib`](sg13g2_stdcells_add8_ext_tt_1p20v_25c.lib)
+and `sg13g2_stdcells_add8_ext.lef` are a benchmark-only pair (issue #540): the
+four cells of the `add8_own` view, byte for byte, plus `nor2_1`, `a21oi_1` and
+`o21ai_1` from `layout/folded/`. The sidecar names, per cell, the netlist the
+tables came from, the layout config and the GDS hash that give its area.
+
+- **Mixed netlists.** The four shipped cells were characterized from schematic
+  SPICE; the three added ones from `klt extract --parasitics` netlists of their
+  layouts (`sim/characterize/add8_ext/`).
+- **Mixed drawing settings.** The shipped cells use a 0.42 um gate pitch, the
+  folded ones 0.58 um, and the folded widths are not multiples of 0.42 um. The
+  pair supports post-synthesis mapping and timing. It does not show the cells
+  place in one row.
+
+```
+PDK_ROOT=<root> python3 -m sim.characterize.add8_ext extract
+python3 -m sim.characterize.add8_ext characterize --backend batch --pdk-dir <IHP-Open-PDK>/ihp-sg13g2
+python3 -m sim.characterize.add8_ext check   # tool-free
+```
+
+`characterize` needs the klt revision and PDK commit of the four-cell view, and
+records any difference in the sidecar's `differs_from_base`.
+
 ## Matched add8 baseline
 
 [`sg13g2_stdcell_add8_baseline_tt_1p20v_25c.lib`](sg13g2_stdcell_add8_baseline_tt_1p20v_25c.lib)

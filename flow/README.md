@@ -158,6 +158,15 @@ one flow for both legs, post-synthesis
 PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/benchmark/run_benchmark.py --record flow/records/<new id>
 ```
 
+The larger cell set of issue #540 (the same four cells plus `nor2_1`, `a21oi_1`
+and `o21ai_1`, [`views/README.md`](../views/README.md#extended-add8-view)) is the
+same run with another own leg:
+
+```
+PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/benchmark/run_benchmark.py \
+  --own-view ext --previous flow/records/20261228-bbebfb5 --record flow/records/<new id>
+```
+
 The record appears at `--record` only after both legs succeed, so a failed run
 can be retried with the same path; an existing record is never overwritten. The
 `--record` path may contain spaces. The scratch path (`--scratch`, default under

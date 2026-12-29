@@ -1544,3 +1544,23 @@ def test_an_escaped_port_has_one_logical_name_through_synthesis_and_simulation(t
     vectors.write_text("0\n2\n")
     activity = run_benchmark.simulate_activity(tmp_path / "top.v", tmp_path, vectors, "top", inputs, 2)
     assert activity["g1/A"]["toggles"] == 1
+
+
+def test_own_view_and_previous_record(tmp_path, monkeypatch):
+    _fake_tools(monkeypatch)
+    first, second = tmp_path / "first", tmp_path / "second"
+    assert _main(tmp_path, first) == 0
+    assert run_benchmark.main(["--scratch", str(tmp_path / "scratch"), "--record", str(second),
+                               "--own-view", "ext", "--previous", str(first)]) == 0
+    old, new = (json.loads((r / "benchmark.json").read_text()) for r in (first, second))
+    assert "own_view" not in old and "previous" not in old
+    assert new["legs"]["own"]["liberty"] == "views/sg13g2_stdcells_add8_ext_tt_1p20v_25c.lib"
+    assert new["legs"]["baseline"]["liberty"] == old["legs"]["baseline"]["liberty"]
+    assert new["previous"]["ratios"] == old["ratios_own_over_baseline"]
+    text = (second / "RECORD.md").read_text()
+    assert "## Change from" in text and "--own-view ext --previous" in text
+
+
+def test_own_view_is_refused_with_check(tmp_path):
+    with pytest.raises(SystemExit):
+        run_benchmark.main(["--record", str(tmp_path), "--check", "--own-view", "ext"])

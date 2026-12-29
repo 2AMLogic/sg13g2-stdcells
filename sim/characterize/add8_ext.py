@@ -196,7 +196,7 @@ def check() -> list[str]:
     areas = gen_abstracts.liberty_areas(LIB.read_text())
     for name, cell in prov["cells"].items():
         width, height = sizes[name]["size"]
-        if areas.get(name) != gen_abstracts.area_string(width, height):
+        if areas.get(name) != [gen_abstracts.area_string(width, height)]:
             problems.append(f"{name}: Liberty area {areas.get(name)} is not its LEF macro's")
         for key in ("gds", "netlist"):
             if f"{key}_sha256" in cell and sha256(ROOT / cell[key]) != cell[f"{key}_sha256"]:
