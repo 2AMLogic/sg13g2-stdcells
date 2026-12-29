@@ -150,6 +150,10 @@ python3 -m sim.characterize.add8_tie characterize --pdk-dir <IHP-Open-PDK>/ihp-s
 python3 -m sim.characterize.add8_tie check   # tool-free
 ```
 
+The view cites
+[`20261229-155841-e972adf`](../sim/characterize/records/20261229-155841-e972adf.md).
+Its benchmark record is `flow/records/20261229-7f40683` (`flow/README.md`).
+
 `characterize` needs the klt revision and PDK commit of the baseline view. It
 refuses cells at more than one gate pitch, and netlists that are not the
 parasitic extraction of the committed GDS.

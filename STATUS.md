@@ -115,6 +115,15 @@ and are re-derived from those files rather than restated here where they move.
   netlists and the other four from schematic ones, their layouts use different
   gate pitches, and nothing shows they place in one row
   (`views/README.md`, "Extended add8 view").
+- **The same benchmark from extracted netlists only (issue #546)**:
+  `flow/records/20261229-7f40683/benchmark.json`, the own leg mapped with the
+  seven tie-column cells of `layout/tie/` and `layout/pilot/abuttable/`, every
+  table from a `klt extract --parasitics` netlist at one 580 nm gate pitch, same
+  method and baseline. Own / baseline: area 931.392 / 411.8688 um2 (2.2614x,
+  row 10 misses <= 1.00x), energy 236.372 / 155.32 pJ (1.5218x, row 11 misses
+  <= 1.00x), delay 0.84314 / 0.97075 ns (0.8685x, row 12 meets <= 1.10x).
+  Post-synthesis: nothing shows these cells place in one row
+  (`views/README.md`, "All-extracted add8 view").
 - **Configured comparisons with energy (issue #535)**:
   `flow/records/20261228-cca350a/benchmark.json`, `mul4` and `boolmix`, area /
   delay / total energy over 1000 seeded vectors at 10 ns, post-synthesis. These
@@ -189,7 +198,8 @@ Deliberately not being built yet, and what each waits on:
   row 9's target); the two-corner stretch goal waits on a multi-corner
   `klt characterize` run and the evidence record for it.
 - **Benchmark rows 10 and 11.** Both measurements
-  (`flow/records/20261228-bbebfb5`, four cells; `20261229-db80fc9`, seven)
+  (`flow/records/20261228-bbebfb5`, four cells; `20261229-db80fc9`, seven;
+  `20261229-7f40683`, seven from extracted netlists only)
   miss the area and energy bounds and meet the delay bound. The added cells are
   larger than the two the first netlist used, and the mapping script, which
   ran unchanged, chose a larger netlist although the old mapping stays

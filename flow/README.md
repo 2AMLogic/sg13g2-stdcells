@@ -171,7 +171,21 @@ Record: [`records/20261229-db80fc9`](records/20261229-db80fc9/RECORD.md). Rows 1
 and 11 miss and row 12 is met. It supersedes `records/20261229-f7a180f`, which has
 the same ratios but names a characterization record without input hashes as its
 tables' source (`views/README.md`, "Extended add8 view") and has no `inputs` in
-its `previous` block. The paragraphs below describe the flow; where
+its `previous` block. The all-extracted view of issue #546 (seven tie-column cells,
+[`views/README.md`](../views/README.md#all-extracted-add8-view)) is the own leg
+selected by `--own-view tie`:
+
+```
+PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/benchmark/run_benchmark.py \
+  --own-view tie --previous flow/records/20261229-db80fc9 --record flow/records/<new id>
+```
+
+Record: [`records/20261229-7f40683`](records/20261229-7f40683/RECORD.md). Rows 10
+and 11 miss (2.2614x and 1.5218x) and row 12 is met (0.8685x). It does not
+supersede `20261229-db80fc9`, which measures other layouts and another netlist
+mix.
+
+The paragraphs below describe the flow; where
 they count the own leg's cell classes, they mean the four-cell run.
 
 The record appears at `--record` only after both legs succeed, so a failed run
