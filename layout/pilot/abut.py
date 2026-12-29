@@ -18,6 +18,10 @@ abuttable set, each cell against a copy of itself, and `.._with_nand2_1` /
 its left and to its right. Only the self placements and the two mixed rows
 are run; the mirrored and stacked cases are defined for like cells.
 
+`--set tie_maze` (issue #545) does the same for the cells of
+layout/tie-maze/config.json, writing layout/tie-maze/abut/, with every cell of
+layout/tie/config.json as a further neighbour on both sides.
+
 Each GDS is two copies of `sg13g2_nand2_1`, flattened:
 
   row      side by side, both upright
@@ -62,9 +66,19 @@ TIE = ROOT / "layout" / "tie"
 TIE_CONFIGS = {"tie": TIE / "config.json"}
 TIE_OUT = TIE / "abut"
 NEIGHBOUR = ("abuttable", CELL)
-ALL_CONFIGS = {**CONFIGS, **ABUTTABLE_CONFIGS, **TIE_CONFIGS}
+
+# issue #545's set: further tie-column cells, each also beside the #529
+# nand2_1 and every #539 cell
+TIE_MAZE = ROOT / "layout" / "tie-maze"
+TIE_MAZE_CONFIGS = {"tie_maze": TIE_MAZE / "config.json"}
+TIE_MAZE_OUT = TIE_MAZE / "abut"
+ALL_CONFIGS = {**CONFIGS, **ABUTTABLE_CONFIGS, **TIE_CONFIGS, **TIE_MAZE_CONFIGS}
+# the sets that place every cell of their config, and each one's neighbours
+# (config set, cell; None for every cell of that set)
+NEIGHBOURS = {"tie": [NEIGHBOUR], "tie_maze": [NEIGHBOUR, ("tie", None)]}
 SETS = {"pilot": (CONFIGS, CASES, OUT), "abuttable": (ABUTTABLE_CONFIGS, ABUTTABLE_CASES, ABUTTABLE_OUT),
-        "tie": (TIE_CONFIGS, ABUTTABLE_CASES, TIE_OUT)}
+        "tie": (TIE_CONFIGS, ABUTTABLE_CASES, TIE_OUT),
+        "tie_maze": (TIE_MAZE_CONFIGS, ABUTTABLE_CASES, TIE_MAZE_OUT)}
 
 
 def stem(cell):
@@ -72,10 +86,10 @@ def stem(cell):
 
 
 def cells_of(name):
-    """The cells of config set `name` that are placed: every one in the tie set,
+    """The cells of config set `name` that are placed: every one in the tie sets,
     the pilot cell alone in the others."""
     cfg = json.loads(ALL_CONFIGS[name].read_text())
-    return [c["name"] for c in cfg["cells"]] if name == "tie" else [CELL]
+    return [c["name"] for c in cfg["cells"]] if name in NEIGHBOURS else [CELL]
 
 
 def placed(name, cell=CELL):
@@ -91,17 +105,18 @@ def placements(configs=CONFIGS, cases=CASES):
     `second` are `placed` results; `move` maps the second copy's (x, y). The
     first copy stays at the origin, so its routing grid is the placement's."""
     for name in configs:
-        many = name == "tie"
+        many = name in NEIGHBOURS
+        beside = [(stem(c), placed(n, c)) for n, one_cell in NEIGHBOURS.get(name, [])
+                  for c in ([one_cell] if one_cell else cells_of(n))]
         for cell in cells_of(name):
             one = placed(name, cell)
             tag = f"{name}_{stem(cell)}" if many else name
             for case, move in cases.items():
                 yield f"{tag}_{case}", one, one, (lambda x, y, m=move, w=one[1], h=one[2]: m(x, y, w, h))
-            if many:
-                # Side by side with the #529 nand2_1, each to the right of the other.
-                nb = placed(*NEIGHBOUR)
-                for top, first, second in ((f"{tag}_with_{stem(NEIGHBOUR[1])}", one, nb),
-                                           (f"{tag}_after_{stem(NEIGHBOUR[1])}", nb, one)):
+            # Side by side with each neighbour, each to the right of the other.
+            for other, nb in beside:
+                for top, first, second in ((f"{tag}_with_{other}", one, nb),
+                                           (f"{tag}_after_{other}", nb, one)):
                     yield top, first, second, (lambda x, y, w=first[1]: (x + w, y))
 
 

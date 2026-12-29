@@ -1,0 +1,19 @@
+{
+  "schema": "klt.drc.request/1",
+  "_comment": "issue #545: the PDK's maximal SG13G2 deck (spec 0005-R1, ratified; R2 is proposed) on this tie-column cell, through klt drc's klayout engine. deck_file is taken under $PDK_ROOT, and expect_deck_hash fails the run if those bytes are not the deck spec 0005 names. The negative control is this cell drawn with sd_enc_activ_nm 180 (../control/), which must fail pSD.i (a klayout-engine control shares the run's top cell name).",
+  "file": "../gds/sg13g2_a22oi_1.gds",
+  "engine": "klayout",
+  "deck_file": "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_maximal.drc",
+  "top": "sg13g2_a22oi_1",
+  "deck_vars": {
+    "topcell": "sg13g2_a22oi_1"
+  },
+  "min_klayout_version": "0.30.12",
+  "timeout_s": 300,
+  "negative_control": "../control/gds/sg13g2_a22oi_1.gds",
+  "negative_control_categories": "pSD.i",
+  "expect_rule_categories_file": "../../pilot/drc/sg13g2_maximal.categories.txt",
+  "expect_deck_hash": "sha256:9516612355c2d96aaffd15281727816b52cda43beffbcc54df42488aaac812db",
+  "output": "sg13g2_a22oi_1.maximal.json",
+  "portable_paths": true
+}
