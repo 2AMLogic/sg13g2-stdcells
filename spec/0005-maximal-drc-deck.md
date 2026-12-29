@@ -331,3 +331,29 @@ The redraw takes neither of the two answers "The redraw this needs" names: not
 rail taps that survive the mirror, and not the sibling's tap cell. The record
 says why. It is one cell against itself; neighbours other than itself and LVS
 of abutted cells are still not established.
+
+## Further evidence for 0005-R2 (issue #539)
+
+Added after the section above. It changes no row and no status: **0005-R2
+stays proposed**, and ratifying it is a later PR's act.
+
+`layout/tie/RECORD.md` draws six more cells with the in-cell tie column at the
+pilot's settings -- `sg13g2_inv_1`, `inv_2`, `inv_4`, `nor2_1`, `a21oi_1` and
+`o21ai_1` -- and measures each alone and in seven placements (42 total): `clean`, 0
+violations, on the curated deck and on `sg13g2_maximal.drc` (the sha256 named
+above, its rule categories asserted) for the cell alone, for `row`, `row_my`,
+`vss`, `vdd` and `row_left` against a copy of itself, and side by side with the
+#529 `sg13g2_nand2_1` on either side of it; every pin of both instances on the
+first instance's 0.42 um grid; LVS `match` for each cell alone. The maximal-deck
+runs of the six cells alone each carry a negative control (the shipped cell for
+the inverters; for the folded cells, their own cell with `sd_enc_activ_nm` 180,
+under `layout/tie/control/`); the abutted runs do not.
+
+Two things the section above did not know. The maze-routed plan refused the
+tie-column keys; it takes them now. And the #529 column is 3600 nm2 short of
+`pSD.k` on a 500 nm NMOS strip (`psd.area.1`, 246400 nm2 against 250000 nm2);
+the generator measures that area through a new rule key and the six cells use
+a 320 nm column with a 40 nm implant enclosure. The shipped cells are not
+replaced, neighbours other than a copy of the cell and the #529 `nand2_1` and
+LVS of abutted cells are still not established, and the deck hashes are the
+ones named above.
