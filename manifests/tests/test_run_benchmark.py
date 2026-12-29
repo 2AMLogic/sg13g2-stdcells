@@ -418,7 +418,7 @@ def _fake_power(script, liberty_digest, perturbed):
     parts = {"internal": switching / 2 + (1e-9 if perturbed else 0), "switching": switching, "leakage": 1e-9}
     parts["total"] = sum(parts.values())
     return (f"input {len(activity)}\nunannotated 4\n{run_benchmark.POWER_MARKER}\n"
-            + json.dumps({"Total": parts}) + "\n")
+            + json.dumps({"Combinational": parts, "Total": parts}) + "\n")
 
 
 def _fake_eda(monkeypatch, outputs=None):
@@ -1147,7 +1147,7 @@ def test_check_rejects_missing_or_inconsistent_energy_evidence(comparison, tmp_p
         else:
             path = out / "power.json"
             power = json.loads(path.read_text())
-            power["Total"] = {k: 2 * v for k, v in power["Total"].items()}
+            power = {group: {k: 2 * v for k, v in values.items()} for group, values in power.items()}
             path.write_text(json.dumps(power))
             _rehash(record, summary, "top", "own", "power.json")
 
@@ -1191,7 +1191,9 @@ def test_committed_comparison_verifies_without_tools_or_pdk(record, schema, monk
     assert out["scope"].startswith("record-local")
     for design in summary["designs"].values():
         assert sorted(design["legs"]) == ["own", "pdk_control", "pdk_general", "pdk_restricted"]
-        assert all(("energy" in r) == (schema == 4) for r in design["ratios"].values())
+        assert sorted(design["ratios"]) == ["own/pdk_general", "own/pdk_restricted"]
+        metrics = ["area", "delay"] + (["energy"] if schema == 4 else [])
+        assert all(sorted(r) == metrics for r in design["ratios"].values())
 
 
 def _committed_copy(tmp_path):
@@ -1241,8 +1243,9 @@ def test_committed_comparison_rejects_a_control_with_unequal_energy(tmp_path, ca
         design = summary["designs"]["mul4"]
         leg = design["legs"]["pdk_control"]
         power = json.loads((out / "power.json").read_text())
-        for key in ("switching", "total"):
-            power["Total"][key] += 1e-6
+        for group in ("Combinational", "Total"):
+            for key in ("switching", "total"):
+                power[group][key] += 1e-6
         (out / "power.json").write_text(json.dumps(power))
         log = (out / "openroad.log").read_text()
         head = log[:log.index(run_benchmark.POWER_MARKER)]
@@ -1344,7 +1347,8 @@ def test_committed_comparison_rejects_names_that_leave_the_record(tmp_path, caps
 
 
 def test_netlist_ports_are_read_with_signed_ranges_and_escaped_names():
-    netlist = ("  input signed [3:0] a;\n  wire signed [3:0] a;\n  input [0:3] b;\n  input [2:-1] c;\n"
+    netlist = ("module m(a, b, c, \\ref , y, \\do );\n"
+               "  input signed [3:0] a;\n  wire signed [3:0] a;\n  input [0:3] b;\n  input [2:-1] c;\n"
                "  input \\ref ;\n  output signed [3:0] y;\n  output \\do ;\n")
     assert run_benchmark.netlist_inputs(netlist) == {"a": 4, "b": 4, "c": 4, "ref": 1}
     assert run_benchmark.netlist_outputs(netlist) == {"y", "do"}
@@ -1474,4 +1478,69 @@ def test_a_keyword_top_with_an_escaped_port_simulates(tmp_path):
     vectors = tmp_path / "v.txt"
     vectors.write_text("0\n2\n")
     activity = run_benchmark.simulate_activity(tmp_path / "priority.v", tmp_path, vectors, "priority", inputs, 2)
+    assert activity["g1/A"]["toggles"] == 1
+
+
+def test_netlist_inputs_follow_the_module_port_list():
+    netlist = "module m(\\b[0] , y, a);\n  input a;\n  input [1:0] \\b[0] ;\n  output y;\nendmodule\n"
+    assert list(run_benchmark.netlist_inputs(netlist).items()) == [("b[0]", 2), ("a", 1)]
+
+
+def test_committed_comparison_rejects_swapped_stimulus_ports(tmp_path, capsys):
+    record = _committed_copy(tmp_path)
+
+    def edit(summary):
+        design = summary["designs"]["boolmix"]
+        stimulus = design["stimulus"]
+        ports = {p["name"]: p for p in stimulus["inputs"]}
+        stimulus["inputs"] = [ports[{"a": "sel", "sel": "a"}.get(p["name"], p["name"])] for p in stimulus["inputs"]]
+        for name in design["legs"]:
+            testbench = run_benchmark.stimulus_testbench("boolmix", stimulus["inputs"],
+                                                         summary["settings"]["stimulus"]["vector_count"])
+            (record / "boolmix" / name / "tb.v").write_text(testbench)
+            _rehash(record, summary, "boolmix", name, "tb.v")
+
+    _edit_summary(record, edit)
+    status, _, err = _check_record_local(record, capsys)
+    assert status == 1 and "in the order of its port list" in err
+
+
+def test_committed_comparison_holds_total_power_to_the_groups(tmp_path, capsys):
+    record = _committed_copy(tmp_path)
+
+    def edit(summary):
+        out = record / "mul4/own"
+        power = json.loads((out / "power.json").read_text())
+        power["Total"] = {k: 2 * v for k, v in power["Total"].items()}
+        (out / "power.json").write_text(json.dumps(power))
+        log = (out / "openroad.log").read_text()
+        head, marker, report = log.partition(run_benchmark.POWER_MARKER)
+        start = report.index("{")
+        end = start + json.JSONDecoder().raw_decode(report, start)[1] - start
+        (out / "openroad.log").write_text(head + marker + report[:start] + json.dumps(power) + report[end:])
+        _rehash(record, summary, "mul4", "own", "power.json", "openroad.log")
+
+    _edit_summary(record, edit)
+    status, _, err = _check_record_local(record, capsys)
+    assert status == 1 and "total internal power is not the sum of the reported groups" in err
+
+
+@pytest.mark.skipif(not all(map(shutil.which, ("yosys", "iverilog", "vvp"))), reason="yosys or Icarus not installed")
+@pytest.mark.parametrize("name", ["$mode", "1in", "\\x"])
+def test_an_escaped_port_has_one_logical_name_through_synthesis_and_simulation(tmp_path, name):
+    cells = run_benchmark.liberty_cells(_liberty(tmp_path / "l.lib"))
+    (tmp_path / "cells_func.v").write_text(run_benchmark.function_models({"nand2": cells["nand2"]}))
+    (tmp_path / "top_rtl.v").write_text(f"module top(input \\{name} , input b, output y);\n"
+                                        f"  assign y = ~(\\{name} & b);\nendmodule\n")
+    (tmp_path / "mapped.v").write_text(f"module top(input \\{name} , input b, output y);\n"
+                                        f"  nand2 g1 (.A(\\{name} ), .B(b), .Y(y));\nendmodule\n")
+    subprocess.run(["yosys", "-q", "-p", "read_verilog -lib cells_func.v; read_verilog mapped.v; "
+                    "hierarchy -top top; write_verilog -noattr -noexpr top.v"], cwd=tmp_path, check=True)
+    ports = run_benchmark.rtl_ports("top", tmp_path)
+    inputs = [{"name": n, "width": len(p["bits"])} for n, p in ports.items() if p["direction"] == "input"]
+    assert [p["name"] for p in inputs] == [name, "b"]
+    assert list(run_benchmark.netlist_inputs((tmp_path / "top.v").read_text())) == [name, "b"]
+    vectors = tmp_path / "v.txt"
+    vectors.write_text("0\n2\n")
+    activity = run_benchmark.simulate_activity(tmp_path / "top.v", tmp_path, vectors, "top", inputs, 2)
     assert activity["g1/A"]["toggles"] == 1

@@ -479,6 +479,9 @@ _NAMED_INSTANCE = re.compile(r"^\s*(?!module\b)(\w+)\s+(\S+)\s*\(", re.MULTILINE
 #: Bounds may be negative and run in either direction.
 _INPUT_PORT = re.compile(r"^\s*input\s+(?:wire\s+)?(?:signed\s+)?(?:\[\s*(-?\d+)\s*:\s*(-?\d+)\s*\]\s*)?" + _PORT_NAME + ";",
                          re.MULTILINE)
+#: The head of the module port list of a netlist Yosys wrote, and one name of that list.
+_MODULE_HEAD = re.compile(r"^\s*module\s+(?:\\\S+\s+|[A-Za-z_][\w$]*\s*)\(\s*", re.MULTILINE)
+_LISTED_PORT = re.compile(_PORT_NAME + r"(,\s*|\))")
 
 
 def netlist_census(netlist: Path, selected, scope: str = "its Liberty") -> dict[str, int]:
@@ -505,9 +508,29 @@ def netlist_pins(netlist: str, functions: str) -> set[str]:
 
 
 def netlist_inputs(text: str) -> dict[str, int]:
-    """The input ports a netlist declares and their widths, read as text."""
-    return {escaped or simple: abs(int(msb or 0) - int(lsb or 0)) + 1
-            for msb, lsb, escaped, simple in _INPUT_PORT.findall(text)}
+    """The input ports a netlist declares and their widths, read as text, in the order of its
+    module port list: that order decides which vector bits drive which port."""
+    widths = {escaped or simple: abs(int(msb or 0) - int(lsb or 0)) + 1
+              for msb, lsb, escaped, simple in _INPUT_PORT.findall(text)}
+    ordered = {name: widths[name] for name in netlist_port_order(text) if name in widths}
+    if len(ordered) != len(widths):
+        raise ValueError("the netlist declares an input that its module port list does not name")
+    return ordered
+
+
+def netlist_port_order(text: str) -> list[str]:
+    """The names in the module port list of a netlist, in order."""
+    head = _MODULE_HEAD.search(text)
+    names, position, separator = [], head.end() if head else 0, ""
+    while head and not separator.startswith(")"):
+        port = _LISTED_PORT.match(text, position)
+        if not port:
+            break
+        names.append(port[1] or port[2])
+        position, separator = port.end(), port[3]
+    if not separator.startswith(")"):
+        raise ValueError("the netlist's module port list is unreadable")
+    return names
 
 
 def netlist_outputs(text: str) -> set[str]:
@@ -602,10 +625,13 @@ def proof_lines(outputs: list[str]) -> list[str]:
 
 
 def rtl_ports(top: str, work: Path) -> dict:
-    """The ports of `<top>_rtl.v` in `work` as Yosys reads them, in declaration order."""
+    """The ports of `<top>_rtl.v` in `work` as Yosys reads them, in declaration order, under
+    their logical names."""
     run(["yosys", "-q", "-p", f"read_verilog {top}_rtl.v; hierarchy -check -top {top}; proc; "
                               f"write_json {top}_ports.json"], work)
-    return json.loads((work / f"{top}_ports.json").read_text())["modules"][top]["ports"]
+    ports = json.loads((work / f"{top}_ports.json").read_text())["modules"][top]["ports"]
+    # write_json keeps the escaping backslash of a name that starts with `$`, `\` or a digit.
+    return {name.removeprefix("\\"): port for name, port in ports.items()}
 
 
 def output_ports(top: str, work: Path) -> list[str]:
@@ -886,6 +912,10 @@ def leg_energy(report: dict, vector_count: int, period_ns: float) -> dict:
     # 1e-6 relative: the report rounds each component to ten significant digits.
     if min(power.values()) < 0 or not abs(parts - power["total"]) <= 1e-6 * power["total"]:
         raise SystemExit(f"total power {power['total']} mW is not internal + switching + leakage")
+    for k in POWER_COMPONENTS:
+        grouped = sum(group[k] for name, group in report.items() if name != "Total")
+        if not abs(grouped - report["Total"][k]) <= 1e-6 * report["Total"][k]:
+            raise SystemExit(f"total {k} power is not the sum of the reported groups")
     return {"power_mw": power, "energy_pj": round(power["total"] * vector_count * period_ns, 6)}
 
 
@@ -927,7 +957,8 @@ wait wait_order wand weak weak0 weak1 while wildcard wire with within wor xnor x
 def verilog_identifier(name: str) -> str:
     """A module or port name as source text: escaped, ending at its space, unless it is a
     simple identifier and no reserved word."""
-    return name if _IDENTIFIER.fullmatch(name.replace("$", "_")) and name not in _KEYWORDS else f"\\{name} "
+    simple = re.fullmatch(r"[A-Za-z_][A-Za-z0-9_$]*", name) and name not in _KEYWORDS
+    return name if simple else f"\\{name} "
 
 
 def testbench_name(top: str) -> str:
@@ -1781,8 +1812,8 @@ def check_energy(out: Path, leg: dict, stimulus: dict, top: str, settings: dict)
         return problems
     count = settings["stimulus"]["vector_count"]
     netlist = (out / leg["netlist"]).read_text()
-    if netlist_inputs(netlist) != {p["name"]: p["width"] for p in stimulus["inputs"]}:
-        bad("the stimulated ports are not the netlist's inputs")
+    if list(netlist_inputs(netlist).items()) != [(p["name"], p["width"]) for p in stimulus["inputs"]]:
+        bad("the stimulated ports are not the netlist's inputs, in the order of its port list")
     if (out / testbench).read_text() != stimulus_testbench(top, stimulus["inputs"], count):
         bad(f"{testbench} is not the testbench of this stimulus")
     activity = json.loads((out / "activity.json").read_text())
