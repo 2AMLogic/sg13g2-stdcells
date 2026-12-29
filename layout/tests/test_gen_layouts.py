@@ -8573,6 +8573,317 @@ class AbuttablePilot(unittest.TestCase):
         cfg["layout"]["cell_width_step_nm"] = 1680
         self.assertEqual(layout_of(cfg["cells"][0], cfg)[1], 3360)
 
+TIE_ROOT = LAYOUT / "tie"
+TIE_CFG = json.loads((TIE_ROOT / "config.json").read_text())
+FOLDED_CELLS = FOLDED_CFG["cells"]
+INVERTER_CELLS = [c for c in CFG["cells"] if c["family"] == "inv"]
+TIE_KEYS = {"tap_column_nm": 320, "cell_width_step_nm": 420}
+TIE_RULES = {"tap_implant_enc_nm": 40, "psd_min_area_nm2": 250000}
+TIE_WIDTHS = {"sg13g2_inv_1": (1740, 2100), "sg13g2_inv_2": (2320, 2940), "sg13g2_inv_4": (3480, 4200),
+              "sg13g2_nor2_1": (3480, 4200), "sg13g2_a21oi_1": (4640, 5040), "sg13g2_o21ai_1": (4060, 4620)}
+TIE_PLACEMENTS = ("row", "row_my", "vss", "vdd", "row_left", "with_nand2_1", "after_nand2_1")
+CURATED_DECK = "sha256:789879d45726d1c53e23e10c81beadab09be23121de330965428cb7df882d592"
+
+
+def without_tie_keys(cfg):
+    """`cfg` with the four tie-column keys dropped: the same cells, rail taps."""
+    cfg = copy.deepcopy(cfg)
+    for key in TIE_KEYS:
+        cfg["layout"].pop(key, None)
+    for key in TIE_RULES:
+        cfg["layout"]["rules"].pop(key, None)
+    return cfg
+
+
+class TieColumnCells(unittest.TestCase):
+    """Issue #539: `inv_1`, `inv_2`, `inv_4` (pattern plans) and `nor2_1`,
+    `a21oi_1`, `o21ai_1` (maze plan) drawn with the tie column of issue #529,
+    clean alone and abutted on both decks. Tool-free: the reports are read and
+    hashed against the bytes they graded."""
+
+    PLACEMENTS = TIE_PLACEMENTS
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cells = {c["name"]: c for c in TIE_CFG["cells"]}
+        cls.plain = without_tie_keys(TIE_CFG)
+
+    def drawn(self, name, cfg=None):
+        return layout_of(self.cells[name], TIE_CFG if cfg is None else cfg)
+
+    def placements_of(self, name):
+        return [f"tie_{name.removeprefix('sg13g2_')}_{case}" for case in self.PLACEMENTS]
+
+    def reports(self):
+        for name in self.cells:
+            yield TIE_ROOT / "gds" / f"{name}.gds", TIE_ROOT / "drc" / name
+            for top in self.placements_of(name):
+                yield TIE_ROOT / "abut" / f"{top}.gds", TIE_ROOT / "abut" / "drc" / top
+
+    # -- the generator -----------------------------------------------------
+    def test_the_config_is_both_catalogs_under_the_pilot_settings_plus_the_column(self):
+        self.assertEqual(TIE_CFG["process"], PILOT_CFG["process"])
+        self.assertEqual(TIE_CFG["layout"], {**PILOT_CFG["layout"], **TIE_KEYS,
+                                             "rules": {**PILOT_CFG["layout"]["rules"], **TIE_RULES}})
+        self.assertEqual(TIE_CFG["cells"], INVERTER_CELLS + FOLDED_CELLS)
+
+    def test_without_the_keys_the_maze_plan_draws_what_it_committed(self):
+        """The folded cells' bytes do not move when the keys are absent."""
+        layers = {k: tuple(v) for k, v in FOLDED_CFG["layout"]["layers"].items()}
+        for cell in FOLDED_CELLS:
+            S, _, _ = layout_of(cell, FOLDED_CFG)
+            self.assertEqual(gl.gds_bytes(cell["name"], S, layers),
+                             (LAYOUT / "folded" / "gds" / f"{cell['name']}.gds").read_bytes())
+
+    def test_every_cell_is_wider_by_the_column_and_on_the_grid(self):
+        for name, (plain, tie) in TIE_WIDTHS.items():
+            with self.subTest(cell=name):
+                S, W, H = self.drawn(name)
+                self.assertEqual((self.drawn(name, self.plain)[1], W, H), (plain, tie, 3360))
+                self.assertEqual(W % 420, 0)
+                self.assertEqual(off_grid_labels(S, 420), [])
+
+    def test_every_pin_of_every_placement_is_on_the_grid(self):
+        sys.path.insert(0, str(PILOT_ROOT))
+        self.addCleanup(sys.path.remove, str(PILOT_ROOT))
+        import abut
+
+        found = abut.off_grid_pins(abut.TIE_CONFIGS, abut.ABUTTABLE_CASES)
+        self.assertEqual(set(found), {t for name in self.cells for t in self.placements_of(name)})
+        self.assertEqual(found, {t: [] for t in found})
+
+    def test_the_column_is_the_same_in_both_plans(self):
+        """Both ties beside their strips at x 110..410, their implants to the
+        left edge, the PMOS implant to the top and right edges, the well past
+        the left edge and to the top and right, and no poly within 200 nm of
+        a rail."""
+        R, lay = TIE_CFG["layout"]["rules"], TIE_CFG["layout"]
+        for name in self.cells:
+            with self.subTest(cell=name):
+                S, W, H = self.drawn(name)
+                boxes = {k: [b[1:] for b in S.boxes if b[0] == k]
+                         for k in ("activ", "psd", "nsd", "nwell", "gatpoly")}
+                devices = [a for a in boxes["activ"] if a[0] >= 500]
+                ties = sorted((a for a in boxes["activ"] if a[0] < 500), key=lambda a: a[1])
+                n_y1 = max(a[3] for a in devices if a[1] == lay["n_diff_y0_nm"])
+                self.assertEqual(ties, [(110, 400, 410, n_y1), (110, H - 1200, 410, H - 400)])
+                self.assertIn((0, 400 - R["tap_implant_enc_nm"], 450, n_y1 + R["tap_implant_enc_nm"]), boxes["psd"])
+                self.assertIn((0, H - 1200 - R["tap_implant_enc_nm"], 450, H - 400 + R["tap_implant_enc_nm"]),
+                              boxes["nsd"])
+                self.assertIn((450, H - 1200 - R["sd_enc_activ_nm"], W, H), boxes["psd"])
+                self.assertEqual(min(w[0] for w in boxes["nwell"]), 110 - R["nwell_enc_nactiv_nm"])
+                self.assertEqual((max(w[2] for w in boxes["nwell"]), max(w[3] for w in boxes["nwell"])), (W, H))
+                self.assertGreaterEqual(min(p[1] for p in boxes["gatpoly"]), 200)
+                self.assertLessEqual(max(p[3] for p in boxes["gatpoly"]), H - 200)
+
+    def test_no_tie_comes_near_a_rail(self):
+        """What lets a mirrored row share a rail: no diffusion or contact
+        within half an activ or contact space of either row edge."""
+        R = TIE_CFG["layout"]["rules"]
+        for name in self.cells:
+            S, _, H = self.drawn(name)
+            for layer, space in (("activ", R["activ_space_nm"]), ("cont", R["cont_space_nm"])):
+                for _, _, y0, _, y1 in (b for b in S.boxes if b[0] == layer):
+                    self.assertTrue(space / 2 <= y0 and y1 <= H - space / 2, (name, layer, y0, y1))
+
+    def test_ties_and_device_implants_keep_their_enclosures(self):
+        """The multi-finger inverters and the maze cells: every emitted
+        rectangle, both tie types and both device strips, at the recorded
+        settings and at ones that move the tie or its contacts."""
+        for rules, column in (({}, 320), ({"tap_implant_enc_nm": 120}, 410), ({"activ_enc_cont_nm": 75}, 350)):
+            cfg = copy.deepcopy(TIE_CFG)
+            cfg["layout"]["rules"].update(rules)
+            cfg["layout"]["tap_column_nm"] = column
+            R = cfg["layout"]["rules"]
+            for name in TIE_WIDTHS:
+                with self.subTest(cell=name, rules=rules):
+                    S, _, _ = self.drawn(name, cfg)
+                    boxes = {k: [b[1:] for b in S.boxes if b[0] == k] for k in ("activ", "cont", "nsd", "psd")}
+                    ties = sorted((a for a in boxes["activ"] if a[0] < 500), key=lambda a: a[1])
+                    devices = sorted((a for a in boxes["activ"] if a[0] >= 500), key=lambda a: a[1])
+                    self.assertEqual(len(ties), 2)
+
+                    def margin(inner, outer):
+                        return min(inner[0] - outer[0], inner[1] - outer[1], outer[2] - inner[2], outer[3] - inner[3])
+
+                    # A tie's implant is the other type's; a device's is its strip's.
+                    for shapes, pick, enc in ((ties, lambda a: "nsd" if a[1] > 1000 else "psd", R["tap_implant_enc_nm"]),
+                                              (devices, lambda a: "psd" if a[1] > 1000 else "nsd",
+                                               R["sd_enc_activ_nm"])):
+                        for activ in shapes:
+                            best = max(margin(activ, i) for i in boxes[pick(activ)])
+                            self.assertGreaterEqual(best, enc, (pick(activ), activ))
+                    for tie in ties:
+                        cuts = [c for c in boxes["cont"] if margin(c, tie) >= 0]
+                        self.assertTrue(cuts, tie)
+                        for cut in cuts:
+                            self.assertGreaterEqual(margin(cut, tie), R["activ_enc_cont_nm"], (cut, tie))
+
+    def test_the_substrate_tie_s_psd_meets_its_minimum_area(self):
+        """pSD.k: the #529 column leaves it 3600 nm2 short on a 500 nm NMOS
+        strip; the refusal names the enclosure and the column that meet it."""
+        for name in self.cells:
+            with self.subTest(cell=name):
+                S, _, _ = self.drawn(name)
+                tie = min((b[1:] for b in S.boxes if b[0] == "psd"), key=lambda a: a[1])
+                self.assertGreaterEqual((tie[2] - tie[0]) * (tie[3] - tie[1]), 250000)
+                self.assertEqual(tie, (0, 360, 450, 1440 if name == "sg13g2_o21ai_1" else 940))
+        cfg = copy.deepcopy(TIE_CFG)
+        cfg["layout"]["tap_column_nm"], cfg["layout"]["rules"]["tap_implant_enc_nm"] = 310, 30
+        for name, cell in self.cells.items():
+            with self.subTest(cell=name, settings="the #529 column"):
+                if name == "sg13g2_o21ai_1":  # a 1000 nm NMOS strip: the #529 column is large enough
+                    self.drawn(name, cfg)
+                    continue
+                assert_place_error(self, one_cell_cfg(cell, cfg), "the substrate tie's psd is 246400 nm2 (440 x 560 nm)",
+                                   "under psd_min_area_nm2=250000", "tap_implant_enc_nm of at least 40 meets it, "
+                                   "in a column of at least 320 nm")
+        cfg["layout"]["rules"]["tap_implant_enc_nm"] = 40
+        assert_place_error(self, one_cell_cfg(self.cells["sg13g2_inv_1"], cfg), "need a column of at least 320 nm")
+        cfg["layout"]["tap_column_nm"] = 320
+        self.assertEqual(self.drawn("sg13g2_inv_1", cfg)[1], 2100)
+        # Without the key the generator does not measure it: the #529 column draws.
+        cfg = self.plain
+        cfg["layout"].update(tap_column_nm=310, cell_width_step_nm=420)
+        cfg["layout"]["rules"]["tap_implant_enc_nm"] = 30
+        self.assertEqual(self.drawn("sg13g2_inv_1", cfg)[1], 2100)
+
+    def test_the_maze_plan_refuses_what_the_pattern_plan_refuses(self):
+        for name in ("sg13g2_nor2_1", "sg13g2_a21oi_1", "sg13g2_o21ai_1"):
+            cell = self.cells[name]
+            for keys, rules, why in (
+                    ({"tap_column_nm": 300}, {}, "need a column of at least 320 nm"),
+                    ({}, {"tap_implant_enc_nm": 700}, "need a column of at least"),
+                    ({}, {"poly_endcap_nm": 400}, "across the VSS rail, gatpoly joins"),
+                    ({"tap_column_nm": 1800}, {"tap_implant_enc_nm": 800}, "between the two ties")):
+                with self.subTest(cell=name, keys=keys, rules=rules):
+                    cfg = without_tie_keys(TIE_CFG)
+                    cfg["layout"].update(TIE_KEYS, **keys)
+                    cfg["layout"]["rules"].update(TIE_RULES, **rules)
+                    assert_place_error(self, one_cell_cfg(cell, cfg), why)
+            cfg = copy.deepcopy(TIE_CFG)
+            cfg["layout"]["p_diff_top_margin_nm"] = 300
+            assert_place_error(self, one_cell_cfg(cell, cfg), "under the 310 nm n-well enclosure")
+            for key, value in (("tap_column_nm", 321), ("cell_width_step_nm", 421), ("tap_implant_enc_nm", 41)):
+                with self.subTest(cell=name, key=key):
+                    cfg = copy.deepcopy(TIE_CFG)
+                    (cfg["layout"]["rules"] if key in TIE_RULES else cfg["layout"])[key] = value
+                    with self.assertRaisesRegex(ValueError, f"{key} must be a multiple of the 10 nm grid"):
+                        gl.validate(one_cell_cfg(cell, cfg))
+
+    def test_the_area_key_is_checked_on_its_own(self):
+        """It needs no other key, takes a positive int, and is not a length:
+        an area off the grid is fine."""
+        cfg = without_tie_keys(TIE_CFG)
+        cfg["layout"]["rules"]["psd_min_area_nm2"] = 250001
+        self.assertEqual(gl.layout_cell(self.cells["sg13g2_inv_1"], cfg["process"], cfg["layout"])[1], 1740)
+        for bad in (0, -1, 1.5, "1", True):
+            with self.subTest(value=bad):
+                cfg = copy.deepcopy(TIE_CFG)
+                cfg["layout"]["rules"]["psd_min_area_nm2"] = bad
+                with self.assertRaisesRegex(ValueError, "psd_min_area_nm2 must be a positive int"):
+                    gl.validate(cfg)
+
+    def test_the_keys_absent_leave_the_maze_plan_s_width_and_rail_taps(self):
+        for name, (plain, _) in TIE_WIDTHS.items():
+            with self.subTest(cell=name):
+                S, W, _ = self.drawn(name, self.plain)
+                self.assertEqual(W, plain)
+                activ = [b[1:] for b in S.boxes if b[0] == "activ"]
+                # Rail taps: a diffusion band under each rail; no tie column.
+                self.assertTrue(all(a[2] - a[0] >= 500 for a in activ), activ)
+                self.assertLess(min(a[1] for a in activ), TIE_CFG["layout"]["n_diff_y0_nm"] - 300)
+                self.assertGreater(max(a[3] for a in activ), 3360 - TIE_CFG["layout"]["p_diff_top_margin_nm"] + 300)
+
+    # -- the committed evidence ---------------------------------------------
+    def test_the_cells_and_placements_are_fresh(self):
+        self.assertEqual(gl.generate(copy.deepcopy(TIE_CFG)),
+                         {f"{n}.gds": (TIE_ROOT / "gds" / f"{n}.gds").read_bytes() for n in self.cells})
+        r = run("--config", str(TIE_ROOT / "config.json"), "--check")
+        self.assertEqual((r.returncode, r.stdout), (0, "gen_layouts: 6 GDS fresh\n"), r.stderr)
+        r = subprocess.run([sys.executable, str(PILOT_ROOT / "abut.py"), "--set", "tie", "--check"],
+                           capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout), (0, "abut: 42 GDS fresh\n"), r.stderr)
+
+    def test_the_earlier_gds_are_byte_identical(self):
+        """Every GDS under layout/gds/, layout/pilot/ (both abut/ sets and
+        abuttable/) and layout/folded/gds/ is still what its config draws."""
+        for config, count in ((CONFIG, 4), (PILOT_ROOT / "config.json", 1),
+                              (PILOT_ROOT / "abuttable" / "config.json", 1), (LAYOUT / "folded" / "config.json", 3)):
+            with self.subTest(config=str(config)):
+                r = run("--config", str(config), "--check")
+                self.assertEqual((r.returncode, r.stdout), (0, f"gen_layouts: {count} GDS fresh\n"), r.stderr)
+        for case, count in (("pilot", 8), ("abuttable", 5)):
+            r = subprocess.run([sys.executable, str(PILOT_ROOT / "abut.py"), "--set", case, "--check"],
+                               capture_output=True, text=True)
+            self.assertEqual((r.returncode, r.stdout), (0, f"abut: {count} GDS fresh\n"), r.stderr)
+
+    def test_both_decks_read_clean_alone_and_abutted(self):
+        for gds, stem in self.reports():
+            sha = "sha256:" + hashlib.sha256(gds.read_bytes()).hexdigest()
+            for suffix in (".json", ".maximal.json"):
+                with self.subTest(report=stem.name + suffix):
+                    d = json.loads(stem.with_name(stem.name + suffix).read_text())
+                    self.assertEqual((d["status"], d["violation_count"]), ("clean", 0))
+                    self.assertEqual(d["provenance"]["input"]["content_hash"], sha)
+                    self.assertEqual(d["provenance"]["deck"]["content_hash"], MaximalDeckPilot.MAXIMAL_DECK
+                                     if suffix == ".maximal.json" else CURATED_DECK)
+                    if suffix == ".maximal.json":
+                        self.assertIs(d["coverage_assertion"]["satisfied"], True)
+                        self.assertEqual((d["provenance"]["klayout_version"], d["engine"]), ("0.30.12", "klayout"))
+                    else:
+                        self.assertEqual((d["deck"], d["provenance"]["klayout_version"]), ("sg13g2", "0.30.14"))
+
+    def test_the_inverters_maximal_verdicts_carry_their_negative_controls(self):
+        for name, count in (("sg13g2_inv_1", 15), ("sg13g2_inv_2", 28), ("sg13g2_inv_4", 50)):
+            with self.subTest(cell=name):
+                d = json.loads((TIE_ROOT / "drc" / f"{name}.maximal.json").read_text())
+                control = d["negative_control"]
+                self.assertEqual((control["status"], control["violation_count"], sorted(control["rules_found"])),
+                                 ("passed", count, MaximalDeckPilot.FIVE))
+                self.assertEqual(control["file"], {"path": f"layout/gds/{name}.gds", "scope": "repo"})
+        # A klayout-engine control shares the run's top cell name: the folded
+        # cells have no failing fixture of their own and carry none.
+        for name in ("sg13g2_nor2_1", "sg13g2_a21oi_1", "sg13g2_o21ai_1"):
+            self.assertNotIn("negative_control", json.loads((TIE_ROOT / "drc" / f"{name}.maximal.json").read_text()))
+
+    def test_every_cell_matches_its_netlist_with_its_bodies_tied(self):
+        floor = gl.gn.contact_floor_nm(TIE_CFG["layout"])
+        for name, cell in self.cells.items():
+            with self.subTest(cell=name):
+                gds = (TIE_ROOT / "gds" / f"{name}.gds").read_bytes()
+                netlist = (TIE_ROOT / "lvs" / "netlists" / f"{name}.spice").read_bytes()
+                lvs = json.loads((TIE_ROOT / "lvs" / f"{name}.json").read_text())
+                self.assertEqual((lvs["status"], lvs["error_count"]), ("match", 0))
+                self.assertEqual(lvs["environment"]["layout_sha256"], hashlib.sha256(gds).hexdigest())
+                self.assertEqual(lvs["environment"]["reference_sha256"], hashlib.sha256(netlist).hexdigest())
+                # The only warnings are the reference's dropped `ng` on a folded device:
+                # the compare confirms total widths, not the finger count.
+                self.assertEqual(lvs["mismatch_count"], len(lvs["mismatches"]))
+                self.assertEqual({(m["severity"], m["category"]) for m in lvs["mismatches"]} - {("warning", "reference.parameter_dropped")}, set())
+                # The layout's nets are the netlist's own: no separate body net.
+                nets = {n for d in gl.gn.build(cell, TIE_CFG["process"], floor).devices for n in d[1:4]}
+                self.assertEqual(lvs["counts"]["nets"], {"layout": len(nets), "reference": len(nets), "matched": len(nets)})
+                self.assertEqual(netlist.decode(), gl.gn.render(cell, TIE_CFG["process"], "config.json", floor))
+
+    def test_the_record_states_the_widths_the_hashes_and_the_finding(self):
+        text = " ".join((TIE_ROOT / "RECORD.md").read_text().split())
+        for name, (plain, tie) in TIE_WIDTHS.items():
+            sha = hashlib.sha256((TIE_ROOT / "gds" / f"{name}.gds").read_bytes()).hexdigest()[:16]
+            with self.subTest(cell=name):
+                self.assertIn(f"`{name}` | {plain} | {tie} | +{tie - plain} | `{sha}`", text)
+        for word in ("sha256:9516612355c2d96aaffd15281727816b52cda43beffbcc54df42488aaac812db",
+                     "sha256:789879d45726d1c53e23e10c81beadab09be23121de330965428cb7df882d592",
+                     "klt `0.10.15.dev766+gf8010b904faa`", "246400 nm2", "psd.area.1", "pSD.k", "42 placements",
+                     "0 violations"):
+            with self.subTest(word=word):
+                self.assertIn(word, text)
+        for _, stem in self.reports():
+            coverage = json.loads(stem.with_name(stem.name + ".json").read_text())["coverage"]
+            for key in ("rules_skipped", "deck_scope", "layers_in_stream_without_rules"):
+                for item in coverage[key]:
+                    self.assertIn(f"`{item}`", text, f"{stem.name}: {key}")
+
 
 if __name__ == "__main__":
     unittest.main()

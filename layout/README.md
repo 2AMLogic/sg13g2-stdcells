@@ -153,9 +153,9 @@ by `example_config.json`, whose four cells keep their bytes):
   pilot and of the shipped settings (`layout/pilot/abut/`, built by
   `layout/pilot/abut.py`) are where it is measured, and both fail there.
 
-Three further keys place the cell beside its neighbours (issue #529; used by
-`layout/pilot/abuttable/config.json` only, and not by the maze-routed plan,
-which refuses them):
+Three further keys place the cell beside its neighbours (issue #529; first
+used by `layout/pilot/abuttable/config.json`, since #539 by `layout/tie/config.json`
+too; both plans take them, the maze-routed one included):
 
 * `tap_column_nm` -- the two body ties leave the rails for a column at the
   cell's left edge; the device columns shift right by this much (before any
@@ -163,7 +163,9 @@ which refuses them):
   the PMOS strip, each strapped to its rail in Metal1. The tie diffusion stands half `activ_space_nm` (rounded
   up to the grid) inside the edge. The PMOS implant reaches the top and right
   edges, and the n-well the top and both sides (past the left edge where the
-  well tie's enclosure asks it), so they merge with a neighbour's.
+  well tie's enclosure asks it), so they merge with a neighbour's. In the
+  maze-routed plan the two straps are obstacles of the routing, as the rails
+  are, and the rail labels move to the first grid column past the devices.
 * `tap_implant_enc_nm` (under `rules`; required with `tap_column_nm`) -- the
   tie implant's reach past the tie diffusion, apart from `sd_enc_activ_nm`. The
   substrate tie's p+ implant also reaches the left edge. The tie stands at
@@ -176,6 +178,16 @@ which refuses them):
 * `cell_width_step_nm` -- the cell width is rounded up to a multiple of this,
   whatever the gate pitch. At 420 it keeps a neighbour's pins on the grid.
 
+A fourth, `psd_min_area_nm2` (under `rules`, issue #539), is `pSD.k`, the p+
+implant's minimum area, which the curated deck models as `psd.area.1`. With
+`tap_column_nm` the substrate tie's p+ implant is a polygon on its own, and on
+a short NMOS strip it can fall under the minimum at any enclosure the column
+fits: at the #529 settings (310 / 30 nm) a 500 nm strip leaves it 440 x 560 nm,
+246400 nm2, under the 250000 nm2 the PDK asks. The generator refuses that,
+naming the `tap_implant_enc_nm` that would meet the minimum and the column it
+needs; the config author sets both. Without the key the generator does not
+measure it, and without `tap_column_nm` the key does nothing.
+
 `tap_column_nm`, `tap_implant_enc_nm` and `cell_width_step_nm` must be
 multiples of the process grid, so that no contact leaves it. With
 `tap_column_nm` the finished cell is also measured against a copy of itself,
@@ -183,7 +195,8 @@ moved along the row and mirrored about each of its four edges. It is refused
 if poly, diffusion or a contact would touch across an edge, if Metal1 would
 join other than one supply to itself, if psd would overlap nsd, or if the two
 together break a `DRAWN_RULES` width or space. Cells unlike each other are not
-checked.
+checked; `layout/pilot/abut.py --set tie` is where the tie cells are placed
+beside the #529 `nand2_1` and the decks grade that.
 
 `sd_enc_activ_nm` already sets what `pSD.i` asks (p+ implant enclosure of a
 PMOS gate, 0.30 um): the pilot sets it to 300. `pSD.j` (p+ implant space to an
@@ -3787,6 +3800,22 @@ pin stays on the 420 nm grid; LVS reads `match`. The measurements, the choice
 against separate tap cells and what is not established are in
 `layout/pilot/abuttable/RECORD.md`. No other cell was redrawn, and row 0005-R2
 is still proposed.
+
+### The tie column on the inverters and the folded cells (issue #539)
+
+`layout/tie/` holds six more cells with that column: `sg13g2_inv_1`, `inv_2`
+and `inv_4` (the pattern plans) and `sg13g2_nor2_1`, `a21oi_1` and `o21ai_1`
+(the maze plan, which now takes the three keys; its tie straps are obstacles
+of the routing as the rails are). All six read `clean` on both decks alone,
+and in 42 placements (`layout/pilot/abut.py --set tie`: each against a copy of
+itself in the five placements, and side by side with the #529 `nand2_1` in
+both orders), every pin on the 420 nm grid, LVS `match`. The column is 320 nm
+with a 40 nm implant enclosure here, not the #529 310 / 30: on a 500 nm NMOS
+strip the #529 substrate tie's p+ implant is 246400 nm2, under `pSD.k`'s
+250000 nm2 (`psd.area.1` on the curated deck), which the generator now
+measures through `psd_min_area_nm2`. The widths, the hashes, the coverage and
+what is not established are in [`tie/RECORD.md`](tie/RECORD.md). The shipped
+cells are not replaced.
 
 ### Recorded notch and break controls (issues #86, #169)
 
