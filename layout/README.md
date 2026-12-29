@@ -3189,6 +3189,23 @@ violations on the curated `sg13cmos5l` deck and on `sg13cmos5l_maximal.drc`, and
   signal Metal1 is routed at once, over the channel and over the diffusion.
   The plan does not read `channel_tracks`.
 
+#### Folded devices and mixed finger widths in the maze plan (issue #531)
+
+A device of `F` fingers is `F` gate columns, each drawn at its finger width, so
+one strip may step in height. A column may gate one strip only, where the two
+strips' finger counts differ: the other strip's diffusion runs on under it
+without poly, or has ended. In a `:g1,g2,...` gate order a folded device's net
+is listed once per column. Two cell keys control the plan:
+
+* `stage_order`, as above.
+* `endcap_landing` (default `false`): a routed contact's Metal1 is only as tall
+  as the contact, or a wire if wider, and `contact + 2 * m1_enc_cont_nm` wide,
+  so the enclosure is on two opposite sides, as `M1.c1` asks, not on four.
+
+`folded/config.json` places `nor2_1`, `a21oi_1` and `o21ai_1` this way
+([`folded/RECORD.md`](folded/RECORD.md)). `ROADMAP.md` carries the 23-cell
+census.
+
 The evidence, the netlist diff, the measured track use and what is not
 established are in [`mux4/RECORD.md`](mux4/RECORD.md).
 

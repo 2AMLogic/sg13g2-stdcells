@@ -226,6 +226,53 @@ It is standalone `clean` on the curated and the maximal SG13CMOS5L deck and LVS
 gate's, it is 16.8 um wide, and it has not been simulated. The compound
 netlist on the shipped settings still does not place.
 
+#### At the pilot settings, both plans (issue #531)
+
+Measured 2026-12-29 on the same 23 cell definitions under the `process` and
+`layout` blocks of `layout/pilot/config.json` (580 nm gate pitch, 420 nm
+routing grid, 3360 nm row) -- **not** the `layout/example_config.json` settings
+of the table above. "Pattern plans" is the cell without `stage_order`; "Maze
+plan" adds the cell's `stage_order` from
+`layout/tests/fixtures/maze_placement_census.json` and `endcap_landing: true`.
+Catalog device sizes and finger caps are unchanged. A quoted refusal is a part
+of the generator's message. `MazePlanCensus` in
+`layout/tests/test_gen_layouts.py` reads every row back from the generator.
+
+| Cell | Pattern plans | Maze plan |
+|---|---|---|
+| `inv_1` | places, 1740 nm | places, 1740 nm |
+| `inv_2` | places, 2320 nm | places, 2320 nm |
+| `inv_4` | places, 3480 nm | places, 3480 nm |
+| `inv_8` | places, 5800 nm | places, 5800 nm |
+| `inv_16` | places, 10440 nm | places, 10440 nm |
+| `nand2_1` | places, 2320 nm | places, 2320 nm |
+| `and2_1` | refused: no Metal1-clean spot for the gate contact of B | places, 3480 nm |
+| `buf_1` | places, 2320 nm | places, 2900 nm |
+| `nand2_2` | refused: need 2 channel tracks | places, 3480 nm |
+| `nor2_1` | refused: need 2 channel tracks | places, 3480 nm |
+| `nor2_2` | refused: need 2 channel tracks | places, 5800 nm |
+| `or2_1` | refused: need 2 channel tracks | places, 4640 nm |
+| `or2_2` | refused: need 2 channel tracks | places, 5220 nm |
+| `nand3_1` | refused: need 3 channel tracks | places, 4640 nm |
+| `nor3_1` | refused: need 3 channel tracks | places, 4640 nm |
+| `o21ai_1` | refused: need 3 channel tracks | places, 4060 nm |
+| `a21oi_1` | refused: need 3 channel tracks | places, 4640 nm |
+| `nand4_1` | refused: need 4 channel tracks | places, 5800 nm |
+| `a22oi_1` | refused: need 4 channel tracks | places, 5800 nm |
+| `nor4_1` | places, 15660 nm | refused: still within the Metal1 space |
+| `xor2_1` | refused: drives adjacent devices whose NMOS and PMOS finger counts differ | refused: still within the Metal1 space |
+| `xnor2_1` | refused: drives adjacent devices whose NMOS and PMOS finger counts differ | refused: still within the Metal1 space |
+| `mux2_1` | refused: drives adjacent devices whose NMOS and PMOS finger counts differ | refused: still within the Metal1 space |
+
+The maze plan places 19 of the 23 and the pattern plans 8; 20 place under one
+or the other (`nor4_1` under the pattern plans only). The four maze refusals
+mean that a time-bounded random search over stage orders, mirrorings and gate
+orders found none the router completes; that is not a proof that none exists.
+"Places" means the generator draws the cell and its own width and space checks
+pass. Only `nor2_1`, `a21oi_1` and `o21ai_1` have committed DRC and LVS
+evidence for the maze plan (`layout/folded/RECORD.md`). None of the widths is
+optimised, and nothing here has been simulated.
+
 ## Now
 
 #73-#76, filed 2026-11-14 against the previous edition of this list, all
@@ -249,7 +296,8 @@ item's own done-criterion, not against whether its issue closed.
    #385's floor-aware fold). Done when `and2_1`, `or2_1`, `a21oi_1` and
    `o21ai_1` are in `layout/example_config.json` with committed GDS,
    netlists and clean `klt drc` reports, and the unit tests cover the new
-   cases.
+   cases. At the pilot settings the maze plan places all four (issue #531,
+   the table above); none of them is in `layout/example_config.json` for it.
 
 The previous edition's item 2 — cite the characterization evidence for T1
 item 8 and regrade — is delivered and leaves the list.
@@ -274,7 +322,9 @@ gone.
   n-well notch is bridged since #387) — see the placement table above).
   Overlaps the Now cell additions, which edit the same file. Done when those
   cells are generated, DRC-clean on the curated deck (not on the PDK's maximal
-  deck, spec 0005) and LVS-matched.
+  deck, spec 0005) and LVS-matched. At the pilot settings the maze plan now
+  places all of the channel-track cells named here without a second track
+  (issue #531; all but `nor4_1`, table above).
 - **`nor2` placement.** Done when `nor2_1` and `nor2_2` generate without
   relaxing a rule; the PR states whether the fix is sizing or geometry. On
   the example config both still stop at `nets ['Y', 'n1'] need 2 channel
@@ -284,7 +334,9 @@ gone.
   shapes named by ratified row 0004-R1 of
   `spec/0004-second-intra-cell-routing-layer.md` (`Status: RATIFIED`) place
   since issue #384, by geometry and on Metal1 alone -- no cell is drawn on a
-  second layer, and the row's Metal2 trial has not been needed.
+  second layer, and the row's Metal2 trial has not been needed. At the pilot
+  settings `nor2_1` (`layout/folded/RECORD.md`) and `nor2_2` (census only) place
+  by the maze plan, by geometry: catalog sizes unchanged (issue #531).
 - **Cell area in the Liberty view** (row 10 needs it). Done (#510): each cell
   in the `.lib` carries one `area` equal to its LEF `SIZE` width × height,
   derived from the generated layout's placement outline and re-applied by

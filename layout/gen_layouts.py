@@ -120,7 +120,9 @@ Placement model (deliberately small; anything outside it is a named failure):
     The n-well is extended above the row to enclose the well tie.
 """
 import argparse
+import bisect
 import heapq
+import itertools
 import json
 import math
 import pathlib
@@ -2617,7 +2619,8 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
 
 def _layout_routed(cell, proc, lay, devices):
     """The maze-routed plan of maze.py (issue #496): one chain per stage in the
-    order `stage_order` names, then all signal Metal1 routed at once. The rows,
+    order `stage_order` names, one gate column per finger at the finger's own
+    width, then all signal Metal1 routed at once. The rows,
     taps, implants and rails are the pattern plans' own settings, and the
     finished drawing is measured by the same checks."""
     R, P, H = lay["rules"], lay["gate_pitch_nm"], lay["row_height_nm"]
@@ -2634,16 +2637,20 @@ def _layout_routed(cell, proc, lay, devices):
         order.append((name.rstrip("!"), name.endswith("!"), listed.split(",") if listed else None))
     if sorted(n for n, _, _ in order) != sorted(found):
         raise PlaceError(f"stage_order must name each stage once: {sorted(found)}")
-    heights = [{d[4] for d in devices if d[0] == kind} for kind in "np"]
-    if any(len(h) != 1 for h in heights):
-        raise PlaceError("the maze-routed plan draws one finger width per strip")
-    hn, hp = (h.pop() for h in heights)
+    # The channel lies between the tallest finger of each strip.
+    hn, hp = (max(d[4] // d[5] for d in devices if d[0] == kind) for kind in "np")
 
     half_c, cont = R["cont_nm"] // 2, R["cont_nm"]
     act_hang = half_c + R["activ_enc_cont_nm"]
     sd, pw, ext = R["sd_enc_activ_nm"], R["poly_width_nm"], R["poly_endcap_nm"]
     mw, ms, me = R["m1_width_nm"], R["m1_space_nm"], R.get("m1_enc_cont_nm", 0)
     landing = max(mw, cont + 2 * me)
+    # A routed contact's Metal1: square, or with `endcap_landing` only as tall as
+    # a wire, enclosing the contact on the two sides the endcap rule asks for.
+    short = cell.get("endcap_landing", False)
+    if not isinstance(short, bool):
+        raise PlaceError("endcap_landing must be true or false")
+    land_h = max(mw, cont) if short else landing
     rail = R["rail_width_nm"]
     n_y0 = lay["n_diff_y0_nm"]
     p_y1 = H - lay["p_diff_top_margin_nm"]
@@ -2660,25 +2667,43 @@ def _layout_routed(cell, proc, lay, devices):
     x = P
     blocks, gates = [], []
     for name, mirrored, listed in order:
-        cols, nnets, pnets = maze.stage_columns(*found[name], (vss, vdd), listed)
+        cols, nnets, pnets, nw, pw_ = maze.stage_columns(*found[name], (vss, vdd), listed)
         if mirrored:
-            cols, nnets, pnets = cols[::-1], nnets[::-1], pnets[::-1]
+            cols, nnets, pnets, nw, pw_ = cols[::-1], nnets[::-1], pnets[::-1], nw[::-1], pw_[::-1]
         xs = [x + k * P for k in range(len(nnets))]
-        blocks.append((xs, nnets, pnets))
-        gates += [(xs[k] + P // 2, g) for k, g in enumerate(cols)]
+        blocks.append((xs, nnets, pnets, nw, pw_))
+        gates += [(xs[k] + P // 2, g, nw[k] is not None, pw_[k] is not None) for k, g in enumerate(cols)]
         x = xs[-1] + P
     W = x
-    node_xs = [x for xs, _, _ in blocks for x in xs]
+    node_xs = [x for block in blocks for x in block[0]]
     ax0, ax1 = node_xs[0] - act_hang, node_xs[-1] + act_hang
 
     S = Shapes()
-    for xs, _, _ in blocks:
-        S.box("activ", xs[0] - act_hang, n_y0, xs[-1] + act_hang, n_y1)
-        S.box("activ", xs[0] - act_hang, p_y0, xs[-1] + act_hang, p_y1)
+    profiles = []  # per block, per strip: the diffusion height under each column
+    for xs, nnets, pnets, nw, pw_ in blocks:
+        heights_of = []
+        for nets, widths, edge, up in ((nnets, nw, n_y0, 1), (pnets, pw_, p_y1, -1)):
+            tall = list(widths)
+            for k in range(len(tall)):
+                # A column that does not gate this strip bridges its two sides
+                # at the lower of the fingers next to it.
+                if tall[k] is None and nets[k] is not None and nets[k + 1] is not None:
+                    tall[k] = min(next(w for w in widths[k::-1] if w), next(w for w in widths[k:] if w))
+            a = 0
+            for h, run in itertools.groupby(tall):
+                b = a + len(list(run))
+                if h:
+                    y0, y1 = sorted((edge, edge + up * h))
+                    S.box("activ", xs[a] - act_hang, y0, xs[b] + act_hang, y1)
+                a = b
+            heights_of.append(tall)
+        profiles.append(heights_of)
     S.box("nsd", ax0 - sd, n_y0 - sd, ax1 + sd, n_y1 + sd)
     S.box("psd", ax0 - sd, p_y0 - sd, ax1 + sd, p_y1 + sd)
-    for gx, _ in gates:
-        S.box("gatpoly", gx - pw // 2, n_y0 - ext, gx + pw // 2, p_y1 + ext)
+    for gx, _, on_n, on_p in gates:
+        # A column that gates one strip stops short of the other's diffusion.
+        S.box("gatpoly", gx - pw // 2, n_y0 - ext if on_n else n_y1 + R["poly_to_activ_nm"],
+              gx + pw // 2, p_y1 + ext if on_p else p_y0 - R["poly_to_activ_nm"])
 
     # Taps, placed as in the pattern plans (see `_layout_pairing`).
     tap_h = cont + 2 * R["activ_enc_cont_nm"]
@@ -2707,49 +2732,67 @@ def _layout_routed(cell, proc, lay, devices):
         hang = max(landing // 2, half_c)
         m1.append((net, (node_xs[0] - hang, min(cy, rrect[1]), node_xs[-1] + hang, max(cy + cont, rrect[3]))))
 
-    # The coarsest step, no wider than half a wire, on which node columns, gate
-    # columns and the pin grid all sit.
-    common = math.gcd(P // 2, G)
-    step = next((d for d in range(mw // 2, 0, -1) if not common % d and not d % grid), None)
-    if step is None or (landing // 2) % grid or (mw // 2) % grid:
-        raise PlaceError(f"the routing step and Metal1 half widths must be on the {grid} nm grid")
+    # Routing lines through every node column, gate column and pin grid point,
+    # no further apart than half a wire.
+    if (landing // 2) % grid or (mw // 2) % grid or P // 2 % grid or G % grid:
+        raise PlaceError(f"the routing lines and Metal1 half widths must be on the {grid} nm grid")
     pad_half = half_c + R["poly_enc_cont_nm"]
     if P - 2 * act_hang < R["activ_space_nm"]:
         raise PlaceError("gate pitch too small to part two stages' diffusion")
-    rg = maze.Grid(step, W, rail // 2 + ms + mw // 2, H - rail // 2 - ms - mw // 2, mw, ms, landing)
+    route_x = maze.lines([*node_xs, *(gx for gx, *_ in gates), *range(0, W + 1, G), W], mw // 2, grid)
+    y_lo, y_hi = rail // 2 + ms + mw // 2, H - rail // 2 - ms - mw // 2
+    route_y = [y for y in maze.lines([*range(0, H + 1, G), H], mw // 2, grid) if y_lo <= y <= y_hi]
+    rg = maze.Grid(route_x, route_y, mw, ms, (landing, land_h))
+    column = {x: i for i, x in enumerate(route_x)}
 
     def rows(lo, hi):
-        return range(-(-lo // step), hi // step + 1)
+        return range(bisect.bisect_left(route_y, lo), bisect.bisect_right(route_y, hi))
 
     inset = R["activ_enc_cont_nm"] + half_c
     # A rail node: one contact at the rail-side end, on a straight stub.
-    n_rows, p_rows = rows(n_y0 + inset, n_y1 - inset), rows(p_y0 + inset, p_y1 - inset)
-    if not n_rows or not p_rows:
-        raise PlaceError("diffusion too short for a contact on the routing step")
+    n_first, p_last = rows(n_y0 + inset, H)[0], rows(0, p_y1 - inset)[-1]
     diffusion = {}  # net -> terminal point lists of its diffusion nodes
-    for xs, nnets, pnets in blocks:
-        for nets, ys, own, stub_y in ((nnets, n_rows, vss, n_rows[0]), (pnets, p_rows, vdd, p_rows[-1])):
-            for x, net in zip(xs, nets):
+    for (xs, nnets, pnets, nw, pw_), tall in zip(blocks, profiles):
+        for nets, widths, heights_of, own, up in ((nnets, nw, tall[0], vss, True), (pnets, pw_, tall[1], vdd, False)):
+            # One node: the positions a diffusion runs unbroken between gates.
+            nodes, k = [], 0
+            while k < len(nets):
+                if nets[k] is not None:
+                    node = [k]
+                    while k < len(widths) and widths[k] is None and nets[k + 1] is not None:
+                        k += 1
+                        node.append(k)
+                    nodes.append(node)
+                k += 1
+            for node in nodes:
+                net, points = nets[node[0]], []
+                for k in node:
+                    # The taller neighbour reaches over the node.
+                    h = max(h for h in heights_of[max(k - 1, 0):k + 1] if h)
+                    ys = rows(n_y0 + inset, n_y0 + h - inset) if up else rows(p_y1 - h + inset, p_y1 - inset)
+                    if not ys:
+                        raise PlaceError("diffusion too short for a contact on the routing step")
+                    points += [(column[xs[k]], j) for j in ys]
                 if net == own:
-                    cy = stub_y * step
+                    x, cy = xs[node[0]], route_y[n_first if up else p_last]
                     S.box("cont", x - half_c, cy - half_c, x + half_c, cy + half_c)
-                    y0, y1 = (rail // 2, cy + landing // 2) if own == vss else (cy - landing // 2, H - rail // 2)
+                    y0, y1 = (rail // 2, cy + landing // 2) if up else (cy - landing // 2, H - rail // 2)
                     m1.append((net, (x - landing // 2, y0, x + landing // 2, y1)))
                 elif net in (vss, vdd):
                     raise PlaceError(f"a diffusion node on rail {net} of the wrong polarity")
                 else:
-                    diffusion.setdefault(net, []).append([(x // step, j) for j in ys])
+                    diffusion.setdefault(net, []).append(points)
     # A gate column: a poly pad and contact anywhere in the channel.
     gate_rows = rows(n_y1 + R["poly_to_activ_nm"] + pad_half, p_y0 - R["poly_to_activ_nm"] - pad_half)
     if not gate_rows:
         raise PlaceError("channel too short for a gate contact pad")
     gate_terms = {}
-    for gx, g in gates:
-        gate_terms.setdefault(g, []).append([(gx // step, j) for j in gate_rows])
+    for gx, g, _, _ in gates:
+        gate_terms.setdefault(g, []).append([(column[gx], j) for j in gate_rows])
     pins = set(cell["inputs"]) | set(cell["outputs"])
-    pin_points = [(px // step, py // step)
+    pin_points = [(column[px], rows(py, py)[0])
                   for px in range(G, W - landing // 2 + 1, G) if px >= landing // 2
-                  for py in range(G, H, G) if rg.j0 <= py // step <= rg.j1]
+                  for py in range(G, H, G) if y_lo <= py <= y_hi]
     nets = {}
     for net in sorted(set(diffusion) | set(gate_terms)):
         terms = diffusion.get(net, []) + gate_terms.get(net, []) + ([pin_points] if net in pins else [])
@@ -2765,9 +2808,9 @@ def _layout_routed(cell, proc, lay, devices):
         m1.extend((net, r) for r in wires)
         ndiff, ngate = len(diffusion.get(net, ())), len(gate_terms.get(net, ()))
         for k, point in enumerate(chosen):
-            px, py = point[0] * step, point[1] * step
+            px, py = route_x[point[0]], route_y[point[1]]
             if k < ndiff + ngate:
-                m1.append((net, rg.square(point, landing // 2)))
+                m1.append((net, rg.shape(point, rg.halves[1])))
                 S.box("cont", px - half_c, py - half_c, px + half_c, py + half_c)
             if k >= ndiff and k < ndiff + ngate:
                 S.box("gatpoly", px - pad_half, py - pad_half, px + pad_half, py + pad_half)
