@@ -1816,6 +1816,13 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
             return -(-v // grid) * grid
 
         enc_imp = R["tap_implant_enc_nm"]
+        # The well ends on the row edge, and the PMOS strip and the well tie
+        # both end at p_y1: the top margin has to hold both enclosures.
+        well_enc = max(R["nwell_enc_pactiv_nm"], R["nwell_enc_nactiv_nm"])
+        if H - p_y1 < well_enc:
+            raise PlaceError(f"tap_column_nm ends the n-well on the row edge: p_diff_top_margin_nm="
+                             f"{H - p_y1} nm is under the {well_enc} nm n-well enclosure of the PMOS strip "
+                             "and the well tie (nwell_enc_pactiv_nm, nwell_enc_nactiv_nm)")
         tap_x0 = up(max(-(-R["activ_space_nm"] // 2), enc_imp))
         cut_x0 = up(tap_x0 + R["activ_enc_cont_nm"])
         tap_x1 = up(cut_x0 + R["cont_nm"] + R["activ_enc_cont_nm"])
@@ -1826,6 +1833,12 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
             raise PlaceError(f"tap_column_nm={tap_col} nm leaves no room for the tie beside the devices: its "
                              f"implant (tap_implant_enc_nm={enc_imp}) and the device implant (sd_enc_activ_nm="
                              f"{sd}) need a column of at least {tap_col + short} nm")
+        # The two ties face each other across the channel, each implant
+        # reaching enc_imp past its diffusion: they may abut, not overlap.
+        if p_y0 - n_y1 < 2 * enc_imp:
+            raise PlaceError(f"channel {p_y0 - n_y1} nm between the two ties is narrower than their implant "
+                             f"enclosures (2 x tap_implant_enc_nm {enc_imp}): the substrate tie's psd would "
+                             "overlap the well tie's nsd")
 
     # Diffusion, implants, well: one rectangle per run of equal-height columns,
     # cut at this strip's own breaks. Neighbouring runs each reach `act_hang`
@@ -1869,13 +1882,17 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
                     # last run reach the cell edges.
                     left, right = (min(left, 0) if c0 == 0 else left, max(right, W) if c1 == N - 1 else right)
                 top = well_y1 + R["nwell_enc_nactiv_nm"]
+                bottom = p_y1 - h - nwe
                 if tap_col:
                     # The well tie sits in the column, inside the row: enclose
                     # it, and end on the row edge the mirrored row shares.
                     top = H
                     if c0 == 0:
+                        # The tie is as tall as the tallest run, which
+                        # need not be this one.
                         left = min(left, tap_x0 - R["nwell_enc_nactiv_nm"])
-                S.box("nwell", left, p_y1 - h - nwe, right, top)
+                        bottom = min(bottom, p_y0 - R["nwell_enc_nactiv_nm"])
+                S.box("nwell", left, bottom, right, top)
 
     # Poly columns: one stripe per gate column, crossing whichever strip holds
     # a finger there. A stripe whose column the other strip's device does not

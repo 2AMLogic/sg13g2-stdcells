@@ -8294,6 +8294,41 @@ class AbuttablePilot(unittest.TestCase):
                 with self.assertRaisesRegex(gl.PlaceError, "need a column of at least"):
                     layout_of(cfg["cells"][0], cfg)
 
+    def test_the_well_encloses_the_pmos_strip_and_the_tie_at_the_row_edge(self):
+        """The well ends on the row edge, so the top margin holds both
+        enclosures or the placement is refused."""
+        for rules, need in (({}, 310), ({"nwell_enc_nactiv_nm": 350}, 350)):
+            with self.subTest(rules=rules):
+                cfg = copy.deepcopy(self.cfg)
+                cfg["layout"]["rules"].update(rules)
+                R = cfg["layout"]["rules"]
+                cfg["layout"]["p_diff_top_margin_nm"] = need
+                S, _, H = layout_of(cfg["cells"][0], cfg)
+                wells = [b[1:] for b in S.boxes if b[0] == "nwell"]
+                pmos = [b[1:] for b in S.boxes if b[0] == "activ" and b[4] == H - need]
+                self.assertEqual(len(pmos), 2)  # the strip and the well tie
+                for activ in pmos:
+                    enc = R["nwell_enc_nactiv_nm" if activ[2] - activ[0] < 500 else "nwell_enc_pactiv_nm"]
+                    best = max(min(activ[0] - w[0], activ[1] - w[1], w[2] - activ[2], w[3] - activ[3])
+                               for w in wells)
+                    self.assertGreaterEqual(best, enc, activ)
+                cfg["layout"]["p_diff_top_margin_nm"] = need - 10
+                with self.assertRaisesRegex(gl.PlaceError, f"under the {need} nm n-well enclosure"):
+                    layout_of(cfg["cells"][0], cfg)
+
+    def test_tie_implants_that_would_overlap_in_the_channel_are_refused(self):
+        """A column wide enough in x, so only the y clearance can refuse."""
+        cfg = copy.deepcopy(self.cfg)
+        cfg["layout"]["tap_column_nm"] = 2300
+        S, _, _ = layout_of(cfg["cells"][0], cfg)
+        ties = sorted((b[1:] for b in S.boxes if b[0] == "activ" and b[3] - b[1] < 500), key=lambda a: a[1])
+        channel = ties[1][1] - ties[0][3]
+        cfg["layout"]["rules"]["tap_implant_enc_nm"] = channel // 2
+        S, _, _ = layout_of(cfg["cells"][0], cfg)  # abutting is allowed
+        cfg["layout"]["rules"]["tap_implant_enc_nm"] = 800
+        with self.assertRaisesRegex(gl.PlaceError, "between the two ties"):
+            layout_of(cfg["cells"][0], cfg)
+
     def test_the_new_keys_are_checked(self):
         for drop in ("tap_column_nm", "tap_implant_enc_nm"):
             with self.subTest(without=drop):

@@ -158,9 +158,9 @@ Three further keys place the cell beside its neighbours (issue #529; used by
 which refuses them):
 
 * `tap_column_nm` -- the two body ties leave the rails for a column at the
-  cell's left edge, this much wider than the cell without it: the substrate tie
-  beside the NMOS strip, the well tie beside the PMOS strip, each strapped to
-  its rail in Metal1. The tie diffusion stands half `activ_space_nm` (rounded
+  cell's left edge; the device columns shift right by this much (before any
+  width rounding): the substrate tie beside the NMOS strip, the well tie beside
+  the PMOS strip, each strapped to its rail in Metal1. The tie diffusion stands half `activ_space_nm` (rounded
   up to the grid) inside the edge. The PMOS implant reaches the top and right
   edges, and the n-well the top and both sides (past the left edge where the
   well tie's enclosure asks it), so they merge with a neighbour's.
@@ -169,7 +169,10 @@ which refuses them):
   substrate tie's p+ implant also reaches the left edge. The tie stands at
   least this far inside the edge. A column too narrow for the tie implant and
   the device implant of the other type to both keep their enclosures is
-  refused; neither is clipped.
+  refused; neither is clipped. The two tie implants may abut in the channel;
+  settings where they would overlap are refused. The n-well ends on the top
+  edge, so a `p_diff_top_margin_nm` under `nwell_enc_pactiv_nm` or
+  `nwell_enc_nactiv_nm` is refused too.
 * `cell_width_step_nm` -- the cell width is rounded up to a multiple of this,
   whatever the gate pitch. At 420 it keeps a neighbour's pins on the grid.
 
