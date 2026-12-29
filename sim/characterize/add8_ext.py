@@ -6,7 +6,8 @@
 
 ``extract`` writes one parasitic-annotated netlist per folded cell (`klt extract`).
 ``characterize`` measures those netlists with the same runner, table axes and
-settling window as the four-cell benchmark view, then writes a *new* Liberty and
+settling window as the four-cell benchmark view, keeps klt's Liberty as
+``add8_ext/three_cells.lib``, and ``merge`` then writes a *new* Liberty and
 LEF: the four cells of ``views/sg13g2_stdcells_add8_own_tt_1p20v_25c.lib``, byte
 for byte, plus the three, each with the area of its own layout. No existing view
 is written. ``check`` is tool-free and verifies the committed files.
@@ -41,6 +42,8 @@ BASE_CONFIG = ROOT / "layout" / "example_config.json"
 CONFIG = ROOT / "layout" / "folded" / "config.json"
 GDS_DIR = ROOT / "layout" / "folded" / "gds"
 NETLISTS = Path(__file__).resolve().parent / "add8_ext"
+#: klt's own output for the three added cells, before areas and the merge.
+RAW_LIB = NETLISTS / "three_cells.lib"
 
 LEF_NOTE = ("# add8 benchmark only (issue #540): the macros of sg13g2_stdcells.lef (0.42 um gate\n"
             "# pitch) plus three of layout/folded (0.58 um). The latter are not multiples of the\n"
@@ -73,14 +76,21 @@ def lef_macro_blocks(text: str) -> dict[str, str]:
     return {m[1]: m[0] for m in re.finditer(r"^MACRO (\S+)\n.*?^END \1\n", text, re.MULTILINE | re.DOTALL)}
 
 
+#: klt writes these two from the run's cell list, so they differ between any two runs.
+_COMMENTS = re.compile(r"/\*.*?\*/\n?|^[ \t]*comment[ \t]*:.*\n", re.DOTALL | re.MULTILINE)
+MERGED_COMMENT = ("Merged by sim/characterize/add8_ext.py from `klt characterize` output of two runs; "
+                  "see the .provenance sidecar for each cell's netlist, layout and record.")
+
+
 def _header(text: str) -> str:
-    """Everything before the first cell group, without the library's own name."""
-    head = text[:re.search(r"^[ \t]*cell\s*\(", text, re.MULTILINE).start()]
+    """Everything before the first cell group, without the library's name and comments."""
+    head = _COMMENTS.sub("", text[:re.search(r"^[ \t]*cell\s*\(", text, re.MULTILINE).start()])
     return re.sub(r"^library\s*\(\w+\)", "library ()", head, flags=re.MULTILINE)
 
 
 def merge_liberty(base: str, added: str, name: str) -> str:
-    """``base`` under the library name ``name`` with every cell group of ``added`` appended.
+    """``base`` under the library name ``name`` with every cell group of ``added`` appended
+    and, where ``base`` carries klt's comments, one that describes the merge.
 
     Refuses views whose headers (units, voltage, thresholds, table templates) differ.
     """
@@ -95,7 +105,15 @@ def merge_liberty(base: str, added: str, name: str) -> str:
     merged, count = re.subn(r"^library\s*\(\w+\)", f"library ({name})", merged, flags=re.MULTILINE)
     if count != 1:
         raise ViewError("expected exactly one library group")
-    return merged
+    merged = re.sub(r"\A/\*.*?\*/", f"/*\n * {MERGED_COMMENT}\n */", merged, flags=re.DOTALL)
+    return re.sub(r"^([ \t]*comment[ \t]*:).*$", lambda m: f'{m[1]} "{MERGED_COMMENT}";', merged,
+                  flags=re.MULTILINE)
+
+
+def merged_liberty() -> str:
+    """The base view plus the raw three-cell output with each cell's own layout area."""
+    areas = gen_abstracts.build(gen_abstracts._load_config(CONFIG), GDS_DIR)[1]
+    return merge_liberty(BASE_LIB.read_text(), gen_abstracts.apply_areas(RAW_LIB.read_text(), areas), NAME)
 
 
 def merged_lef() -> str:
@@ -124,18 +142,17 @@ def extract(pdk_root: str) -> None:
 
 
 def characterize(pdk_dir: Path, backend: str = "local") -> None:
-    with tempfile.TemporaryDirectory(prefix="sg13g2-add8-ext-") as tmp:
-        tmp = Path(tmp)
-        staged = tmp / f"{NAME}.lib"
-        record = characterize_library(CONFIG, DEFAULT_CORNER, pdk_dir, lib_path=staged,
-                                      netlist_dir=NETLISTS, backend=backend)
-        run = json.loads(Path(str(staged) + ".provenance").read_text())
-        base = json.loads(Path(str(BASE_LIB) + ".provenance").read_text())
-        differences = [k for k in ("klt_version", "simulator", "pdk", "corner") if run[k] != base[k]]
-        config = gen_abstracts._load_config(CONFIG)
-        areas = gen_abstracts.build(config, GDS_DIR)[1]
-        added = gen_abstracts.apply_areas(staged.read_text(), areas)
-        LIB.write_text(merge_liberty(BASE_LIB.read_text(), added, NAME))
+    print(characterize_library(CONFIG, DEFAULT_CORNER, pdk_dir, lib_path=RAW_LIB,
+                               netlist_dir=NETLISTS, backend=backend))
+    merge()
+
+
+def merge() -> None:
+    """Write the view, the LEF and the sidecar from the committed raw Liberty."""
+    run = json.loads(Path(str(RAW_LIB) + ".provenance").read_text())
+    base = json.loads(Path(str(BASE_LIB) + ".provenance").read_text())
+    differences = [k for k in ("klt_version", "simulator", "pdk", "corner") if run[k] != base[k]]
+    LIB.write_text(merged_liberty())
     LEF.write_text(merged_lef())
     cells = {}
     for name in base["cells"]:
@@ -148,7 +165,7 @@ def characterize(pdk_dir: Path, backend: str = "local") -> None:
         name = cell["name"]
         cells[name] = {"netlist": _rel(NETLISTS / f"{name}.spice"),
                        "netlist_sha256": sha256(NETLISTS / f"{name}.spice"),
-                       "tables_from": record.stem,
+                       "tables_from": run["evidence_record"],
                        "layout_config": _rel(CONFIG),
                        "gds": _rel(GDS_DIR / f"{name}.gds"),
                        "gds_sha256": sha256(GDS_DIR / f"{name}.gds")}
@@ -156,7 +173,6 @@ def characterize(pdk_dir: Path, backend: str = "local") -> None:
                   "base_liberty": _rel(BASE_LIB), "base_liberty_sha256": sha256(BASE_LIB),
                   "characterization": run, "differs_from_base": differences, "cells": cells}
     PROVENANCE.write_text(json.dumps(provenance, indent=2, sort_keys=True) + "\n")
-    print(record)
 
 
 def check() -> list[str]:
@@ -167,6 +183,8 @@ def check() -> list[str]:
                          (BASE_LIB, prov["base_liberty_sha256"])):
         if sha256(path) != digest:
             problems.append(f"{_rel(path)} does not match its recorded sha256")
+    if LIB.read_text() != merged_liberty():
+        problems.append(f"{_rel(LIB)} is not what the four-cell view, the raw Liberty and the areas give")
     if LEF.read_text() != merged_lef():
         problems.append(f"{_rel(LEF)} is not what the shipped LEF and the folded GDS give")
     blocks, base = cell_blocks(LIB.read_text()), cell_blocks(BASE_LIB.read_text())
@@ -197,7 +215,7 @@ def check() -> list[str]:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python3 -m sim.characterize.add8_ext")
-    ap.add_argument("step", choices=["extract", "characterize", "check"])
+    ap.add_argument("step", choices=["extract", "characterize", "merge", "check"])
     ap.add_argument("--pdk-root", default=os.environ.get("PDK_ROOT", ""), help="for extract")
     ap.add_argument("--pdk-dir", type=Path, help="for characterize: a clean IHP-Open-PDK ihp-sg13g2 checkout")
     ap.add_argument("--backend", choices=["local", "batch"], default="local",
@@ -209,6 +227,8 @@ def main(argv=None) -> int:
         if not args.pdk_dir:
             ap.error("characterize needs --pdk-dir")
         characterize(args.pdk_dir.resolve(), args.backend)
+    elif args.step == "merge":
+        merge()
     else:
         problems = check()
         print("\n".join(problems) or "pass")
