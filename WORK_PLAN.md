@@ -3,12 +3,12 @@
 This backlog snapshot comes from GitHub labels. The [project roadmap](ROADMAP.md) describes the milestones and their rationale.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-28T04:37:23Z (snapshot; compare against live labels)_
+_Generated: 2026-12-29T07:36:30Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#504**: layout: target the maximal DRC deck — spec 0005 (proposed) and a pilot nand2_1 clean on both decks *(held: champion ratification hold)*
+_None._
 
 ## Very Important
 
@@ -20,8 +20,7 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
-- **#286**: Measure the three add8 benchmark ratios against re-characterized sg13g2_stdcell
-- **#494**: layout: target the PDK's maximal DRC deck — amend spec row 7 and draw one pilot cell clean on both decks
+_None._
 
 ## Ready
 
@@ -39,32 +38,30 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#286**: Measure the three add8 benchmark ratios against re-characterized sg13g2_stdcell
-- **#494**: layout: target the PDK's maximal DRC deck — amend spec row 7 and draw one pilot cell clean on both decks
+- **#539**: Draw the inverters and folded NOR/AOI/OAI cells with the in-cell tie column so they pass DRC when abutted
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#541**: layout/tie: draw the inverters and folded NOR/AOI/OAI cells with the in-cell tie column
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides), and PRs marked `*(draft: not queued)*` are drafts the Champion queue skips.
 
-- **#504**: layout: target the maximal DRC deck — spec 0005 (proposed) and a pilot nand2_1 clean on both decks — closes #494 *(held: champion ratification hold)*
+_None._
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
 - **#3**: Gap-to-T1 tracker: sg13g2-stdcells artifact-presence survey *(curated)*
-- **#286**: Measure the three add8 benchmark ratios against re-characterized sg13g2_stdcell *(curated)*
-- **#494**: layout: target the PDK's maximal DRC deck — amend spec row 7 and draw one pilot cell clean on both decks *(curated)*
+- **#539**: Draw the inverters and folded NOR/AOI/OAI cells with the in-cell tie column so they pass DRC when abutted *(curated)*
 
 ## Proposed (Architect / Hermit)
 
-_None._
+- **#523**: Use one command path for LVS and ERC report freshness *(hermit)*
 
 ## Epics
 
@@ -74,15 +71,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 0 |
 | Very important | 0 |
-| Important | 2 |
+| Important | 0 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
-| Held, no other bucket | 3 |
-| PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 1 |
-| Curated | 3 |
-| Architect / Hermit proposals | 0 |
+| In Progress (`loom:building`) | 1 |
+| Held, no other bucket | 2 |
+| PRs awaiting review | 1 |
+| Approved PRs awaiting merge | 0 |
+| Curated | 2 |
+| Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
