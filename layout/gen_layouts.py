@@ -220,6 +220,12 @@ def validate_layout(config):
             raise ValueError(f"layout.rules.{k} must be a positive int")
     if ("tap_column_nm" in lay) != ("tap_implant_enc_nm" in rules):
         raise ValueError("layout.tap_column_nm and layout.rules.tap_implant_enc_nm go together")
+    # These move drawn edges across the whole cell, contacts included.
+    grid = gn.grid_nm(config.get("process") or {})
+    for where, obj, k in (("layout", lay, "tap_column_nm"), ("layout", lay, "cell_width_step_nm"),
+                          ("layout.rules", rules, "tap_implant_enc_nm")):
+        if k in obj and obj[k] % grid:
+            raise ValueError(f"{where}.{k} must be a multiple of the {grid} nm grid")
     if "nwell_to_edges" in lay and not isinstance(lay["nwell_to_edges"], bool):
         raise ValueError("layout.nwell_to_edges must be true or false")
     if lay["gate_pitch_nm"] % 2:
@@ -606,6 +612,40 @@ def _drawn_rule_violation(boxes, R):
             if step:
                 return (f"the finished diffusion has a side edge at x {step[0]} nm over y {step[1]}..{step[2]} nm "
                         "under a gate: two diffusion heights lie under one gate")
+    return None
+
+
+def _abutment_violation(boxes, m1, W, H, R, supplies):
+    """What a W x H cell breaks beside a copy of itself, described, else None.
+    The copy stands in the same row (moved, or mirrored about either side edge)
+    or in a mirrored row (mirrored about either rail). `m1` is every Metal1
+    rectangle as (net, rect). Across an edge no poly, diffusion or contact may
+    touch, Metal1 may touch only on one supply net, psd may not overlap nsd,
+    and the merged shapes of the two keep DRAWN_RULES."""
+    for case, sx, dx, sy, dy in (("in a row", 1, W, 1, 0), ("mirrored at the right edge", -1, 2 * W, 1, 0),
+                                 ("mirrored at the left edge", -1, 0, 1, 0), ("across the VSS rail", 1, 0, -1, 0),
+                                 ("across the VDD rail", 1, 0, -1, 2 * H)):
+        def image(r):
+            xs, ys = sorted((sx * r[0] + dx, sx * r[2] + dx)), sorted((sy * r[1] + dy, sy * r[3] + dy))
+            return xs[0], ys[0], xs[1], ys[1]
+
+        def touch(a, b):
+            return a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3]
+
+        copies = [(b[0], *image(b[1:])) for b in boxes]
+        for a in boxes:
+            for b in copies:
+                if a[0] == b[0] and a[0] in ("gatpoly", "activ", "cont") and touch(a[1:], b[1:]):
+                    return f"{case}, {a[0]} joins the neighbour's at {a[1:]}"
+                if {a[0], b[0]} == {"psd", "nsd"} and _overlap_or_close(a[1:], b[1:], 0):
+                    return f"{case}, {a[0]} overlaps the neighbour's {b[0]} at {a[1:]}"
+        for net, a in m1:
+            for other, b in m1:
+                if touch(a, image(b)) and not (net == other and net in supplies):
+                    return f"{case}, metal1 of {net} joins the neighbour's {other} at {a}"
+        broken = _drawn_rule_violation(boxes + copies, R)
+        if broken:
+            return f"{case}, {broken}"
     return None
 
 
@@ -2703,6 +2743,12 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
             broken = measure(S.boxes, R[key])
             if broken:
                 raise _DrawnRuleError(broken)
+    # With the ties off the rails the cell claims to abut: measure that too.
+    if tap_col:
+        rail_m1 = [(vss, (0, -rail // 2, W, rail // 2)), (vdd, (0, H - rail // 2, W, H + rail // 2))]
+        broken = _abutment_violation(S.boxes, m1 + rail_m1, W, H, R, (vdd, vss))
+        if broken:
+            raise _DrawnRuleError(f"beside a copy of itself {broken}")
     return S, W, H
 
 

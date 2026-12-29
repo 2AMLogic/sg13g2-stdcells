@@ -176,6 +176,15 @@ which refuses them):
 * `cell_width_step_nm` -- the cell width is rounded up to a multiple of this,
   whatever the gate pitch. At 420 it keeps a neighbour's pins on the grid.
 
+`tap_column_nm`, `tap_implant_enc_nm` and `cell_width_step_nm` must be
+multiples of the process grid, so that no contact leaves it. With
+`tap_column_nm` the finished cell is also measured against a copy of itself,
+moved along the row and mirrored about each of its four edges. It is refused
+if poly, diffusion or a contact would touch across an edge, if Metal1 would
+join other than one supply to itself, if psd would overlap nsd, or if the two
+together break a `DRAWN_RULES` width or space. Cells unlike each other are not
+checked.
+
 `sd_enc_activ_nm` already sets what `pSD.i` asks (p+ implant enclosure of a
 PMOS gate, 0.30 um): the pilot sets it to 300. `pSD.j` (p+ implant space to an
 NMOS gate, 0.30 um) is met by the same value through the substrate tap: its

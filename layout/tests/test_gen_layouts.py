@@ -8320,6 +8320,9 @@ class AbuttablePilot(unittest.TestCase):
         """A column wide enough in x, so only the y clearance can refuse."""
         cfg = copy.deepcopy(self.cfg)
         cfg["layout"]["tap_column_nm"] = 2300
+        # Implants this deep also come near the neighbour's across the edges;
+        # a small psd space leaves the y clearance as the only thing tested.
+        cfg["layout"]["rules"]["psd_space_nm"] = 40
         S, _, _ = layout_of(cfg["cells"][0], cfg)
         ties = sorted((b[1:] for b in S.boxes if b[0] == "activ" and b[3] - b[1] < 500), key=lambda a: a[1])
         channel = ties[1][1] - ties[0][3]
@@ -8328,6 +8331,44 @@ class AbuttablePilot(unittest.TestCase):
         cfg["layout"]["rules"]["tap_implant_enc_nm"] = 800
         with self.assertRaisesRegex(gl.PlaceError, "between the two ties"):
             layout_of(cfg["cells"][0], cfg)
+
+    def test_a_cell_that_cannot_abut_itself_is_refused(self):
+        """Each places alone; beside a copy it shorts or breaks a space."""
+        for rules, layout, why in (
+                # Gate poly reaches both rails and joins the mirrored row's.
+                ({"poly_endcap_nm": 400}, {}, "across the VSS rail, gatpoly joins"),
+                # Poly stops short of the rail but under poly_space_nm apart.
+                ({"poly_endcap_nm": 320}, {}, "across the VSS rail.*gatpoly space"),
+                # Tie implant under psd_space_nm from the neighbour's implant.
+                ({"tap_implant_enc_nm": 380}, {"tap_column_nm": 2300}, "psd space")):
+            with self.subTest(rules=rules):
+                cfg = copy.deepcopy(self.cfg)
+                cfg["layout"].update(layout)
+                cfg["layout"]["rules"].update(rules)
+                if why == "psd space":
+                    # Another pairing fails the area rule first and would be
+                    # the one reported.
+                    del cfg["layout"]["rules"]["m1_min_area_nm2"]
+                with self.assertRaisesRegex(gl.PlaceError, why):
+                    layout_of(cfg["cells"][0], cfg)
+
+    def test_each_abutment_direction_is_measured(self):
+        """One implant square 50 nm inside each edge: 100 nm from its copy."""
+        R = self.cfg["layout"]["rules"]
+        W, H = 2000, 3000
+        for box, why in (((50, 1000, 250, 1200), "left edge"), ((1750, 1000, 1950, 1200), "in a row|right edge"),
+                         ((900, 50, 1100, 250), "VSS rail"), ((900, 2750, 1100, 2950), "VDD rail")):
+            with self.subTest(box=box):
+                self.assertRegex(gl._abutment_violation([("psd", *box)], [], W, H, R, ()), why)
+        self.assertIsNone(gl._abutment_violation([("psd", 900, 1000, 1100, 1200)], [], W, H, R, ()))
+
+    def test_values_off_the_grid_are_refused(self):
+        for key, value in (("tap_column_nm", 311), ("cell_width_step_nm", 421), ("tap_implant_enc_nm", 31)):
+            with self.subTest(key=key):
+                cfg = copy.deepcopy(self.cfg)
+                (cfg["layout"]["rules"] if key == "tap_implant_enc_nm" else cfg["layout"])[key] = value
+                with self.assertRaisesRegex(ValueError, f"{key} must be a multiple of the 10 nm grid"):
+                    gl.validate(cfg)
 
     def test_the_new_keys_are_checked(self):
         for drop in ("tap_column_nm", "tap_implant_enc_nm"):
