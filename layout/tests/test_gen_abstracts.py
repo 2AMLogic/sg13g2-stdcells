@@ -471,6 +471,10 @@ class Cli(unittest.TestCase):
             "sg13g2_stdcells_add8_ext_tt_1p20v_25c.lib.provenance",
             "sg13g2_stdcells_add8_own_tt_1p20v_25c.lib",
             "sg13g2_stdcells_add8_own_tt_1p20v_25c.lib.provenance",
+            "sg13g2_stdcells_ff_1p32v_m40c.lib",
+            "sg13g2_stdcells_ff_1p32v_m40c.lib.provenance",
+            "sg13g2_stdcells_ss_1p08v_125c.lib",
+            "sg13g2_stdcells_ss_1p08v_125c.lib.provenance",
             "sg13g2_stdcells_tt_1p20v_25c.lib.provenance",
         ])
 
