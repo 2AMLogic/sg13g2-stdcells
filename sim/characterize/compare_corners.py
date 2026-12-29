@@ -21,9 +21,6 @@ different cells, arcs, tables, axes or placement areas, or evidence that does
 not match its view) or, with ``--check``,
 when the committed report is not what the committed views give.
 
-The FF and SS views are not committed yet (issue #544), so the command reports
-nothing until they are.
-
 The TT view is ``sg13g2_stdcells_add8_own_tt_1p20v_25c.lib``: the same four
 cells as the original TT view, measured with the 3 ns settling window the FF
 and SS runs use.

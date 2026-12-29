@@ -65,3 +65,19 @@ def test_local_submit_has_no_capacity_flag(monkeypatch, tmp_path):
 
 def test_wait_constant_matches_host_rule():
     assert runner.BATCH_CAPACITY_WAIT_S == 600
+
+
+def test_resume_flag_is_opt_in_and_lands_before_the_request_path(monkeypatch, tmp_path):
+    cmd, _ = run_and_capture(monkeypatch, "batch", tmp_path=tmp_path)
+    assert "--resume" not in cmd
+
+    seen = {}
+
+    def fake_run(argv, **_kwargs):
+        seen["cmd"] = list(argv)
+        return subprocess.CompletedProcess(argv, 0, stdout="{}", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    runner.run_klt({}, workdir=tmp_path, backend="batch", resume=True)
+    assert "--resume" in seen["cmd"]
+    assert seen["cmd"][-1].endswith("request.json")

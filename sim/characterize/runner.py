@@ -12,6 +12,7 @@ clean IHP-Open-PDK git checkout refuses the run before anything is written.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -174,13 +175,15 @@ def pdk_provenance(pdk_dir) -> dict:
 
 
 def run_klt(request: dict, *, workdir: Path, backend: str = "local",
-            lib_path: Path | None = None) -> dict:
+            lib_path: Path | None = None, resume: bool = False) -> dict:
     """Write ``request`` to ``workdir``, run klt, return the parsed JSON response.
 
     Raises :class:`CharacterizeFailed` loudly on a non-zero exit or unparsable output
     (e.g. a missing cell/arc) -- nothing is recorded in that case.
 
-    The caller owns ``workdir`` and its cleanup.
+    The caller owns ``workdir`` and its cleanup. ``resume`` reuses the cells
+    an earlier attempt in the same ``workdir`` already collected, and
+    re-attaches to batch jobs it already submitted.
     """
     scratch = Path(workdir)
     scratch.mkdir(parents=True, exist_ok=True)
@@ -190,6 +193,8 @@ def run_klt(request: dict, *, workdir: Path, backend: str = "local",
            "-o", str(scratch / "out"), str(req_path)]
     if lib_path is not None:
         cmd[-1:-1] = ["--lib", str(lib_path)]
+    if resume:
+        cmd[-1:-1] = ["--resume"]
     if backend == "batch":
         cmd[-1:-1] = ["--wait-for-capacity", str(BATCH_CAPACITY_WAIT_S)]
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
@@ -440,7 +445,8 @@ def provenance_for(config: Path, corner: dict, data: dict, git: dict | None = No
 
 def characterize_library(config: Path, corner: str, pdk_dir, lib_path: Path | None = None,
                          backend: str = "local", records_dir: Path = RECORDS_DIR,
-                         supersedes: str | None = None, *, is_baseline: bool = False) -> Path:
+                         supersedes: str | None = None, *, is_baseline: bool = False,
+                         work_dir: Path | None = None) -> Path:
     """Characterize every cell of ``config`` into one committed ``.lib`` + sidecar + record.
 
     The view defaults to the corner-named path under ``views/``
@@ -450,6 +456,11 @@ def characterize_library(config: Path, corner: str, pdk_dir, lib_path: Path | No
     The PDK revision is captured from the ``pdk_dir`` checkout before klt
     runs (:func:`pdk_provenance`), so a checkout that is dirty, foreign or
     not a git checkout at all refuses the run before anything is written.
+
+    Scratch files go to a temporary directory unless ``work_dir`` is given.
+    A ``work_dir`` (outside the repository) is kept, so that a run that failed
+    part way, for example on fleet capacity, can be repeated with the same
+    directory without losing the cells already simulated.
     """
     pdk = pdk_provenance(pdk_dir)
     if backend == "batch":
@@ -457,8 +468,10 @@ def characterize_library(config: Path, corner: str, pdk_dir, lib_path: Path | No
     lib_path = lib_path or default_lib_path(corner, is_baseline=is_baseline)
     name = baseline.NAME if is_baseline else library_view_name(corner)
     git = git_provenance(REPO_ROOT)
-    with tempfile.TemporaryDirectory(prefix="sg13g2-lib-") as tmp:
+    with (contextlib.nullcontext(work_dir) if work_dir
+          else tempfile.TemporaryDirectory(prefix="sg13g2-lib-")) as tmp:
         tmp = Path(tmp)
+        tmp.mkdir(parents=True, exist_ok=True)
         if is_baseline:
             if corner != DEFAULT_CORNER or lib_path.resolve() == DEFAULT_LIB:
                 raise CharacterizeFailed("baseline requires TT and a separate output view")
@@ -475,7 +488,9 @@ def characterize_library(config: Path, corner: str, pdk_dir, lib_path: Path | No
                                         library_name=name, backend=backend)
         simulated = netlist_sha256(cells, pdk_dir)  # of the bytes about to be simulated
         staged_lib = tmp / "staged.lib"  # klt writes here; published only after verification
-        response = run_klt(request, backend=backend, workdir=tmp / "work", lib_path=staged_lib)
+        staged_lib.unlink(missing_ok=True)  # never publish an earlier attempt's view
+        response = run_klt(request, backend=backend, workdir=tmp / "work", lib_path=staged_lib,
+                           **({"resume": True} if work_dir else {}))
         if backend == "batch":
             verify_worker_pdk(response, pdk, tmp / "work")
         data = {**build_run_data(response, backend), "pdk": pdk,
@@ -517,6 +532,9 @@ def main(argv=None) -> int:
                          "under views/)")
     ap.add_argument("--supersedes", default=None,
                     help="optional supersession reason recorded in the record header")
+    ap.add_argument("--work-dir", type=Path, default=None,
+                    help="keep scratch files here and resume an earlier attempt "
+                         "(default: a temporary directory)")
     args = ap.parse_args(argv)
     config = args.config or (baseline.CONFIG if args.baseline else DEFAULT_CONFIG)
     backend = args.backend or ("batch" if args.baseline else "local")
@@ -524,5 +542,7 @@ def main(argv=None) -> int:
     kwargs = {"lib_path": lib.resolve(), "backend": backend, "is_baseline": args.baseline}
     if args.supersedes:
         kwargs["supersedes"] = args.supersedes
+    if args.work_dir:
+        kwargs["work_dir"] = args.work_dir.resolve()
     print(characterize_library(config.resolve(), args.corner, Path(args.pdk_dir).resolve(), **kwargs))
     return 0

@@ -19,7 +19,9 @@
 #                    full campaign's four cells and the pilot's two)
 #   layouts          generated layouts are fresh
 #   views            the LEF abstract and the Liberty placement areas under
-#                    views/ are fresh (derived from the config and the GDS)
+#                    views/ are fresh (derived from the config and the GDS),
+#                    and the FF and SS views agree with their sidecars and the
+#                    committed three-corner delay comparison
 #   evidence-accept  the evidence check accepts the committed flow record
 #   evidence-reject  the evidence check rejects the negative control
 #   evidence-sta-fv-accept  the six-argument evidence check (gates 4 STA and 5
@@ -112,6 +114,15 @@ stage_layouts() {
 # and writes nothing; stdlib Python only, no OpenROAD and no PDK.
 stage_views() {
   python3 layout/gen_abstracts.py --config layout/example_config.json --check
+  # The FF and SS views (issue #544): each agrees with its sidecar and record,
+  # carries the same placement areas, and the committed delay comparison across
+  # the three corners is the one those views give. Stdlib only.
+  local view
+  for view in views/sg13g2_stdcells_ff_1p32v_m40c.lib views/sg13g2_stdcells_ss_1p08v_125c.lib; do
+    python3 -m sim.characterize.check_library --lib "$view"
+    python3 layout/gen_abstracts.py --config layout/example_config.json --lib "$view" --check
+  done
+  python3 -m sim.characterize.compare_corners --check
 }
 
 stage_evidence_accept() {
