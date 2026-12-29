@@ -1,0 +1,92 @@
+{
+  "cells": {
+    "sg13g2_a21oi_1": {
+      "gate_pitch_nm": 580,
+      "gds": "layout/tie/gds/sg13g2_a21oi_1.gds",
+      "gds_sha256": "c2cf826daa0b4e9928258d1508bce596d43c0e1ca34ec8b428d6b3a9c46cead7",
+      "layout_config": "layout/tie/config.json",
+      "layout_config_sha256": "ff27613315b461207fcb09a94f302aa95a96a34f531dddaccbbbaba9551d96b2",
+      "netlist": "sim/characterize/add8_tie/sg13g2_a21oi_1.spice",
+      "netlist_sha256": "ef8727398b3009e5021b901ef5d069eb1fd6f65a97ae33689145e43576c9e781",
+      "tables_from": "20261229-155841-e972adf"
+    },
+    "sg13g2_inv_1": {
+      "gate_pitch_nm": 580,
+      "gds": "layout/tie/gds/sg13g2_inv_1.gds",
+      "gds_sha256": "0ceae59f8f160fb996cffe2e5479004f5ca074fa5faec4bf18d3b00bcbd3ed97",
+      "layout_config": "layout/tie/config.json",
+      "layout_config_sha256": "ff27613315b461207fcb09a94f302aa95a96a34f531dddaccbbbaba9551d96b2",
+      "netlist": "sim/characterize/add8_tie/sg13g2_inv_1.spice",
+      "netlist_sha256": "68de581319d917298d96f26709000319a47638f35e45e089670addbe816e95d8",
+      "tables_from": "20261229-155841-e972adf"
+    },
+    "sg13g2_inv_2": {
+      "gate_pitch_nm": 580,
+      "gds": "layout/tie/gds/sg13g2_inv_2.gds",
+      "gds_sha256": "1d4c7672514e73b1ed577b53053ddbd5c4d19666a3bc6df3971896f8b196ca2b",
+      "layout_config": "layout/tie/config.json",
+      "layout_config_sha256": "ff27613315b461207fcb09a94f302aa95a96a34f531dddaccbbbaba9551d96b2",
+      "netlist": "sim/characterize/add8_tie/sg13g2_inv_2.spice",
+      "netlist_sha256": "4e563344c9426be4e9fddc2c0e6036512b5d12377ee71904c685b3e26b0966f1",
+      "tables_from": "20261229-155841-e972adf"
+    },
+    "sg13g2_inv_4": {
+      "gate_pitch_nm": 580,
+      "gds": "layout/tie/gds/sg13g2_inv_4.gds",
+      "gds_sha256": "b416266b8fa4833d3edba13a32790f24a77555d7e672d3fb6c3f029ee3249f3c",
+      "layout_config": "layout/tie/config.json",
+      "layout_config_sha256": "ff27613315b461207fcb09a94f302aa95a96a34f531dddaccbbbaba9551d96b2",
+      "netlist": "sim/characterize/add8_tie/sg13g2_inv_4.spice",
+      "netlist_sha256": "033de8f2a1fa9faef0e1da41863aede8e194c2b194ed317bb85125ab9fb72ce1",
+      "tables_from": "20261229-155841-e972adf"
+    },
+    "sg13g2_nand2_1": {
+      "gate_pitch_nm": 580,
+      "gds": "layout/pilot/abuttable/gds/sg13g2_nand2_1.gds",
+      "gds_sha256": "12f5c03f36eda8245819d88932b902fb7cb243a664ecc76ecb41a589a55b09ba",
+      "layout_config": "layout/pilot/abuttable/config.json",
+      "layout_config_sha256": "3ac74b98947b28684f5e0d35b6d201fb627c525ba8eac0e18999b5ab38cb8363",
+      "netlist": "sim/characterize/add8_tie/sg13g2_nand2_1.spice",
+      "netlist_sha256": "00fb6f3c7aabc54f6fc356a04e5418ff387e7de8ecbc53ee2daeef44717be7f3",
+      "tables_from": "20261229-155841-e972adf"
+    },
+    "sg13g2_nor2_1": {
+      "gate_pitch_nm": 580,
+      "gds": "layout/tie/gds/sg13g2_nor2_1.gds",
+      "gds_sha256": "592120c8c6212209bb201af323b6c7043e6fc3a845d49e4b5181162201a456c2",
+      "layout_config": "layout/tie/config.json",
+      "layout_config_sha256": "ff27613315b461207fcb09a94f302aa95a96a34f531dddaccbbbaba9551d96b2",
+      "netlist": "sim/characterize/add8_tie/sg13g2_nor2_1.spice",
+      "netlist_sha256": "e37fab01bf3ca251b921ecfccd489d67be6ade17376b40031d7abeb6e42a3965",
+      "tables_from": "20261229-155841-e972adf"
+    },
+    "sg13g2_o21ai_1": {
+      "gate_pitch_nm": 580,
+      "gds": "layout/tie/gds/sg13g2_o21ai_1.gds",
+      "gds_sha256": "8cdef0111794192e8d631f9b22a5e82767d2af64bc60e5559edebb106eabe960",
+      "layout_config": "layout/tie/config.json",
+      "layout_config_sha256": "ff27613315b461207fcb09a94f302aa95a96a34f531dddaccbbbaba9551d96b2",
+      "netlist": "sim/characterize/add8_tie/sg13g2_o21ai_1.spice",
+      "netlist_sha256": "63a23864b27545573a74a9f01ac92dc020b0673774fcf513e3034b81a46f2d53",
+      "tables_from": "20261229-155841-e972adf"
+    }
+  },
+  "corner": {
+    "name": "tt",
+    "process": "mos_tt",
+    "supply_v": 1.2,
+    "temperature_c": 25.0
+  },
+  "evidence_record": "20261229-155841-e972adf",
+  "klt_version": "klt 0.10.4.dev57+gc10ca4b5f898",
+  "lef": "views/sg13g2_stdcells_add8_tie.lef",
+  "lef_sha256": "e881c5359ee36267f82c5d528f255a1f2619583c024b944c9a0be52ba00d222d",
+  "liberty_sha256": "e469091ba6b104726bdad615d4c9576648a7201836d99a70675ccb0c8447bc2f",
+  "library": "sg13g2_stdcells_add8_tie_tt_1p20v_25c",
+  "pdk": {
+    "name": "IHP-Open-PDK",
+    "revision": "5cccb161f7492697cfa52eb14dc03beb00bdca9e"
+  },
+  "repo_commit": "e972adf1241d63b560e29b07bded191b810fe24d",
+  "simulator": "ngspice-47"
+}
