@@ -12,6 +12,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 LAYOUT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(LAYOUT))
@@ -269,6 +270,28 @@ class OutputStageSizing(unittest.TestCase):
         self.assertEqual(rc, 0, err)
         base = self._unsized()
         self.assertEqual({k for k in base if base[k] != files[k]}, {"break-pmos-p420.gds"})
+
+    def test_cli_writes_both_sets_with_keep_fingers_on_a_drc_base_cell(self):
+        rule = {"unit_p_nm": 820}
+        rc, err, plain = self._run_sized({"cells": {"sg13g2_inv_4": rule}})
+        self.assertEqual(rc, 0, err)
+        rc, err, kept = self._run_sized({"cells": {"sg13g2_inv_4": {**rule, "keep_fingers": True}}})
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(set(kept), set(self._unsized()))
+        # these widths already take the override's own fold, so the flag changes no bytes
+        self.assertEqual(kept, plain)
+
+    def test_drc_row_hands_the_generator_the_selector_it_was_given(self):
+        """The control is drawn under a new cell name, so the selector is
+        rebuilt for it; `keep_fingers` must survive that as a flag."""
+        row = next(r for r in gc.TABLE if r["cell"] == "sg13g2_inv_4")
+        for rule in ({"unit_p_nm": 820}, {"unit_p_nm": 820, "keep_fingers": True},
+                     {"unit_n_nm": 740, "unit_p_nm": 820, "keep_fingers": True}):
+            with self.subTest(rule=rule), mock.patch.object(gl, "generate", return_value={"x.gds": b""}) as generate:
+                gc.regenerate(row, {**CFG, "sizing": {"output_stage": {"cells": {"sg13g2_inv_4": rule}}}})
+                (cfg,), _ = generate.call_args
+                (cell,) = cfg["cells"]
+                self.assertEqual(cfg["sizing"], {"output_stage": {"cells": {cell["name"]: rule}}})
 
     def test_a_resize_that_changes_the_column_count_is_a_placement_error(self):
         for width, needed in ((400, 2), (1600, 8)):
