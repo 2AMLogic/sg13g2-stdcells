@@ -3807,7 +3807,7 @@ is still proposed.
 and `inv_4` (the pattern plans) and `sg13g2_nor2_1`, `a21oi_1` and `o21ai_1`
 (the maze plan, which now takes the three keys; its tie straps are obstacles
 of the routing as the rails are). All six read `clean` on both decks alone,
-and in 42 placements (`layout/pilot/abut.py --set tie`: each against a copy of
+and in seven placements each, 42 total (`layout/pilot/abut.py --set tie`: each against a copy of
 itself in the five placements, and side by side with the #529 `nand2_1` in
 both orders), every pin on the 420 nm grid, LVS `match`. The column is 320 nm
 with a 40 nm implant enclosure here, not the #529 310 / 30: on a 500 nm NMOS

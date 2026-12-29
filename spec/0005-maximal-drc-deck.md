@@ -339,14 +339,15 @@ stays proposed**, and ratifying it is a later PR's act.
 
 `layout/tie/RECORD.md` draws six more cells with the in-cell tie column at the
 pilot's settings -- `sg13g2_inv_1`, `inv_2`, `inv_4`, `nor2_1`, `a21oi_1` and
-`o21ai_1` -- and measures each alone and in 42 placements: `clean`, 0
+`o21ai_1` -- and measures each alone and in seven placements (42 total): `clean`, 0
 violations, on the curated deck and on `sg13g2_maximal.drc` (the sha256 named
 above, its rule categories asserted) for the cell alone, for `row`, `row_my`,
 `vss`, `vdd` and `row_left` against a copy of itself, and side by side with the
 #529 `sg13g2_nand2_1` on either side of it; every pin of both instances on the
 first instance's 0.42 um grid; LVS `match` for each cell alone. The maximal-deck
-runs of the three inverters alone carry a negative control (the shipped cell of
-the same name); the folded cells' and the abutted runs do not.
+runs of the six cells alone each carry a negative control (the shipped cell for
+the inverters; for the folded cells, their own cell with `sd_enc_activ_nm` 180,
+under `layout/tie/control/`); the abutted runs do not.
 
 Two things the section above did not know. The maze-routed plan refused the
 tie-column keys; it takes them now. And the #529 column is 3600 nm2 short of

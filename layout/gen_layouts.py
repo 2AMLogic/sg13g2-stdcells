@@ -2893,8 +2893,9 @@ def _layout_routed(cell, proc, lay, devices):
     S.box("nsd", ax0 - sd, n_y0 - sd, ax1 + sd, n_y1 + sd)
     if tap_col:
         # To the top and right cell edges, where the mirrored or next cell's
-        # implant merges with it.
-        S.box("psd", ax0 - sd, p_y0 - sd, W, H)
+        # implant merges with it, and past them where its enclosure of the
+        # PMOS strip needs more.
+        S.box("psd", ax0 - sd, p_y0 - sd, max(ax1 + sd, W), max(p_y1 + sd, H))
     else:
         S.box("psd", ax0 - sd, p_y0 - sd, ax1 + sd, p_y1 + sd)
     for gx, _, on_n, on_p in gates:
@@ -2912,7 +2913,7 @@ def _layout_routed(cell, proc, lay, devices):
         # n-well encloses the well tie and ends on the top and both side edges.
         tap_x0, cut_x0, tap_x1, tap_imp_x1 = _tie_column(lay, R, grid, H, n_y0, n_y1, p_y0, p_y1, ax0)
         enc_imp = R["tap_implant_enc_nm"]
-        left, right = min(min(ax0 - nwe, 0), tap_x0 - R["nwell_enc_nactiv_nm"]), W
+        left, right = min(min(ax0 - nwe, 0), tap_x0 - R["nwell_enc_nactiv_nm"]), max(ax1 + nwe, W)
         bottom = min(p_y0 - nwe, p_y0 - R["nwell_enc_nactiv_nm"])
         S.box("nwell", left, bottom, right, H)
         strap_x0 = cut_x0 - (landing - cont) // 2

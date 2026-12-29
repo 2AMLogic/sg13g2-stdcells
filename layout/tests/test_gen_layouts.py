@@ -8743,7 +8743,7 @@ class TieColumnCells(unittest.TestCase):
         cfg["layout"]["tap_column_nm"] = 320
         self.assertEqual(self.drawn("sg13g2_inv_1", cfg)[1], 2100)
         # Without the key the generator does not measure it: the #529 column draws.
-        cfg = self.plain
+        cfg = copy.deepcopy(self.plain)
         cfg["layout"].update(tap_column_nm=310, cell_width_step_nm=420)
         cfg["layout"]["rules"]["tap_implant_enc_nm"] = 30
         self.assertEqual(self.drawn("sg13g2_inv_1", cfg)[1], 2100)
@@ -8770,6 +8770,24 @@ class TieColumnCells(unittest.TestCase):
                     (cfg["layout"]["rules"] if key in TIE_RULES else cfg["layout"])[key] = value
                     with self.assertRaisesRegex(ValueError, f"{key} must be a multiple of the 10 nm grid"):
                         gl.validate(one_cell_cfg(cell, cfg))
+
+    def test_the_maze_plan_keeps_its_enclosures_past_the_cell_edges(self):
+        """Where the row's top or right edge is nearer the PMOS strip than the
+        implant's or the n-well's enclosure, the shape runs past the edge."""
+        for keys, rules, layer, side, key in (
+                ({"tap_column_nm": 430}, {"sd_enc_activ_nm": 410}, "psd", 3, "sd_enc_activ_nm"),
+                ({"tap_column_nm": 720, "p_diff_top_margin_nm": 460}, {"nwell_enc_pactiv_nm": 460},
+                 "nwell", 2, "nwell_enc_pactiv_nm")):
+            cfg = copy.deepcopy(TIE_CFG)
+            cfg["layout"].update(keys)
+            cfg["layout"]["rules"].update(rules)
+            with self.subTest(layer=layer):
+                S, W, H = self.drawn("sg13g2_nor2_1", cfg)
+                self.assertEqual(W % 420, 0)
+                pmos = max((b[1:] for b in S.boxes if b[0] == "activ"), key=lambda a: (a[3], a[2]))
+                drawn = max(b[1:][side] for b in S.boxes if b[0] == layer)
+                self.assertEqual(drawn - pmos[side], cfg["layout"]["rules"][key])
+                self.assertGreater(drawn, (None, None, W, H)[side])
 
     def test_the_area_key_is_checked_on_its_own(self):
         """It needs no other key, takes a positive int, and is not a length:
@@ -8834,18 +8852,31 @@ class TieColumnCells(unittest.TestCase):
                     else:
                         self.assertEqual((d["deck"], d["provenance"]["klayout_version"]), ("sg13g2", "0.30.14"))
 
-    def test_the_inverters_maximal_verdicts_carry_their_negative_controls(self):
-        for name, count in (("sg13g2_inv_1", 15), ("sg13g2_inv_2", 28), ("sg13g2_inv_4", 50)):
+    def test_the_maximal_verdicts_carry_their_negative_controls(self):
+        """0005-R1: the control is in the request that produced the report. The
+        inverters fail theirs on the shipped cell, the folded cells on
+        `control/`'s cell of the same name."""
+        for name, count in (("sg13g2_inv_1", 15), ("sg13g2_inv_2", 28), ("sg13g2_inv_4", 50),
+                            ("sg13g2_nor2_1", 4), ("sg13g2_a21oi_1", 6), ("sg13g2_o21ai_1", 5)):
             with self.subTest(cell=name):
+                folded = not name.startswith("sg13g2_inv")
+                path = f"layout/tie/control/gds/{name}.gds" if folded else f"layout/gds/{name}.gds"
+                rules = ["pSD.i"] if folded else MaximalDeckPilot.FIVE
                 d = json.loads((TIE_ROOT / "drc" / f"{name}.maximal.json").read_text())
                 control = d["negative_control"]
                 self.assertEqual((control["status"], control["violation_count"], sorted(control["rules_found"])),
-                                 ("passed", count, MaximalDeckPilot.FIVE))
-                self.assertEqual(control["file"], {"path": f"layout/gds/{name}.gds", "scope": "repo"})
-        # A klayout-engine control shares the run's top cell name: the folded
-        # cells have no failing fixture of their own and carry none.
-        for name in ("sg13g2_nor2_1", "sg13g2_a21oi_1", "sg13g2_o21ai_1"):
-            self.assertNotIn("negative_control", json.loads((TIE_ROOT / "drc" / f"{name}.maximal.json").read_text()))
+                                 ("passed", count, rules))
+                self.assertEqual(control["file"], {"path": path, "scope": "repo"})
+
+    def test_the_folded_controls_are_the_tie_cells_but_for_one_rule(self):
+        cfg = json.loads((TIE_ROOT / "control" / "config.json").read_text())
+        expected = copy.deepcopy(TIE_CFG)
+        expected["layout"]["rules"]["sd_enc_activ_nm"] = 180
+        expected["cells"] = FOLDED_CELLS
+        expected["_source"] = cfg["_source"]
+        self.assertEqual(cfg, expected)
+        r = run("--config", str(TIE_ROOT / "control" / "config.json"), "--check")
+        self.assertEqual((r.returncode, r.stdout), (0, "gen_layouts: 3 GDS fresh\n"), r.stderr)
 
     def test_every_cell_matches_its_netlist_with_its_bodies_tied(self):
         floor = gl.gn.contact_floor_nm(TIE_CFG["layout"])

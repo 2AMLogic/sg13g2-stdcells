@@ -64,7 +64,7 @@ and are re-derived from those files rather than restated here where they move.
   `match` under LVS. That is one cell beside itself, not a placeable library.
   `layout/tie/` (#539) draws six more cells with the column -- `inv_1`, `inv_2`,
   `inv_4`, `nor2_1`, `a21oi_1`, `o21ai_1` at the pilot's settings -- `clean` on
-  both decks alone and in 42 placements, each beside itself and beside the #529
+  both decks alone and in seven placements each (42 total), beside itself and beside the #529
   `nand2_1`, pins on grid, LVS `match`. That is seven cells, not the shipped
   library: `layout/gds/` is unchanged.
   Spec 0005 (#494) is `RATIFIED (0005-R1); 0005-R2 proposed`: the

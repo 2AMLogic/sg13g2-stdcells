@@ -16,6 +16,7 @@ against `0.30.14` and ran on the `0.30.12` binary.
 | `gds/sg13g2_*.gds` | the six generated cells |
 | `drc/sg13g2_*.json` | each cell alone, curated deck |
 | `drc/sg13g2_*.maximal{.request,}.json` | each cell alone, pinned maximal deck; the request beside its report |
+| `control/` | the folded cells' negative controls: `config.json` is this directory's with `sd_enc_activ_nm` 180, and its three GDS under `gds/`. Not library cells |
 | `lvs/` | reference netlists and `klt lvs` reports |
 | `abut/`, `abut/drc/` | 42 placements (`../pilot/abut.py --set tie`), each on both decks |
 
@@ -100,11 +101,13 @@ cells alone read 0 violations on each deck: 96 reports.
 - **Maximal deck**: `sha256:9516612355c2d96aaffd15281727816b52cda43beffbcc54df42488aaac812db`,
   asserted, with the 272 rule categories of `../pilot/drc/sg13g2_maximal.categories.txt`.
   The deck's latch-up rules are on by its default.
-- **Negative control**: the three inverters' requests carry the shipped cell of
-  the same name, which reads 15, 28 and 50 violations, the five rules of #494
-  (`Cnt.f`, `M1.c1`, `M1.d`, `pSD.i`, `pSD.j`). A klayout-engine control shares
-  the run's top cell name, so the folded cells' requests carry none; `../pilot/drc/sg13g2_nand2_1.maximal.json`
-  and `../pilot/abuttable/drc/` hold the control for this deck hash.
+- **Negative control**: each of the six standalone requests carries one. The
+  three inverters' is the shipped cell of the same name, which reads 15, 28 and
+  50 violations, the five rules of #494 (`Cnt.f`, `M1.c1`, `M1.d`, `pSD.i`,
+  `pSD.j`). A klayout-engine control shares the run's top cell name, so the
+  folded cells' is their own cell from `control/` (`sd_enc_activ_nm` 180 in
+  place of 300): `nor2_1`, `a21oi_1` and `o21ai_1` read 4, 6 and 5 violations,
+  all `pSD.i`. The 42 placement runs carry no control of their own.
 - **Curated deck**: `sha256:789879d45726d1c53e23e10c81beadab09be23121de330965428cb7df882d592`.
   Coverage is partial (lists below): it does not model the five rules of #494.
 - Curated `layers_in_stream_without_rules`: `8/25` (the pin labels) for each
@@ -182,6 +185,7 @@ From the repository root, `PDK_ROOT` holding `ihp-sg13g2`:
 B=layout/tie
 deck=$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_maximal.drc
 python3 layout/gen_layouts.py --config $B/config.json
+python3 layout/gen_layouts.py --config $B/control/config.json
 for c in inv_1 inv_2 inv_4 nor2_1 a21oi_1 o21ai_1; do n=sg13g2_$c
   klt drc $B/gds/$n.gds --deck sg13g2 --top $n --format json -o $B/drc/$n.json
   (cd $B/drc && klt drc $n.maximal.request.json --format json)
