@@ -242,5 +242,10 @@ class CompareCornersTest(unittest.TestCase):
             self.assertEqual(netlist_sha256(cells, tmp), {"a": digest, "b": digest})
 
 
+class CommittedViewsTest(unittest.TestCase):
+    def test_committed_report_is_current(self):
+        self.assertEqual(cc.REPORT.read_text(), cc.build_report())
+
+
 if __name__ == "__main__":
     unittest.main()
