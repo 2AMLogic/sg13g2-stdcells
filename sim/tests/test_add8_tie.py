@@ -27,7 +27,7 @@ def test_a_second_gate_pitch_is_refused(tmp_path, monkeypatch):
     config = json.loads(add8_tie.SOURCES[1][0].read_text())
     config["layout"]["gate_pitch_nm"] = 420
     (tmp_path / "config.json").write_text(json.dumps(config))
-    monkeypatch.setattr(add8_tie, "SOURCES", (add8_tie.SOURCES[0], (tmp_path / "config.json", tmp_path)))
+    monkeypatch.setattr(add8_tie, "SOURCES", (add8_tie.SOURCES[0], (tmp_path / "config.json", add8_tie.SOURCES[1][1])))
     with pytest.raises(add8_tie.ViewError, match="more than one gate pitch"):
         add8_tie.characterize(tmp_path)
 

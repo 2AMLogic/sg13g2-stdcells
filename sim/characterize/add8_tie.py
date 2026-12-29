@@ -142,6 +142,7 @@ def characterize(pdk_dir: Path, backend: str = "batch", lib: Path = LIB, lef: Pa
     Composed here, like `add8_ext.measure`, because the item 9 attestation pins
     the runner's bytes.
     """
+    gate_pitch()  # refuse a mixed set before anything else
     stale = extraction_problems()
     if stale:
         raise ViewError("; ".join(stale))
