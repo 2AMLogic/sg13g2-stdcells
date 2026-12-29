@@ -101,7 +101,7 @@ and are re-derived from those files rather than restated here where they move.
   Both Liberty views come from klt 0.10.4 at IHP-Open-PDK `5cccb161` with the
   shared 3 ns settling window.
 - **The same benchmark with three more cells (issue #540)**:
-  `flow/records/20261229-f7a180f/benchmark.json` adds `nor2_1`, `a21oi_1` and
+  `flow/records/20261229-db80fc9/benchmark.json` adds `nor2_1`, `a21oi_1` and
   `o21ai_1` from `layout/folded/` to the own leg, same method and baseline.
   Own / baseline: area 628.9248 / 411.8688 um2 (1.527x, row 10 misses), energy
   242.319 / 155.32 pJ (1.5601x, row 11 misses), delay 0.80051 / 0.97075 ns
@@ -184,7 +184,7 @@ Deliberately not being built yet, and what each waits on:
   row 9's target); the two-corner stretch goal waits on a multi-corner
   `klt characterize` run and the evidence record for it.
 - **Benchmark rows 10 and 11.** Both measurements
-  (`flow/records/20261228-bbebfb5`, four cells; `20261229-f7a180f`, seven)
+  (`flow/records/20261228-bbebfb5`, four cells; `20261229-db80fc9`, seven)
   miss the area and energy bounds and meet the delay bound. The added cells are
   larger than the two the first netlist used, and the mapping script, which
   ran unchanged, chose a larger netlist although the old mapping stays
