@@ -8936,5 +8936,161 @@ class TieColumnCells(unittest.TestCase):
                     self.assertIn(f"`{item}`", text, f"{stem.name}: {key}")
 
 
+TIE_MAZE_ROOT = LAYOUT / "tie-maze"
+TIE_MAZE_CFG = json.loads((TIE_MAZE_ROOT / "config.json").read_text())
+# cell -> (width without a tie column, width with it)
+TIE_MAZE_WIDTHS = {"sg13g2_nand2_2": (3480, 4200), "sg13g2_nand3_1": (4640, 5040), "sg13g2_nand4_1": (5800, 6300),
+                   "sg13g2_nor2_2": (5800, 6300), "sg13g2_nor3_1": (4640, 5040), "sg13g2_a22oi_1": (5800, 6300),
+                   "sg13g2_and2_1": (3480, 4200), "sg13g2_or2_1": (4640, 5040), "sg13g2_or2_2": (5220, 5880),
+                   "sg13g2_buf_1": (2900, 3360)}
+# The one cell not closed: its placements that fail the maximal deck, and why.
+TIE_MAZE_OPEN = {
+    **{f"tie_maze_nor3_1_after_{o}.maximal.json": ["NW.d"]
+       for o in ("nand2_1", "inv_1", "inv_2", "inv_4", "nor2_1", "a21oi_1", "o21ai_1")},
+    **{f"tie_maze_nor3_1_with_{o}{suffix}": rules for o in ("nand2_1", "o21ai_1")
+       for suffix, rules in ((".json", ["nwell.space.pactiv.1", "psd.space.1"]), (".maximal.json", ["NW.f", "pSD.b"]))},
+}
+# The curated deck of the klt build these reports were recorded on.
+TIE_MAZE_CURATED_DECK = "sha256:55dca7944aba10166036ba324a32d2c7ae919e8b69ab7021c25b4f4e8387d7be"
+
+
+class TieColumnMazeCells(unittest.TestCase):
+    """Issue #545: ten more maze-routed cells with the tie column, each alone,
+    against itself and beside the #539 and #529 cells. `nor3_1` is not closed:
+    some of its mixed placements fail, and their reports say on which rules."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cells = {c["name"]: c for c in TIE_MAZE_CFG["cells"]}
+        sys.path.insert(0, str(PILOT_ROOT))
+        cls.addClassCleanup(sys.path.remove, str(PILOT_ROOT))
+        import abut
+
+        cls.abut = abut
+
+    def placements_of(self, name):
+        stem = name.removeprefix("sg13g2_")
+        others = ["nand2_1", "inv_1", "inv_2", "inv_4", "nor2_1", "a21oi_1", "o21ai_1"]
+        cases = [*TIE_PLACEMENTS[:5], *(f"{side}_{o}" for o in others for side in ("with", "after"))]
+        return [f"tie_maze_{stem}_{case}" for case in cases]
+
+    def test_the_config_is_the_tie_settings_plus_the_well_tie_height(self):
+        self.assertEqual(TIE_MAZE_CFG["process"], TIE_CFG["process"])
+        rules = {**TIE_CFG["layout"]["rules"], "well_tie_min_height_nm": 800}
+        self.assertEqual(TIE_MAZE_CFG["layout"], {**TIE_CFG["layout"], "rules": rules})
+        self.assertEqual(list(self.cells), list(TIE_MAZE_WIDTHS))
+
+    def test_every_cell_is_on_the_grid_at_its_recorded_width(self):
+        for name, (_, width) in TIE_MAZE_WIDTHS.items():
+            with self.subTest(cell=name):
+                S, W, H = layout_of(self.cells[name], TIE_MAZE_CFG)
+                self.assertEqual((W, H, W % 420), (width, 3360, 0))
+                self.assertEqual(off_grid_labels(S, 420), [])
+
+    def test_a_short_pmos_strip_takes_the_well_line_of_an_800_nm_one(self):
+        """`nand3_1` and `nand4_1` have 400 nm PMOS fingers."""
+        for name in ("sg13g2_nand3_1", "sg13g2_nand4_1"):
+            without = copy.deepcopy(TIE_MAZE_CFG)
+            del without["layout"]["rules"]["well_tie_min_height_nm"]
+            for cfg, tie_y0, well_y0 in ((TIE_MAZE_CFG, 2160, 1850), (without, 2560, 2250)):
+                with self.subTest(cell=name, tie_y0=tie_y0):
+                    S, _, _ = layout_of(self.cells[name], cfg)
+                    self.assertIn(("activ", 110, tie_y0, 410, 2960), S.boxes)
+                    self.assertEqual(min(b[2] for b in S.boxes if b[0] == "nwell"), well_y0)
+
+    def test_the_pattern_plan_takes_the_well_tie_height_too(self):
+        cfg = copy.deepcopy(TIE_CFG)
+        cfg["layout"]["rules"]["well_tie_min_height_nm"] = 1000
+        S, _, _ = layout_of(cfg["cells"][0], cfg)
+        self.assertIn(("activ", 110, 1960, 410, 2960), S.boxes)
+        self.assertEqual({b[2] for b in S.boxes if b[0] == "nwell"}, {1650})
+
+    def test_a_height_the_strip_already_has_changes_nothing(self):
+        cfg = copy.deepcopy(TIE_CFG)
+        cfg["layout"]["rules"]["well_tie_min_height_nm"] = 800
+        for cell in cfg["cells"]:
+            with self.subTest(cell=cell["name"]):
+                self.assertEqual(layout_of(cell, cfg)[0].boxes, layout_of(cell, TIE_CFG)[0].boxes)
+
+    def test_the_well_tie_height_is_checked(self):
+        for bad, message in ((805, "multiple of the 10 nm grid"), (0, "positive int"), (True, "positive int")):
+            with self.subTest(value=bad):
+                cfg = copy.deepcopy(TIE_MAZE_CFG)
+                cfg["layout"]["rules"]["well_tie_min_height_nm"] = bad
+                with self.assertRaisesRegex(ValueError, message):
+                    gl.validate(cfg)
+
+    def test_the_cells_controls_and_placements_are_fresh(self):
+        for path in ("config.json", "control/config.json"):
+            r = run("--config", str(TIE_MAZE_ROOT / path), "--check")
+            self.assertEqual((r.returncode, r.stdout), (0, "gen_layouts: 10 GDS fresh\n"), r.stderr)
+        r = subprocess.run([sys.executable, str(PILOT_ROOT / "abut.py"), "--set", "tie_maze", "--check"],
+                           capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout), (0, "abut: 190 GDS fresh\n"), r.stderr)
+
+    def test_every_pin_of_every_placement_is_on_the_grid(self):
+        found = self.abut.off_grid_pins(self.abut.TIE_MAZE_CONFIGS, self.abut.ABUTTABLE_CASES)
+        self.assertEqual(set(found), {t for name in self.cells for t in self.placements_of(name)})
+        self.assertEqual(found, {t: [] for t in found})
+
+    def test_both_decks_read_as_recorded(self):
+        """Clean everywhere but the placements `TIE_MAZE_OPEN` names."""
+        reports = []
+        for name in self.cells:
+            reports.append((TIE_MAZE_ROOT / "gds" / f"{name}.gds", TIE_MAZE_ROOT / "drc" / name))
+            reports += [(TIE_MAZE_ROOT / "abut" / f"{t}.gds", TIE_MAZE_ROOT / "abut" / "drc" / t)
+                        for t in self.placements_of(name)]
+        dirty = {}
+        for gds, stem in reports:
+            sha = "sha256:" + hashlib.sha256(gds.read_bytes()).hexdigest()
+            for suffix, deck in ((".json", TIE_MAZE_CURATED_DECK),
+                                 (".maximal.json", MaximalDeckPilot.MAXIMAL_DECK)):
+                with self.subTest(report=stem.name + suffix):
+                    d = json.loads(stem.with_name(stem.name + suffix).read_text())
+                    self.assertEqual(d["provenance"]["input"]["content_hash"], sha)
+                    self.assertEqual(d["provenance"]["deck"]["content_hash"], deck)
+                    if suffix == ".maximal.json":
+                        self.assertIs(d["coverage_assertion"]["satisfied"], True)
+                    if d["status"] == "clean":
+                        self.assertEqual(d["violation_count"], 0)
+                    else:
+                        self.assertEqual(d["status"], "violations")
+                        dirty[stem.name + suffix] = sorted({v["rule"] for v in d["violations"]})
+        self.assertEqual(dirty, TIE_MAZE_OPEN)
+
+    def test_the_maximal_verdicts_carry_their_negative_controls(self):
+        control_cfg = json.loads((TIE_MAZE_ROOT / "control" / "config.json").read_text())
+        expected = copy.deepcopy(TIE_MAZE_CFG)
+        expected["layout"]["rules"]["sd_enc_activ_nm"] = 180
+        expected["_source"] = control_cfg["_source"]
+        self.assertEqual(control_cfg, expected)
+        for name in self.cells:
+            with self.subTest(cell=name):
+                control = json.loads((TIE_MAZE_ROOT / "drc" / f"{name}.maximal.json").read_text())["negative_control"]
+                self.assertEqual((control["status"], control["rules_found"]), ("passed", ["pSD.i"]))
+                self.assertEqual(control["file"], {"path": f"layout/tie-maze/control/gds/{name}.gds", "scope": "repo"})
+
+    def test_every_cell_matches_its_netlist(self):
+        floor = gl.gn.contact_floor_nm(TIE_MAZE_CFG["layout"])
+        for name, cell in self.cells.items():
+            with self.subTest(cell=name):
+                gds = (TIE_MAZE_ROOT / "gds" / f"{name}.gds").read_bytes()
+                netlist = (TIE_MAZE_ROOT / "lvs" / "netlists" / f"{name}.spice").read_bytes()
+                lvs = json.loads((TIE_MAZE_ROOT / "lvs" / f"{name}.json").read_text())
+                self.assertEqual((lvs["status"], lvs["error_count"]), ("match", 0))
+                self.assertEqual(lvs["environment"]["layout_sha256"], hashlib.sha256(gds).hexdigest())
+                self.assertEqual(lvs["environment"]["reference_sha256"], hashlib.sha256(netlist).hexdigest())
+                self.assertEqual({(m["severity"], m["category"]) for m in lvs["mismatches"]}
+                                 - {("warning", "reference.parameter_dropped")}, set())
+                self.assertEqual(netlist.decode(), gl.gn.render(cell, TIE_MAZE_CFG["process"], "config.json", floor))
+
+    def test_the_record_states_the_widths_and_the_hashes(self):
+        text = " ".join((TIE_MAZE_ROOT / "RECORD.md").read_text().split())
+        for name, (plain, width) in TIE_MAZE_WIDTHS.items():
+            sha = hashlib.sha256((TIE_MAZE_ROOT / "gds" / f"{name}.gds").read_bytes()).hexdigest()[:16]
+            with self.subTest(cell=name):
+                self.assertIn(f"`{name}` | {plain} | {width} | +{width - plain} | `{sha}`", text)
+
+
 if __name__ == "__main__":
     unittest.main()
