@@ -64,6 +64,11 @@ no `area`. The `--pdk-dir` must be a clean IHP-Open-PDK git checkout — the run
 refuses otherwise, and how to make one at the pinned commit is in the root
 README ("Reproducing the characterization").
 
+For a run on the batch fleet (`--backend batch`), add
+`--work-dir <directory outside the repository>`. The directory is kept, and
+repeating the command with it resumes the run: cells already simulated are not
+submitted again when a launch is refused for lack of capacity.
+
 The second command re-applies the placement areas: `klt characterize` has just
 rewritten the view, so run it after every characterization (for another corner,
 add `--lib views/<that view>.lib`). Each cell carries exactly one `area`, in
