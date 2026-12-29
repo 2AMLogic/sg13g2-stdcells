@@ -1,9 +1,13 @@
 """The corner comparison reports exceptions and refuses views it cannot compare."""
 
+import contextlib
 import hashlib
+import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from sim.characterize import compare_corners as cc
 from sim.characterize.request import CellSpec, corner_block
@@ -146,6 +150,88 @@ class CompareCornersTest(unittest.TestCase):
                     with self.assertRaisesRegex(cc.CompareError,
                                                 rf"{corner}\.lib.*cell_rise.*non-finite"):
                         cc.compare(self.views(**texts))
+
+    def committed_evidence(self):
+        """Three comparable views with sidecars and records, installed as the committed ones."""
+        views = self.views(tt=lib("1, 2"), ff=lib("0.5, 1", "0.5, 1"), ss=lib("2, 3", "2, 3"))
+        root = views["tt"].parent
+        (root / "records").mkdir()
+        for corner, view in views.items():
+            self.write_evidence(view, corner)
+        for patch in (mock.patch.dict(cc.VIEWS, views), mock.patch.object(cc, "HERE", root),
+                      mock.patch.object(cc, "ROOT", root),
+                      mock.patch.object(cc, "REPORT", root / "report.md")):
+            patch.start()
+            self.addCleanup(patch.stop)
+        return views
+
+    def write_evidence(self, view, corner, *, sidecar=None, record=None):
+        data = {"corner": corner_block(corner), "klt": {"version": "klt 1"}, "settle_ns": 3.0}
+        prov = {"library": "l", "corner": corner_block(corner), "klt_version": "klt 1",
+                "evidence_record": f"r-{corner}", **(sidecar or {})}
+        Path(str(view) + ".provenance").write_text(json.dumps(prov))
+        (view.parent / "records" / f"r-{corner}.md").write_text(
+            f"# r\n\n## Data\n\n```json\n{json.dumps({**data, **(record or {})})}\n```\n")
+
+    def cli(self, *args):
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            return cc.main(list(args)), err.getvalue()
+
+    def test_evidence_that_does_not_match_its_view_is_refused(self):
+        views = self.committed_evidence()
+        self.assertIn("`r-ff`", cc.build_report())
+        for changes, message in (
+                ({"sidecar": {"klt_version": "klt 2"}}, "sidecar names 'klt 2'"),
+                ({"record": {"klt": {"version": "klt 2"}}}, "names 'klt 2'"),
+                ({"sidecar": {"corner": corner_block("tt")}}, "sidecar names corner"),
+                ({"record": {"corner": corner_block("tt")}}, "record r-ff names corner"),
+                ({"sidecar": {"library": "other"}}, "sidecar is for library"),
+                ({"sidecar": {"evidence_record": "absent"}}, "unreadable")):
+            with self.subTest(message=message):
+                self.write_evidence(views["ff"], "ff", **changes)
+                with self.assertRaisesRegex(cc.CompareError, message):
+                    cc.build_report()
+                self.assertEqual(self.cli()[0], 2)
+        # The TT sidecar copied beside the other views must not speak for them.
+        tt = Path(str(views["tt"]) + ".provenance").read_text()
+        for corner in ("ff", "ss"):
+            Path(str(views[corner]) + ".provenance").write_text(tt)
+        with self.assertRaisesRegex(cc.CompareError, "sidecar names corner"):
+            cc.build_report()
+
+    def test_truncated_or_unbalanced_view_fails_the_check(self):
+        views = self.committed_evidence()
+        self.assertEqual(self.cli("--write")[0], 0)
+        self.assertEqual(self.cli("--check")[0], 0)
+        good = views["ff"].read_text().rstrip()
+        for bad in (good[:-1], good[:-3], good[:good.index("values")], good + " }",
+                    good + " /* cut", good + " trailing"):
+            with self.subTest(tail=bad[-20:]):
+                views["ff"].write_text(bad)
+                status, err = self.cli("--check")
+                self.assertEqual(status, 2)
+                self.assertIn("ff.lib", err)
+
+    def test_table_axes_are_inherited_from_the_template_or_overridden(self):
+        def with_template_axes(text, loads="0.1, 0.2"):
+            return text.replace("variable_1 : input_net_transition; ",
+                                'variable_1 : input_net_transition; index_1 ("0.5"); '
+                                f'index_2 ("{loads}"); ')
+
+        local = 'index_1 ("0.5"); index_2 ("0.1, 0.2"); values'
+        ff, ss = lib("0.5, 1", "0.5, 1"), lib("2, 3", "2, 3")
+        inherited = with_template_axes(lib("1, 2").replace(local, "values"))
+        self.assertNotIn(local, inherited)
+        self.assertEqual(cc.compare(self.views(tt=inherited, ff=ff, ss=ss))["points"], 4)
+        # The table's own index wins over a differing template.
+        overridden = with_template_axes(lib("1, 2"), loads="0.7, 0.8")
+        self.assertEqual(cc.compare(self.views(tt=overridden, ff=ff, ss=ss))["points"], 4)
+        with self.assertRaisesRegex(cc.CompareError, "axes of .* differ"):
+            cc.compare(self.views(tt=with_template_axes(
+                lib("1, 2").replace(local, "values"), loads="0.7, 0.8"), ff=ff, ss=ss))
+        with self.assertRaisesRegex(cc.CompareError, "has no index_1, index_2"):
+            cc.compare(self.views(tt=lib("1, 2").replace(local, "values"), ff=ff, ss=ss))
 
     def test_netlist_hashes_resolve_relative_to_the_pdk_directory(self):
         with tempfile.TemporaryDirectory() as tmp:

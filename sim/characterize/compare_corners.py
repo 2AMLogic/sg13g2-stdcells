@@ -11,11 +11,14 @@ or dropped. Before any number is read, each view must state ``time_unit`` 1ns an
 ``capacitive_load_unit`` 1 pF, and every table's template must give input slew
 as ``variable_1`` and output load as ``variable_2``: the report's ns and pF
 columns assume both. All views must also share TT's delay and slew thresholds,
-and every table number must be finite.
+and every table number must be finite. A view must also be syntactically
+complete, and the sidecar and record behind it must name its corner and the same
+klt version.
 
 Exceptions are a measured result, not a failure: the exit status is non-zero
 only when the views cannot be compared (other units or axis variables,
-different cells, arcs, tables, axes or placement areas) or, with ``--check``,
+different cells, arcs, tables, axes or placement areas, or evidence that does
+not match its view) or, with ``--check``,
 when the committed report is not what the committed views give.
 
 The FF and SS views are not committed yet (issue #544), so the command reports
@@ -74,7 +77,9 @@ _TOKEN = re.compile(r'/\*.*?\*/|"(?:[^"\\]|\\.)*"|\\\n|[{}();:,]|[^\s{}();:,"\\]
 
 def parse_liberty(text: str) -> dict:
     """The group tree ``{"name", "args", "attrs", "groups"}`` of a Liberty file."""
-    tokens = [t for t in _TOKEN.findall(text) if not t.startswith("/*") and t != "\\\n"]
+    # An unterminated "/*" is kept, so that it fails to parse.
+    tokens = [t for t in _TOKEN.findall(text)
+              if not (t.startswith("/*") and t.endswith("*/")) and t != "\\\n"]
     pos = 0
 
     def body(group: dict) -> None:
@@ -96,6 +101,8 @@ def parse_liberty(text: str) -> dict:
                 pos += 1
                 child = {"name": key, "args": args, "attrs": {}, "groups": []}
                 body(child)
+                if pos >= len(tokens):
+                    raise CompareError(f"unexpected end of file inside {key!r} {args}")
                 pos += 1  # the closing brace
                 group["groups"].append(child)
             else:
@@ -104,7 +111,12 @@ def parse_liberty(text: str) -> dict:
                     pos += 1
 
     root = {"name": "", "args": [], "attrs": {}, "groups": []}
-    body(root)
+    try:
+        body(root)
+    except (IndexError, ValueError) as exc:  # a statement cut short
+        raise CompareError("unexpected end of file or unterminated statement") from exc
+    if pos != len(tokens):
+        raise CompareError("unmatched closing brace")
     return root
 
 
@@ -165,7 +177,11 @@ def view_contents(path: Path, corner: str) -> tuple[dict, dict, dict]:
     """
     if not path.is_file():
         raise CompareError(f"{path}: view is missing")
-    libraries = _groups(parse_liberty(path.read_text()), "library")
+    try:
+        root = parse_liberty(path.read_text())
+    except CompareError as exc:
+        raise CompareError(f"{path.name}: {exc}") from exc
+    libraries = _groups(root, "library")
     if len(libraries) != 1:
         raise CompareError(f"{path.name}: expected one library group")
     check_corner(path, libraries[0], corner)
@@ -176,8 +192,7 @@ def view_contents(path: Path, corner: str) -> tuple[dict, dict, dict]:
     if attrs.get("capacitive_load_unit") != ["1", "pf"]:
         raise CompareError(f"{path.name}: capacitive_load_unit is "
                            f"{attrs.get('capacitive_load_unit')!r}, expected (1, pf)")
-    templates = {(g["name"], g["args"][0]):
-                 (g["attrs"].get("variable_1"), g["attrs"].get("variable_2"))
+    templates = {(g["name"], g["args"][0]): g["attrs"]
                  for g in libraries[0]["groups"] if g["name"].endswith("_template")}
     areas, tables = {}, {}
     for cell in _groups(libraries[0], "cell"):
@@ -196,14 +211,21 @@ def view_contents(path: Path, corner: str) -> tuple[dict, dict, dict]:
                         raise CompareError(f"{path.name}: unexpected table {table['name']!r}")
                     kind, *variables = TABLE_AXES[table["name"]]
                     template = table["args"][0] if table["args"] else ""
-                    if templates.get((kind, template)) != tuple(variables):
+                    declared = templates.get((kind, template), {})
+                    found = (declared.get("variable_1"), declared.get("variable_2"))
+                    if found != tuple(variables):
                         raise CompareError(
                             f"{path.name}: {key} uses {kind} {template!r} with variables "
-                            f"{templates.get((kind, template))}, expected {tuple(variables)}")
+                            f"{found}, expected {tuple(variables)}")
                     if key in tables:
                         raise CompareError(f"{path.name}: duplicate table {key}")
-                    slews = _numbers(table["attrs"]["index_1"])
-                    loads = _numbers(table["attrs"]["index_2"])
+                    # A table's own index overrides the one its template declares.
+                    effective = {**declared, **table["attrs"]}
+                    missing = [a for a in ("index_1", "index_2", "values") if a not in effective]
+                    if missing:
+                        raise CompareError(f"{path.name}: {key} has no {', '.join(missing)}")
+                    slews = _numbers(effective["index_1"])
+                    loads = _numbers(effective["index_2"])
                     # One quoted string per slew, one value per load in each.
                     rows = [_numbers([row]) for row in table["attrs"]["values"]]
                     if len(rows) != len(slews) or any(len(row) != len(loads) for row in rows):
@@ -267,19 +289,38 @@ def compare(views: dict[str, Path]) -> dict:
 
 
 # --------------------------------------------------------------- report
-def run_facts(view: Path) -> dict:
-    """Record id, klt version and settling window behind ``view``, from its sidecar and record."""
-    prov = json.loads(Path(str(view) + ".provenance").read_text())
-    record = prov["evidence_record"]
-    text = (HERE / "records" / f"{record}.md").read_text()
-    data = json.loads(text.split("\n## Data\n")[1].split("```json")[1].split("```")[0])
+def run_facts(view: Path, corner: str) -> dict:
+    """Record id, klt version and settling window behind ``view``, from its sidecar and record.
+
+    Both must name the ``corner`` slot the view fills and the same klt version,
+    and the sidecar must name the view's library.
+    """
+    try:
+        prov = json.loads(Path(str(view) + ".provenance").read_text())
+        record = prov["evidence_record"]
+        text = (HERE / "records" / f"{record}.md").read_text()
+        data = json.loads(text.split("\n## Data\n")[1].split("```json")[1].split("```")[0])
+        library = _groups(parse_liberty(view.read_text()), "library")[0]["args"][0]
+        if prov["library"] != library:
+            raise CompareError(f"{view.name}: sidecar is for library {prov['library']!r}, "
+                               f"the view is {library!r}")
+        for source, declared in (("sidecar", prov["corner"]), (f"record {record}", data["corner"])):
+            if declared != corner_block(corner):
+                raise CompareError(f"{view.name}: {source} names corner {declared}, "
+                                   f"expected {corner_block(corner)}")
+        klt, recorded = prov["klt_version"], data["klt"]["version"]
+        if klt != recorded:
+            raise CompareError(f"{view.name}: sidecar names {klt!r}, "
+                               f"record {record} names {recorded!r}")
+    except (OSError, IndexError, KeyError, TypeError, ValueError) as exc:
+        raise CompareError(f"{view.name}: unreadable sidecar or record: {exc!r}") from exc
     if "settle_ns" in data:
         settle, source = data["settle_ns"], "the record"
     elif record in UNRECORDED_SETTLE_NS:
         settle, source = UNRECORDED_SETTLE_NS[record]
     else:
         raise CompareError(f"record {record} names no settling window")
-    return {"record": record, "klt": prov["klt_version"].removeprefix("klt "),
+    return {"record": record, "klt": klt.removeprefix("klt "),
             "settle_ns": settle, "settle_source": source}
 
 
@@ -312,7 +353,7 @@ def render(result: dict, views: dict[str, Path], facts: dict[str, dict]) -> str:
 
 def build_report(views: dict[str, Path] = VIEWS) -> str:
     result = compare(views)
-    return render(result, views, {c: run_facts(p) for c, p in views.items()})
+    return render(result, views, {c: run_facts(p, c) for c, p in views.items()})
 
 
 def main(argv=None) -> int:
