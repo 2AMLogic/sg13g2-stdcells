@@ -94,6 +94,36 @@ the same four cells under the request's shared 3 ns window
 (`20261228-084638-2de5e05.md`, with placement areas applied), so both
 benchmark legs come from klt `0.10.4.dev57+gc10ca4b5f898` at IHP-Open-PDK `5cccb161`.
 
+## FF and SS views
+
+[`sg13g2_stdcells_ff_1p32v_m40c.lib`](sg13g2_stdcells_ff_1p32v_m40c.lib)
+(FF / 1.32 V / -40 C) and
+[`sg13g2_stdcells_ss_1p08v_125c.lib`](sg13g2_stdcells_ss_1p08v_125c.lib)
+(SS / 1.08 V / 125 C) are spec row 9's stretch corners (issue #544), for the
+same four cells from schematic SPICE. Each has a sidecar and a record
+(`20261229-225052-edfd20b.md` for FF, `20261229-212611-edfd20b.md` for SS),
+made with klt `0.10.4.dev57+gc10ca4b5f898` at IHP-Open-PDK `5cccb161`. One
+corner per invocation, on the batch fleet:
+
+```
+uvx --from "git+https://github.com/2AMLogic/klayout-tools@c10ca4b5f898b7099cb84bd788d2a25292dce632" \
+  python3 -m sim.characterize --corner ff --backend batch \
+  --pdk-dir <IHP-Open-PDK>/ihp-sg13g2 --work-dir <directory outside the repository>
+python3 layout/gen_abstracts.py --config layout/example_config.json --lib views/sg13g2_stdcells_ff_1p32v_m40c.lib
+```
+
+Commit one corner's files before running the other, or its stamp reads
+`(dirty)`.
+
+Both have the same cells, arcs, tables, table axes and placement areas as the TT
+view. The one difference in method is the settling window: 3 ns, against the
+2 ns of `sg13g2_stdcells_tt_1p20v_25c.lib`. So
+[`corner_comparison.md`](../sim/characterize/corner_comparison.md) compares them
+with the 3 ns TT view, `sg13g2_stdcells_add8_own_tt_1p20v_25c.lib`. Over 250
+delay points it lists no exception: SS is slower than TT and FF is faster at
+every point. CI's `views` stage checks both views, their areas and that the
+report is current.
+
 ## Extended add8 view
 
 [`sg13g2_stdcells_add8_ext_tt_1p20v_25c.lib`](sg13g2_stdcells_add8_ext_tt_1p20v_25c.lib)

@@ -94,12 +94,23 @@ and are re-derived from those files rather than restated here where they move.
   chain being whatever `sim/characterize/records/` holds), raw per-arc
   delay, transition and energy tables from `klt characterize`, recorded as
   `Data provenance: simulated`.
-- **One Liberty view**: `views/sg13g2_stdcells_tt_1p20v_25c.lib`, real
+- **The TT Liberty view**: `views/sg13g2_stdcells_tt_1p20v_25c.lib`, real
   `klt characterize` output covering all four cells at TT / 1.20 V / 25 C (spec
-  row 9) — a single corner, combinational arcs only. It is not itself the
+  row 9's target), combinational arcs only. It is not itself the
   characterization report cited for T1 item #8 — the record behind it is —
   and its `.provenance` sidecar pins the committed config's SHA-256, fresh as
   of that record.
+- **FF and SS Liberty views (spec row 9's stretch, issue #544)**:
+  `views/sg13g2_stdcells_ff_1p32v_m40c.lib` (FF / 1.32 V / -40 C, record
+  `sim/characterize/records/20261229-225052-edfd20b.md`) and
+  `views/sg13g2_stdcells_ss_1p08v_125c.lib` (SS / 1.08 V / 125 C, record
+  `20261229-212611-edfd20b.md`), the same four cells from schematic SPICE
+  (pre-layout), with a 3 ns settling window, klt `0.10.4.dev57+gc10ca4b5f898`,
+  IHP-Open-PDK `5cccb161`.
+  [`sim/characterize/corner_comparison.md`](sim/characterize/corner_comparison.md)
+  compares 250 `cell_rise` / `cell_fall` points with the 3 ns TT view: SS is
+  slower than TT and FF faster at every one (FF / TT 0.567 to 0.792, SS / TT
+  1.275 to 1.667).
 - **Digital half**: the `add8` synthesis and place-and-route flow runs on the
   stock `sg13g2_stdcell` baseline, not yet on this library's cells —
   `flow/records/20261107-a1a4ec6/drc.json` (`clean`) and
@@ -193,9 +204,6 @@ Deliberately not being built yet, and what each waits on:
   search, which is strictly harder than a combinational arc sweep. The
   combinational set comes first; sequential cells wait on that machinery
   working.
-- **Liberty at the FF and SS corners.** The committed `.lib` is TT only (spec
-  row 9's target); the two-corner stretch goal waits on a multi-corner
-  `klt characterize` run and the evidence record for it.
 - **Benchmark rows 10 and 11.** Both measurements
   (`flow/records/20261228-bbebfb5`, four cells; `20261229-db80fc9`, seven)
   miss the area and energy bounds and meet the delay bound. The added cells are

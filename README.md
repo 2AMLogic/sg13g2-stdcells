@@ -90,7 +90,7 @@ call it too, so there is no second copy to drift. To reproduce CI locally, run
 - `manifest-pins` — block manifest evidence pins match the envelopes they name
 - `netlists` — generated LVS netlists are fresh, and so are the width-scaled known-bad fixtures derived from them (`sim/yield/full/dut-knownbad/`: the same cells generated from `layout/example_config.json` with every `w=` halved; and the pilot campaign's two-cell subset `sim/yield/dut-knownbad/`, selected with `--cells`)
 - `layouts` — generated layouts are fresh
-- `views` — the LEF abstract under `views/` is the one regenerated from the config and the shipped GDS, and the in-house TT Liberty carries exactly the placement areas that LEF derives (one per cell, width × height); the check is stdlib Python only and writes nothing (issue #510)
+- `views` — the LEF abstract under `views/` is the one regenerated from the config and the shipped GDS, and the in-house TT Liberty carries exactly the placement areas that LEF derives (one per cell, width × height); the FF and SS views pass `check_library` and carry the same areas, and `sim/characterize/corner_comparison.md` is current; the checks are stdlib Python only and write nothing (issues #510, #544)
 - `evidence-accept` — the evidence check accepts the committed flow record
 - `evidence-reject` — the evidence check rejects the negative control
 - `evidence-sta-fv-accept` — the six-argument check (STA and functional-verification gates) accepts the committed `STA_FV_RECORD` record
