@@ -62,6 +62,19 @@ and are re-derived from those files rather than restated here where they move.
   its body ties off the rails, 2940 nm wide), reads `clean` on both decks alone
   and abutted against copies of itself, with the neighbour's pins on grid, and
   `match` under LVS. That is one cell beside itself, not a placeable library.
+  `layout/tie/` (#539) draws six more cells with the column -- `inv_1`, `inv_2`,
+  `inv_4`, `nor2_1`, `a21oi_1`, `o21ai_1` at the pilot's settings -- `clean` on
+  both decks alone and in seven placements each (42 total), beside itself and beside the #529
+  `nand2_1`, pins on grid, LVS `match`. That is seven cells, not the shipped
+  library: `layout/gds/` is unchanged.
+  `layout/tie-maze/` (#545) draws ten more: `nand2_2`, `nand3_1`, `nand4_1`,
+  `nor2_2`, `nor3_1`, `a22oi_1`, `and2_1`, `or2_1`, `or2_2`, `buf_1`. All ten
+  read `clean` on both decks alone and `match` under LVS. Nine are also clean
+  against themselves and beside the seven earlier column cells; `nor3_1` fails
+  beside some of them (`NW.d`, `NW.f`, `pSD.b`; `layout/tie-maze/RECORD.md`).
+  **Drawn cells against row 5 (target 40): 17 with the tie column, 16 of them
+  closed** on DRC, LVS and abutment. Placements between two different #545
+  cells were not run, and none of this is characterized.
   Spec 0005 (#494) is `RATIFIED (0005-R1); 0005-R2 proposed`: the
   two-deck standalone requirement is in force, and the four shipped cells do
   not yet meet it; the placed verdict (0005-R2) is not ratified.
