@@ -1553,7 +1553,12 @@ def _folded_stack(ndevs, pdevs, proc):
         links = _series_links(stack[:4], rail)
         if links is None or any(d[5] != 4 for d in stack[:4]):
             continue
-        if any(p[2] != s[2] or (p[1], p[3], p[5]) != (signal, other_rail, 1)
+        # The parallel devices have one finger, or, without the inverter, two
+        # each: a single-stage NAND4 whose pull-up is resized (issue #530).
+        fold = parallel[0][5]
+        if fold not in ((1, 2) if len(stack) == 4 else (1,)):
+            continue
+        if any(p[2] != s[2] or (p[1], p[3], p[5]) != (signal, other_rail, fold)
                for s, p in zip(stack[:4], parallel[:4])):
             continue
         if len(stack) == 5:
@@ -1563,14 +1568,15 @@ def _folded_stack(ndevs, pdevs, proc):
                 continue
 
         indices = ([4] if len(stack) == 5 else []) + list(range(4))
-        # Orient both strips from the same stage-output column. Every
-        # boundary needs a break: an even fold ends back on its first net,
-        # and each parallel single-finger device ends on its supply.
-        breaks = tuple(range(1, len(stack)))
+        # Orient both strips from the same stage-output column. Each strip
+        # breaks where its chain ends: the stack at every boundary, an even
+        # fold ending back on its first net, and so does a parallel strip of
+        # single-finger devices, each ending on its supply. Two-finger
+        # parallel devices end on the stage output and chain on it.
         nord = [(i, ndevs[i][1], ndevs[i][3]) for i in indices]
         pord = [(i, pdevs[i][1], pdevs[i][3]) for i in indices]
         # True selects the contacts on the channel side of each strip.
-        return ((nord, breaks, pord, breaks),
+        return ((nord, _chain_breaks(nord, ndevs), pord, _chain_breaks(pord, pdevs)),
                 _series_stack_edges(stack[0][0], links, parallel[0][0], other_rail), signal)
 
 

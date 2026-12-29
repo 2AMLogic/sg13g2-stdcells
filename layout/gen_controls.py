@@ -187,7 +187,11 @@ def regenerate(row, config):
         forcing = forced_strip_profile(strip, profile, notch_off=row["notch_off"], control=row["stem"])
     cfg["cells"] = [cell]
     if out_units:
-        rule = {f"unit_{kind}_nm": width for kind, width in out_units.items() if width is not None}
+        # back from `output_stage_units`' form to a selector: the widths are
+        # renamed, the `keep_fingers` flag is carried as it is
+        rule = {f"unit_{kind}_nm": out_units[kind] for kind in ("n", "p") if out_units[kind] is not None}
+        if out_units.get("keep_fingers"):
+            rule["keep_fingers"] = True
         cfg["sizing"] = {"output_stage": {"cells": {cell["name"]: rule}}}
     with forcing:
         files = gl.generate(cfg)

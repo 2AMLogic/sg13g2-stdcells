@@ -4196,6 +4196,13 @@ attested), on its final tree:
 This file itself is not hash-pinned by any envelope, so editing this
 paragraph needs no re-mint.
 
+**Re-attested for the #530 sized-device fingering.** The change edits
+`design/gen_netlists.py`, an attested path of items 1 and 9; it only affects
+configs with a `sizing.output_stage` override, and the committed netlists are
+byte-unchanged. Items 1, 9 and 8 were re-minted on the pinned build by the
+sequence above, the item 1 pin and `signoff-report.*` regenerated, and the pin
+left as it was.
+
 **Re-attested for the #496 mux-tree topology.** The change gives
 `design/gen_netlists.py`, an attested path of items 1 and 9, the opt-in
 `topology` cell key. The committed netlists are byte-unchanged. Items 1, 9 and
@@ -4654,3 +4661,71 @@ a missing cell or pin, so a new cell needs its own report here.
 `flow/records/20261210-a2ba5ec/` by recorded digest. An edit to any of them
 needs a re-synthesis record before re-attesting; the check itself runs no
 synthesis or physical design tool.
+
+## Resized output PMOS on the SG13CMOS5L NAND cells (issue #530)
+
+The fixture `design/tests/fixtures/s5l_output_pmos.json` sets the output PMOS
+of `s5l_nand3_1`, `s5l_nand3b_1` and `s5l_nand4_1` to 1680 nm
+(`sizing.output_stage`). Each device is now two 840 nm fingers, as
+2AMLogic/sg13cmos5l-stdcells decision record 0008 specifies, in the reference
+netlist and in the drawing. The override also sets `keep_fingers`: a sized
+device then does not take the NMOS's finger count when that would fold it
+under 840 nm (`design/README.md`). Without the key the override shares the
+gate's count as before, and these three cells do not place. NAND3 and
+NAND3B then place with the existing three-input plan. NAND4 needed the
+four-input plan to accept two-finger parallel devices, which chain on the
+stage output instead of parting at every boundary.
+
+All three fit the 3360 nm row at 420 nm pitch on one channel track, Metal1
+only, at their baseline widths:
+
+| Cell | Width, 1120 nm PMOS | Width, 1680 nm PMOS | Row height | NMOS channels (740 nm) | Output PMOS, reference | Output PMOS channels drawn |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| `s5l_nand3_1` | 4620 nm | 4620 nm | 3360 nm | 9 (3 devices x 3) | 3 devices, `w=1680n ng=2` | 6 x 840 nm |
+| `s5l_nand3b_1` | 6300 nm | 6300 nm | 3360 nm | 10 (3 x 3, inverter 1) | 3 devices, `w=1680n ng=2` | 6 x 840 nm |
+| `s5l_nand4_1` | 11340 nm | 11340 nm | 3360 nm | 16 (4 x 4) | 4 devices, `w=1680n ng=2` | 8 x 840 nm |
+
+NAND3B's input inverter keeps `w=1120n ng=1` on the PMOS (one 1120 nm channel)
+and 740 nm on the NMOS. Cell pins and device connectivity are unchanged.
+
+Evidence, appended beside the unresized `folded-stack/` records, which stay as
+they were: GDS and DRC reports in `drc/output-stage/`; reference netlists, LVS
+requests and reports in `lvs/output-stage/`.
+
+- Tool: klt `0.10.15.dev615+ga14b44f11295` (git `a14b44f11295`), KLayout
+  `0.30.14`.
+- Deck: `sg13cmos5l`, content hash `sha256:418c3ca2...` (in each report's
+  `provenance.deck`), not the `sha256:fabcfa52...` of the `folded-stack/`
+  reports. DRC is `clean`, 0 violations; `coverage.rules_checked` and
+  `coverage.rules_skipped` in each report list what that does and does not
+  cover. The curated deck is not a sign-off deck.
+- LVS: `match`, 0 errors, device bodies `verified`, supplies `VDD`/`VSS` and
+  NAND3B's inverter net `A_N_b` paired (`A_N_b` is also a layout label with no
+  reference pin, as in the unresized report). Each report carries two
+  `reference.parameter_dropped` warnings: `ng` is not compared on the
+  parallel-combined devices. The finger counts above are therefore checked on
+  the drawn geometry by
+  `test_gen_layouts.py::OutputStageSizingLayout`, not by LVS.
+
+Replay from the repository root (the generators prune their `--out` directory,
+so each cell goes to scratch first):
+
+```sh
+probe=$(mktemp -d)
+for cell in s5l_nand3_1 s5l_nand3b_1 s5l_nand4_1; do
+  jq --arg c "$cell" '.cells |= map(select(.name == $c)) | .cells[0] as $x
+    | .sizing.output_stage |= (with_entries(.key as $k | .value |= with_entries(
+        select(.key == (if $k == "cells" then $x.name else $x.family end))))
+      | with_entries(select(.value != {})))' \
+    design/tests/fixtures/s5l_output_pmos.json > "$probe/$cell.json"
+  python3 layout/gen_layouts.py --config "$probe/$cell.json" --out "$probe/gds-$cell"
+  python3 design/gen_netlists.py --config "$probe/$cell.json" --out "$probe/net-$cell"
+  cmp "$probe/gds-$cell/$cell.gds" layout/drc/output-stage/$cell.gds
+  cmp "$probe/net-$cell/$cell.spice" layout/lvs/output-stage/$cell.spice
+  klt drc --check layout/drc/output-stage/$cell.json --rerun   # status: match
+  klt lvs --check layout/lvs/output-stage/$cell.json --rerun   # status: match
+done
+```
+
+Regenerating and signing off the consumer library stays with
+2AMLogic/sg13cmos5l-stdcells#222.

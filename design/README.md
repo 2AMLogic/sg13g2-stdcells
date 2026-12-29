@@ -110,7 +110,9 @@ the process unit width, except for the stage that drives the pin where a
 [`sizing.output_stage`](#output-stage-sizing-override-sizingoutput_stage)
 override names the cell. Devices on one gate net share its largest finger
 count if every width divides into that many fingers on the process grid.
-Otherwise each device keeps its own count. The layout draws the resulting
+Otherwise each device keeps its own count. A device an `output_stage`
+override with `keep_fingers` sizes has one more limit on the shared count
+(below). The layout draws the resulting
 netlist finger counts and total widths.
 
 **Mux tree (optional cell key `"topology": "mux_tree"`, issue #496).** The
@@ -134,7 +136,7 @@ touching its input inverters or any other cell.
 ```jsonc
 "sizing": {
   "output_stage": {
-    "cells":    { "s5l_nand3_1": { "unit_p_nm": 1680 } },   // selected by cell name
+    "cells":    { "s5l_nand3_1": { "unit_p_nm": 1680, "keep_fingers": true } },  // selected by cell name
     "families": { "nand4":       { "unit_p_nm": 1680 } }    // selected by family
   }
 }
@@ -145,14 +147,27 @@ touching its input inverters or any other cell.
   output inverter: the override applies to that inverter's PMOS, while the
   internal stage (the `<pin>_i` stage) keeps the process unit width. An
   inverted input's inverter (the `<pin>_b` one) always keeps it. `unit_n_nm`
-  does the same for the selected stage's NMOS; each key is optional and at
-  least one is required.
+  does the same for the selected stage's NMOS; each width key is optional and
+  at least one is required.
 - **Scaling.** The drive and stack compensation apply on top (width =
   override × stage scale × longest series path), and the result is
-  finger-split and gate-reconciled like any other width. A `--scale-w`
-  fixture set scales the overridden widths too, after the fold.
+  finger-split like any other width. A `--scale-w` fixture set scales the
+  overridden widths too, after the fold.
+- **Fingers.** By default an overridden device shares its gate's finger
+  count like any other, so an override can fold it into narrower fingers than
+  the override width alone would need. `"keep_fingers": true` beside the
+  widths stops that: the device takes a larger count from the other devices
+  on its gate only while its fingers stay at least as wide as the override
+  width's own fold (the fewest fingers within the cap). Under a 1200 nm cap
+  1680 nm folds to 840 nm fingers, so with the key a 1680 nm device beside a
+  three-finger NMOS stays at two fingers instead of becoming three of 560 nm,
+  while a 3360 nm device beside a four-finger NMOS becomes four of 840 nm.
+  The other devices on the gate may still take its count. The key is opt-in
+  because unequal counts on a gate can cost a routing track: a cell that
+  places on the shared count may not place without it.
 - **Validation**, in `validate()`, so both generators refuse the same way
-  (exit `2`): the width is a positive integer on the process grid; a `cells`
+  (exit `2`): the width is a positive integer on the process grid;
+  `keep_fingers` is a boolean; a `cells`
   key names a cell of the config and a `families` key a family of it. Every
   level accepts only its own keys, so a misspelt key, an empty override, an
   empty selector map or an empty `output_stage` is refused rather than sizing

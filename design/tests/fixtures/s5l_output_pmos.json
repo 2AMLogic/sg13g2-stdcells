@@ -1,5 +1,5 @@
 {
- "_source": "The 40 entries of design/cells.json and the process and layout blocks of layout/sg13cmos5l-cells.config.json, both from 2AMLogic/sg13cmos5l-stdcells at d4fe5b8f60238898c6cf8c7bc3c349a50c7a5f90 (the pins issue #469 names), the blocks without the downstream comment and citation keys, plus the sizing.output_stage override of issue #469's consumer case: output PMOS 1680 nm on NAND3, NAND3B and NAND4, named by cell for the first two and by family for the third so both selector forms are exercised. The process and layout blocks equal t1_row3360.json's.",
+ "_source": "The 40 entries of design/cells.json and the process and layout blocks of layout/sg13cmos5l-cells.config.json, both from 2AMLogic/sg13cmos5l-stdcells at d4fe5b8f60238898c6cf8c7bc3c349a50c7a5f90 (the pins issue #469 names), the blocks without the downstream comment and citation keys, plus the sizing.output_stage override of issue #469's consumer case: output PMOS 1680 nm on NAND3, NAND3B and NAND4, named by cell for the first two and by family for the third so both selector forms are exercised, with keep_fingers (issue #530) holding each resized PMOS at two 840 nm fingers. The process and layout blocks equal t1_row3360.json's.",
  "cells": [
   {
    "drive": 1,
@@ -631,15 +631,18 @@
   "output_stage": {
    "cells": {
     "s5l_nand3_1": {
-     "unit_p_nm": 1680
+     "unit_p_nm": 1680,
+     "keep_fingers": true
     },
     "s5l_nand3b_1": {
-     "unit_p_nm": 1680
+     "unit_p_nm": 1680,
+     "keep_fingers": true
     }
    },
    "families": {
     "nand4": {
-     "unit_p_nm": 1680
+     "unit_p_nm": 1680,
+     "keep_fingers": true
     }
    }
   }

@@ -1,0 +1,317 @@
+{
+  "schema_version": 3,
+  "file": {
+    "path": "layout/drc/output-stage/s5l_nand3_1.gds",
+    "scope": "repo"
+  },
+  "deck": "sg13cmos5l",
+  "dbu_um": 0.001,
+  "status": "clean",
+  "violation_count": 0,
+  "rule_counts": {},
+  "metrics": {
+    "drc__error__count": 0
+  },
+  "violations": [],
+  "coverage": {
+    "deck_layers": [
+      "1/0",
+      "5/0",
+      "6/0",
+      "7/0",
+      "8/0",
+      "10/0",
+      "14/0",
+      "16/0",
+      "19/0",
+      "29/0",
+      "30/0",
+      "31/0",
+      "44/0",
+      "49/0",
+      "50/0",
+      "125/0",
+      "126/0"
+    ],
+    "layers_checked": [
+      "1/0",
+      "5/0",
+      "6/0",
+      "7/0",
+      "8/0",
+      "14/0",
+      "31/0"
+    ],
+    "layers_in_stream_without_rules": [
+      "8/25"
+    ],
+    "rules_checked": [
+      "activ.space.1",
+      "activ.width.1",
+      "gatpoly.space.1",
+      "gatpoly.width.1",
+      "metal1.space.1",
+      "metal1.width.1",
+      "nwell.enclosing.nactiv.1",
+      "nwell.enclosing.nactiv.dig.1",
+      "nwell.enclosing.nactiv.hv.1",
+      "nwell.enclosing.pactiv.1",
+      "nwell.enclosing.pactiv.dig.1",
+      "nwell.enclosing.pactiv.hv.1",
+      "nwell.space.1",
+      "nwell.space.2",
+      "nwell.space.nactiv.1",
+      "nwell.space.nactiv.dig.1",
+      "nwell.space.nactiv.hv.1",
+      "nwell.space.pactiv.1",
+      "nwell.space.pactiv.dig.1",
+      "nwell.space.pactiv.hv.1",
+      "nwell.width.1"
+    ],
+    "rules_skipped": [
+      "metal1.enclosing.via1.1",
+      "metal2.enclosing.via1.1",
+      "metal2.enclosing.via2.1",
+      "metal2.space.1",
+      "metal2.width.1",
+      "metal3.enclosing.via2.1",
+      "metal3.enclosing.via3.1",
+      "metal3.space.1",
+      "metal3.width.1",
+      "metal4.enclosing.topvia1.1",
+      "metal4.enclosing.via3.1",
+      "metal4.space.1",
+      "metal4.width.1",
+      "topmetal1.enclosing.topvia1.1",
+      "topmetal1.space.1",
+      "topmetal1.width.1",
+      "topvia1.space.1",
+      "topvia1.width.1",
+      "via1.space.1",
+      "via1.width.1",
+      "via2.space.1",
+      "via2.width.1",
+      "via3.space.1",
+      "via3.width.1"
+    ],
+    "drm_rule_ids": {
+      "activ.space.1": "Act.b",
+      "activ.width.1": "Act.a",
+      "gatpoly.space.1": "Gat.b",
+      "gatpoly.width.1": "Gat.a",
+      "metal1.enclosing.via1.1": "V1.c",
+      "metal1.space.1": "M1.b",
+      "metal1.width.1": "M1.a",
+      "metal2.enclosing.via2.1": "V2.c",
+      "metal2.space.1": "M2.b",
+      "metal2.width.1": "M2.a",
+      "metal3.enclosing.via3.1": "V3.c",
+      "metal3.space.1": "M3.b",
+      "metal3.width.1": "M3.a",
+      "metal4.enclosing.topvia1.1": "TV1.c",
+      "metal4.space.1": "M4.b",
+      "metal4.width.1": "M4.a",
+      "nwell.enclosing.nactiv.1": "NW.e",
+      "nwell.enclosing.nactiv.dig.1": "NW.e1.dig",
+      "nwell.enclosing.nactiv.hv.1": "NW.e1",
+      "nwell.enclosing.pactiv.1": "NW.c",
+      "nwell.enclosing.pactiv.dig.1": "NW.c1.dig",
+      "nwell.enclosing.pactiv.hv.1": "NW.c1",
+      "nwell.space.1": "NW.b",
+      "nwell.space.2": "NW.b1",
+      "nwell.space.nactiv.1": "NW.d",
+      "nwell.space.nactiv.dig.1": "NW.d1.dig",
+      "nwell.space.nactiv.hv.1": "NW.d1",
+      "nwell.space.pactiv.1": "NW.f",
+      "nwell.space.pactiv.dig.1": "NW.f1.dig",
+      "nwell.space.pactiv.hv.1": "NW.f1",
+      "nwell.width.1": "NW.a",
+      "topmetal1.enclosing.topvia1.1": "TV1.d",
+      "topmetal1.space.1": "TM1.b",
+      "topmetal1.width.1": "TM1.a",
+      "topvia1.space.1": "TV1.b",
+      "topvia1.width.1": "TV1.a",
+      "via1.space.1": "V1.b",
+      "via1.width.1": "V1.a",
+      "via2.space.1": "V2.b",
+      "via2.width.1": "V2.a",
+      "via3.space.1": "V3.b",
+      "via3.width.1": "V3.a"
+    },
+    "voltage_domain_warnings": [],
+    "unchecked_rules": [],
+    "marker_blind_layers_in_stream": [],
+    "deck_scope": [
+      "5.1 NWell",
+      "5.16 Metal1",
+      "5.17 Metaln",
+      "5.19 Via1",
+      "5.20 Vian",
+      "5.21 TopVia1",
+      "5.22 TopMetal1",
+      "5.5 Activ",
+      "5.8 GatPoly",
+      "Via1 upper-landing containment (curated)",
+      "Via2 upper-landing containment (curated)",
+      "Via3 upper-landing containment (curated)"
+    ],
+    "unmodeled_rules": [
+      "Act.c",
+      "Cnt.f",
+      "Cnt.j",
+      "Gat.c",
+      "Gat.f",
+      "M1.c1",
+      "M1.d",
+      "pSD.i",
+      "pSD.i1",
+      "pSD.j",
+      "pSD.j1"
+    ],
+    "unmodeled_rules_partial": true,
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "activ.space.1",
+      "activ.width.1",
+      "gatpoly.space.1",
+      "gatpoly.width.1",
+      "metal1.space.1",
+      "metal1.width.1",
+      "nwell.enclosing.nactiv.1",
+      "nwell.enclosing.nactiv.dig.1",
+      "nwell.enclosing.nactiv.hv.1",
+      "nwell.enclosing.pactiv.1",
+      "nwell.enclosing.pactiv.dig.1",
+      "nwell.enclosing.pactiv.hv.1",
+      "nwell.space.1",
+      "nwell.space.2",
+      "nwell.space.nactiv.1",
+      "nwell.space.nactiv.dig.1",
+      "nwell.space.nactiv.hv.1",
+      "nwell.space.pactiv.1",
+      "nwell.space.pactiv.dig.1",
+      "nwell.space.pactiv.hv.1",
+      "nwell.width.1"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "metal1.enclosing.via1.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "metal2.enclosing.via1.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "metal2.enclosing.via2.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "metal2.space.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "metal2.width.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "metal3.enclosing.via2.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "metal3.enclosing.via3.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "metal3.space.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "metal3.width.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "metal4.enclosing.topvia1.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "metal4.enclosing.via3.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "metal4.space.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "metal4.width.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "topmetal1.enclosing.topvia1.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "topmetal1.space.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "topmetal1.width.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "topvia1.space.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "topvia1.width.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "via1.space.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "via1.width.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "via2.space.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "via2.width.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "via3.space.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "via3.width.1",
+        "reason": "no_applicable_geometry"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.15.dev615+ga14b44f11295",
+    "klt_git_commit": "a14b44f112950352b0c3ee8b27615917e21b952c",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@a14b44f112950352b0c3ee8b27615917e21b952c",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": {
+      "name": "sg13cmos5l",
+      "content_hash": "sha256:418c3ca27bfa5003ac09f169eeb794e4f6cc6941770d625ed7aa8b6c8a0ef86a",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:8a2fc6428c87c66e555de8077004a6d980da24619001d4ec2c7f19391826d5a2",
+      "role": "layout"
+    },
+    "klayout_version_mismatch": false
+  }
+}
