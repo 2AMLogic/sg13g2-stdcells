@@ -1257,3 +1257,115 @@ def test_committed_comparison_rejects_a_control_with_unequal_energy(tmp_path, ca
     assert status == 1
     assert "mul4: control leg pdk_control does not reproduce pdk_general: power_mw, energy_pj differ" in err
     assert "mul4/pdk_control:" not in err
+
+
+@pytest.mark.parametrize("edit_leg_too, expected", [
+    (False, "mul4/pdk_restricted: the recorded allowlist differs from the configuration that ran"),
+    (True, "mul4/pdk_restricted: eligible cells the configuration forbids: sg13g2_inv_2, sg13g2_inv_4, sg13g2_nand2_1"),
+])
+def test_committed_comparison_holds_each_leg_to_its_allowlist(tmp_path, capsys, edit_leg_too, expected):
+    record = _committed_copy(tmp_path)
+    allowlist = ["sg13g2_inv_1", "sg13g2_nand2_2"]
+    config = json.loads((record / "config.json").read_text())
+    config["legs"]["pdk_restricted"]["allowlist"] = allowlist
+    (record / "config.json").write_text(json.dumps(config))
+
+    def edit(summary):
+        summary["config"]["sha256"] = run_benchmark.sha256(record / "config.json")
+        if edit_leg_too:
+            for design in summary["designs"].values():
+                design["legs"]["pdk_restricted"]["allowlist"] = allowlist
+
+    _edit_summary(record, edit)
+    status, _, err = _check_record_local(record, capsys)
+    assert status == 1 and expected in err
+
+
+def test_committed_comparison_holds_each_leg_to_its_exclusion_patterns(tmp_path, capsys):
+    record = _committed_copy(tmp_path)
+    config = json.loads((record / "config.json").read_text())
+    config["exclude_patterns"] = ["nand2_1$"]
+    (record / "config.json").write_text(json.dumps(config))
+
+    def edit(summary):
+        summary["config"]["sha256"] = run_benchmark.sha256(record / "config.json")
+        for design in summary["designs"].values():
+            for leg in design["legs"].values():
+                leg["exclude_patterns"] = ["nand2_1$"]
+
+    _edit_summary(record, edit)
+    status, _, err = _check_record_local(record, capsys)
+    assert status == 1 and "eligible cells the configuration forbids: sg13g2_nand2_1" in err
+
+
+@pytest.mark.parametrize("activity_file", [False, True])
+def test_legacy_timing_script_is_checked_whatever_files_the_record_holds(tmp_path, capsys, activity_file):
+    record = tmp_path / "record"
+    shutil.copytree(LEGACY_RECORD, record)
+    out = record / "mul4/own"
+    script = (out / "sta.tcl").read_text()
+    assert "0.006" in script
+    (out / "sta.tcl").write_text(script.replace("0.006", "0.060"))
+    artifacts = ["sta.tcl"]
+    if activity_file:
+        (out / "activity.json").write_text("{}\n")
+        artifacts.append("activity.json")
+    _edit_summary(record, lambda s: _rehash(record, s, "mul4", "own", *artifacts))
+    status, _, err = _check_record_local(record, capsys)
+    assert status == 1 and "mul4/own: sta.tcl is not the OpenSTA session" in err
+
+
+@pytest.mark.parametrize("path", ["config.json", "mul4", "mul4/own", "mul4/own/activity.json", "mul4/vectors.txt"])
+def test_committed_comparison_rejects_evidence_linked_from_outside(tmp_path, capsys, path):
+    record = _committed_copy(tmp_path)
+    outside = tmp_path / "outside"
+    (record / path).rename(outside)
+    (record / path).symlink_to(outside)
+    status, _, err = _check_record_local(record, capsys)
+    assert status == 1 and f"{path} is a symbolic link" in err
+
+
+@pytest.mark.parametrize("field", ["artifact", "netlist", "vectors"])
+def test_committed_comparison_rejects_names_that_leave_the_record(tmp_path, capsys, field):
+    record = _committed_copy(tmp_path)
+
+    def edit(summary):
+        design = summary["designs"]["mul4"]
+        if field == "artifact":
+            design["legs"]["own"]["artifacts"]["../../../outside"] = "0" * 64
+        elif field == "netlist":
+            design["legs"]["own"]["netlist"] = str(tmp_path / "outside")
+        else:
+            design["stimulus"]["file"] = "../../outside"
+
+    _edit_summary(record, edit)
+    status, _, err = _check_record_local(record, capsys)
+    assert status == 1 and "is not a file name inside the record" in err
+
+
+def test_netlist_ports_are_read_with_signed_ranges_and_escaped_names():
+    netlist = ("  input signed [3:0] a;\n  wire signed [3:0] a;\n  input [0:3] b;\n  input [2:-1] c;\n"
+               "  input \\ref ;\n  output signed [3:0] y;\n  output \\do ;\n")
+    assert run_benchmark.netlist_inputs(netlist) == {"a": 4, "b": 4, "c": 4, "ref": 1}
+    assert run_benchmark.netlist_outputs(netlist) == {"y", "do"}
+
+
+@pytest.mark.skipif(not all(map(shutil.which, ("yosys", "iverilog", "vvp"))), reason="yosys or Icarus not installed")
+def test_a_design_named_tb_with_awkward_ports_simulates(tmp_path):
+    """A top named like the testbench, keyword port names and signed, ascending and negative ranges."""
+    cells = run_benchmark.liberty_cells(_liberty(tmp_path / "l.lib"))
+    (tmp_path / "cells_func.v").write_text(run_benchmark.function_models({"nand2": cells["nand2"]}))
+    (tmp_path / "rtl.v").write_text(
+        "module tb(input signed [3:0] a, input [0:3] b, input [2:-1] c, input ref, output y);\n"
+        "  nand2 g1 (.A(a[0] ), .B(ref), .Y(y));\nendmodule\n")
+    subprocess.run(["yosys", "-q", "-p", "read_verilog -lib cells_func.v; read_verilog rtl.v; "
+                    "hierarchy -top tb; write_verilog -noattr -noexpr tb.v"], cwd=tmp_path, check=True)
+    netlist = (tmp_path / "tb.v").read_text()
+    widths = run_benchmark.netlist_inputs(netlist)
+    assert widths == {"a": 4, "b": 4, "c": 4, "ref": 1}
+    inputs = [{"name": name, "width": width} for name, width in widths.items()]
+    vectors = tmp_path / "v.txt"
+    vectors.write_text("0000\n0003\n")  # ref is the last bit, a[0] is bit 9 of the 13
+    activity = run_benchmark.simulate_activity(tmp_path / "tb.v", tmp_path, vectors, "tb", inputs, 2)
+    assert activity["g1/B"]["toggles"] == 1
+    assert (tmp_path / "tb_harness.v").is_file() and (tmp_path / "tb.v").read_text() == netlist

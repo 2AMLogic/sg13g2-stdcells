@@ -339,6 +339,10 @@ that the activity covers every instance pin and is what `sta.tcl` annotated, tha
 energy ratios; a schema 4 record without that evidence fails. It does not
 re-simulate, so it takes the toggle counts themselves as recorded (hashed).
 
+Both modes hold each leg's recorded inputs, allowlist and exclusion patterns to
+`config.json`, and reject a symbolic link or a file name that leads outside the
+record.
+
 `--check --record-local` reads only the record directory, for a machine without
 the PDK: it checks the configuration and artifact hashes and recomputes the same
 figures, taking the selection and cell areas from the record (checked against its

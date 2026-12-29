@@ -468,12 +468,14 @@ _UNMAPPED = re.compile(r"^\s*(always\b|initial\b|assign\b[^;]*=[^;]*[&|^~!?+])",
 #: A cell instance: `type name (` at the head of a port list, with or without the ports on the line.
 _INSTANCE = re.compile(r"^\s*(?!module\b)(\w+)\s+\S+\s*\(", re.MULTILINE)
 #: An output port declaration of a netlist Yosys wrote: `output [7:0] p;`, `output z;`.
-_OUTPUT_PORT = re.compile(r"^\s*output\s+(?:wire\s+|reg\s+)?(?:\[[^\]]*\]\s*)?(\w+)\s*;", re.MULTILINE)
+_OUTPUT_PORT = re.compile(r"^\s*output\s+(?:wire\s+|reg\s+)?(?:signed\s+)?(?:\[[^\]]*\]\s*)?\\?([\w$]+)\s*;", re.MULTILINE)
 
 
 #: `_INSTANCE` with the instance name, and an input port declaration of a netlist Yosys wrote.
 _NAMED_INSTANCE = re.compile(r"^\s*(?!module\b)(\w+)\s+(\S+)\s*\(", re.MULTILINE)
-_INPUT_PORT = re.compile(r"^\s*input\s+(?:wire\s+)?(?:\[(\d+):(\d+)\]\s*)?(\w+)\s*;", re.MULTILINE)
+#: Bounds may be negative and run in either direction; a keyword name is escaped (`\ref `).
+_INPUT_PORT = re.compile(r"^\s*input\s+(?:wire\s+)?(?:signed\s+)?(?:\[\s*(-?\d+)\s*:\s*(-?\d+)\s*\]\s*)?\\?([\w$]+)\s*;",
+                         re.MULTILINE)
 
 
 def netlist_census(netlist: Path, selected, scope: str = "its Liberty") -> dict[str, int]:
@@ -501,7 +503,7 @@ def netlist_pins(netlist: str, functions: str) -> set[str]:
 
 def netlist_inputs(text: str) -> dict[str, int]:
     """The input ports a netlist declares and their widths, read as text."""
-    return {name: int(msb or 0) - int(lsb or 0) + 1 for msb, lsb, name in _INPUT_PORT.findall(text)}
+    return {name: abs(int(msb or 0) - int(lsb or 0)) + 1 for msb, lsb, name in _INPUT_PORT.findall(text)}
 
 
 def netlist_outputs(text: str) -> set[str]:
@@ -895,6 +897,34 @@ def stimulus_vectors(inputs: list[dict], seed: int, vector_count: int) -> str:
     return "".join(f"{rng.getrandbits(width):0{(width + 3) // 4}x}\n" for _ in range(vector_count))
 
 
+#: IEEE 1800-2012 reserved words: the simulation runs under `-g2012`, so a port of such a
+#: name is connected by its escaped identifier.
+_KEYWORDS = frozenset("""
+accept_on alias always always_comb always_ff always_latch and assert assign assume automatic before begin bind bins
+binsof bit break buf bufif0 bufif1 byte case casex casez cell chandle checker class clocking cmos config const
+constraint context continue cover covergroup coverpoint cross deassign default defparam design disable dist do edge
+else end endcase endchecker endclass endclocking endconfig endfunction endgenerate endgroup endinterface endmodule
+endpackage endprimitive endprogram endproperty endsequence endspecify endtable endtask enum event eventually expect
+export extends extern final first_match for force foreach forever fork forkjoin function generate genvar global
+highz0 highz1 if iff ifnone ignore_bins illegal_bins implements implies import incdir include initial inout input
+inside instance int integer interconnect interface intersect join join_any join_none large let liblist library local
+localparam logic longint macromodule matches medium modport module nand negedge nettype new nexttime nmos nor
+noshowcancelled not notif0 notif1 null or output package packed parameter pmos posedge primitive priority program
+property protected pull0 pull1 pulldown pullup pulsestyle_ondetect pulsestyle_onevent pure rand randc randcase
+randsequence rcmos real realtime ref reg reject_on release repeat restrict return rnmos rpmos rtran rtranif0 rtranif1
+s_always s_eventually s_nexttime s_until s_until_with scalared sequence shortint shortreal showcancelled signed small
+soft solve specify specparam static string strong strong0 strong1 struct super supply0 supply1 sync_accept_on
+sync_reject_on table tagged task this throughout time timeprecision timeunit tran tranif0 tranif1 tri tri0 tri1 triand
+trior trireg type typedef union unique unique0 unsigned until until_with untyped use uwire var vectored virtual void
+wait wait_order wand weak weak0 weak1 while wildcard wire with within wor xnor xor
+""".split())
+
+
+def testbench_name(top: str) -> str:
+    """The testbench's module name and file stem, never the design's own: its netlist is `<top>.v`."""
+    return "tb_harness" if top == "tb" else "tb"
+
+
 def stimulus_testbench(top: str, inputs: list[dict], vector_count: int) -> str:
     """Apply one vector per time unit; the first is applied at t = 0, so toggles cover the
     transitions between consecutive vectors only. The duration of a unit does not matter to
@@ -902,17 +932,21 @@ def stimulus_testbench(top: str, inputs: list[dict], vector_count: int) -> str:
     width = sum(port["width"] for port in inputs)
     connections, msb = [], width - 1
     for port in inputs:
-        connections.append(f".{port['name']}(stim[{msb}:{msb - port['width'] + 1}])")
+        name = port["name"]
+        if name in _KEYWORDS:
+            name = f"\\{name} "  # an escaped identifier ends at the space
+        connections.append(f".{name}(stim[{msb}:{msb - port['width'] + 1}])")
         msb -= port["width"]
+    harness = testbench_name(top)
     return f"""`timescale 1ns/1ns
-module tb;
+module {harness};
   reg [{width - 1}:0] stim;
   {top} dut ({", ".join(connections)});
   integer fd, n;
   initial begin
     fd = $fopen("vectors.txt", "r");
     $dumpfile("tb.vcd");
-    $dumpvars(0, tb);
+    $dumpvars(0, {harness});
     repeat ({vector_count}) begin
       n = $fscanf(fd, "%h\\n", stim);
       if (n != 1) begin $display("vector read failed"); $finish; end
@@ -929,12 +963,13 @@ def simulate_activity(netlist: Path, work: Path, vectors: Path, top: str, inputs
                       vector_count: int) -> dict[str, dict]:
     """Activity and duty of every instance pin of a mapped netlist (`cells_func.v` in `work`)."""
     shutil.copyfile(vectors, work / "vectors.txt")
-    (work / "tb.v").write_text(stimulus_testbench(top, inputs, vector_count))
-    run(["iverilog", "-g2012", "-o", "sim.vvp", "tb.v", netlist.name, "cells_func.v"], work, "iverilog.log")
+    testbench = f"{testbench_name(top)}.v"
+    (work / testbench).write_text(stimulus_testbench(top, inputs, vector_count))
+    run(["iverilog", "-g2012", "-o", "sim.vvp", testbench, netlist.name, "cells_func.v"], work, "iverilog.log")
     run(["vvp", "sim.vvp"], work, "vvp.log")
     if f"VECTORS_APPLIED {vector_count}" not in (work / "vvp.log").read_text():
         raise SystemExit("gate-level simulation did not apply every vector")
-    measured = vcd_activity(work / "tb.vcd", 1, vector_count)
+    measured = vcd_activity(work / "tb.vcd", 1, vector_count, testbench_name(top))
     pins = netlist_pins((work / netlist.name).read_text(), (work / "cells_func.v").read_text())
     if set(measured) != pins:
         raise SystemExit(f"{netlist.name}: the simulation measured {len(measured)} pins, the netlist has {len(pins)}")
@@ -1160,7 +1195,8 @@ def run_leg(leg: dict, rtl: Path, top: str, config: dict, work: Path, out: Path,
     count = config["stimulus"]["vector_count"]
     activity = simulate_activity(netlist, work, vectors, top, inputs, count)
     (out / "activity.json").write_text(json.dumps(activity, indent=1, sort_keys=True) + "\n")
-    shutil.copyfile(work / "tb.v", out / "tb.v")
+    testbench = f"{testbench_name(top)}.v"
+    shutil.copyfile(work / testbench, out / testbench)
     report, script = sta_clockless(leg["liberty"][0], lefs, out / netlist.name, top, config["constraints"], work,
                                    activity)
     (out / "sta.tcl").write_text(script)
@@ -1456,6 +1492,83 @@ def build_comparison(record: Path, scratch: Path, config: dict, config_path: Pat
 _EVIDENCE_ERRORS = (KeyError, IndexError, TypeError, ValueError, OSError, ZeroDivisionError, AttributeError)
 
 
+def _plain(name) -> bool:
+    """A single path component: joined to a directory it cannot name anything outside it."""
+    return isinstance(name, str) and name not in ("", ".", "..") and "/" not in name and "\0" not in name
+
+
+def record_links(record: Path) -> list[str]:
+    """Symbolic links inside a record. A run writes none, and a link can resolve outside the
+    record, to evidence a copy of the record would not hold."""
+    return [f"{path.relative_to(record)} is a symbolic link; a record holds its own files"
+            for path in sorted(Path(base) / n for base, dirs, files in os.walk(record) for n in dirs + files)
+            if path.is_symlink()]
+
+
+def record_names(summary: dict) -> list[str]:
+    """Every name `benchmark.json` has the checker open under the record must be one component."""
+    names = []
+    for top, design in summary["designs"].items():
+        names.append(top)
+        if "stimulus" in design:
+            names.append(design["stimulus"]["file"])
+        for name, leg in design["legs"].items():
+            names += [name, leg["netlist"], *leg["artifacts"]]
+    return [f"{name!r} is not a file name inside the record" for name in names if not _plain(name)]
+
+
+def _names_path(entry: dict | None, configured: str, where: str) -> bool:
+    """Whether a recorded input is the configured one, as far as the text tells: a path with
+    `$VAR`, or an absolute one, is recorded as it resolved on the host that ran."""
+    if entry is None or entry.get("in") != where:
+        return False
+    return "$" in configured or Path(configured).is_absolute() or Path(entry["path"]) == Path(configured)
+
+
+def check_leg_settings(leg: dict, configured: dict, config: dict, pdk: dict) -> list[str]:
+    """A recorded leg ran with its settings in `config.json`: the same inputs, allowlist and
+    exclusion patterns, and no eligible cell those two forbid. Reads only the record."""
+    problems = []
+    allowlist = configured.get("allowlist")
+    patterns = [*config.get("exclude_patterns", []), *configured.get("exclude_patterns", [])]
+    if leg["allowlist"] != allowlist:
+        problems.append("the recorded allowlist differs from the configuration that ran")
+    if leg["exclude_patterns"] != patterns:
+        problems.append("the recorded exclusion patterns differ from the configuration that ran")
+    matched = {n for n in [*leg["eligible_cells"], *leg["excluded_cells"]]
+               if any(re.search(p, n) for p in patterns)}
+    forbidden = sorted(n for n in leg["eligible_cells"]
+                       if n in matched or (allowlist is not None and n not in allowlist))
+    if forbidden:
+        problems.append(f"eligible cells the configuration forbids: {', '.join(forbidden)}")
+    if any((reason == "name_pattern") != (name in matched) for name, reason in leg["excluded_cells"].items()):
+        problems.append("the name_pattern exclusions are not those of the configured patterns")
+    if allowlist is not None and any(leg["excluded_cells"].get(n) == "not_in_allowlist" for n in allowlist):
+        problems.append("an allowlisted cell is excluded as not in the allowlist")
+
+    configured_pdk = config["pdk"]
+    if "library" in configured:
+        same = (leg["liberty"] == pdk["liberty"] and _names_path(leg["liberty"], configured_pdk["baseline_liberty"], "pdk")
+                and leg["lef"] == [pdk["cell_lef"]] and _names_path(pdk["cell_lef"], configured_pdk["cell_lef"], "pdk")
+                and leg["synth_exclude"] == pdk["synth_exclude"])
+    else:
+        lefs = configured.get("lef", [])
+        exclude = configured.get("synth_exclude")
+        same = (_names_path(leg["liberty"], configured["liberty"], "repo")
+                and len(leg["lef"]) == len(lefs)
+                and all(_names_path(e, c, "repo") for e, c in zip(leg["lef"], lefs))
+                and (_names_path(leg["synth_exclude"], exclude, "repo") if exclude else leg["synth_exclude"] is None))
+    if not leg["lef"]:
+        same = same and leg["tech_lef"] is None
+    elif configured.get("tech_lef"):
+        same = same and _names_path(leg["tech_lef"], configured["tech_lef"], "repo")
+    else:
+        same = same and leg["tech_lef"] == pdk["tech_lef"]
+    if not same:
+        problems.append("the recorded inputs are not those the configuration names")
+    return problems
+
+
 def check_record(record: Path, record_local: bool = False) -> list[str]:
     """Re-verify a comparison record read-only; returns its problems.
 
@@ -1474,6 +1587,10 @@ def check_record(record: Path, record_local: bool = False) -> list[str]:
     def bad(message):
         problems.append(message)
 
+    # Before anything is read or hashed: nothing under the record may lead outside it.
+    links = record_links(record)
+    if links:
+        return links
     summary = json.loads((record / "benchmark.json").read_text())
     versions = (COMPARISON_SCHEMA_VERSION, PROOF_SCHEMA_VERSION, LEGACY_SCHEMA_VERSION)
     if summary.get("kind") != "comparison" or summary.get("schema_version") not in versions:
@@ -1484,6 +1601,9 @@ def check_record(record: Path, record_local: bool = False) -> list[str]:
     energy = summary["schema_version"] == COMPARISON_SCHEMA_VERSION
     if summary.get("status") != "pass":
         bad("the record's status is not pass")
+    names = record_names(summary)
+    if names:
+        return names
     config_path = record / "config.json"
     if not config_path.is_file() or sha256(config_path) != summary["config"]["sha256"]:
         bad("config.json is missing or differs from the hash in benchmark.json")
@@ -1550,7 +1670,12 @@ def check_record(record: Path, record_local: bool = False) -> list[str]:
         for name, leg in design["legs"].items():
             out = record / top / name
             try:
-                problems.extend(check_leg(out, leg, top, settings, installed, project, legacy, record_local))
+                problems.extend(f"{top}/{name}: {p}" for p in
+                                check_leg_settings(leg, config["legs"][name], config, summary["pdk"]))
+            except (*_EVIDENCE_ERRORS, re.error) as error:
+                problems.append(f"{top}/{name}: the leg settings cannot be checked ({error!r})")
+            try:
+                problems.extend(check_leg(out, leg, top, settings, installed, project, legacy, energy, record_local))
                 if energy:
                     problems.extend(check_energy(out, leg, design["stimulus"], top, settings))
             except SystemExit as error:
@@ -1589,7 +1714,8 @@ def check_energy(out: Path, leg: dict, stimulus: dict, top: str, settings: dict)
     def bad(message):
         problems.append(f"{where}: {message}")
 
-    missing = {"activity.json", "power.json", "tb.v", "openroad.log"} - set(leg["artifacts"])
+    testbench = f"{testbench_name(top)}.v"
+    missing = {"activity.json", "power.json", testbench, "openroad.log"} - set(leg["artifacts"])
     if missing:
         bad(f"the energy evidence {', '.join(sorted(missing))} is not recorded")
         return problems
@@ -1597,8 +1723,8 @@ def check_energy(out: Path, leg: dict, stimulus: dict, top: str, settings: dict)
     netlist = (out / leg["netlist"]).read_text()
     if netlist_inputs(netlist) != {p["name"]: p["width"] for p in stimulus["inputs"]}:
         bad("the stimulated ports are not the netlist's inputs")
-    if (out / "tb.v").read_text() != stimulus_testbench(top, stimulus["inputs"], count):
-        bad("tb.v is not the testbench of this stimulus")
+    if (out / testbench).read_text() != stimulus_testbench(top, stimulus["inputs"], count):
+        bad(f"{testbench} is not the testbench of this stimulus")
     activity = json.loads((out / "activity.json").read_text())
     if set(activity) != netlist_pins(netlist, (out / "cells_func.v").read_text()):
         bad("activity.json does not cover exactly the netlist's instance pins")
@@ -1676,7 +1802,7 @@ _GATE = re.compile(r"^GATE (?!ABC_)(\S+) (\S+) ", re.MULTILINE)
 
 
 def check_leg(out: Path, leg: dict, top: str, settings: dict, installed: Path, project: Path,
-              legacy: bool, record_local: bool = False) -> list[str]:
+              legacy: bool, energy: bool, record_local: bool = False) -> list[str]:
     """Recompute one leg's selection, genlib, counts, area, proof verdicts and delay from its files.
 
     `record_local` takes the selection and cell areas from the record and checks that the
@@ -1740,8 +1866,9 @@ def check_leg(out: Path, leg: dict, top: str, settings: dict, installed: Path, p
         bad("the worst path differs from the saved timing report")
     lef_entries = ([leg["tech_lef"]] if leg["tech_lef"] else []) + leg["lef"]
     lef_names = [f"{i}_{Path(e['path']).name}" for i, e in enumerate(lef_entries)]
-    # A record with activity annotates it in the same session; check_energy compares that script.
-    if "activity.json" not in leg["artifacts"] and (out / "sta.tcl").read_text() != sta_script(
+    # A schema with energy annotates activity in the same session; check_energy compares that script.
+    # The schema version selects, never the files a record happens to hold.
+    if not energy and (out / "sta.tcl").read_text() != sta_script(
             Path(leg["liberty"]["path"]).name, lef_names, leg["netlist"], top, settings["constraints"]):
         bad("sta.tcl is not the OpenSTA session of this leg's inputs and the shared constraints")
     return problems
@@ -1850,7 +1977,8 @@ endmodule
 """
 
 
-def vcd_activity(vcd: Path, period_ns: float, vector_count: int = VECTOR_COUNT) -> dict[str, dict]:
+def vcd_activity(vcd: Path, period_ns: float, vector_count: int = VECTOR_COUNT,
+                 harness: str = "tb") -> dict[str, dict]:
     """Toggles and high-time fraction of every `dut.<instance>.<pin>` signal in a VCD."""
     ids = {}
     changes = {}
@@ -1873,7 +2001,7 @@ def vcd_activity(vcd: Path, period_ns: float, vector_count: int = VECTOR_COUNT) 
         if parts[0] == "$var":
             if len(parts) >= 5 and parts[2] == "1":
                 # Icarus gives pins on one net one VCD id, so an id can name several pins.
-                if len(scope) == 3 and scope[:2] == ["tb", "dut"]:
+                if len(scope) == 3 and scope[:2] == [harness, "dut"]:
                     ids.setdefault(parts[3], []).append(f"{scope[2]}/{parts[4]}")
             continue
         if parts[0][0] == "#":
