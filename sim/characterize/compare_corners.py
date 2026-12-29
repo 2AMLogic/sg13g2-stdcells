@@ -28,7 +28,7 @@ import re
 import sys
 from pathlib import Path
 
-from .request import library_view_name
+from .request import corner_block, library_view_name
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -104,11 +104,30 @@ def _groups(group: dict, name: str) -> list[dict]:
     return [g for g in group["groups"] if g["name"] == name]
 
 
-def view_contents(path: Path) -> tuple[dict, dict]:
-    """``(areas, tables)`` of one view.
+def check_corner(path: Path, library: dict, corner: str) -> None:
+    """Refuse a view that does not declare the PVT of the slot it was assigned to."""
+    expected = corner_block(corner)
+    name = library["attrs"].get("default_operating_conditions")
+    groups = _groups(library, "operating_conditions")
+    if name != corner or [g["args"] for g in groups] != [[corner]]:
+        raise CompareError(f"{path.name}: declares corner {name!r} with operating_conditions "
+                           f"{[g['args'] for g in groups]}, assigned to the {corner!r} slot")
+    attrs = library["attrs"]
+    for source, value, wanted in (
+            ("nom_voltage", attrs.get("nom_voltage"), expected["supply_v"]),
+            ("nom_temperature", attrs.get("nom_temperature"), expected["temperature_c"]),
+            ("voltage", groups[0]["attrs"].get("voltage"), expected["supply_v"]),
+            ("temperature", groups[0]["attrs"].get("temperature"), expected["temperature_c"])):
+        if value is None or float(value) != wanted:
+            raise CompareError(f"{path.name}: {source} is {value!r}, "
+                               f"expected {wanted:g} for {corner!r}")
+
+
+def view_contents(path: Path, corner: str) -> tuple[dict, dict]:
+    """``(areas, tables)`` of one view, which must declare ``corner``.
 
     ``areas`` maps cell to its ``area`` string; ``tables`` maps
-    ``(cell, output pin, related pin, when, sense, table)`` to
+    ``(cell, output pin, related pin, when, sense, timing type, table)`` to
     ``(slews, loads, values)`` with ``values`` flattened slew-major.
     """
     if not path.is_file():
@@ -116,6 +135,7 @@ def view_contents(path: Path) -> tuple[dict, dict]:
     libraries = _groups(parse_liberty(path.read_text()), "library")
     if len(libraries) != 1:
         raise CompareError(f"{path.name}: expected one library group")
+    check_corner(path, libraries[0], corner)
     attrs = libraries[0]["attrs"]
     if attrs.get("time_unit") != "1ns":
         raise CompareError(f"{path.name}: time_unit is {attrs.get('time_unit')!r}, expected '1ns'")
@@ -131,8 +151,11 @@ def view_contents(path: Path) -> tuple[dict, dict]:
         areas[name] = cell["attrs"].get("area")
         for pin in _groups(cell, "pin"):
             for group in _groups(pin, "timing") + _groups(pin, "internal_power"):
+                # Liberty's default for a timing group that names no timing_type.
+                kind_of_arc = (group["attrs"].get("timing_type", "combinational")
+                               if group["name"] == "timing" else "")
                 arc = (name, pin["args"][0], group["attrs"].get("related_pin", ""),
-                       group["attrs"].get("when", ""), group["attrs"].get("timing_sense", ""))
+                       group["attrs"].get("when", ""), group["attrs"].get("timing_sense", ""), kind_of_arc)
                 for table in group["groups"]:
                     key = arc + (table["name"],)
                     if table["name"] not in ALL_TABLES:
@@ -147,9 +170,13 @@ def view_contents(path: Path) -> tuple[dict, dict]:
                         raise CompareError(f"{path.name}: duplicate table {key}")
                     slews = _numbers(table["attrs"]["index_1"])
                     loads = _numbers(table["attrs"]["index_2"])
-                    values = _numbers(table["attrs"]["values"])
-                    if len(values) != len(slews) * len(loads):
-                        raise CompareError(f"{path.name}: {key} does not fill its axes")
+                    # One quoted string per slew, one value per load in each.
+                    rows = [_numbers([row]) for row in table["attrs"]["values"]]
+                    if len(rows) != len(slews) or any(len(row) != len(loads) for row in rows):
+                        raise CompareError(f"{path.name}: {key} does not fill its axes: rows of "
+                                           f"{[len(row) for row in rows]} values for "
+                                           f"{len(slews)} slews x {len(loads)} loads")
+                    values = [v for row in rows for v in row]
                     tables[key] = (slews, loads, values)
     if not tables:
         raise CompareError(f"{path.name}: no tables")
@@ -158,7 +185,7 @@ def view_contents(path: Path) -> tuple[dict, dict]:
 
 def compare(views: dict[str, Path]) -> dict:
     """Point-by-point comparison of the ``tt``, ``ff`` and ``ss`` views."""
-    contents = {corner: view_contents(path) for corner, path in views.items()}
+    contents = {corner: view_contents(path, corner) for corner, path in views.items()}
     areas, tables = contents["tt"]
     for corner in ("ff", "ss"):
         other_areas, other = contents[corner]

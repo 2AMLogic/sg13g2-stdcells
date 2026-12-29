@@ -6,14 +6,22 @@ import unittest
 from pathlib import Path
 
 from sim.characterize import compare_corners as cc
-from sim.characterize.request import CellSpec
+from sim.characterize.request import CellSpec, corner_block
 from sim.characterize.runner import netlist_sha256
+
+
+def pvt(corner):
+    block = corner_block(corner)
+    v, t = block["supply_v"], block["temperature_c"]
+    return (f"nom_voltage : {v}; nom_temperature : {t};\n"
+            f"operating_conditions ({corner}) {{ voltage : {v}; temperature : {t}; }}\n"
+            f'default_operating_conditions : "{corner}";\n')
 
 
 def lib(rise, fall="1, 2", area="4.0", loads="0.1, 0.2"):
     table = lambda name, values: (  # noqa: E731
         f'{name} (t) {{ index_1 ("0.5"); index_2 ("{loads}"); values ( \\\n "{values}" \\\n ); }}')
-    return (f"/* c */\nlibrary (l) {{ time_unit : \"1ns\"; capacitive_load_unit (1, pf);\n"
+    return (f"/* c */\nlibrary (l) {{ time_unit : \"1ns\"; capacitive_load_unit (1, pf);\n@PVT@"
             "lu_table_template (t) { variable_1 : input_net_transition; "
             "variable_2 : total_output_net_capacitance; }\n"
             f"cell (x) {{ area : {area}; pin (Y) {{ timing () {{ related_pin : \"A\"; "
@@ -27,7 +35,7 @@ class CompareCornersTest(unittest.TestCase):
         paths = {}
         for corner, text in texts.items():
             paths[corner] = Path(tmp.name) / f"{corner}.lib"
-            paths[corner].write_text(text)
+            paths[corner].write_text(text.replace("@PVT@", pvt(corner)))
         return paths
 
     def test_ordered_views_have_no_exceptions(self):
@@ -52,9 +60,9 @@ class CompareCornersTest(unittest.TestCase):
 
     def test_other_units_or_swapped_axes_are_refused(self):
         good = lib("2, 3")
-        swapped = (good.replace("input_net_transition", "@")
+        swapped = (good.replace("input_net_transition", "#")
                    .replace("total_output_net_capacitance", "input_net_transition")
-                   .replace("@", "total_output_net_capacitance"))
+                   .replace("#", "total_output_net_capacitance"))
         for bad, message in (
                 (good.replace('"1ns"', '"1ps"'), "time_unit"),
                 (good.replace("(1, pf)", "(1, ff)"), "capacitive_load_unit"),
@@ -67,8 +75,42 @@ class CompareCornersTest(unittest.TestCase):
                         cc.compare(self.views(**texts))
 
     def test_committed_tt_view_passes_the_unit_and_axis_checks(self):
-        _, tables = cc.view_contents(cc.VIEWS["tt"])
+        _, tables = cc.view_contents(cc.VIEWS["tt"], "tt")
         self.assertTrue(tables)
+
+    def test_a_view_in_another_corners_slot_is_refused(self):
+        for corner in ("ff", "ss"):
+            with self.subTest(corner=corner):
+                views = {**cc.VIEWS, "ff": cc.VIEWS["tt"], "ss": cc.VIEWS["tt"]}
+                with self.assertRaisesRegex(cc.CompareError, "assigned to the"):
+                    cc.view_contents(views[corner], corner)
+        # The right group name over another corner's supply is refused too.
+        texts = {"tt": lib("1, 2"), "ff": lib("0.5, 1"),
+                 "ss": lib("2, 3").replace("@PVT@", pvt("ss").replace("1.08", "1.2"))}
+        with self.assertRaisesRegex(cc.CompareError, "nom_voltage"):
+            cc.compare(self.views(**texts))
+
+    def test_differing_timing_type_is_refused_and_the_default_is_combinational(self):
+        def typed(text, kind):
+            return text.replace('related_pin : "A";', f'related_pin : "A"; timing_type : {kind};')
+
+        with self.assertRaisesRegex(cc.CompareError, "arcs or tables differ"):
+            cc.compare(self.views(tt=lib("1, 2"), ff=typed(lib("0.5, 1"), "rising_edge"),
+                                  ss=lib("2, 3")))
+        cc.compare(self.views(tt=lib("1, 2"), ff=typed(lib("0.5, 1"), "combinational"),
+                              ss=lib("2, 3")))
+
+    def test_values_in_the_wrong_row_are_refused(self):
+        def two_slews(rows):
+            text = lib("1, 2").replace('index_1 ("0.5")', 'index_1 ("0.5, 0.6")')
+            return text.replace('"1, 2"', rows)
+
+        good = two_slews('"1, 2", "3, 4"')
+        cc.view_contents(self.views(tt=good)["tt"], "tt")
+        for rows in ('"1", "2, 3, 4"', '"1, 2, 3", "4"', '"1, 2, 3, 4"'):
+            with self.subTest(rows=rows):
+                with self.assertRaisesRegex(cc.CompareError, "does not fill its axes"):
+                    cc.view_contents(self.views(tt=two_slews(rows))["tt"], "tt")
 
     def test_netlist_hashes_resolve_relative_to_the_pdk_directory(self):
         with tempfile.TemporaryDirectory() as tmp:
