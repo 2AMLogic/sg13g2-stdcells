@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "kind": "t1-attestation-inventory",
+  "t1_item": 1,
+  "description": "Digital partition design sources: rtl/add8.v and the synthesis request, plus the gate-level netlist recorded by the flow run the item 4 and 11 digital citations use (flow/records/20261210-a2ba5ec/). The freshness check is a recorded-digest comparison and runs no synthesis or physical design tool: the source digest is the provenance.input.content_hash of that record's synthesize.json and the netlist digest is its netlist_sha256.",
+  "sources": [
+    "rtl/add8.v",
+    "flow/request-synth.json"
+  ],
+  "derived": [
+    {
+      "path": "flow/records/20261210-a2ba5ec/add8_synth.v",
+      "generator": "klt synthesize (flow/run.sh, record flow/records/20261210-a2ba5ec)",
+      "recorded": {
+        "derived_sha256": "2514e12d0149fbe675094cf609f4eabb017ece87729706678b515544927e0cea",
+        "sources": {
+          "rtl/add8.v": "634aa17455f198c207f1e8a6492fdb601dfba8c54016f4905e9ea6131a53e139",
+          "flow/request-synth.json": "542bbb06c7ca96be3a2c420299f630670d672cd44212c6f322e7cac8a6cc44c6"
+        }
+      }
+    }
+  ]
+}
