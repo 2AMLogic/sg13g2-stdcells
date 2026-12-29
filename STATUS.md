@@ -100,6 +100,16 @@ and are re-derived from those files rather than restated here where they move.
   input-to-output delay 1.041045 / 0.97075 ns (1.0724x, row 12 meets <= 1.10x).
   Both Liberty views come from klt 0.10.4 at IHP-Open-PDK `5cccb161` with the
   shared 3 ns settling window.
+- **The same benchmark with three more cells (issue #540)**:
+  `flow/records/20261229-f7a180f/benchmark.json` adds `nor2_1`, `a21oi_1` and
+  `o21ai_1` from `layout/folded/` to the own leg, same method and baseline.
+  Own / baseline: area 628.9248 / 411.8688 um2 (1.527x, row 10 misses), energy
+  242.319 / 155.32 pJ (1.5601x, row 11 misses), delay 0.80051 / 0.97075 ns
+  (0.8246x, row 12 meets). Area and energy are worse than with four cells,
+  delay is better. The three added cells are characterized from extracted
+  netlists and the other four from schematic ones, their layouts use different
+  gate pitches, and nothing shows they place in one row
+  (`views/README.md`, "Extended add8 view").
 - **Configured comparisons with energy (issue #535)**:
   `flow/records/20261228-cca350a/benchmark.json`, `mul4` and `boolmix`, area /
   delay / total energy over 1000 seeded vectors at 10 ns, post-synthesis. These
@@ -173,12 +183,12 @@ Deliberately not being built yet, and what each waits on:
 - **Liberty at the FF and SS corners.** The committed `.lib` is TT only (spec
   row 9's target); the two-corner stretch goal waits on a multi-corner
   `klt characterize` run and the evidence record for it.
-- **Benchmark rows 10 and 11.** The first paired measurement
-  (`flow/records/20261228-bbebfb5`, four cells) misses the area and energy
-  bounds and meets the delay bound; ABC can map this library only through its
-  NAND/NOT gate basis because `read_lib` refuses a Liberty with fewer than
-  three cell classes. Re-measuring waits on more combinational families; no
-  cell was tuned to move a ratio.
+- **Benchmark rows 10 and 11.** Both measurements
+  (`flow/records/20261228-bbebfb5`, four cells; `20261229-f7a180f`, seven)
+  miss the area and energy bounds and meet the delay bound. The added cells are
+  larger than the two the first netlist used, and the mapping script, which
+  ran unchanged, chose a larger netlist although the old mapping stays
+  available within the new set. No cell was tuned to move a ratio.
 - **Any claim about beating `sg13g2_stdcell`.** The reference numbers in this
   repo are ETH Zurich's, measured with commercial tools on their own library.
   Nothing here restates them as ours, and nothing will until this repo has

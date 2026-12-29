@@ -167,6 +167,10 @@ PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/benchmark/run_benchmark.py \
   --own-view ext --previous flow/records/20261228-bbebfb5 --record flow/records/<new id>
 ```
 
+Record: [`records/20261229-f7a180f`](records/20261229-f7a180f/RECORD.md). Rows 10
+and 11 miss and row 12 is met. The paragraphs below describe the flow; where
+they count the own leg's cell classes, they mean the four-cell run.
+
 The record appears at `--record` only after both legs succeed, so a failed run
 can be retried with the same path; an existing record is never overwritten. The
 `--record` path may contain spaces. The scratch path (`--scratch`, default under

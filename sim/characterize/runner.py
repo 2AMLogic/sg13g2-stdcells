@@ -430,8 +430,7 @@ def provenance_for(config: Path, corner: dict, data: dict, git: dict | None = No
 
 def characterize_library(config: Path, corner: str, pdk_dir, lib_path: Path | None = None,
                          backend: str = "local", records_dir: Path = RECORDS_DIR,
-                         supersedes: str | None = None, *, is_baseline: bool = False,
-                         netlist_dir: Path | None = None) -> Path:
+                         supersedes: str | None = None, *, is_baseline: bool = False) -> Path:
     """Characterize every cell of ``config`` into one committed ``.lib`` + sidecar + record.
 
     The view defaults to the corner-named path under ``views/``
@@ -441,10 +440,6 @@ def characterize_library(config: Path, corner: str, pdk_dir, lib_path: Path | No
     The PDK revision is captured from the ``pdk_dir`` checkout before klt
     runs (:func:`pdk_provenance`), so a checkout that is dirty, foreign or
     not a git checkout at all refuses the run before anything is written.
-
-    ``netlist_dir`` characterizes the ``<cell>.spice`` files already in that
-    directory (extracted netlists, say) instead of generating the config's
-    schematic netlists.
     """
     pdk = pdk_provenance(pdk_dir)
     if backend == "batch":
@@ -462,9 +457,6 @@ def characterize_library(config: Path, corner: str, pdk_dir, lib_path: Path | No
             vendor = (Path(pdk_dir) / baseline.VENDOR).read_text()
             cells = baseline.config_cells(config, vendor)
             netlist = baseline.SPICE
-        elif netlist_dir is not None:
-            cells = cells_from_config(config, netlist_dir)
-            netlist = f"supplied netlists in {os.path.relpath(netlist_dir, REPO_ROOT)}"
         else:
             generate_netlists(config, tmp / "netlists")
             cells = cells_from_config(config, tmp / "netlists")

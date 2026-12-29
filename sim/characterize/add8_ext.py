@@ -25,8 +25,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-from .request import DEFAULT_CORNER, library_view_name
-from .runner import RECORDS_DIR, characterize_library
+from ..harness.report import git_provenance
+from .request import DEFAULT_CORNER, build_library_request, cells_from_config, library_view_name
+from .runner import (RECORDS_DIR, build_cell_data, build_run_data, expected_worker_version, pdk_provenance,
+                     provenance_for, record, run_klt, verify_worker_pdk)
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "layout"))
@@ -141,9 +143,38 @@ def extract(pdk_root: str) -> None:
         (NETLISTS / f"{name}.extract.json").write_text(proc.stdout)
 
 
+def measure(pdk_dir: Path, backend: str = "local", lib: Path = RAW_LIB,
+            records_dir: Path = RECORDS_DIR) -> Path:
+    """`runner.characterize_library` over the extracted netlists instead of generated ones.
+
+    Composed here because the item 9 attestation pins the runner's bytes. Writes
+    ``lib``, its sidecar and one appended record.
+    """
+    pdk = pdk_provenance(pdk_dir)
+    if backend == "batch":
+        expected_worker_version(pdk)  # refuse before any paid fleet submission
+    git = git_provenance(ROOT)
+    cells = cells_from_config(CONFIG, NETLISTS)
+    request = build_library_request(cells, DEFAULT_CORNER, pdk_dir,
+                                    library_name=library_view_name(DEFAULT_CORNER), backend=backend)
+    with tempfile.TemporaryDirectory(prefix="sg13g2-add8-ext-") as tmp:
+        tmp = Path(tmp)
+        response = run_klt(request, backend=backend, workdir=tmp / "work", lib_path=tmp / "staged.lib")
+        if backend == "batch":
+            verify_worker_pdk(response, pdk, tmp / "work")
+        data = {**build_run_data(response, backend), "pdk": pdk,
+                "netlist_provenance": f"supplied netlists in {_rel(NETLISTS)}",
+                "cells": [build_cell_data(response, c) for c in cells]}
+        lib.write_bytes((tmp / "staged.lib").read_bytes())
+    path = record(data, records_dir=records_dir, git=git)
+    data["record_id"] = path.stem
+    sidecar = provenance_for(CONFIG, response["corner"], data, git=git)
+    Path(str(lib) + ".provenance").write_text(json.dumps(sidecar, indent=2, sort_keys=True) + "\n")
+    return path
+
+
 def characterize(pdk_dir: Path, backend: str = "local") -> None:
-    print(characterize_library(CONFIG, DEFAULT_CORNER, pdk_dir, lib_path=RAW_LIB,
-                               netlist_dir=NETLISTS, backend=backend))
+    print(measure(pdk_dir, backend))
     merge()
 
 
@@ -169,7 +200,7 @@ def merge() -> None:
                        "layout_config": _rel(CONFIG),
                        "gds": _rel(GDS_DIR / f"{name}.gds"),
                        "gds_sha256": sha256(GDS_DIR / f"{name}.gds")}
-    provenance = {"library": NAME, "liberty_sha256": sha256(LIB), "lef": _rel(LEF), "lef_sha256": sha256(LEF),
+    provenance = {"library": NAME, "pdk": run["pdk"], "klt_version": run["klt_version"], "liberty_sha256": sha256(LIB), "lef": _rel(LEF), "lef_sha256": sha256(LEF),
                   "base_liberty": _rel(BASE_LIB), "base_liberty_sha256": sha256(BASE_LIB),
                   "characterization": run, "differs_from_base": differences, "cells": cells}
     PROVENANCE.write_text(json.dumps(provenance, indent=2, sort_keys=True) + "\n")

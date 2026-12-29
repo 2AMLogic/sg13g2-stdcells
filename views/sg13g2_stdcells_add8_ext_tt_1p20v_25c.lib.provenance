@@ -80,8 +80,13 @@
     "simulator": "ngspice-47"
   },
   "differs_from_base": [],
+  "klt_version": "klt 0.10.4.dev57+gc10ca4b5f898",
   "lef": "views/sg13g2_stdcells_add8_ext.lef",
   "lef_sha256": "ebed21b77f323740c35aa85c138f0baccae7bc718279325b3480ad63e56913ff",
   "liberty_sha256": "6f0cb7a4c74d1651be67f84eb6d9bd2605977d23b3def1e242c50ac3566c3d48",
-  "library": "sg13g2_stdcells_add8_ext_tt_1p20v_25c"
+  "library": "sg13g2_stdcells_add8_ext_tt_1p20v_25c",
+  "pdk": {
+    "name": "IHP-Open-PDK",
+    "revision": "5cccb161f7492697cfa52eb14dc03beb00bdca9e"
+  }
 }
