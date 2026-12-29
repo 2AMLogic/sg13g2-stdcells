@@ -72,9 +72,15 @@ and are re-derived from those files rather than restated here where they move.
   read `clean` on both decks alone and `match` under LVS. Nine are also clean
   against themselves and beside the seven earlier column cells; `nor3_1` fails
   beside some of them (`NW.d`, `NW.f`, `pSD.b`; `layout/tie-maze/RECORD.md`).
-  **Drawn cells against row 5 (target 40): 17 with the tie column, 16 of them
-  closed** on DRC, LVS and abutment. Placements between two different #545
-  cells were not run, and none of this is characterized.
+  `layout/tie-closure/` (#550) redraws `nor3_1` one pin pitch wider (5460 nm)
+  with its deep n-well and PMOS implant stood back from the cell edges: `clean`
+  on both decks, LVS `match`. With it, all 289 ordered pairs of the 17
+  column cells are `clean` on both decks side by side (upright, and with either
+  one mirrored) and stacked across a shared VSS and a shared VDD rail (left
+  edges aligned; `layout/tie-closure/RECORD.md`).
+  **Drawn cells against row 5 (target 40): 17 with the tie column, all 17
+  closed** on DRC, LVS and pairwise abutment. Rows offset in x were not run,
+  and none of this is characterized.
   Spec 0005 (#494) is `RATIFIED (0005-R1); 0005-R2 proposed`: the
   two-deck standalone requirement is in force, and the four shipped cells do
   not yet meet it; the placed verdict (0005-R2) is not ratified.
