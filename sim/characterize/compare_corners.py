@@ -11,10 +11,15 @@ or dropped. Before any number is read, each view must state ``time_unit`` 1ns an
 ``capacitive_load_unit`` 1 pF, and every table's template must give input slew
 as ``variable_1`` and output load as ``variable_2``: the report's ns and pF
 columns assume both. All views must also share TT's delay and slew thresholds,
-and every table number must be finite. Exceptions are a measured result, not a failure: the exit status is
-non-zero only when the views cannot be compared (other units or axis variables,
-different cells, arcs, tables, axes or placement areas) or, with ``--check``, when the committed report is not
-what the committed views give.
+and every table number must be finite.
+
+Exceptions are a measured result, not a failure: the exit status is non-zero
+only when the views cannot be compared (other units or axis variables,
+different cells, arcs, tables, axes or placement areas) or, with ``--check``,
+when the committed report is not what the committed views give.
+
+The FF and SS views are not committed yet (issue #544), so the command reports
+nothing until they are.
 
 The TT view is ``sg13g2_stdcells_add8_own_tt_1p20v_25c.lib``: the same four
 cells as the original TT view, measured with the 3 ns settling window the FF
@@ -43,12 +48,12 @@ VIEWS = {
     "ff": ROOT / "views" / f"{library_view_name('ff')}.lib",
     "ss": ROOT / "views" / f"{library_view_name('ss')}.lib",
 }
-#: Table -> (template group, variable_1, variable_2) it must be declared with.
 #: Delay and slew measurement points (percent). Every view must state all of them
 #: and agree with TT, or the tables do not measure the same thing.
 THRESHOLDS = tuple(f"{kind}_pct_{edge}" for kind in (
     "input_threshold", "output_threshold", "slew_lower_threshold", "slew_upper_threshold")
     for edge in ("rise", "fall")) + ("slew_derate_from_library",)
+#: Table -> (template group, variable_1, variable_2) it must be declared with.
 _DELAY_AXES = ("lu_table_template", "input_net_transition", "total_output_net_capacitance")
 _POWER_AXES = ("power_lut_template", "input_transition_time", "total_output_net_capacitance")
 TABLE_AXES = {name: _POWER_AXES if name.endswith("_power") else _DELAY_AXES for name in ALL_TABLES}
