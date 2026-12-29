@@ -125,6 +125,35 @@ values, but the earlier two lack the input and raw-Liberty hashes, so `check`
 would refuse a view citing them. `flow/records/20261229-f7a180f` names
 `3733dd9` as its `tables_from` and is itself superseded (`flow/README.md`).
 
+## All-extracted add8 view
+
+[`sg13g2_stdcells_add8_tie_tt_1p20v_25c.lib`](sg13g2_stdcells_add8_tie_tt_1p20v_25c.lib)
+and `sg13g2_stdcells_add8_tie.lef` are a benchmark-only pair (issue #546): the
+seven tie-column cells, `inv_1`, `inv_2`, `inv_4`, `nor2_1`, `a21oi_1` and
+`o21ai_1` from `layout/tie/` and `nand2_1` from `layout/pilot/abuttable/`.
+Every table comes from a `klt extract --parasitics` netlist
+(`sim/characterize/add8_tie/`) of a layout drawn at a 580 nm gate pitch. One
+`klt characterize` request measures all seven, and no other view is merged in.
+The sidecar names, per cell, the netlist, the layout config, the GDS hash and
+the gate pitch; the record it cites holds the same, with the sha256 of the raw
+Liberty. The Liberty is that output plus one `area` line per cell.
+
+- **Not a placement claim.** The LEF's SITE is the cells' 0.42 um width step,
+  not their 580 nm gate pitch, and the pair supports post-synthesis mapping and
+  timing only.
+- **Extraction** is lumped RC at the nominal parasitic corner, for each cell
+  alone: no neighbours and no routing between cells.
+
+```
+PDK_ROOT=<root> python3 -m sim.characterize.add8_tie extract
+python3 -m sim.characterize.add8_tie characterize --pdk-dir <IHP-Open-PDK>/ihp-sg13g2  # batch fleet
+python3 -m sim.characterize.add8_tie check   # tool-free
+```
+
+`characterize` needs the klt revision and PDK commit of the baseline view. It
+refuses cells at more than one gate pitch, and netlists that are not the
+parasitic extraction of the committed GDS.
+
 ## Matched add8 baseline
 
 [`sg13g2_stdcell_add8_baseline_tt_1p20v_25c.lib`](sg13g2_stdcell_add8_baseline_tt_1p20v_25c.lib)

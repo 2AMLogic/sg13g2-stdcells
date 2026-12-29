@@ -1,0 +1,44 @@
+"""The all-extracted add8 view of issue #546 (tool-free)."""
+
+import json
+import shutil
+
+import pytest
+
+from sim.characterize import add8_tie
+
+SEVEN = ["sg13g2_a21oi_1", "sg13g2_inv_1", "sg13g2_inv_2", "sg13g2_inv_4",
+         "sg13g2_nand2_1", "sg13g2_nor2_1", "sg13g2_o21ai_1"]
+
+
+def test_committed_view_agrees_with_its_sources():
+    assert add8_tie.check() == []
+
+
+def test_every_table_is_from_an_extracted_netlist_at_one_gate_pitch():
+    cells = json.loads(add8_tie.PROVENANCE.read_text())["cells"]
+    assert sorted(cells) == SEVEN == sorted(add8_tie.cell_blocks(add8_tie.LIB.read_text()))
+    assert {c["gate_pitch_nm"] for c in cells.values()} == {580}
+    assert all(c["netlist"].startswith("sim/characterize/add8_tie/") for c in cells.values())
+    assert add8_tie.baseline_differences() == []
+
+
+def test_a_second_gate_pitch_is_refused(tmp_path, monkeypatch):
+    config = json.loads(add8_tie.SOURCES[1][0].read_text())
+    config["layout"]["gate_pitch_nm"] = 420
+    (tmp_path / "config.json").write_text(json.dumps(config))
+    monkeypatch.setattr(add8_tie, "SOURCES", (add8_tie.SOURCES[0], (tmp_path / "config.json", tmp_path)))
+    with pytest.raises(add8_tie.ViewError, match="more than one gate pitch"):
+        add8_tie.characterize(tmp_path)
+
+
+def test_an_edited_netlist_is_neither_characterized_nor_passed(tmp_path, monkeypatch):
+    netlists = tmp_path / "sim" / "characterize" / "add8_tie"
+    shutil.copytree(add8_tie.NETLISTS, netlists)
+    with open(netlists / "sg13g2_nand2_1.spice", "a") as fh:
+        fh.write("\n")
+    monkeypatch.setattr(add8_tie, "NETLISTS", netlists)
+    monkeypatch.setattr(add8_tie, "_rel", lambda p: str(p))
+    assert any("not the one the extraction wrote" in p for p in add8_tie.check())
+    with pytest.raises(add8_tie.ViewError, match="not the one the extraction wrote"):
+        add8_tie.characterize(tmp_path)

@@ -12,7 +12,7 @@ re-characterized `sg13g2_stdcell` baseline.
    OpenROAD through `klt sta` (netlist mode, virtual clock, identical I/O constraints on
    both legs) under per-pin switching activity from one zero-delay gate-level simulation
    of the same seeded vector set. Area is counts x Liberty `area`. `--own-view ext` maps the
-own leg onto the larger cell set of issue #540; `--previous DIR` reports the change from an
+own leg onto the larger cell set of issue #540 (`tie`: the extracted tie-column cells of issue #546); `--previous DIR` reports the change from an
 earlier record.
 
 2. A configured comparison of any number of clockless combinational designs over any
@@ -93,6 +93,20 @@ OWN_VIEWS = {
         "lib": ROOT / "views/sg13g2_stdcells_add8_ext_tt_1p20v_25c.lib",
         "lef": [ROOT / "views/sg13g2_stdcells_add8_ext.lef"],
     },
+    #: The seven tie-column cells, every table from an extracted netlist (issue #546).
+    "tie": {
+        "cell_library": "sg13g2_stdcells",
+        "corner": "add8_tie_tt_1p20v_25c",
+        "lib": ROOT / "views/sg13g2_stdcells_add8_tie_tt_1p20v_25c.lib",
+        "lef": [ROOT / "views/sg13g2_stdcells_add8_tie.lef"],
+    },
+}
+#: What the "Own-leg cells" section of a record says about each larger view's sources.
+OWN_CELLS_NOTES = {
+    "ext": "Schematic and extracted tables are mixed, as are layout settings: this is a post-synthesis"
+           " figure and does not show the cells place in one row.",
+    "tie": "Every table is from a `klt extract --parasitics` netlist of a layout drawn at a 580 nm gate"
+           " pitch. This is a post-synthesis figure and does not show the cells place in one row.",
 }
 #: Identical on both legs. 10 ns virtual clock and 2 ns I/O delays are the stock
 #: baseline run's constraints (flow/request-sta.json); the output load is klt's
@@ -2265,8 +2279,7 @@ def render_record(b: dict) -> str:
         lines += [
             "", "## Own-leg cells", "",
             "Cells of the own Liberty, with the netlist their tables were characterized from and the"
-            " layout config that gives their area. Schematic and extracted tables are mixed, as are"
-            " layout settings: this is a post-synthesis figure and does not show the cells place in one row.",
+            " layout config that gives their area. " + OWN_CELLS_NOTES[b.get("own_view", "ext")],
             "", "| Cell | Instances | Netlist | Layout config |", "|---|---|---|---|",
         ]
         lines += [f"| {name} | {used.get(name, 0)} | {cell['netlist']} | `{cell['layout_config']}` |"
