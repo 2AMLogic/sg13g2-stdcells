@@ -1,7 +1,7 @@
 """The add8 benchmark view with `nor2_1`, `a21oi_1` and `o21ai_1` added (issue #540).
 
     PDK_ROOT=<root> python3 -m sim.characterize.add8_ext extract
-    python3 -m sim.characterize.add8_ext characterize --pdk-dir <IHP-Open-PDK>/ihp-sg13g2
+    python3 -m sim.characterize.add8_ext characterize --backend batch --pdk-dir <IHP-Open-PDK>/ihp-sg13g2
     python3 -m sim.characterize.add8_ext check
 
 ``extract`` writes one parasitic-annotated netlist per folded cell (`klt extract`).
@@ -123,12 +123,12 @@ def extract(pdk_root: str) -> None:
         (NETLISTS / f"{name}.extract.json").write_text(proc.stdout)
 
 
-def characterize(pdk_dir: Path) -> None:
+def characterize(pdk_dir: Path, backend: str = "local") -> None:
     with tempfile.TemporaryDirectory(prefix="sg13g2-add8-ext-") as tmp:
         tmp = Path(tmp)
         staged = tmp / f"{NAME}.lib"
         record = characterize_library(CONFIG, DEFAULT_CORNER, pdk_dir, lib_path=staged,
-                                      netlist_dir=NETLISTS)
+                                      netlist_dir=NETLISTS, backend=backend)
         run = json.loads(Path(str(staged) + ".provenance").read_text())
         base = json.loads(Path(str(BASE_LIB) + ".provenance").read_text())
         differences = [k for k in ("klt_version", "simulator", "pdk", "corner") if run[k] != base[k]]
@@ -200,13 +200,15 @@ def main(argv=None) -> int:
     ap.add_argument("step", choices=["extract", "characterize", "check"])
     ap.add_argument("--pdk-root", default=os.environ.get("PDK_ROOT", ""), help="for extract")
     ap.add_argument("--pdk-dir", type=Path, help="for characterize: a clean IHP-Open-PDK ihp-sg13g2 checkout")
+    ap.add_argument("--backend", choices=["local", "batch"], default="local",
+                    help="for characterize (default: %(default)s)")
     args = ap.parse_args(argv)
     if args.step == "extract":
         extract(args.pdk_root)
     elif args.step == "characterize":
         if not args.pdk_dir:
             ap.error("characterize needs --pdk-dir")
-        characterize(args.pdk_dir.resolve())
+        characterize(args.pdk_dir.resolve(), args.backend)
     else:
         problems = check()
         print("\n".join(problems) or "pass")
