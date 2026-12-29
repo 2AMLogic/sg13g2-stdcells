@@ -158,6 +158,22 @@ one flow for both legs, post-synthesis
 PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/benchmark/run_benchmark.py --record flow/records/<new id>
 ```
 
+The larger cell set of issue #540 (the same four cells plus `nor2_1`, `a21oi_1`
+and `o21ai_1`, [`views/README.md`](../views/README.md#extended-add8-view)) is the
+same run with another own leg:
+
+```
+PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/benchmark/run_benchmark.py \
+  --own-view ext --previous flow/records/20261228-bbebfb5 --record flow/records/<new id>
+```
+
+Record: [`records/20261229-db80fc9`](records/20261229-db80fc9/RECORD.md). Rows 10
+and 11 miss and row 12 is met. It supersedes `records/20261229-f7a180f`, which has
+the same ratios but names a characterization record without input hashes as its
+tables' source (`views/README.md`, "Extended add8 view") and has no `inputs` in
+its `previous` block. The paragraphs below describe the flow; where
+they count the own leg's cell classes, they mean the four-cell run.
+
 The record appears at `--record` only after both legs succeed, so a failed run
 can be retried with the same path; an existing record is never overwritten. The
 `--record` path may contain spaces. The scratch path (`--scratch`, default under
