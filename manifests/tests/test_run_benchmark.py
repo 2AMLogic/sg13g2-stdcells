@@ -1559,6 +1559,22 @@ def test_own_view_and_previous_record(tmp_path, monkeypatch):
     assert new["previous"]["ratios"] == old["ratios_own_over_baseline"]
     text = (second / "RECORD.md").read_text()
     assert "## Change from" in text and "--own-view ext --previous" in text
+    assert new["previous"]["inputs"] == run_benchmark.comparison_inputs(old)
+    assert run_benchmark.compare_inputs(new["previous"]["inputs"], run_benchmark.comparison_inputs(new)) in text
+
+
+@pytest.mark.parametrize("earlier, later, differ", [
+    ("20261228-aa243f1", "20261229-f7a180f", "baseline Liberty, own Liberty, own netlist"),
+    ("20261228-bbebfb5", "20261229-f7a180f", "own Liberty, own netlist"),
+    ("20261229-f7a180f", "20261229-f7a180f", "none"),
+])
+def test_the_comparison_text_follows_the_selected_records(earlier, later, differ):
+    records = run_benchmark.ROOT / "flow" / "records"
+    new = json.loads((records / later / "benchmark.json").read_text())
+    previous = run_benchmark.previous_figures(records / earlier)
+    text = run_benchmark.render_record({**new, "previous": previous})
+    assert f" Differs: {differ}." in text
+    assert "LEF differ" not in text
 
 
 def test_own_view_is_refused_with_check(tmp_path):

@@ -8,7 +8,7 @@
       "layout_config": "layout/folded/config.json",
       "netlist": "sim/characterize/add8_ext/sg13g2_a21oi_1.spice",
       "netlist_sha256": "abf441b5d2bfd2d49cae3e1f4a92822cea12ceb7733c4efdc9995131c9418b92",
-      "tables_from": "20261229-035242-3733dd9"
+      "tables_from": "20261229-053510-676139b"
     },
     "sg13g2_inv_1": {
       "gds": "layout/gds/sg13g2_inv_1.gds",
@@ -44,7 +44,7 @@
       "layout_config": "layout/folded/config.json",
       "netlist": "sim/characterize/add8_ext/sg13g2_nor2_1.spice",
       "netlist_sha256": "67e315c41ff615074e31ebf0231aec17bf8f1d35aa9271965ee72e0ff238435e",
-      "tables_from": "20261229-035242-3733dd9"
+      "tables_from": "20261229-053510-676139b"
     },
     "sg13g2_o21ai_1": {
       "gds": "layout/folded/gds/sg13g2_o21ai_1.gds",
@@ -52,7 +52,7 @@
       "layout_config": "layout/folded/config.json",
       "netlist": "sim/characterize/add8_ext/sg13g2_o21ai_1.spice",
       "netlist_sha256": "ed6f342394656dd412e0cf9ddc471eec68f4fa0ee83ffcdeba85544285907089",
-      "tables_from": "20261229-035242-3733dd9"
+      "tables_from": "20261229-053510-676139b"
     }
   },
   "characterization": {
@@ -69,14 +69,14 @@
       "supply_v": 1.2,
       "temperature_c": 25.0
     },
-    "evidence_record": "20261229-035242-3733dd9",
+    "evidence_record": "20261229-053510-676139b",
     "klt_version": "klt 0.10.4.dev57+gc10ca4b5f898",
     "library": "sg13g2_stdcells_tt_1p20v_25c",
     "pdk": {
       "name": "IHP-Open-PDK",
       "revision": "5cccb161f7492697cfa52eb14dc03beb00bdca9e"
     },
-    "repo_commit": "3733dd968ee6b18ea8649d2ecde6795ca95a512e (dirty)",
+    "repo_commit": "676139b99d1528e6d468418bf3b70869b94b5728",
     "simulator": "ngspice-47"
   },
   "differs_from_base": [],

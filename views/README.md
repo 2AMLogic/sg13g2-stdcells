@@ -113,6 +113,9 @@ python3 -m sim.characterize.add8_ext check   # tool-free
 
 `characterize` needs the klt revision and PDK commit of the four-cell view, and
 records any difference in the sidecar's `differs_from_base`.
+Its record holds the sha256 of each simulated netlist and of the raw Liberty;
+`merge` and `check` refuse files that do not match them, so a re-extraction needs
+a new `characterize` run.
 
 ## Matched add8 baseline
 

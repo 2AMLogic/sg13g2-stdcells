@@ -2274,7 +2274,7 @@ def render_record(b: dict) -> str:
         prev = b["previous"]
         lines += [
             "", f"## Change from `{prev['record']}`", "",
-            "Same method and baseline leg; the own leg's Liberty and LEF differ.", "",
+            compare_inputs(prev["inputs"], comparison_inputs(b)), "",
             "| Row | Quantity | Previous own | New own | Previous ratio | New ratio |",
             "|---|---|---|---|---|---|",
         ]
@@ -2366,6 +2366,26 @@ def main(argv=None) -> int:
     return 0 if summary["status"] == "pass" else 1
 
 
+def comparison_inputs(data: dict) -> dict:
+    """What an add8 summary records about its inputs, for comparing one record with another."""
+    return {
+        **{f"{leg} {kind}": data["legs"][leg][f"{kind.lower()}_sha256"]
+           for leg in ("baseline", "own") for kind in ("Liberty", "netlist")},
+        "RTL": data["rtl"]["sha256"],
+        "constraints": data["constraints"],
+        "stimulus": data["stimulus"],
+        "tool versions": data["tools"],
+    }
+
+
+def compare_inputs(previous: dict, new: dict) -> str:
+    """Which recorded inputs are the same in two records and which differ; nothing else is claimed."""
+    same = [k for k in new if previous[k] == new[k]]
+    differ = [k for k in new if previous[k] != new[k]]
+    return (f"Compared from the two records' `benchmark.json`. Same: {', '.join(same) or 'none'}."
+            f" Differs: {', '.join(differ) or 'none'}.")
+
+
 def previous_figures(previous: Path) -> dict:
     """The own-leg figures and ratios of an earlier add8 record, bound to its bytes."""
     path = previous.resolve() / "benchmark.json"
@@ -2377,6 +2397,7 @@ def previous_figures(previous: Path) -> dict:
         "own": {"area": own["area_um2"], "energy": own["energy_pj"],
                 "delay": own["worst_setup_path"]["data_path_delay_ns"]},
         "ratios": data["ratios_own_over_baseline"],
+        "inputs": comparison_inputs(data),
     }
 
 
