@@ -78,8 +78,38 @@ def lef_macro_blocks(text: str) -> dict[str, str]:
     return {m[1]: m[0] for m in re.finditer(r"^MACRO (\S+)\n.*?^END \1\n", text, re.MULTILINE | re.DOTALL)}
 
 
+def netlist_hashes() -> dict[str, str]:
+    """sha256 of each netlist the three-cell characterization simulates, by cell."""
+    return {c["name"]: sha256(NETLISTS / f"{c['name']}.spice") for c in folded_cells()}
+
+
+def characterization_problems() -> list[str]:
+    """Where the netlists, layout config, raw Liberty or its sidecar are not those of the cited record.
+
+    The hashes are taken by `measure` when it runs klt and kept in the append-only record,
+    so a later re-extraction or edit of the raw Liberty cannot be published under it.
+    """
+    run = json.loads(Path(str(RAW_LIB) + ".provenance").read_text())
+    path = RECORDS_DIR / f"{run['evidence_record']}.md"
+    if not path.is_file():
+        return ["the characterization record is missing"]
+    data = json.loads(path.read_text().split("\n## Data\n")[1].split("```json")[1].split("```")[0])
+    if "netlist_sha256" not in data or "raw_liberty_sha256" not in data:
+        return [f"record {path.stem} does not hold the hashes of its inputs and raw Liberty"]
+    problems = []
+    simulated, present = data["netlist_sha256"], netlist_hashes()
+    problems += [f"{name}: the netlist is not the one record {path.stem} characterized"
+                 for name in sorted(set(simulated) | set(present)) if simulated.get(name) != present.get(name)]
+    if sha256(RAW_LIB) != data["raw_liberty_sha256"]:
+        problems.append(f"{_rel(RAW_LIB)} is not the Liberty record {path.stem} produced")
+    if sha256(CONFIG) != run["config_sha256"]:
+        problems.append(f"{_rel(CONFIG)} changed since record {path.stem}")
+    return problems
+
+
 #: klt writes these two from the run's cell list, so they differ between any two runs.
-_COMMENTS = re.compile(r"/\*.*?\*/\n?|^[ \t]*comment[ \t]*:.*\n", re.DOTALL | re.MULTILINE)
+# DOTALL is scoped to the block comment: the attribute must stop at the end of its line.
+_COMMENTS = re.compile(r"(?s:/\*.*?\*/)\n?|^[ \t]*comment[ \t]*:.*\n", re.MULTILINE)
 MERGED_COMMENT = ("Merged by sim/characterize/add8_ext.py from `klt characterize` output of two runs; "
                   "see the .provenance sidecar for each cell's netlist, layout and record.")
 
@@ -155,6 +185,7 @@ def measure(pdk_dir: Path, backend: str = "local", lib: Path = RAW_LIB,
         expected_worker_version(pdk)  # refuse before any paid fleet submission
     git = git_provenance(ROOT)
     cells = cells_from_config(CONFIG, NETLISTS)
+    simulated = netlist_hashes()
     request = build_library_request(cells, DEFAULT_CORNER, pdk_dir,
                                     library_name=library_view_name(DEFAULT_CORNER), backend=backend)
     with tempfile.TemporaryDirectory(prefix="sg13g2-add8-ext-") as tmp:
@@ -166,6 +197,9 @@ def measure(pdk_dir: Path, backend: str = "local", lib: Path = RAW_LIB,
                 "netlist_provenance": f"supplied netlists in {_rel(NETLISTS)}",
                 "cells": [build_cell_data(response, c) for c in cells]}
         lib.write_bytes((tmp / "staged.lib").read_bytes())
+    if netlist_hashes() != simulated:
+        raise ViewError("a netlist changed while it was being characterized; nothing recorded")
+    data.update(netlist_sha256=simulated, raw_liberty_sha256=sha256(lib))
     path = record(data, records_dir=records_dir, git=git)
     data["record_id"] = path.stem
     sidecar = provenance_for(CONFIG, response["corner"], data, git=git)
@@ -179,7 +213,13 @@ def characterize(pdk_dir: Path, backend: str = "local") -> None:
 
 
 def merge() -> None:
-    """Write the view, the LEF and the sidecar from the committed raw Liberty."""
+    """Write the view, the LEF and the sidecar from the committed raw Liberty.
+
+    Refuses, before writing, inputs that are not the ones the cited record measured.
+    """
+    stale = characterization_problems()
+    if stale:
+        raise ViewError("; ".join(stale))
     run = json.loads(Path(str(RAW_LIB) + ".provenance").read_text())
     base = json.loads(Path(str(BASE_LIB) + ".provenance").read_text())
     differences = [k for k in ("klt_version", "simulator", "pdk", "corner") if run[k] != base[k]]
@@ -239,9 +279,9 @@ def check() -> list[str]:
             problems.append(f"{name}: the extraction read another GDS")
         if report["netlist_sha256"].removeprefix("sha256:") != prov["cells"][name]["netlist_sha256"]:
             problems.append(f"{name}: the netlist is not the one the extraction wrote")
-    if not (RECORDS_DIR / f"{prov['characterization']['evidence_record']}.md").is_file():
-        problems.append("the characterization record is missing")
-    return problems
+    if prov["characterization"] != json.loads(Path(str(RAW_LIB) + ".provenance").read_text()):
+        problems.append("the view cites another characterization than the raw Liberty's sidecar")
+    return problems + characterization_problems()
 
 
 def main(argv=None) -> int:

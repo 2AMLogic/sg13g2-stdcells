@@ -1,6 +1,7 @@
 """The extended add8 view of issue #540 (tool-free)."""
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -67,5 +68,58 @@ def test_measure_reproduces_the_committed_record_from_its_own_numbers(tmp_path, 
     assert written["cells"] == data["cells"]
     assert written["netlist_provenance"] == data["netlist_provenance"]
     new = json.loads((tmp_path / "three.lib.provenance").read_text())
+    assert written["netlist_sha256"] == add8_ext.netlist_hashes()
+    assert written["raw_liberty_sha256"] == add8_ext.sha256(tmp_path / "three.lib")
     per_run = {"repo_commit", "evidence_record"}
     assert {k: v for k, v in new.items() if k not in per_run} == {k: v for k, v in sidecar.items() if k not in per_run}
+
+
+#: The shape of klt's header: a block comment, then a `comment` attribute ahead of the thresholds.
+KLT_LIB = """/*
+ * Generated for %(cell)s.
+ */
+library (%(library)s) {
+  comment : "Generated for %(cell)s.";
+  input_threshold_pct_rise : 50;
+  lu_table_template (t) {
+    index_1 ("0.02, 0.05");
+  }
+  cell (%(cell)s) {
+    area : 1;
+  }
+}
+"""
+
+
+@pytest.mark.parametrize("old, new", [
+    ("input_threshold_pct_rise : 50", "input_threshold_pct_rise : 10"),
+    ("0.02, 0.05", "0.022, 0.05"),
+])
+def test_merge_compares_the_header_after_the_comment_attribute(old, new):
+    base = KLT_LIB % {"library": "base", "cell": "old"}
+    added = KLT_LIB % {"library": "added", "cell": "new"}
+    assert sorted(add8_ext.cell_blocks(add8_ext.merge_liberty(base, added, "both"))) == ["new", "old"]
+    with pytest.raises(add8_ext.ViewError, match="different headers"):
+        add8_ext.merge_liberty(base, added.replace(old, new), "both")
+
+
+@pytest.mark.parametrize("stale, message", [
+    ("sg13g2_nor2_1.spice", "netlist is not the one"),
+    ("three_cells.lib", "is not the Liberty record"),
+])
+def test_stale_characterization_inputs_are_neither_merged_nor_passed(tmp_path, monkeypatch, stale, message):
+    """A re-extracted netlist or an edited raw Liberty cannot be published under the old record."""
+    netlists = tmp_path / "add8_ext"
+    shutil.copytree(add8_ext.NETLISTS, netlists)
+    with open(netlists / stale, "a") as fh:
+        fh.write("\n")
+    monkeypatch.setattr(add8_ext, "ROOT", tmp_path)
+    monkeypatch.setattr(add8_ext, "NETLISTS", netlists)
+    monkeypatch.setattr(add8_ext, "RAW_LIB", netlists / "three_cells.lib")
+    monkeypatch.setattr(add8_ext, "CONFIG", add8_ext.CONFIG)
+    for name in ("LIB", "LEF", "PROVENANCE"):
+        monkeypatch.setattr(add8_ext, name, tmp_path / name)
+    assert any(message in p for p in add8_ext.characterization_problems())
+    with pytest.raises(add8_ext.ViewError, match=message):
+        add8_ext.merge()
+    assert not any((tmp_path / name).exists() for name in ("LIB", "LEF", "PROVENANCE"))
