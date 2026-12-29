@@ -2259,6 +2259,17 @@ def render_record(b: dict) -> str:
     ]
     for (row, label, ov, av), key in zip(rows, ("area", "energy", "delay")):
         lines.append(f"| {row} | {label} | {ov} | {av} | {r[key]}x | <= {b['targets'][key]:.2f}x | {'met' if b['meets_target'][key] else 'miss'} |")
+    if "own_cells" in b:
+        used = b["legs"]["own"]["instance_counts_by_type"]
+        lines += [
+            "", "## Own-leg cells", "",
+            "Cells of the own Liberty, with the netlist their tables were characterized from and the"
+            " layout config that gives their area. Schematic and extracted tables are mixed, as are"
+            " layout settings: this is a post-synthesis figure and does not show the cells place in one row.",
+            "", "| Cell | Instances | Netlist | Layout config |", "|---|---|---|---|",
+        ]
+        lines += [f"| {name} | {used.get(name, 0)} | {cell['netlist']} | `{cell['layout_config']}` |"
+                  for name, cell in sorted(b["own_cells"].items())]
     if "previous" in b:
         prev = b["previous"]
         lines += [
@@ -2436,6 +2447,8 @@ def build_record(record: Path, scratch: Path, own_view: str = "base", previous: 
     }
     if own_view != "base":
         summary["own_view"] = own_view
+        sidecar = Path(str(OWN_VIEWS[own_view]["lib"]) + ".provenance")
+        summary["own_cells"] = json.loads(sidecar.read_text())["cells"]
     if earlier:
         summary["previous"] = earlier
     (record / "benchmark.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
