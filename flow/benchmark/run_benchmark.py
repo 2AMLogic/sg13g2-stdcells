@@ -2038,8 +2038,10 @@ def overlay_root(leg: dict, work: Path, installed: Path) -> Path:
     lef.mkdir()
     pdk_lef = installed / "libs.ref/sg13g2_stdcell/lef"
     lefs = leg["lef"] or [pdk_lef / "sg13g2_stdcell.lef"]
-    for path in [*lefs, pdk_lef / "sg13g2_tech.lef"]:
-        shutil.copyfile(path, lef / path.name)
+    # `klt sta` finds a library's cell LEF by the library's name, whatever the view is called.
+    (cell_lef,) = lefs
+    shutil.copyfile(cell_lef, lef / f"{leg['cell_library']}.lef")
+    shutil.copyfile(pdk_lef / "sg13g2_tech.lef", lef / "sg13g2_tech.lef")
     return work / "overlay"
 
 
