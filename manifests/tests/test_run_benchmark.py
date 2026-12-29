@@ -1369,3 +1369,109 @@ def test_a_design_named_tb_with_awkward_ports_simulates(tmp_path):
     activity = run_benchmark.simulate_activity(tmp_path / "tb.v", tmp_path, vectors, "tb", inputs, 2)
     assert activity["g1/B"]["toggles"] == 1
     assert (tmp_path / "tb_harness.v").is_file() and (tmp_path / "tb.v").read_text() == netlist
+
+
+def _edit_config(record, edit):
+    """Edit the record's config.json and let benchmark.json vouch for it."""
+    config = json.loads((record / "config.json").read_text())
+    edit(config)
+    (record / "config.json").write_text(json.dumps(config))
+    _edit_summary(record, lambda s: s["config"].update(sha256=run_benchmark.sha256(record / "config.json")))
+
+
+@pytest.mark.parametrize("damage, expected", [
+    ("synth_exclude", "the recorded PDK synth_exclude is not the synth_exclude the configuration names"),
+    ("tech_lef", "the recorded PDK tech_lef is not the tech_lef the configuration names"),
+    ("commit", "the recorded PDK variant or commit differs"),
+    ("liberty", "mul4/own: the recorded inputs are not those the configuration names"),
+    ("rtl", "mul4: the recorded RTL is not the one the configuration names"),
+])
+def test_committed_comparison_binds_inputs_to_the_configuration(tmp_path, capsys, monkeypatch, damage, expected):
+    record = _committed_copy(tmp_path)
+
+    def edit(config):
+        if damage in ("synth_exclude", "tech_lef"):
+            config["pdk"][damage] = "retired/file"
+        elif damage == "commit":
+            config["pdk"]["commit"] = "9.9.9"
+        elif damage == "liberty":
+            config["legs"]["own"]["liberty"] = str(tmp_path / "missing.lib")
+        else:
+            config["designs"] = ["retired/rtl/mul4.v", "rtl/boolmix.v"]
+
+    _edit_config(record, edit)
+    # A record-local check resolves nothing against the checkout the record came from.
+    monkeypatch.setattr(run_benchmark, "project_root", lambda path: pytest.fail("looked up the project root"))
+    status, _, err = _check_record_local(record, capsys)
+    assert status == 1 and expected in err
+
+
+@pytest.mark.parametrize("edit", [
+    lambda c: c["pdk"].update(synth_exclude="retired/synth_exclude.cells"),
+    lambda c: c["legs"]["own"].update(liberty="/nonexistent/own.lib"),
+    lambda c: c.update(designs=["retired/rtl/top.v"]),
+])
+def test_full_check_binds_inputs_to_the_resolved_configuration(comparison, tmp_path, capsys, edit):
+    repo, config_path, _, _ = comparison
+    record = tmp_path / "record"
+    assert _run(repo, config_path, record, tmp_path) == 0
+    _edit_config(record, edit)
+    capsys.readouterr()
+    assert run_benchmark.main(["--record", str(record), "--check"]) == 1
+    assert "the configuration names" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("entry, configured, expected", [
+    ("views/own.lib", "$LIBS/views/own.lib", True),
+    ("views/own.lib", "/elsewhere/views/own.lib", True),
+    ("/opt/libs/own.lib", "$LIBS/own.lib", True),
+    ("/opt/libs/own.lib", "/opt/libs/own.lib", True),
+    ("/opt/libs/own.lib", "/srv/libs/own.lib", False),
+    ("views/own.lib", "$LIBS/views/other.lib", False),
+    ("views/own.lib", "retired/views/own.lib", False),
+])
+def test_a_recorded_path_is_compared_by_text_without_its_base(entry, configured, expected):
+    recorded = {"path": entry, "in": "repo"}
+    assert run_benchmark._names_path(recorded, configured, "repo", {"repo": None}) is expected
+
+
+def test_committed_comparison_holds_timing_to_the_transcript(tmp_path, capsys):
+    record = _committed_copy(tmp_path)
+    path = record / "mul4/own/sta.json"
+    report = json.loads(path.read_text())
+    check = report["checks"][0]
+    check["slack"] -= 1e-9
+    check["source_path"][-1]["arrival"] += 1e-9
+    path.write_text(json.dumps(report))
+    _edit_summary(record, lambda s: _rehash(record, s, "mul4", "own", "sta.json"))
+    status, _, err = _check_record_local(record, capsys)
+    assert status == 1 and "mul4/own: sta.json differs from the timing report in openroad.log" in err
+
+
+@pytest.mark.parametrize("toggles, duty", [(531.5, 0.5), (531, 0.0), (531, 0.1), (0, 0.5), (2, 0.0005)])
+def test_committed_comparison_rejects_impossible_activity(tmp_path, capsys, toggles, duty):
+    record = _committed_copy(tmp_path)
+    path = record / "mul4/own/activity.json"
+    activity = json.loads(path.read_text())
+    activity[min(activity)] = {"toggles": toggles, "activity": round(toggles / 1000, 9), "duty": duty}
+    path.write_text(json.dumps(activity))
+    _edit_summary(record, lambda s: _rehash(record, s, "mul4", "own", "activity.json"))
+    status, _, err = _check_record_local(record, capsys)
+    assert status == 1 and "activity.json holds an inconsistent toggle count, activity or duty" in err
+
+
+@pytest.mark.skipif(not all(map(shutil.which, ("yosys", "iverilog", "vvp"))), reason="yosys or Icarus not installed")
+def test_a_keyword_top_with_an_escaped_port_simulates(tmp_path):
+    cells = run_benchmark.liberty_cells(_liberty(tmp_path / "l.lib"))
+    (tmp_path / "cells_func.v").write_text(run_benchmark.function_models({"nand2": cells["nand2"]}))
+    (tmp_path / "rtl.v").write_text("module priority(input \\data-in , input b, output y);\n"
+                                    "  nand2 g1 (.A(\\data-in ), .B(b), .Y(y));\nendmodule\n")
+    subprocess.run(["yosys", "-q", "-p", "read_verilog -lib cells_func.v; read_verilog rtl.v; "
+                    "hierarchy -top priority; write_verilog -noattr -noexpr priority.v"], cwd=tmp_path, check=True)
+    widths = run_benchmark.netlist_inputs((tmp_path / "priority.v").read_text())
+    assert widths == {"data-in": 1, "b": 1}
+    inputs = [{"name": name, "width": width} for name, width in widths.items()]
+    vectors = tmp_path / "v.txt"
+    vectors.write_text("0\n2\n")
+    activity = run_benchmark.simulate_activity(tmp_path / "priority.v", tmp_path, vectors, "priority", inputs, 2)
+    assert activity["g1/A"]["toggles"] == 1

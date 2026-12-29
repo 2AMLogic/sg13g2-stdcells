@@ -335,12 +335,15 @@ every output the netlist declares, and the recorded verdicts must be the log's),
 the delay from the saved timing JSON, the ratios and the control, and reports
 every difference. For energy it regenerates the vectors and the testbench, checks
 that the activity covers every instance pin and is what `sta.tcl` annotated, that
-`power.json` is the report in `openroad.log`, and recomputes power, energy and the
+`power.json` and `sta.json` are the reports in `openroad.log`, that every toggle
+count and duty is one the vector count can produce, and recomputes power, energy and the
 energy ratios; a schema 4 record without that evidence fails. It does not
 re-simulate, so it takes the toggle counts themselves as recorded (hashed).
 
-Both modes hold each leg's recorded inputs, allowlist and exclusion patterns to
-`config.json`, and reject a symbolic link or a file name that leads outside the
+Both modes hold the recorded PDK, RTL and leg inputs, allowlist and exclusion
+patterns to `config.json` (a full check resolves the configured paths as the run
+did; a record-local check compares their text, so for `$VAR` and absolute paths
+only the trailing path components), and reject a symbolic link or a file name that leads outside the
 record.
 
 `--check --record-local` reads only the record directory, for a machine without

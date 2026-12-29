@@ -467,14 +467,17 @@ def synthesize(cells: dict, work: Path, top: str = "add8", rtl: Path = RTL, area
 _UNMAPPED = re.compile(r"^\s*(always\b|initial\b|assign\b[^;]*=[^;]*[&|^~!?+])", re.MULTILINE)
 #: A cell instance: `type name (` at the head of a port list, with or without the ports on the line.
 _INSTANCE = re.compile(r"^\s*(?!module\b)(\w+)\s+\S+\s*\(", re.MULTILINE)
+#: A simple identifier, or an escaped one: a backslash, then anything up to the whitespace that ends it.
+_PORT_NAME = r"(?:\\(\S+)\s+|([A-Za-z_][\w$]*)\s*)"
 #: An output port declaration of a netlist Yosys wrote: `output [7:0] p;`, `output z;`.
-_OUTPUT_PORT = re.compile(r"^\s*output\s+(?:wire\s+|reg\s+)?(?:signed\s+)?(?:\[[^\]]*\]\s*)?\\?([\w$]+)\s*;", re.MULTILINE)
+_OUTPUT_PORT = re.compile(r"^\s*output\s+(?:wire\s+|reg\s+)?(?:signed\s+)?(?:\[[^\]]*\]\s*)?" + _PORT_NAME + ";",
+                          re.MULTILINE)
 
 
 #: `_INSTANCE` with the instance name, and an input port declaration of a netlist Yosys wrote.
 _NAMED_INSTANCE = re.compile(r"^\s*(?!module\b)(\w+)\s+(\S+)\s*\(", re.MULTILINE)
-#: Bounds may be negative and run in either direction; a keyword name is escaped (`\ref `).
-_INPUT_PORT = re.compile(r"^\s*input\s+(?:wire\s+)?(?:signed\s+)?(?:\[\s*(-?\d+)\s*:\s*(-?\d+)\s*\]\s*)?\\?([\w$]+)\s*;",
+#: Bounds may be negative and run in either direction.
+_INPUT_PORT = re.compile(r"^\s*input\s+(?:wire\s+)?(?:signed\s+)?(?:\[\s*(-?\d+)\s*:\s*(-?\d+)\s*\]\s*)?" + _PORT_NAME + ";",
                          re.MULTILINE)
 
 
@@ -503,12 +506,13 @@ def netlist_pins(netlist: str, functions: str) -> set[str]:
 
 def netlist_inputs(text: str) -> dict[str, int]:
     """The input ports a netlist declares and their widths, read as text."""
-    return {name: abs(int(msb or 0) - int(lsb or 0)) + 1 for msb, lsb, name in _INPUT_PORT.findall(text)}
+    return {escaped or simple: abs(int(msb or 0) - int(lsb or 0)) + 1
+            for msb, lsb, escaped, simple in _INPUT_PORT.findall(text)}
 
 
 def netlist_outputs(text: str) -> set[str]:
     """The output ports a netlist declares, read as text."""
-    return set(_OUTPUT_PORT.findall(text))
+    return {escaped or simple for escaped, simple in _OUTPUT_PORT.findall(text)}
 
 
 def netlist_cells(netlist: Path, cells: dict, work: Path, top: str = "add8",
@@ -897,8 +901,8 @@ def stimulus_vectors(inputs: list[dict], seed: int, vector_count: int) -> str:
     return "".join(f"{rng.getrandbits(width):0{(width + 3) // 4}x}\n" for _ in range(vector_count))
 
 
-#: IEEE 1800-2012 reserved words: the simulation runs under `-g2012`, so a port of such a
-#: name is connected by its escaped identifier.
+#: IEEE 1800-2012 reserved words: the simulation runs under `-g2012`, so a module or port of
+#: such a name is written as its escaped identifier.
 _KEYWORDS = frozenset("""
 accept_on alias always always_comb always_ff always_latch and assert assign assume automatic before begin bind bins
 binsof bit break buf bufif0 bufif1 byte case casex casez cell chandle checker class clocking cmos config const
@@ -920,6 +924,12 @@ wait wait_order wand weak weak0 weak1 while wildcard wire with within wor xnor x
 """.split())
 
 
+def verilog_identifier(name: str) -> str:
+    """A module or port name as source text: escaped, ending at its space, unless it is a
+    simple identifier and no reserved word."""
+    return name if _IDENTIFIER.fullmatch(name.replace("$", "_")) and name not in _KEYWORDS else f"\\{name} "
+
+
 def testbench_name(top: str) -> str:
     """The testbench's module name and file stem, never the design's own: its netlist is `<top>.v`."""
     return "tb_harness" if top == "tb" else "tb"
@@ -932,16 +942,14 @@ def stimulus_testbench(top: str, inputs: list[dict], vector_count: int) -> str:
     width = sum(port["width"] for port in inputs)
     connections, msb = [], width - 1
     for port in inputs:
-        name = port["name"]
-        if name in _KEYWORDS:
-            name = f"\\{name} "  # an escaped identifier ends at the space
+        name = verilog_identifier(port["name"])
         connections.append(f".{name}(stim[{msb}:{msb - port['width'] + 1}])")
         msb -= port["width"]
     harness = testbench_name(top)
     return f"""`timescale 1ns/1ns
 module {harness};
   reg [{width - 1}:0] stim;
-  {top} dut ({", ".join(connections)});
+  {verilog_identifier(top)} dut ({", ".join(connections)});
   integer fd, n;
   initial begin
     fd = $fopen("vectors.txt", "r");
@@ -1517,17 +1525,50 @@ def record_names(summary: dict) -> list[str]:
     return [f"{name!r} is not a file name inside the record" for name in names if not _plain(name)]
 
 
-def _names_path(entry: dict | None, configured: str, where: str) -> bool:
-    """Whether a recorded input is the configured one, as far as the text tells: a path with
-    `$VAR`, or an absolute one, is recorded as it resolved on the host that ran."""
+def _names_path(entry: dict | None, configured: str, where: str, bases: dict) -> bool:
+    """Whether a recorded input is the configured one. With the base of `where` known (a full
+    check) the configured path is resolved as the run resolved it. Without it only the text is
+    compared: a path with `$VAR`, or an absolute one, was recorded as it resolved on the host
+    that ran, so the recorded path and the configured one's literal tail must end alike."""
     if entry is None or entry.get("in") != where:
         return False
-    return "$" in configured or Path(configured).is_absolute() or Path(entry["path"]) == Path(configured)
+    base = bases[where]
+    if base is not None:
+        resolved = _read(configured, base) if where == "repo" else Path(base) / configured
+        return entry["path"] == _relative(resolved, base)
+    recorded, parts = Path(entry["path"]).parts, Path(configured).parts
+    variables = [i for i, part in enumerate(parts) if "$" in part]
+    if not variables and not Path(configured).is_absolute():
+        return recorded == parts
+    if variables:
+        parts = parts[variables[-1] + 1:]
+    elif Path(entry["path"]).is_absolute():
+        return recorded == parts
+    length = min(len(recorded), len(parts))
+    return recorded[len(recorded) - length:] == parts[len(parts) - length:]
 
 
-def check_leg_settings(leg: dict, configured: dict, config: dict, pdk: dict) -> list[str]:
+def check_pdk_settings(recorded: dict, configured: dict, bases: dict) -> list[str]:
+    """The recorded PDK is the configured one: variant, commit pin and each input file."""
+    problems = []
+    if (recorded["variant"], recorded["commit"]) != (configured["variant"], configured.get("commit")):
+        problems.append("the recorded PDK variant or commit differs from the configuration that ran")
+    try:
+        check_pdk_pin(recorded["version"], configured.get("commit"))
+    except SystemExit as error:
+        problems.append(f"the recorded PDK version: {error}")
+    for key, name in (("liberty", "baseline_liberty"), ("cell_lef", "cell_lef"), ("tech_lef", "tech_lef"),
+                      ("synth_exclude", "synth_exclude")):
+        path = configured.get(name)
+        if not (recorded[key] is None if path is None else _names_path(recorded[key], path, "pdk", bases)):
+            problems.append(f"the recorded PDK {key} is not the {name} the configuration names")
+    return problems
+
+
+def check_leg_settings(leg: dict, configured: dict, config: dict, pdk: dict, bases: dict) -> list[str]:
     """A recorded leg ran with its settings in `config.json`: the same inputs, allowlist and
-    exclusion patterns, and no eligible cell those two forbid. Reads only the record."""
+    exclusion patterns, and no eligible cell those two forbid. Opens no file; `bases` are the
+    directories configured paths resolve against (`_names_path`)."""
     problems = []
     allowlist = configured.get("allowlist")
     patterns = [*config.get("exclude_patterns", []), *configured.get("exclude_patterns", [])]
@@ -1546,22 +1587,21 @@ def check_leg_settings(leg: dict, configured: dict, config: dict, pdk: dict) -> 
     if allowlist is not None and any(leg["excluded_cells"].get(n) == "not_in_allowlist" for n in allowlist):
         problems.append("an allowlisted cell is excluded as not in the allowlist")
 
-    configured_pdk = config["pdk"]
     if "library" in configured:
-        same = (leg["liberty"] == pdk["liberty"] and _names_path(leg["liberty"], configured_pdk["baseline_liberty"], "pdk")
-                and leg["lef"] == [pdk["cell_lef"]] and _names_path(pdk["cell_lef"], configured_pdk["cell_lef"], "pdk")
+        same = (leg["liberty"] == pdk["liberty"] and leg["lef"] == [pdk["cell_lef"]]
                 and leg["synth_exclude"] == pdk["synth_exclude"])
     else:
         lefs = configured.get("lef", [])
         exclude = configured.get("synth_exclude")
-        same = (_names_path(leg["liberty"], configured["liberty"], "repo")
+        same = (_names_path(leg["liberty"], configured["liberty"], "repo", bases)
                 and len(leg["lef"]) == len(lefs)
-                and all(_names_path(e, c, "repo") for e, c in zip(leg["lef"], lefs))
-                and (_names_path(leg["synth_exclude"], exclude, "repo") if exclude else leg["synth_exclude"] is None))
+                and all(_names_path(e, c, "repo", bases) for e, c in zip(leg["lef"], lefs))
+                and (_names_path(leg["synth_exclude"], exclude, "repo", bases) if exclude
+                     else leg["synth_exclude"] is None))
     if not leg["lef"]:
         same = same and leg["tech_lef"] is None
     elif configured.get("tech_lef"):
-        same = same and _names_path(leg["tech_lef"], configured["tech_lef"], "repo")
+        same = same and _names_path(leg["tech_lef"], configured["tech_lef"], "repo", bases)
     else:
         same = same and leg["tech_lef"] == pdk["tech_lef"]
     if not same:
@@ -1609,11 +1649,11 @@ def check_record(record: Path, record_local: bool = False) -> list[str]:
         bad("config.json is missing or differs from the hash in benchmark.json")
         return problems
     config = json.loads(config_path.read_text())
-    # The configuration's own location is recorded; a configuration outside the repository
-    # made its directory the project root (project_root).
-    project = project_root(ROOT / summary["config"]["path"])
-    installed, variant = None, (config.get("pdk") or {}).get("variant", "?")
+    project, installed, variant = None, None, (config.get("pdk") or {}).get("variant", "?")
     if not record_local:
+        # The configuration's own location is recorded; a configuration outside the repository
+        # made its directory the project root (project_root).
+        project = project_root(ROOT / summary["config"]["path"])
         try:
             installed = find_pdk(config.get("pdk") or {}, record)
             version = pdk_version(installed, record, variant)
@@ -1655,14 +1695,19 @@ def check_record(record: Path, record_local: bool = False) -> list[str]:
         bad("the recorded settings differ from the configuration that ran")
     if energy and settings.get("stimulus") != {**STIMULUS, **config.get("stimulus", {})}:
         bad("the recorded stimulus settings differ from the configuration that ran")
+    bases = {"repo": project, "pdk": installed}
+    problems.extend(check_pdk_settings(summary["pdk"], config["pdk"], bases))
     # benchmark.json is written with sorted keys, so compare the names as sets.
-    specs = {top: why for _, top, why in map(design_spec, config["designs"])}
+    specs = {top: (rtl, why) for rtl, top, why in map(design_spec, config["designs"])}
     if sorted(summary["designs"]) != sorted(specs) or any(
             sorted(design["legs"]) != sorted(config["legs"]) for design in summary["designs"].values()):
         bad("the recorded designs or legs differ from the configuration that ran")
-    elif not legacy:
+    else:
         for top, design in summary["designs"].items():
-            if design["why"] != specs[top]:
+            rtl, why = specs[top]
+            if not _names_path(design["rtl"], rtl, "repo", bases):
+                bad(f"{top}: the recorded RTL is not the one the configuration names")
+            if not legacy and design["why"] != why:
                 bad(f"{top}: the recorded rationale differs from the configuration that ran")
     if problems:
         return problems
@@ -1671,7 +1716,7 @@ def check_record(record: Path, record_local: bool = False) -> list[str]:
             out = record / top / name
             try:
                 problems.extend(f"{top}/{name}: {p}" for p in
-                                check_leg_settings(leg, config["legs"][name], config, summary["pdk"]))
+                                check_leg_settings(leg, config["legs"][name], config, summary["pdk"], bases))
             except (*_EVIDENCE_ERRORS, re.error) as error:
                 problems.append(f"{top}/{name}: the leg settings cannot be checked ({error!r})")
             try:
@@ -1706,8 +1751,23 @@ def check_stimulus(out: Path, stimulus: dict, top: str, settings: dict) -> list[
     return problems
 
 
+def _possible_activity(pin: dict, count: int) -> bool:
+    """Whether `count` samples of one signal can give these figures: a whole number of toggles,
+    high in a whole number of samples, and enough high and low samples for its runs."""
+    toggles, duty = pin["toggles"], pin["duty"]
+    if type(toggles) is not int or not 0 <= toggles < count or not 0 <= duty <= 1:
+        return False
+    high = round(duty * count)
+    if duty != round(high / count, 9) or pin["activity"] != round(toggles / count, 9):
+        return False
+    if not toggles:
+        return high in (0, count)
+    return (toggles + 1) // 2 <= min(high, count - high)
+
+
 def check_energy(out: Path, leg: dict, stimulus: dict, top: str, settings: dict) -> list[str]:
-    """Recompute one leg's energy from its activity and power evidence."""
+    """Recompute one leg's energy from its activity and power evidence, and hold its timing
+    report to the same transcript."""
     problems = []
     where = f"{top}/{out.name}"
 
@@ -1728,8 +1788,7 @@ def check_energy(out: Path, leg: dict, stimulus: dict, top: str, settings: dict)
     activity = json.loads((out / "activity.json").read_text())
     if set(activity) != netlist_pins(netlist, (out / "cells_func.v").read_text()):
         bad("activity.json does not cover exactly the netlist's instance pins")
-    if any(not 0 <= a["toggles"] < count or a["activity"] != round(a["toggles"] / count, 9)
-           or not 0 <= a["duty"] <= 1 for a in activity.values()):
+    if not all(_possible_activity(a, count) for a in activity.values()):
         bad("activity.json holds an inconsistent toggle count, activity or duty")
     if (leg["activity_pins"], leg["activity_toggles"]) != (len(activity), sum(a["toggles"] for a in activity.values())):
         bad("the recorded activity totals differ from activity.json")
@@ -1738,6 +1797,8 @@ def check_energy(out: Path, leg: dict, stimulus: dict, top: str, settings: dict)
                         leg["netlist"], top, settings["constraints"], activity)
     if (out / "sta.tcl").read_text() != script:
         bad("sta.tcl does not annotate the recorded activity")
+    if json.loads((out / "sta.json").read_text()) != report_json((out / "openroad.log").read_text()):
+        bad("sta.json differs from the timing report in openroad.log")
     power = json.loads((out / "power.json").read_text())
     if power != power_report((out / "openroad.log").read_text(), len(activity)):
         bad("power.json differs from the power report in openroad.log")
