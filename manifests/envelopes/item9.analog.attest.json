@@ -73,7 +73,7 @@
         "role": "testbench",
         "path": "sim/characterize/runner.py",
         "passed": true,
-        "content_hash": "sha256:075a816bee055fcc3e04906818e88a28a19ba4398dd9a0d785157596073ccaa5"
+        "content_hash": "sha256:75491a4243b539022f26988f728ad2808aec605f57884c06e3d6ceeb8c3bd740"
       },
       {
         "check": "present",
