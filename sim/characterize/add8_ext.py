@@ -1,7 +1,8 @@
 """The add8 benchmark view with `nor2_1`, `a21oi_1` and `o21ai_1` added (issue #540).
 
     PDK_ROOT=<root> python3 -m sim.characterize.add8_ext extract
-    python3 -m sim.characterize.add8_ext characterize --backend batch --pdk-dir <IHP-Open-PDK>/ihp-sg13g2
+    python3 -m sim.characterize.add8_ext characterize --pdk-dir <IHP-Open-PDK>/ihp-sg13g2 \
+        --supersedes "<record id>: why it is replaced"
     python3 -m sim.characterize.add8_ext check
 
 ``extract`` writes one parasitic-annotated netlist per folded cell (`klt extract`).
@@ -173,12 +174,12 @@ def extract(pdk_root: str) -> None:
         (NETLISTS / f"{name}.extract.json").write_text(proc.stdout)
 
 
-def measure(pdk_dir: Path, backend: str = "local", lib: Path = RAW_LIB,
-            records_dir: Path = RECORDS_DIR) -> Path:
+def measure(pdk_dir: Path, backend: str = "batch", lib: Path = RAW_LIB,
+            records_dir: Path = RECORDS_DIR, supersedes: str | None = None) -> Path:
     """`runner.characterize_library` over the extracted netlists instead of generated ones.
 
     Composed here because the item 9 attestation pins the runner's bytes. Writes
-    ``lib``, its sidecar and one appended record.
+    ``lib``, its sidecar and one appended record, which states ``supersedes`` when given.
     """
     pdk = pdk_provenance(pdk_dir)
     if backend == "batch":
@@ -200,6 +201,8 @@ def measure(pdk_dir: Path, backend: str = "local", lib: Path = RAW_LIB,
     if netlist_hashes() != simulated:
         raise ViewError("a netlist changed while it was being characterized; nothing recorded")
     data.update(netlist_sha256=simulated, raw_liberty_sha256=sha256(lib))
+    if supersedes:
+        data["supersedes"] = supersedes
     path = record(data, records_dir=records_dir, git=git)
     data["record_id"] = path.stem
     sidecar = provenance_for(CONFIG, response["corner"], data, git=git)
@@ -207,8 +210,8 @@ def measure(pdk_dir: Path, backend: str = "local", lib: Path = RAW_LIB,
     return path
 
 
-def characterize(pdk_dir: Path, backend: str = "local") -> None:
-    print(measure(pdk_dir, backend))
+def characterize(pdk_dir: Path, backend: str = "batch", supersedes: str | None = None) -> None:
+    print(measure(pdk_dir, backend, supersedes=supersedes))
     merge()
 
 
@@ -289,15 +292,16 @@ def main(argv=None) -> int:
     ap.add_argument("step", choices=["extract", "characterize", "merge", "check"])
     ap.add_argument("--pdk-root", default=os.environ.get("PDK_ROOT", ""), help="for extract")
     ap.add_argument("--pdk-dir", type=Path, help="for characterize: a clean IHP-Open-PDK ihp-sg13g2 checkout")
-    ap.add_argument("--backend", choices=["local", "batch"], default="local",
+    ap.add_argument("--backend", choices=["local", "batch"], default="batch",
                     help="for characterize (default: %(default)s)")
+    ap.add_argument("--supersedes", help="for characterize: the earlier record this one replaces, and why")
     args = ap.parse_args(argv)
     if args.step == "extract":
         extract(args.pdk_root)
     elif args.step == "characterize":
         if not args.pdk_dir:
             ap.error("characterize needs --pdk-dir")
-        characterize(args.pdk_dir.resolve(), args.backend)
+        characterize(args.pdk_dir.resolve(), args.backend, args.supersedes)
     elif args.step == "merge":
         merge()
     else:

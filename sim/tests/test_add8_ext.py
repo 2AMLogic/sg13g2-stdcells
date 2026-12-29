@@ -61,7 +61,9 @@ def test_measure_reproduces_the_committed_record_from_its_own_numbers(tmp_path, 
     monkeypatch.setattr(add8_ext, "run_klt", run_klt)
     monkeypatch.setattr(add8_ext, "pdk_provenance", lambda pdk_dir: sidecar["pdk"])
     monkeypatch.setattr("sim.characterize.runner.klt_version", lambda: sidecar["klt_version"])
-    path = add8_ext.measure(tmp_path, lib=tmp_path / "three.lib", records_dir=tmp_path / "records")
+    path = add8_ext.measure(tmp_path, "local", lib=tmp_path / "three.lib", records_dir=tmp_path / "records",
+                            supersedes="earlier: why")
+    assert "**Supersedes**: earlier: why" in path.read_text()
 
     assert seen["netlists"] == [str(add8_ext.NETLISTS / f"{c['name']}.spice") for c in add8_ext.folded_cells()]
     written = json.loads(path.read_text().split("## Data")[1].split("```json")[1].split("```")[0])

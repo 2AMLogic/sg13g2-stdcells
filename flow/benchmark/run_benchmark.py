@@ -2038,7 +2038,8 @@ def overlay_root(leg: dict, work: Path, installed: Path) -> Path:
     lef.mkdir()
     pdk_lef = installed / "libs.ref/sg13g2_stdcell/lef"
     lefs = leg["lef"] or [pdk_lef / "sg13g2_stdcell.lef"]
-    # `klt sta` finds a library's cell LEF by the library's name, whatever the view is called.
+    # `klt sta` finds a library's cell LEF by the library's name, whatever the view is called,
+    # so a leg has exactly one cell LEF; more than one fails here.
     (cell_lef,) = lefs
     shutil.copyfile(cell_lef, lef / f"{leg['cell_library']}.lef")
     shutil.copyfile(pdk_lef / "sg13g2_tech.lef", lef / "sg13g2_tech.lef")
@@ -2274,7 +2275,9 @@ def render_record(b: dict) -> str:
         prev = b["previous"]
         lines += [
             "", f"## Change from `{prev['record']}`", "",
-            compare_inputs(prev["inputs"], comparison_inputs(b)), "",
+            # A block written before `inputs` was kept has nothing to compare.
+            compare_inputs(prev["inputs"], comparison_inputs(b)) if "inputs" in prev
+            else "This record does not hold the earlier record's inputs, so none are compared.", "",
             "| Row | Quantity | Previous own | New own | Previous ratio | New ratio |",
             "|---|---|---|---|---|---|",
         ]

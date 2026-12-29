@@ -1577,6 +1577,14 @@ def test_the_comparison_text_follows_the_selected_records(earlier, later, differ
     assert "LEF differ" not in text
 
 
+@pytest.mark.parametrize("record", sorted(
+    p.parent.name for p in (run_benchmark.ROOT / "flow" / "records").glob("*/benchmark.json")
+    if "previous" in json.loads(p.read_text())))
+def test_every_committed_record_with_a_previous_block_renders(record):
+    data = json.loads((run_benchmark.ROOT / "flow" / "records" / record / "benchmark.json").read_text())
+    assert f"## Change from `{data['previous']['record']}`" in run_benchmark.render_record(data)
+
+
 def test_own_view_is_refused_with_check(tmp_path):
     with pytest.raises(SystemExit):
         run_benchmark.main(["--record", str(tmp_path), "--check", "--own-view", "ext"])

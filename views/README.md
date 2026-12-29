@@ -107,7 +107,7 @@ tables came from, the layout config and the GDS hash that give its area.
 
 ```
 PDK_ROOT=<root> python3 -m sim.characterize.add8_ext extract
-python3 -m sim.characterize.add8_ext characterize --backend batch --pdk-dir <IHP-Open-PDK>/ihp-sg13g2
+python3 -m sim.characterize.add8_ext characterize --pdk-dir <IHP-Open-PDK>/ihp-sg13g2  # batch fleet
 python3 -m sim.characterize.add8_ext check   # tool-free
 ```
 
@@ -115,7 +115,15 @@ python3 -m sim.characterize.add8_ext check   # tool-free
 records any difference in the sidecar's `differs_from_base`.
 Its record holds the sha256 of each simulated netlist and of the raw Liberty;
 `merge` and `check` refuse files that do not match them, so a re-extraction needs
-a new `characterize` run.
+a new `characterize` run (`--supersedes` states in its record what it replaces
+and why).
+
+The view cites `20261229-053510-676139b`. Two earlier records of the same three
+cells are superseded by it: `20261229-034153-2256ac5` (that run's merge step
+failed) and `20261229-035242-3733dd9`. All three hold identical measured cell
+values, but the earlier two lack the input and raw-Liberty hashes, so `check`
+would refuse a view citing them. `flow/records/20261229-f7a180f` names
+`3733dd9` as its `tables_from` and is itself superseded (`flow/README.md`).
 
 ## Matched add8 baseline
 
