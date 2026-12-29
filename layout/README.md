@@ -200,8 +200,16 @@ the tie grows toward the channel, and the n-well bottom is drawn where a PMOS
 strip that tall would put it, so the two cells share one well line. It does
 nothing without `tap_column_nm`, or on a strip already that tall.
 
-`tap_column_nm`, `tap_implant_enc_nm`, `well_tie_min_height_nm` and
-`cell_width_step_nm` must be
+A sixth, `nwell_edge_strip_nm` (under `rules`, issue #550), is the other side of
+that line, for a PMOS strip deeper than the value: the well tie, and the n-well
+and PMOS implant that reach the cell edges, stay at the line of a strip that
+tall, and the deeper part of both stands back around the strip itself. The cell
+is widened until that part ends half `nwell_space_nm` inside the right edge, so
+a mirrored copy does not notch the well. Maze plan (`stage_order`) only; the
+pattern plans refuse such a strip.
+
+`tap_column_nm`, `tap_implant_enc_nm`, `well_tie_min_height_nm`,
+`nwell_edge_strip_nm` and `cell_width_step_nm` must be
 multiples of the process grid, so that no contact leaves it. With
 `tap_column_nm` the finished cell is also measured against a copy of itself,
 moved along the row and mirrored about each of its four edges. It is refused
@@ -3839,6 +3847,13 @@ decks alone, against themselves and beside the seven earlier column cells
 (`layout/pilot/abut.py --set tie_maze`); `nor3_1` is not closed. Widths, the
 failing rules and what is not established are in
 [`tie-maze/RECORD.md`](tie-maze/RECORD.md).
+
+### `nor3_1` closed and every pair abutted (issue #550)
+
+`layout/tie-closure/` holds the redrawn `nor3_1` (`nwell_edge_strip_nm` 800) and
+the DRC reports of all 289 ordered pairs of the 17 column cells, composed by
+`layout/pilot/abut_sheets.py`. See
+[`tie-closure/RECORD.md`](tie-closure/RECORD.md).
 
 ### Recorded notch and break controls (issues #86, #169)
 

@@ -9092,5 +9092,143 @@ class TieColumnMazeCells(unittest.TestCase):
                 self.assertIn(f"`{name}` | {plain} | {width} | +{width - plain} | `{sha}`", text)
 
 
+TIE_CLOSURE_ROOT = LAYOUT / "tie-closure"
+TIE_CLOSURE_CFG = json.loads((TIE_CLOSURE_ROOT / "config.json").read_text())
+TIE_CLOSURE_CURATED_DECK = "sha256:d90f217c3d428d3fa561e77ed43c34ed5671f5b085ee0f97c0896bdf2b4ccc40"
+
+
+class TieColumnClosure(unittest.TestCase):
+    """Issue #550: `nor3_1` with its deep n-well stood back from the edges, and
+    every ordered pair of the 17 tie-column cells abutted. Tool-free: the pair
+    sheets are regenerated and hashed against the reports."""
+
+    NOR3 = "sg13g2_nor3_1"
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(PILOT_ROOT))
+        cls.addClassCleanup(sys.path.remove, str(PILOT_ROOT))
+        import abut_sheets
+
+        cls.sheets = abut_sheets
+        cls.cell = TIE_CLOSURE_CFG["cells"][0]
+
+    def report(self, path, gds, suffix, deck):
+        d = json.loads(path.with_name(path.name + suffix).read_text())
+        self.assertEqual(d["provenance"]["input"]["content_hash"], "sha256:" + hashlib.sha256(gds).hexdigest())
+        self.assertEqual(d["provenance"]["deck"]["content_hash"], deck)
+        if suffix == ".maximal.json":
+            self.assertIs(d["coverage_assertion"]["satisfied"], True)
+        return d
+
+    DECKS = ((".json", TIE_CLOSURE_CURATED_DECK), (".maximal.json", MaximalDeckPilot.MAXIMAL_DECK))
+
+    def test_the_config_is_the_tie_maze_nor3_plus_the_edge_strip(self):
+        rules = {**TIE_MAZE_CFG["layout"]["rules"], "nwell_edge_strip_nm": 800}
+        self.assertEqual(TIE_CLOSURE_CFG["layout"], {**TIE_MAZE_CFG["layout"], "rules": rules})
+        self.assertEqual(TIE_CLOSURE_CFG["process"], TIE_MAZE_CFG["process"])
+        self.assertEqual(TIE_CLOSURE_CFG["cells"],
+                         [c for c in TIE_MAZE_CFG["cells"] if c["name"] == self.NOR3])
+
+    def test_the_deep_well_and_implant_stand_back_from_the_edges(self):
+        S, W, H = layout_of(self.cell, TIE_CLOSURE_CFG)
+        self.assertEqual((W, H), (5460, 3360))
+        self.assertEqual(off_grid_labels(S, 420), [])
+        boxes = lambda layer: sorted(b[1:] for b in S.boxes if b[0] == layer)
+        # to the edges at the 800 nm strip's line; deeper only around the strip
+        self.assertEqual(boxes("nwell"), [(-130, 1850, 5460, 3360), (440, 1450, 4840, 2960)])
+        self.assertEqual(boxes("psd"), [(0, 360, 450, 940), (450, 1460, 4830, 2960), (450, 1860, 5460, 3360)])
+        self.assertIn(("activ", 110, 2160, 410, 2960), S.boxes)
+        # half a well space on the right, so a mirrored copy does not notch it
+        self.assertGreaterEqual(2 * (W - 4840), TIE_CLOSURE_CFG["layout"]["rules"]["nwell_space_nm"])
+
+    def test_a_strip_at_the_line_draws_what_it_did(self):
+        cfg = copy.deepcopy(TIE_MAZE_CFG)
+        cfg["layout"]["rules"]["nwell_edge_strip_nm"] = 800
+        for cell in cfg["cells"]:
+            if cell["name"] != self.NOR3:
+                with self.subTest(cell=cell["name"]):
+                    self.assertEqual(layout_of(cell, cfg)[0].boxes, layout_of(cell, TIE_MAZE_CFG)[0].boxes)
+
+    def test_the_edge_strip_rule_is_checked(self):
+        for key, value, message in (("nwell_edge_strip_nm", 805, "multiple of the 10 nm grid"),
+                                    ("nwell_edge_strip_nm", 700, "may not exceed nwell_edge_strip_nm")):
+            with self.subTest(value=value):
+                cfg = copy.deepcopy(TIE_CLOSURE_CFG)
+                cfg["layout"]["rules"][key] = value
+                with self.assertRaisesRegex(ValueError, message):
+                    gl.validate(cfg)
+
+    def test_the_pattern_plan_refuses_a_deeper_strip(self):
+        cfg = copy.deepcopy(TIE_CFG)
+        cfg["layout"]["rules"]["nwell_edge_strip_nm"] = 700
+        with self.assertRaisesRegex(gl.PlaceError, "only the maze plan"):
+            layout_of(cfg["cells"][0], cfg)
+
+    def test_the_cell_is_fresh_clean_and_matches(self):
+        for path in ("config.json", "control/config.json"):
+            r = run("--config", str(TIE_CLOSURE_ROOT / path), "--check")
+            self.assertEqual((r.returncode, r.stdout), (0, "gen_layouts: 1 GDS fresh\n"), r.stderr)
+        gds = (TIE_CLOSURE_ROOT / "gds" / f"{self.NOR3}.gds").read_bytes()
+        for suffix, deck in self.DECKS:
+            d = self.report(TIE_CLOSURE_ROOT / "drc" / self.NOR3, gds, suffix, deck)
+            self.assertEqual((d["status"], d["violation_count"]), ("clean", 0))
+        self.assertEqual((d["negative_control"]["status"], d["negative_control"]["rules_found"]),
+                         ("passed", ["pSD.i"]))
+        lvs = json.loads((TIE_CLOSURE_ROOT / "lvs" / f"{self.NOR3}.json").read_text())
+        netlist = (TIE_CLOSURE_ROOT / "lvs" / "netlists" / f"{self.NOR3}.spice").read_bytes()
+        self.assertEqual((lvs["status"], lvs["error_count"], lvs["body_verification"]["status"]),
+                         ("match", 0, "verified"))
+        self.assertEqual(lvs["environment"]["layout_sha256"], hashlib.sha256(gds).hexdigest())
+        self.assertEqual(lvs["environment"]["reference_sha256"], hashlib.sha256(netlist).hexdigest())
+
+    def test_the_sheets_hold_every_ordered_pair_of_the_17_cells(self):
+        configs = (PILOT_ROOT / "abuttable" / "config.json", TIE_ROOT / "config.json",
+                   TIE_MAZE_ROOT / "config.json")
+        cells = {c["name"] for p in configs for c in json.loads(p.read_text())["cells"]}
+        self.assertEqual((len(cells), set(self.sheets.CELLS)), (17, cells))
+        self.assertEqual(list(self.sheets.MODES), ["side", "side_rm", "side_ml", "vss", "vdd"])
+        for sheet in self.sheets.SHEETS:
+            with self.subTest(sheet=sheet):
+                drawn = self.sheets.drawings(sheet)
+                placed = list(self.sheets.placements(sheet, drawn))
+                self.assertEqual(sorted((a, b) for a, b, *_ in placed),
+                                 sorted((a, b) for a in cells for b in cells))
+                self.assertEqual(len({tile for _, _, tile, _, _ in placed}), 289)
+                self.assertEqual(self.sheets.off_grid_pins(sheet), [])
+                # nothing dropped: each cell is on the sheet 34 times
+                self.assertEqual(len(self.sheets.compose(sheet, drawn).boxes),
+                                 34 * sum(len(d[0].boxes) for d in drawn.values()))
+                self.assertEqual({d[1] for n, d in drawn.items() if n == self.NOR3},
+                                 {5040 if sheet == self.sheets.CONTROL else 5460})
+
+    def test_every_pair_reads_clean_and_the_control_does_not(self):
+        control = self.sheets.gds(self.sheets.CONTROL)
+        for sheet in self.sheets.MODES:
+            gds = self.sheets.gds(sheet)
+            for suffix, deck in self.DECKS:
+                with self.subTest(report=sheet + suffix):
+                    d = self.report(TIE_CLOSURE_ROOT / "abut" / "drc" / sheet, gds, suffix, deck)
+                    self.assertEqual((d["status"], d["violation_count"]), ("clean", 0))
+            nc = d["negative_control"]
+            self.assertEqual((nc["status"], nc["rules_found"]), ("passed", ["NW.d", "NW.f", "pSD.b"]))
+            self.assertEqual(nc["file"]["path"], f"layout/tie-closure/abut/{self.sheets.CONTROL}.gds")
+        found = {}
+        for suffix, deck in self.DECKS:
+            d = self.report(TIE_CLOSURE_ROOT / "abut" / "drc" / self.sheets.CONTROL, control, suffix, deck)
+            self.assertEqual(d["status"], "violations")
+            found[suffix] = {(*self.sheets.tile_pair(v["bbox"]), v["rule"]) for v in d["violations"]}
+        # the placements issue #545 recorded as failing are among them
+        for name in TIE_MAZE_OPEN:
+            case = name.removeprefix("tie_maze_nor3_1_").split(".")[0]
+            side, other = case.split("_", 1)
+            pair = (self.NOR3, f"sg13g2_{other}")
+            if side == "after":
+                pair = pair[::-1]
+            suffix = ".maximal.json" if name.endswith(".maximal.json") else ".json"
+            with self.subTest(recorded=name):
+                self.assertEqual(sorted(r for a, b, r in found[suffix] if (a, b) == pair), TIE_MAZE_OPEN[name])
+
+
 if __name__ == "__main__":
     unittest.main()

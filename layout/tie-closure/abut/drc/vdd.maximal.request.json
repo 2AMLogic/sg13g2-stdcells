@@ -1,0 +1,19 @@
+{
+  "schema": "klt.drc.request/1",
+  "_comment": "issue #550: the PDK's maximal SG13G2 deck on the 'vdd' pair sheet (layout/pilot/abut_sheets.py, regenerate before running). The negative control is the same side-by-side sheet with the issue #545 nor3_1, which must fail NW.d, NW.f and pSD.b.",
+  "file": "../vdd.gds",
+  "engine": "klayout",
+  "deck_file": "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_maximal.drc",
+  "top": "sheet",
+  "deck_vars": {
+    "topcell": "sheet"
+  },
+  "min_klayout_version": "0.30.12",
+  "timeout_s": 1800,
+  "negative_control": "../control_old_nor3.gds",
+  "negative_control_categories": "NW.d,NW.f,pSD.b",
+  "expect_rule_categories_file": "../../../pilot/drc/sg13g2_maximal.categories.txt",
+  "expect_deck_hash": "sha256:9516612355c2d96aaffd15281727816b52cda43beffbcc54df42488aaac812db",
+  "output": "vdd.maximal.json",
+  "portable_paths": true
+}

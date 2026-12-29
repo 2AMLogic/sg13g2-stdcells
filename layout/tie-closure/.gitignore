@@ -1,0 +1,2 @@
+# DRC input only, a function of the configs: layout/pilot/abut_sheets.py
+abut/*.gds
