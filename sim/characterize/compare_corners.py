@@ -7,9 +7,12 @@
 Tool-free (stdlib only). At every (cell, arc, slew, load) point, SS must be
 strictly slower than TT and FF strictly faster than TT. Every point where that
 does not hold is listed in the report with its three values; nothing is clamped
-or dropped. Exceptions are a measured result, not a failure: the exit status is
-non-zero only when the views cannot be compared (different cells, arcs, tables,
-axes or placement areas) or, with ``--check``, when the committed report is not
+or dropped. Before any number is read, each view must state ``time_unit`` 1ns and
+``capacitive_load_unit`` 1 pF, and every table's template must give input slew
+as ``variable_1`` and output load as ``variable_2``: the report's ns and pF
+columns assume both. Exceptions are a measured result, not a failure: the exit status is
+non-zero only when the views cannot be compared (other units or axis variables,
+different cells, arcs, tables, axes or placement areas) or, with ``--check``, when the committed report is not
 what the committed views give.
 
 The TT view is ``sg13g2_stdcells_add8_own_tt_1p20v_25c.lib``: the same four
@@ -38,6 +41,10 @@ VIEWS = {
     "ff": ROOT / "views" / f"{library_view_name('ff')}.lib",
     "ss": ROOT / "views" / f"{library_view_name('ss')}.lib",
 }
+#: Table -> (template group, variable_1, variable_2) it must be declared with.
+_DELAY_AXES = ("lu_table_template", "input_net_transition", "total_output_net_capacitance")
+_POWER_AXES = ("power_lut_template", "input_transition_time", "total_output_net_capacitance")
+TABLE_AXES = {name: _POWER_AXES if name.endswith("_power") else _DELAY_AXES for name in ALL_TABLES}
 #: Settling window of a record written before the runner recorded it: record id
 #: -> (window in ns, where that value comes from).
 UNRECORDED_SETTLE_NS = {
@@ -109,6 +116,15 @@ def view_contents(path: Path) -> tuple[dict, dict]:
     libraries = _groups(parse_liberty(path.read_text()), "library")
     if len(libraries) != 1:
         raise CompareError(f"{path.name}: expected one library group")
+    attrs = libraries[0]["attrs"]
+    if attrs.get("time_unit") != "1ns":
+        raise CompareError(f"{path.name}: time_unit is {attrs.get('time_unit')!r}, expected '1ns'")
+    if attrs.get("capacitive_load_unit") != ["1", "pf"]:
+        raise CompareError(f"{path.name}: capacitive_load_unit is "
+                           f"{attrs.get('capacitive_load_unit')!r}, expected (1, pf)")
+    templates = {(g["name"], g["args"][0]):
+                 (g["attrs"].get("variable_1"), g["attrs"].get("variable_2"))
+                 for g in libraries[0]["groups"] if g["name"].endswith("_template")}
     areas, tables = {}, {}
     for cell in _groups(libraries[0], "cell"):
         name = cell["args"][0]
@@ -121,6 +137,12 @@ def view_contents(path: Path) -> tuple[dict, dict]:
                     key = arc + (table["name"],)
                     if table["name"] not in ALL_TABLES:
                         raise CompareError(f"{path.name}: unexpected table {table['name']!r}")
+                    kind, *variables = TABLE_AXES[table["name"]]
+                    template = table["args"][0] if table["args"] else ""
+                    if templates.get((kind, template)) != tuple(variables):
+                        raise CompareError(
+                            f"{path.name}: {key} uses {kind} {template!r} with variables "
+                            f"{templates.get((kind, template))}, expected {tuple(variables)}")
                     if key in tables:
                         raise CompareError(f"{path.name}: duplicate table {key}")
                     slews = _numbers(table["attrs"]["index_1"])

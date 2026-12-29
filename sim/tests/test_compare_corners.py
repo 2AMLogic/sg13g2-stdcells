@@ -14,6 +14,8 @@ def lib(rise, fall="1, 2", area="4.0", loads="0.1, 0.2"):
     table = lambda name, values: (  # noqa: E731
         f'{name} (t) {{ index_1 ("0.5"); index_2 ("{loads}"); values ( \\\n "{values}" \\\n ); }}')
     return (f"/* c */\nlibrary (l) {{ time_unit : \"1ns\"; capacitive_load_unit (1, pf);\n"
+            "lu_table_template (t) { variable_1 : input_net_transition; "
+            "variable_2 : total_output_net_capacitance; }\n"
             f"cell (x) {{ area : {area}; pin (Y) {{ timing () {{ related_pin : \"A\"; "
             f"{table('cell_rise', rise)} {table('cell_fall', fall)} }} }} }} }}\n")
 
@@ -47,6 +49,26 @@ class CompareCornersTest(unittest.TestCase):
         for bad in (lib("2, 3", area="5.0"), lib("2, 3", loads="0.1, 0.3")):
             with self.assertRaises(cc.CompareError):
                 cc.compare(self.views(tt=lib("1, 2"), ff=lib("0.5, 1"), ss=bad))
+
+    def test_other_units_or_swapped_axes_are_refused(self):
+        good = lib("2, 3")
+        swapped = (good.replace("input_net_transition", "@")
+                   .replace("total_output_net_capacitance", "input_net_transition")
+                   .replace("@", "total_output_net_capacitance"))
+        for bad, message in (
+                (good.replace('"1ns"', '"1ps"'), "time_unit"),
+                (good.replace("(1, pf)", "(1, ff)"), "capacitive_load_unit"),
+                (swapped, "variables"),
+                (good.replace("lu_table_template (t)", "lu_table_template (u)"), "variables")):
+            for corner in ("tt", "ff", "ss"):
+                texts = {"tt": lib("1, 2"), "ff": lib("0.5, 1"), "ss": good, corner: bad}
+                with self.subTest(corner=corner, message=message):
+                    with self.assertRaisesRegex(cc.CompareError, message):
+                        cc.compare(self.views(**texts))
+
+    def test_committed_tt_view_passes_the_unit_and_axis_checks(self):
+        _, tables = cc.view_contents(cc.VIEWS["tt"])
+        self.assertTrue(tables)
 
     def test_netlist_hashes_resolve_relative_to_the_pdk_directory(self):
         with tempfile.TemporaryDirectory() as tmp:
