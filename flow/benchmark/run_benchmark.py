@@ -33,11 +33,14 @@ re-characterized `sg13g2_stdcell` baseline.
    other. The same Yosys/ABC script maps, the same miter + SAT proof gates -- one proof
    per output port, each verdict recorded -- and
    `openroad -no_init -exit` times the netlist under a virtual clock without a clock port
-   (`report_checks -format json`): no added clock pin, no activity simulation. One leg
-   repeated as a control must reproduce counts, area and delay exactly. `--check`
-   re-verifies a record read-only: input and artifact hashes, then counts, figures,
-   per-output verdicts and ratios recomputed from the saved evidence, without synthesis
-   or STA.
+   (`report_checks -format json`), with no added clock pin. Each design's seeded input
+   vectors drive a zero-delay gate-level simulation of every leg, and the same OpenSTA
+   session reports power under that per-pin activity (spec row 11's energy: total power x
+   vectors x virtual period). One leg repeated as a control must reproduce counts, area,
+   delay and energy exactly. `--check` re-verifies a record read-only: input and artifact
+   hashes, then counts, figures, per-output verdicts, energy and ratios recomputed from
+   the saved evidence, without synthesis, simulation or STA. `--check --record-local`
+   needs neither the PDK nor the recorded inputs and reads the record directory alone.
 
 For both, the record directory is staged beside its destination and appears there only
 after the run succeeds, so a failed run can be retried with the same `--record`; an
@@ -97,10 +100,22 @@ VECTOR_COUNT = 1000
 TARGETS = {"area": 1.00, "energy": 1.00, "delay": 1.10}
 
 #: Configured comparisons. The constraints are the add8 pair's without its clock port.
-#: Schema 3 records each design's rationale and a proof verdict per output; schema 2
-#: records (issue #518) hold one aggregate proof per leg and still verify.
-COMPARISON_SCHEMA_VERSION = 3
+#: Schema 4 adds the stimulus, the activity and the power of every leg (spec row 11).
+#: Schema 3 (rationale and a proof verdict per output, no energy) and schema 2 (issue
+#: #518, one aggregate proof per leg) records still verify.
+COMPARISON_SCHEMA_VERSION = 4
+PROOF_SCHEMA_VERSION = 3
 LEGACY_SCHEMA_VERSION = 2
+STIMULUS = {"seed": SEED, "vector_count": VECTOR_COUNT}
+POWER_COMPONENTS = ("internal", "switching", "leakage", "total")
+#: The line of the OpenSTA transcript that `report_power -format json` follows.
+POWER_MARKER = "===POWER==="
+#: The record-local scope of `--check`, as it is reported.
+SCOPES = {
+    False: "full: recorded inputs, artifacts and every recomputed figure",
+    True: "record-local: config and artifact hashes, saved evidence and recomputed figures; the PDK, "
+          "Liberty, LEF and RTL inputs were not read, so cell selection and cell areas are not re-derived",
+}
 AREA_MODES = ("lef", "liberty")
 TIMING_CONSTRAINTS = {
     "clock_period_ns": 10.0,
@@ -136,6 +151,17 @@ COMPARISON_SETTINGS = {
         "delay": "worst path: arrival at the output port minus arrival at the input port, so the "
                  "input and output delays are excluded; cross-checked against the slack",
         "parasitics": "none: pin capacitance only, no wire load model, no estimation (pre-route)",
+    },
+    "energy": {
+        "stimulus": "per design, `vector_count` words of Python random.Random(seed).getrandbits over the RTL's "
+                    "input ports concatenated in declaration order (first port most significant); every leg "
+                    "applies the same ordered vectors",
+        "activity": "zero-delay gate-level simulation (Icarus), one vector per cycle: toggles per cycle and "
+                    "high-time fraction of every instance pin, functional toggles only (no glitching)",
+        "power": "set_power_activity on every instance pin, then report_power in the timing session, under "
+                 "the same virtual period, output load and absent parasitics",
+        "derivation": "energy_pj = total power in mW x vector_count x clock_period_ns (mW*ns = pJ); total "
+                      "power is internal + switching + leakage",
     },
 }
 
@@ -441,8 +467,21 @@ def synthesize(cells: dict, work: Path, top: str = "add8", rtl: Path = RTL, area
 _UNMAPPED = re.compile(r"^\s*(always\b|initial\b|assign\b[^;]*=[^;]*[&|^~!?+])", re.MULTILINE)
 #: A cell instance: `type name (` at the head of a port list, with or without the ports on the line.
 _INSTANCE = re.compile(r"^\s*(?!module\b)(\w+)\s+\S+\s*\(", re.MULTILINE)
+#: A simple identifier, or an escaped one: a backslash, then anything up to the whitespace that ends it.
+_PORT_NAME = r"(?:\\(\S+)\s+|([A-Za-z_][\w$]*)\s*)"
 #: An output port declaration of a netlist Yosys wrote: `output [7:0] p;`, `output z;`.
-_OUTPUT_PORT = re.compile(r"^\s*output\s+(?:wire\s+|reg\s+)?(?:\[[^\]]*\]\s*)?(\w+)\s*;", re.MULTILINE)
+_OUTPUT_PORT = re.compile(r"^\s*output\s+(?:wire\s+|reg\s+)?(?:signed\s+)?(?:\[[^\]]*\]\s*)?" + _PORT_NAME + ";",
+                          re.MULTILINE)
+
+
+#: `_INSTANCE` with the instance name, and an input port declaration of a netlist Yosys wrote.
+_NAMED_INSTANCE = re.compile(r"^\s*(?!module\b)(\w+)\s+(\S+)\s*\(", re.MULTILINE)
+#: Bounds may be negative and run in either direction.
+_INPUT_PORT = re.compile(r"^\s*input\s+(?:wire\s+)?(?:signed\s+)?(?:\[\s*(-?\d+)\s*:\s*(-?\d+)\s*\]\s*)?" + _PORT_NAME + ";",
+                         re.MULTILINE)
+#: The head of the module port list of a netlist Yosys wrote, and one name of that list.
+_MODULE_HEAD = re.compile(r"^\s*module\s+(?:\\\S+\s+|[A-Za-z_][\w$]*\s*)\(\s*", re.MULTILINE)
+_LISTED_PORT = re.compile(_PORT_NAME + r"(,\s*|\))")
 
 
 def netlist_census(netlist: Path, selected, scope: str = "its Liberty") -> dict[str, int]:
@@ -460,9 +499,43 @@ def netlist_census(netlist: Path, selected, scope: str = "its Liberty") -> dict[
     return dict(sorted(counts.items()))
 
 
+def netlist_pins(netlist: str, functions: str) -> set[str]:
+    """Every `instance/PIN` of a netlist read as text, the pins of each cell taken from the
+    module headers of `cells_func.v`."""
+    pins = {name: [p.strip() for p in ports.split(",")]
+            for name, ports in re.findall(r"^module (\w+) \(([^)]*)\);", functions, re.MULTILINE)}
+    return {f"{instance}/{pin}" for cell, instance in _NAMED_INSTANCE.findall(netlist) for pin in pins[cell]}
+
+
+def netlist_inputs(text: str) -> dict[str, int]:
+    """The input ports a netlist declares and their widths, read as text, in the order of its
+    module port list: that order decides which vector bits drive which port."""
+    widths = {escaped or simple: abs(int(msb or 0) - int(lsb or 0)) + 1
+              for msb, lsb, escaped, simple in _INPUT_PORT.findall(text)}
+    ordered = {name: widths[name] for name in netlist_port_order(text) if name in widths}
+    if len(ordered) != len(widths):
+        raise ValueError("the netlist declares an input that its module port list does not name")
+    return ordered
+
+
+def netlist_port_order(text: str) -> list[str]:
+    """The names in the module port list of a netlist, in order."""
+    head = _MODULE_HEAD.search(text)
+    names, position, separator = [], head.end() if head else 0, ""
+    while head and not separator.startswith(")"):
+        port = _LISTED_PORT.match(text, position)
+        if not port:
+            break
+        names.append(port[1] or port[2])
+        position, separator = port.end(), port[3]
+    if not separator.startswith(")"):
+        raise ValueError("the netlist's module port list is unreadable")
+    return names
+
+
 def netlist_outputs(text: str) -> set[str]:
     """The output ports a netlist declares, read as text."""
-    return set(_OUTPUT_PORT.findall(text))
+    return {escaped or simple for escaped, simple in _OUTPUT_PORT.findall(text)}
 
 
 def netlist_cells(netlist: Path, cells: dict, work: Path, top: str = "add8",
@@ -551,12 +624,19 @@ def proof_lines(outputs: list[str]) -> list[str]:
             for line in (f"log === PROOF {y} ===", f"sat -prove gold_{y} gate_{y} -show-ports miter")]
 
 
-def output_ports(top: str, work: Path) -> list[str]:
-    """The output port names of `<top>_rtl.v` in `work`, in declaration order."""
+def rtl_ports(top: str, work: Path) -> dict:
+    """The ports of `<top>_rtl.v` in `work` as Yosys reads them, in declaration order, under
+    their logical names."""
     run(["yosys", "-q", "-p", f"read_verilog {top}_rtl.v; hierarchy -check -top {top}; proc; "
                               f"write_json {top}_ports.json"], work)
     ports = json.loads((work / f"{top}_ports.json").read_text())["modules"][top]["ports"]
-    return [name for name, port in ports.items() if port["direction"] == "output"]
+    # write_json keeps the escaping backslash of a name that starts with `$`, `\` or a digit.
+    return {name.removeprefix("\\"): port for name, port in ports.items()}
+
+
+def output_ports(top: str, work: Path) -> list[str]:
+    """The output port names of `<top>_rtl.v` in `work`, in declaration order."""
+    return [name for name, port in rtl_ports(top, work).items() if port["direction"] == "output"]
 
 
 def prove_outputs(netlist: Path, cells: dict, work: Path, top: str, rtl: Path) -> dict:
@@ -705,11 +785,13 @@ def resolve_pdk(pdk: dict, work: Path) -> dict:
 # --- clockless timing ----------------------------------------------------------------------
 
 
-def sta_script(liberty: str, lefs: list[str], netlist: str, top: str, constraints: dict) -> str:
+def sta_script(liberty: str, lefs: list[str], netlist: str, top: str, constraints: dict,
+               activity: dict | None = None) -> str:
     """The OpenSTA session of a clockless netlist: one virtual clock, no clock port.
 
     The same I/O delays, input transition, output load and absent parasitics on every leg
-    of a comparison. File names are relative to the session directory.
+    of a comparison. File names are relative to the session directory. With `activity`, every
+    listed pin is annotated and the session also reports power.
     """
     c = constraints
     return "\n".join([
@@ -724,12 +806,19 @@ def sta_script(liberty: str, lefs: list[str], netlist: str, top: str, constraint
         f"set_input_transition {c['input_transition_ns']} [all_inputs]",
         f"set_load {c['output_load_pf']} [all_outputs]",
         "report_checks -path_delay max -group_path_count 1 -endpoint_path_count 1 -format json -digits 9",
+        *([] if activity is None else [
+            *(f"set_power_activity -pins [get_pins {{{pin}}}] -activity {a['activity']} -duty {a['duty']}"
+              for pin, a in sorted(activity.items())),
+            "report_activity_annotation",
+            f'puts "{POWER_MARKER}"',
+            "report_power -format json -digits 9",
+        ]),
         "",
     ])
 
 
 def sta_clockless(liberty: Path, lefs: list[Path], netlist: Path, top: str, constraints: dict,
-                  work: Path) -> tuple[dict, str]:
+                  work: Path, activity: dict | None = None) -> tuple[dict, str]:
     """Time a mapped netlist with `openroad -no_init -exit` under a virtual clock.
 
     The inputs are copied beside the script and named relatively: the containerised
@@ -741,7 +830,7 @@ def sta_clockless(liberty: Path, lefs: list[Path], netlist: Path, top: str, cons
     lef_copies = [f"{i}_{path.name}" for i, path in enumerate(lefs)]
     for source, name in [(liberty, liberty.name), *zip(lefs, lef_copies), (netlist, netlist.name)]:
         shutil.copyfile(source, session / name)
-    script = sta_script(liberty.name, lef_copies, netlist.name, top, constraints)
+    script = sta_script(liberty.name, lef_copies, netlist.name, top, constraints, activity)
     (session / "sta.tcl").write_text(script)
     proc = run(["openroad", "-no_init", "-exit", "sta.tcl"], session, "openroad.log")
     shutil.copyfile(session / "openroad.log", work / "openroad.log")
@@ -799,6 +888,132 @@ def worst_path(report: dict, constraints: dict) -> dict:
         "data_path_delay_ns": round(delay, 6),
         "cells_on_path": (len(stages) - 2) // 2,
     }
+
+
+def power_report(transcript: str, annotated: int) -> dict:
+    """The `report_power -format json` document of a transcript, in W, after checking that
+    OpenSTA annotated exactly `annotated` pins."""
+    count = re.search(r"^input\s+(\d+)\s*$", transcript, re.MULTILINE)
+    if not count or int(count[1]) != annotated or "STA-0363" in transcript:
+        raise SystemExit(f"OpenSTA did not annotate the activity of exactly {annotated} pins")
+    start = transcript.find("{", transcript.find(POWER_MARKER))
+    if POWER_MARKER not in transcript or start < 0:
+        raise SystemExit("OpenROAD printed no report_power JSON")
+    try:
+        return json.JSONDecoder().raw_decode(transcript, start)[0]
+    except ValueError as error:
+        raise SystemExit(f"OpenROAD's report_power JSON is unreadable: {error}")
+
+
+def leg_energy(report: dict, vector_count: int, period_ns: float) -> dict:
+    """Power in mW and total energy in pJ over the vectors, from a `report_power` JSON in W."""
+    power = {k: round(report["Total"][k] * 1e3, 12) for k in POWER_COMPONENTS}
+    parts = power["internal"] + power["switching"] + power["leakage"]
+    # 1e-6 relative: the report rounds each component to ten significant digits.
+    if min(power.values()) < 0 or not abs(parts - power["total"]) <= 1e-6 * power["total"]:
+        raise SystemExit(f"total power {power['total']} mW is not internal + switching + leakage")
+    for k in POWER_COMPONENTS:
+        grouped = sum(group[k] for name, group in report.items() if name != "Total")
+        if not abs(grouped - report["Total"][k]) <= 1e-6 * report["Total"][k]:
+            raise SystemExit(f"total {k} power is not the sum of the reported groups")
+    return {"power_mw": power, "energy_pj": round(power["total"] * vector_count * period_ns, 6)}
+
+
+# --- stimulus and activity of a comparison --------------------------------------------------
+
+
+def stimulus_vectors(inputs: list[dict], seed: int, vector_count: int) -> str:
+    """One hex word per vector: all input ports concatenated, the first port most significant."""
+    width = sum(port["width"] for port in inputs)
+    if not width:
+        raise SystemExit("the design has no input to stimulate")
+    rng = random.Random(seed)
+    return "".join(f"{rng.getrandbits(width):0{(width + 3) // 4}x}\n" for _ in range(vector_count))
+
+
+#: IEEE 1800-2012 reserved words: the simulation runs under `-g2012`, so a module or port of
+#: such a name is written as its escaped identifier.
+_KEYWORDS = frozenset("""
+accept_on alias always always_comb always_ff always_latch and assert assign assume automatic before begin bind bins
+binsof bit break buf bufif0 bufif1 byte case casex casez cell chandle checker class clocking cmos config const
+constraint context continue cover covergroup coverpoint cross deassign default defparam design disable dist do edge
+else end endcase endchecker endclass endclocking endconfig endfunction endgenerate endgroup endinterface endmodule
+endpackage endprimitive endprogram endproperty endsequence endspecify endtable endtask enum event eventually expect
+export extends extern final first_match for force foreach forever fork forkjoin function generate genvar global
+highz0 highz1 if iff ifnone ignore_bins illegal_bins implements implies import incdir include initial inout input
+inside instance int integer interconnect interface intersect join join_any join_none large let liblist library local
+localparam logic longint macromodule matches medium modport module nand negedge nettype new nexttime nmos nor
+noshowcancelled not notif0 notif1 null or output package packed parameter pmos posedge primitive priority program
+property protected pull0 pull1 pulldown pullup pulsestyle_ondetect pulsestyle_onevent pure rand randc randcase
+randsequence rcmos real realtime ref reg reject_on release repeat restrict return rnmos rpmos rtran rtranif0 rtranif1
+s_always s_eventually s_nexttime s_until s_until_with scalared sequence shortint shortreal showcancelled signed small
+soft solve specify specparam static string strong strong0 strong1 struct super supply0 supply1 sync_accept_on
+sync_reject_on table tagged task this throughout time timeprecision timeunit tran tranif0 tranif1 tri tri0 tri1 triand
+trior trireg type typedef union unique unique0 unsigned until until_with untyped use uwire var vectored virtual void
+wait wait_order wand weak weak0 weak1 while wildcard wire with within wor xnor xor
+""".split())
+
+
+def verilog_identifier(name: str) -> str:
+    """A module or port name as source text: escaped, ending at its space, unless it is a
+    simple identifier and no reserved word."""
+    simple = re.fullmatch(r"[A-Za-z_][A-Za-z0-9_$]*", name) and name not in _KEYWORDS
+    return name if simple else f"\\{name} "
+
+
+def testbench_name(top: str) -> str:
+    """The testbench's module name and file stem, never the design's own: its netlist is `<top>.v`."""
+    return "tb_harness" if top == "tb" else "tb"
+
+
+def stimulus_testbench(top: str, inputs: list[dict], vector_count: int) -> str:
+    """Apply one vector per time unit; the first is applied at t = 0, so toggles cover the
+    transitions between consecutive vectors only. The duration of a unit does not matter to
+    toggles per cycle or to duty."""
+    width = sum(port["width"] for port in inputs)
+    connections, msb = [], width - 1
+    for port in inputs:
+        name = verilog_identifier(port["name"])
+        connections.append(f".{name}(stim[{msb}:{msb - port['width'] + 1}])")
+        msb -= port["width"]
+    harness = testbench_name(top)
+    return f"""`timescale 1ns/1ns
+module {harness};
+  reg [{width - 1}:0] stim;
+  {verilog_identifier(top)} dut ({", ".join(connections)});
+  integer fd, n;
+  initial begin
+    fd = $fopen("vectors.txt", "r");
+    $dumpfile("tb.vcd");
+    $dumpvars(0, {harness});
+    repeat ({vector_count}) begin
+      n = $fscanf(fd, "%h\\n", stim);
+      if (n != 1) begin $display("vector read failed"); $finish; end
+      #1 ;
+    end
+    $display("VECTORS_APPLIED %0d", {vector_count});
+    $finish;
+  end
+endmodule
+"""
+
+
+def simulate_activity(netlist: Path, work: Path, vectors: Path, top: str, inputs: list[dict],
+                      vector_count: int) -> dict[str, dict]:
+    """Activity and duty of every instance pin of a mapped netlist (`cells_func.v` in `work`)."""
+    shutil.copyfile(vectors, work / "vectors.txt")
+    testbench = f"{testbench_name(top)}.v"
+    (work / testbench).write_text(stimulus_testbench(top, inputs, vector_count))
+    run(["iverilog", "-g2012", "-o", "sim.vvp", testbench, netlist.name, "cells_func.v"], work, "iverilog.log")
+    run(["vvp", "sim.vvp"], work, "vvp.log")
+    if f"VECTORS_APPLIED {vector_count}" not in (work / "vvp.log").read_text():
+        raise SystemExit("gate-level simulation did not apply every vector")
+    measured = vcd_activity(work / "tb.vcd", 1, vector_count, testbench_name(top))
+    pins = netlist_pins((work / netlist.name).read_text(), (work / "cells_func.v").read_text())
+    if set(measured) != pins:
+        raise SystemExit(f"{netlist.name}: the simulation measured {len(measured)} pins, the netlist has {len(pins)}")
+    return {pin: {"toggles": a["toggles"], "activity": round(a["activity"], 9), "duty": round(a["duty"], 9)}
+            for pin, a in sorted(measured.items())}
 
 
 # --- configured comparisons (issue #518) ---------------------------------------------------
@@ -881,6 +1096,11 @@ def load_config(path: Path) -> dict:
             or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
                        for v in constraints.values())):
         problems.append(f"constraints may only set {', '.join(TIMING_CONSTRAINTS)}, each to a positive number")
+    stimulus = config.get("stimulus", {})
+    if (not isinstance(stimulus, dict) or set(stimulus) - set(STIMULUS)
+            or not all(type(v) is int for v in stimulus.values())
+            or stimulus.get("seed", SEED) < 0 or stimulus.get("vector_count", VECTOR_COUNT) < 2):
+        problems.append("stimulus may only set seed (an integer >= 0) and vector_count (an integer >= 2)")
     if not config.get("comparisons"):
         problems.append("comparisons must name at least one [numerator, denominator] pair of legs")
     pdk = config.get("pdk")
@@ -895,6 +1115,7 @@ def load_config(path: Path) -> dict:
         raise SystemExit(f"{path}:\n  " + "\n  ".join(problems))
     config.setdefault("area_mode", "lef")
     config["constraints"] = {**TIMING_CONSTRAINTS, **config.get("constraints", {})}
+    config["stimulus"] = {**STIMULUS, **config.get("stimulus", {})}
     config.setdefault("exclude_patterns", [])
     for leg in legs.values():
         leg.setdefault("lef", [])
@@ -988,8 +1209,9 @@ def read_synth_exclude(path: Path | None) -> list[str]:
 
 
 def run_leg(leg: dict, rtl: Path, top: str, config: dict, work: Path, out: Path, installed: Path,
-            project: Path) -> dict:
-    """One leg on one design: select, map, prove output by output and time; the record files go to `out`."""
+            project: Path, vectors: Path, inputs: list[dict]) -> dict:
+    """One leg on one design: select, map, prove output by output, simulate the stimulus, time and
+    measure power; the record files go to `out`."""
     cells = liberty_cells(leg["liberty"][0])
     macros = lef_macros([path for path, _ in leg["lef"]]) if config["area_mode"] == "lef" else None
     exclude = read_synth_exclude(leg["synth_exclude"][0] if leg["synth_exclude"] else None)
@@ -1009,11 +1231,22 @@ def run_leg(leg: dict, rtl: Path, top: str, config: dict, work: Path, out: Path,
     for generated in ("equiv.ys", "equiv.log", "cells_func.v"):
         shutil.copyfile(work / generated, out / generated)
     lefs = [path for path, _ in ([leg["tech_lef"]] if leg["lef"] and leg["tech_lef"] else []) + leg["lef"]]
-    report, script = sta_clockless(leg["liberty"][0], lefs, out / netlist.name, top, config["constraints"], work)
+    count = config["stimulus"]["vector_count"]
+    activity = simulate_activity(netlist, work, vectors, top, inputs, count)
+    (out / "activity.json").write_text(json.dumps(activity, indent=1, sort_keys=True) + "\n")
+    testbench = f"{testbench_name(top)}.v"
+    shutil.copyfile(work / testbench, out / testbench)
+    report, script = sta_clockless(leg["liberty"][0], lefs, out / netlist.name, top, config["constraints"], work,
+                                   activity)
     (out / "sta.tcl").write_text(script)
     shutil.copyfile(work / "openroad.log", out / "openroad.log")
     (out / "sta.json").write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
+    power = power_report((out / "openroad.log").read_text(), len(activity))
+    (out / "power.json").write_text(json.dumps(power, indent=1, sort_keys=True) + "\n")
     return {
+        **leg_energy(power, count, config["constraints"]["clock_period_ns"]),
+        "activity_pins": len(activity),
+        "activity_toggles": sum(a["toggles"] for a in activity.values()),
         "liberty": _file_entry(*leg["liberty"], installed, project),
         "lef": [_file_entry(path, where, installed, project) for path, where in leg["lef"]],
         "tech_lef": _file_entry(*leg["tech_lef"], installed, project) if lefs and leg["tech_lef"] else None,
@@ -1051,7 +1284,20 @@ def _control_figures(first: dict, second: dict) -> list[str]:
     differences = [k for k in CONTROL_FIGURES if first[k] != second[k]]
     if first["worst_path"]["data_path_delay_ns"] != second["worst_path"]["data_path_delay_ns"]:
         differences.append("data_path_delay_ns")
+    differences += [k for k in ("power_mw", "energy_pj") if first.get(k) != second.get(k)]
     return differences
+
+
+def _leg_ratios(legs: dict, pair: tuple[str, str], energy: bool) -> dict:
+    """The numerator/denominator ratios of a pair of legs; energy only where records hold it."""
+    a, b = (legs[name] for name in pair)
+    ratios = {
+        "area": _ratio(a["area_um2"], b["area_um2"], "area", pair),
+        "delay": _ratio(a["worst_path"]["data_path_delay_ns"], b["worst_path"]["data_path_delay_ns"], "delay", pair),
+    }
+    if energy:
+        ratios["energy"] = _ratio(a["energy_pj"], b["energy_pj"], "energy", pair)
+    return ratios
 
 
 def run_design(record: Path, scratch: Path, design, config: dict, legs: dict, installed: Path,
@@ -1061,21 +1307,21 @@ def run_design(record: Path, scratch: Path, design, config: dict, legs: dict, in
     rtl_path, top, why = design_spec(design)
     rtl = _read(rtl_path, project)
     (record / top).mkdir()
+    (scratch / top).mkdir(parents=True)
+    shutil.copyfile(rtl, scratch / top / f"{top}_rtl.v")
+    inputs = [{"name": name, "width": len(port["bits"])}
+              for name, port in rtl_ports(top, scratch / top).items() if port["direction"] == "input"]
+    vectors = record / top / "vectors.txt"
+    vectors.write_text(stimulus_vectors(inputs, **config["stimulus"]))
+    stimulus = {**config["stimulus"], "inputs": inputs, "file": vectors.name, "sha256": sha256(vectors)}
     summaries = {}
     for name, leg in legs.items():
         work = scratch / top / name
         work.mkdir(parents=True)
         out = record / top / name
         out.mkdir()
-        summaries[name] = run_leg(leg, rtl, top, config, work, out, installed, project)
-    ratios = {}
-    for numerator, denominator in config["comparisons"]:
-        a, b = summaries[numerator], summaries[denominator]
-        ratios[f"{numerator}/{denominator}"] = {
-            "area": _ratio(a["area_um2"], b["area_um2"], "area", (numerator, denominator)),
-            "delay": _ratio(a["worst_path"]["data_path_delay_ns"], b["worst_path"]["data_path_delay_ns"],
-                            "delay", (numerator, denominator)),
-        }
+        summaries[name] = run_leg(leg, rtl, top, config, work, out, installed, project, vectors, inputs)
+    ratios = {f"{a}/{b}": _leg_ratios(summaries, (a, b), True) for a, b in config["comparisons"]}
     control = None
     if config.get("control"):
         a, b = config["control"]
@@ -1087,12 +1333,10 @@ def run_design(record: Path, scratch: Path, design, config: dict, legs: dict, in
             "legs": [a, b],
             "identical": True,
             "differences": [],
-            "area_ratio": _ratio(first["area_um2"], second["area_um2"], "area", (a, b)),
-            "delay_ratio": _ratio(first["worst_path"]["data_path_delay_ns"], second["worst_path"]["data_path_delay_ns"],
-                                  "delay", (a, b)),
+            **{f"{k}_ratio": v for k, v in _leg_ratios(summaries, (a, b), True).items()},
             "netlists_identical": first["netlist_sha256"] == second["netlist_sha256"],
         }
-    return {"rtl": _file_entry(rtl, "repo", installed, project), "why": why,
+    return {"rtl": _file_entry(rtl, "repo", installed, project), "why": why, "stimulus": stimulus,
             "legs": summaries, "ratios": ratios, "control": control}
 
 
@@ -1147,6 +1391,15 @@ def render_comparison(b: dict) -> str:
         f" {c['output_load_pf']} pF output load; parasitics: {COMPARISON_SETTINGS['timing']['parasitics']}.",
         "- Delay figures are pre-route and exclude the I/O delays; the same settings apply to every leg of a design,",
         "  so the ratios compare libraries under one flow, not placements.",
+        f"- Stimulus: seed {s['stimulus']['seed']}, {s['stimulus']['vector_count']} vectors per design;"
+        f" {COMPARISON_SETTINGS['energy']['stimulus']}.",
+        f"- Activity: {COMPARISON_SETTINGS['energy']['activity']}.",
+        f"- Power: {COMPARISON_SETTINGS['energy']['power']}.",
+        f"- Energy (spec row 11): {COMPARISON_SETTINGS['energy']['derivation']}.",
+        *(["- Legs using the PDK library are comparisons against the **installed PDK Liberty**, not the",
+           "  re-characterized baseline of `spec/0001-target-specification.md`: their ratios are not verdicts",
+           "  on spec rows 10-12."] if any(leg["liberty"]["in"] == "pdk"
+                                          for d in b["designs"].values() for leg in d["legs"].values()) else []),
         "Designs (top, RTL, how the top was chosen, and why each is compared): "
         + "; ".join(_design(t, d) for t, d in b["designs"].items()) + ".",
         "",
@@ -1156,16 +1409,23 @@ def render_comparison(b: dict) -> str:
                   f"RTL: `{design['rtl']['path']}` (sha256 `{design['rtl']['sha256']}`)."]
         if design["why"]:
             lines.append(f"Rationale: {design['why']}.")
-        lines += ["", "| Leg | Instances | Area (um2) | Worst input-to-output delay (ns) |", "|---|---|---|---|"]
+        lines.append(f"Stimulus: `{top}/{design['stimulus']['file']}` (sha256 `{design['stimulus']['sha256']}`), inputs "
+                     + ", ".join(f"{p['name']} ({p['width']} bit)" for p in design["stimulus"]["inputs"]) + ".")
+        lines += ["", "| Leg | Instances | Area (um2) | Worst input-to-output delay (ns) | Internal (mW) |"
+                      " Switching (mW) | Leakage (mW) | Total (mW) | Energy (pJ) |",
+                  "|---|---|---|---|---|---|---|---|---|"]
         for name, leg in design["legs"].items():
-            lines.append(f"| {name} | {leg['instance_count']} | {leg['area_um2']} | {leg['worst_path']['data_path_delay_ns']} |")
-        lines += ["", "| Comparison (numerator / denominator) | Area ratio | Delay ratio |", "|---|---|---|"]
+            lines.append(f"| {name} | {leg['instance_count']} | {leg['area_um2']} | {leg['worst_path']['data_path_delay_ns']} | "
+                         + " | ".join(f"{leg['power_mw'][k]:.6g}" for k in POWER_COMPONENTS)
+                         + f" | {leg['energy_pj']} |")
+        lines += ["", "| Comparison (numerator / denominator) | Area ratio | Delay ratio | Energy ratio |",
+                  "|---|---|---|---|"]
         for pair, ratio in design["ratios"].items():
-            lines.append(f"| {pair} | {ratio['area']}x | {ratio['delay']}x |")
+            lines.append(f"| {pair} | {ratio['area']}x | {ratio['delay']}x | {ratio['energy']}x |")
         if design["control"]:
             a, b2 = design["control"]["legs"]
-            lines += ["", f"Control: leg `{b2}` repeats `{a}` and reproduced its counts, area and delay exactly"
-                          f" (ratios 1.00x and 1.00x); the two netlists are"
+            lines += ["", f"Control: leg `{b2}` repeats `{a}` and reproduced its counts, area, delay and"
+                          f" energy exactly (ratios 1.00x, 1.00x and 1.00x); the two netlists are"
                           + (" byte-identical." if design["control"]["netlists_identical"] else " not byte-identical.")]
         for name, leg in design["legs"].items():
             w = leg["worst_path"]
@@ -1190,6 +1450,8 @@ def render_comparison(b: dict) -> str:
                 f"- Total area: {leg['area_um2']} um2.",
                 f"- Worst input-to-output path: {w['startpoint']} -> {w['endpoint']}, data delay {w['data_path_delay_ns']} ns"
                 f" ({w['cells_on_path']} cells, arrival {w['arrival_ns']} ns, slack {w['slack_ns']} ns).",
+                f"- Activity: {leg['activity_toggles']} toggles over {leg['activity_pins']} annotated pins"
+                f" (`{top}/{name}/activity.json`); power report in `{top}/{name}/power.json`.",
             ]
         lines.append("")
     lines += [
@@ -1198,8 +1460,9 @@ def render_comparison(b: dict) -> str:
         "python3 flow/benchmark/run_benchmark.py --record <this record> --check",
         "```",
         "",
-        "re-verifies every input and artifact hash and recomputes the selection, counts, areas, delays and ratios",
-        "from the saved evidence and the inputs without running synthesis or STA; it writes nothing.",
+        "re-verifies every input and artifact hash and recomputes the selection, counts, areas, delays, energy and",
+        "ratios from the saved evidence and the inputs without running synthesis, simulation or STA; it writes",
+        "nothing. Adding `--record-local` checks the record directory alone, without the PDK or the other inputs.",
         "", "## Reproduction", "",
         "```",
         "PDK_ROOT=<dir containing the variant> python3 flow/benchmark/run_benchmark.py --config "
@@ -1220,6 +1483,7 @@ def build_comparison(record: Path, scratch: Path, config: dict, config_path: Pat
     tools = {
         "yosys": tool_version(["yosys", "-V"], r"Yosys (\S+)"),
         "openroad": tool_version(["openroad", "-version"], r"(\S[^\n]*?)\s*(?:\n|$)"),
+        "iverilog": tool_version(["iverilog", "-V"], r"Icarus Verilog version (\S+)"),
     }
     shutil.copyfile(config_path, record / "config.json")
     designs = {}
@@ -1249,6 +1513,8 @@ def build_comparison(record: Path, scratch: Path, config: dict, config_path: Pat
             "selection": COMPARISON_SETTINGS["selection"],
             "proof": COMPARISON_SETTINGS["proof"],
             "timing": COMPARISON_SETTINGS["timing"],
+            "stimulus": config["stimulus"],
+            "energy": COMPARISON_SETTINGS["energy"],
             "comparisons": config["comparisons"],
             "control": config.get("control"),
         },
@@ -1265,60 +1531,184 @@ def build_comparison(record: Path, scratch: Path, config: dict, config_path: Pat
 _EVIDENCE_ERRORS = (KeyError, IndexError, TypeError, ValueError, OSError, ZeroDivisionError, AttributeError)
 
 
-def check_record(record: Path) -> list[str]:
+def _plain(name) -> bool:
+    """A single path component: joined to a directory it cannot name anything outside it."""
+    return isinstance(name, str) and name not in ("", ".", "..") and "/" not in name and "\0" not in name
+
+
+def record_links(record: Path) -> list[str]:
+    """Symbolic links inside a record. A run writes none, and a link can resolve outside the
+    record, to evidence a copy of the record would not hold."""
+    return [f"{path.relative_to(record)} is a symbolic link; a record holds its own files"
+            for path in sorted(Path(base) / n for base, dirs, files in os.walk(record) for n in dirs + files)
+            if path.is_symlink()]
+
+
+def record_names(summary: dict) -> list[str]:
+    """Every name `benchmark.json` has the checker open under the record must be one component."""
+    names = []
+    for top, design in summary["designs"].items():
+        names.append(top)
+        if "stimulus" in design:
+            names.append(design["stimulus"]["file"])
+        for name, leg in design["legs"].items():
+            names += [name, leg["netlist"], *leg["artifacts"]]
+    return [f"{name!r} is not a file name inside the record" for name in names if not _plain(name)]
+
+
+def _names_path(entry: dict | None, configured: str, where: str, bases: dict) -> bool:
+    """Whether a recorded input is the configured one. With the base of `where` known (a full
+    check) the configured path is resolved as the run resolved it. Without it only the text is
+    compared: a path with `$VAR`, or an absolute one, was recorded as it resolved on the host
+    that ran, so the recorded path and the configured one's literal tail must end alike."""
+    if entry is None or entry.get("in") != where:
+        return False
+    base = bases[where]
+    if base is not None:
+        resolved = _read(configured, base) if where == "repo" else Path(base) / configured
+        return entry["path"] == _relative(resolved, base)
+    recorded, parts = Path(entry["path"]).parts, Path(configured).parts
+    variables = [i for i, part in enumerate(parts) if "$" in part]
+    if not variables and not Path(configured).is_absolute():
+        return recorded == parts
+    if variables:
+        parts = parts[variables[-1] + 1:]
+    elif Path(entry["path"]).is_absolute():
+        return recorded == parts
+    length = min(len(recorded), len(parts))
+    return recorded[len(recorded) - length:] == parts[len(parts) - length:]
+
+
+def check_pdk_settings(recorded: dict, configured: dict, bases: dict) -> list[str]:
+    """The recorded PDK is the configured one: variant, commit pin and each input file."""
+    problems = []
+    if (recorded["variant"], recorded["commit"]) != (configured["variant"], configured.get("commit")):
+        problems.append("the recorded PDK variant or commit differs from the configuration that ran")
+    try:
+        check_pdk_pin(recorded["version"], configured.get("commit"))
+    except SystemExit as error:
+        problems.append(f"the recorded PDK version: {error}")
+    for key, name in (("liberty", "baseline_liberty"), ("cell_lef", "cell_lef"), ("tech_lef", "tech_lef"),
+                      ("synth_exclude", "synth_exclude")):
+        path = configured.get(name)
+        if not (recorded[key] is None if path is None else _names_path(recorded[key], path, "pdk", bases)):
+            problems.append(f"the recorded PDK {key} is not the {name} the configuration names")
+    return problems
+
+
+def check_leg_settings(leg: dict, configured: dict, config: dict, pdk: dict, bases: dict) -> list[str]:
+    """A recorded leg ran with its settings in `config.json`: the same inputs, allowlist and
+    exclusion patterns, and no eligible cell those two forbid. Opens no file; `bases` are the
+    directories configured paths resolve against (`_names_path`)."""
+    problems = []
+    allowlist = configured.get("allowlist")
+    patterns = [*config.get("exclude_patterns", []), *configured.get("exclude_patterns", [])]
+    if leg["allowlist"] != allowlist:
+        problems.append("the recorded allowlist differs from the configuration that ran")
+    if leg["exclude_patterns"] != patterns:
+        problems.append("the recorded exclusion patterns differ from the configuration that ran")
+    matched = {n for n in [*leg["eligible_cells"], *leg["excluded_cells"]]
+               if any(re.search(p, n) for p in patterns)}
+    forbidden = sorted(n for n in leg["eligible_cells"]
+                       if n in matched or (allowlist is not None and n not in allowlist))
+    if forbidden:
+        problems.append(f"eligible cells the configuration forbids: {', '.join(forbidden)}")
+    if any((reason == "name_pattern") != (name in matched) for name, reason in leg["excluded_cells"].items()):
+        problems.append("the name_pattern exclusions are not those of the configured patterns")
+    if allowlist is not None and any(leg["excluded_cells"].get(n) == "not_in_allowlist" for n in allowlist):
+        problems.append("an allowlisted cell is excluded as not in the allowlist")
+
+    if "library" in configured:
+        same = (leg["liberty"] == pdk["liberty"] and leg["lef"] == [pdk["cell_lef"]]
+                and leg["synth_exclude"] == pdk["synth_exclude"])
+    else:
+        lefs = configured.get("lef", [])
+        exclude = configured.get("synth_exclude")
+        same = (_names_path(leg["liberty"], configured["liberty"], "repo", bases)
+                and len(leg["lef"]) == len(lefs)
+                and all(_names_path(e, c, "repo", bases) for e, c in zip(leg["lef"], lefs))
+                and (_names_path(leg["synth_exclude"], exclude, "repo", bases) if exclude
+                     else leg["synth_exclude"] is None))
+    if not leg["lef"]:
+        same = same and leg["tech_lef"] is None
+    elif configured.get("tech_lef"):
+        same = same and _names_path(leg["tech_lef"], configured["tech_lef"], "repo", bases)
+    else:
+        same = same and leg["tech_lef"] == pdk["tech_lef"]
+    if not same:
+        problems.append("the recorded inputs are not those the configuration names")
+    return problems
+
+
+def check_record(record: Path, record_local: bool = False) -> list[str]:
     """Re-verify a comparison record read-only; returns its problems.
 
     First every input and artifact hash is recomputed against `benchmark.json`. Only when
     they all match are counts, areas, delays, per-output verdicts and ratios re-derived --
     from the record's own evidence (netlists, proof logs, timing JSON) and from the inputs
     (Liberty, LEF, `synth_exclude.cells`) -- without running a tool. A record of schema 2
-    (issue #518) verifies by its one aggregate proof per leg, as it was written.
+    (issue #518) verifies by its one aggregate proof per leg, as it was written. Energy is
+    recomputed for every record of the current schema, which must hold its evidence.
+
+    `record_local` reads nothing outside `record`: the recorded inputs are not opened, and
+    the cell selection and cell areas are checked for consistency instead of re-derived.
     """
     problems = []
 
     def bad(message):
         problems.append(message)
 
+    # Before anything is read or hashed: nothing under the record may lead outside it.
+    links = record_links(record)
+    if links:
+        return links
     summary = json.loads((record / "benchmark.json").read_text())
-    versions = (COMPARISON_SCHEMA_VERSION, LEGACY_SCHEMA_VERSION)
+    versions = (COMPARISON_SCHEMA_VERSION, PROOF_SCHEMA_VERSION, LEGACY_SCHEMA_VERSION)
     if summary.get("kind") != "comparison" or summary.get("schema_version") not in versions:
         raise SystemExit(f"{record} is not a comparison record of schema version {versions[0]}, or of {versions[1]} "
-                         "which still verifies; the add8 pair's records are checked by "
+                         f"or {versions[2]} which still verify; the add8 pair's records are checked by "
                          "manifests/check_item8_digital_report.py")
     legacy = summary["schema_version"] == LEGACY_SCHEMA_VERSION
+    energy = summary["schema_version"] == COMPARISON_SCHEMA_VERSION
     if summary.get("status") != "pass":
         bad("the record's status is not pass")
+    names = record_names(summary)
+    if names:
+        return names
     config_path = record / "config.json"
     if not config_path.is_file() or sha256(config_path) != summary["config"]["sha256"]:
         bad("config.json is missing or differs from the hash in benchmark.json")
         return problems
     config = json.loads(config_path.read_text())
-    # The configuration's own location is recorded; a configuration outside the repository
-    # made its directory the project root (project_root).
-    project = project_root(ROOT / summary["config"]["path"])
-    installed, variant = None, (config.get("pdk") or {}).get("variant", "?")
-    try:
-        installed = find_pdk(config.get("pdk") or {}, record)
-        version = pdk_version(installed, record, variant)
-        if version != summary["pdk"]["version"]:
-            bad(f"PDK {variant}: installed version {version} is not the recorded {summary['pdk']['version']}")
+    project, installed, variant = None, None, (config.get("pdk") or {}).get("variant", "?")
+    if not record_local:
+        # The configuration's own location is recorded; a configuration outside the repository
+        # made its directory the project root (project_root).
+        project = project_root(ROOT / summary["config"]["path"])
         try:
-            check_pdk_pin(version, (config.get("pdk") or {}).get("commit"))
+            installed = find_pdk(config.get("pdk") or {}, record)
+            version = pdk_version(installed, record, variant)
+            if version != summary["pdk"]["version"]:
+                bad(f"PDK {variant}: installed version {version} is not the recorded {summary['pdk']['version']}")
+            try:
+                check_pdk_pin(version, (config.get("pdk") or {}).get("commit"))
+            except SystemExit as error:
+                bad(f"PDK {variant}: {error}")
+            for key in ("liberty", "cell_lef", "tech_lef", "synth_exclude"):
+                _verify_input(summary["pdk"][key], installed, project, f"PDK {key}", bad)
         except SystemExit as error:
             bad(f"PDK {variant}: {error}")
-        for key in ("liberty", "cell_lef", "tech_lef", "synth_exclude"):
-            _verify_input(summary["pdk"][key], installed, project, f"PDK {key}", bad)
-    except SystemExit as error:
-        bad(f"PDK {variant}: {error}")
     for top, design in summary["designs"].items():
-        _verify_input(design["rtl"], installed, project, f"{top}: RTL", bad)
+        if not record_local:
+            _verify_input(design["rtl"], installed, project, f"{top}: RTL", bad)
         for name, leg in design["legs"].items():
             where = f"{top}/{name}"
-            _verify_input(leg["liberty"], installed, project, f"{where}: Liberty", bad)
-            _verify_input(leg["tech_lef"], installed, project, f"{where}: technology LEF", bad)
-            _verify_input(leg["synth_exclude"], installed, project, f"{where}: synth_exclude.cells", bad)
-            for entry in leg["lef"]:
-                _verify_input(entry, installed, project, f"{where}: LEF", bad)
+            if not record_local:
+                _verify_input(leg["liberty"], installed, project, f"{where}: Liberty", bad)
+                _verify_input(leg["tech_lef"], installed, project, f"{where}: technology LEF", bad)
+                _verify_input(leg["synth_exclude"], installed, project, f"{where}: synth_exclude.cells", bad)
+                for entry in leg["lef"]:
+                    _verify_input(entry, installed, project, f"{where}: LEF", bad)
             out = record / top / name
             for artifact, digest in leg["artifacts"].items():
                 if not (out / artifact).is_file():
@@ -1334,26 +1724,118 @@ def check_record(record: Path) -> list[str]:
                     "constraints": {**TIMING_CONSTRAINTS, **config.get("constraints", {})},
                     "area_mode": config.get("area_mode", "lef")}:
         bad("the recorded settings differ from the configuration that ran")
+    if energy and settings.get("stimulus") != {**STIMULUS, **config.get("stimulus", {})}:
+        bad("the recorded stimulus settings differ from the configuration that ran")
+    bases = {"repo": project, "pdk": installed}
+    problems.extend(check_pdk_settings(summary["pdk"], config["pdk"], bases))
     # benchmark.json is written with sorted keys, so compare the names as sets.
-    specs = {top: why for _, top, why in map(design_spec, config["designs"])}
+    specs = {top: (rtl, why) for rtl, top, why in map(design_spec, config["designs"])}
     if sorted(summary["designs"]) != sorted(specs) or any(
             sorted(design["legs"]) != sorted(config["legs"]) for design in summary["designs"].values()):
         bad("the recorded designs or legs differ from the configuration that ran")
-    elif not legacy:
+    else:
         for top, design in summary["designs"].items():
-            if design["why"] != specs[top]:
+            rtl, why = specs[top]
+            if not _names_path(design["rtl"], rtl, "repo", bases):
+                bad(f"{top}: the recorded RTL is not the one the configuration names")
+            if not legacy and design["why"] != why:
                 bad(f"{top}: the recorded rationale differs from the configuration that ran")
     if problems:
         return problems
     for top, design in summary["designs"].items():
         for name, leg in design["legs"].items():
+            out = record / top / name
             try:
-                problems.extend(check_leg(record / top / name, leg, top, settings, installed, project, legacy))
+                problems.extend(f"{top}/{name}: {p}" for p in
+                                check_leg_settings(leg, config["legs"][name], config, summary["pdk"], bases))
+            except (*_EVIDENCE_ERRORS, re.error) as error:
+                problems.append(f"{top}/{name}: the leg settings cannot be checked ({error!r})")
+            try:
+                problems.extend(check_leg(out, leg, top, settings, installed, project, legacy, energy, record_local))
+                if energy:
+                    problems.extend(check_energy(out, leg, design["stimulus"], top, settings))
             except SystemExit as error:
                 problems.append(f"{top}/{name}: {error}")
             except _EVIDENCE_ERRORS as error:
                 problems.append(f"{top}/{name}: the evidence does not recompute ({error!r})")
-        problems.extend(check_design(design, top, settings))
+        try:
+            if energy:
+                problems.extend(check_stimulus(record / top, design["stimulus"], top, settings))
+            problems.extend(check_design(design, top, settings, energy))
+        except SystemExit as error:
+            problems.append(f"{top}: {error}")
+        except _EVIDENCE_ERRORS as error:
+            problems.append(f"{top}: the evidence does not recompute ({error!r})")
+    return problems
+
+
+def check_stimulus(out: Path, stimulus: dict, top: str, settings: dict) -> list[str]:
+    """A design's vectors are exactly those its recorded seed, count and input ports generate."""
+    problems = []
+    if {k: stimulus[k] for k in STIMULUS} != settings["stimulus"]:
+        problems.append(f"{top}: the stimulus seed or vector count differs from the settings")
+    vectors = out / stimulus["file"]
+    if not vectors.is_file() or sha256(vectors) != stimulus["sha256"]:
+        problems.append(f"{top}: {stimulus['file']} is missing or changed since the run")
+    elif vectors.read_text() != stimulus_vectors(stimulus["inputs"], **settings["stimulus"]):
+        problems.append(f"{top}: {stimulus['file']} is not the vector sequence of the recorded seed and count")
+    return problems
+
+
+def _possible_activity(pin: dict, count: int) -> bool:
+    """Whether `count` samples of one signal can give these figures: a whole number of toggles,
+    high in a whole number of samples, and enough high and low samples for its runs."""
+    toggles, duty = pin["toggles"], pin["duty"]
+    if type(toggles) is not int or not 0 <= toggles < count or not 0 <= duty <= 1:
+        return False
+    high = round(duty * count)
+    if duty != round(high / count, 9) or pin["activity"] != round(toggles / count, 9):
+        return False
+    if not toggles:
+        return high in (0, count)
+    return (toggles + 1) // 2 <= min(high, count - high)
+
+
+def check_energy(out: Path, leg: dict, stimulus: dict, top: str, settings: dict) -> list[str]:
+    """Recompute one leg's energy from its activity and power evidence, and hold its timing
+    report to the same transcript."""
+    problems = []
+    where = f"{top}/{out.name}"
+
+    def bad(message):
+        problems.append(f"{where}: {message}")
+
+    testbench = f"{testbench_name(top)}.v"
+    missing = {"activity.json", "power.json", testbench, "openroad.log"} - set(leg["artifacts"])
+    if missing:
+        bad(f"the energy evidence {', '.join(sorted(missing))} is not recorded")
+        return problems
+    count = settings["stimulus"]["vector_count"]
+    netlist = (out / leg["netlist"]).read_text()
+    if list(netlist_inputs(netlist).items()) != [(p["name"], p["width"]) for p in stimulus["inputs"]]:
+        bad("the stimulated ports are not the netlist's inputs, in the order of its port list")
+    if (out / testbench).read_text() != stimulus_testbench(top, stimulus["inputs"], count):
+        bad(f"{testbench} is not the testbench of this stimulus")
+    activity = json.loads((out / "activity.json").read_text())
+    if set(activity) != netlist_pins(netlist, (out / "cells_func.v").read_text()):
+        bad("activity.json does not cover exactly the netlist's instance pins")
+    if not all(_possible_activity(a, count) for a in activity.values()):
+        bad("activity.json holds an inconsistent toggle count, activity or duty")
+    if (leg["activity_pins"], leg["activity_toggles"]) != (len(activity), sum(a["toggles"] for a in activity.values())):
+        bad("the recorded activity totals differ from activity.json")
+    lefs = ([leg["tech_lef"]] if leg["tech_lef"] else []) + leg["lef"]
+    script = sta_script(Path(leg["liberty"]["path"]).name, [f"{i}_{Path(e['path']).name}" for i, e in enumerate(lefs)],
+                        leg["netlist"], top, settings["constraints"], activity)
+    if (out / "sta.tcl").read_text() != script:
+        bad("sta.tcl does not annotate the recorded activity")
+    if json.loads((out / "sta.json").read_text()) != report_json((out / "openroad.log").read_text()):
+        bad("sta.json differs from the timing report in openroad.log")
+    power = json.loads((out / "power.json").read_text())
+    if power != power_report((out / "openroad.log").read_text(), len(activity)):
+        bad("power.json differs from the power report in openroad.log")
+    expected = leg_energy(power, count, settings["constraints"]["clock_period_ns"])
+    if {k: leg[k] for k in expected} != expected:
+        bad("the recorded power or energy differs from the power report")
     return problems
 
 
@@ -1407,9 +1889,16 @@ def check_legacy_proof(out: Path, leg: dict, top: str, bad) -> None:
         bad("the proof log does not show a successful SAT proof")
 
 
+#: A cell of a generated genlib: its name and area (ABC's placeholders are no library cells).
+_GATE = re.compile(r"^GATE (?!ABC_)(\S+) (\S+) ", re.MULTILINE)
+
+
 def check_leg(out: Path, leg: dict, top: str, settings: dict, installed: Path, project: Path,
-              legacy: bool) -> list[str]:
-    """Recompute one leg's selection, genlib, counts, area, proof verdicts and delay from its files."""
+              legacy: bool, energy: bool, record_local: bool = False) -> list[str]:
+    """Recompute one leg's selection, genlib, counts, area, proof verdicts and delay from its files.
+
+    `record_local` takes the selection and cell areas from the record and checks that the
+    saved selection, genlib and function models agree with them."""
     problems = []
     where = f"{top}/{out.name}"
 
@@ -1417,26 +1906,39 @@ def check_leg(out: Path, leg: dict, top: str, settings: dict, installed: Path, p
         problems.append(f"{where}: {message}")
 
     area_mode = settings["area_mode"]
-    lefs = [_input_path(e, installed, project) for e in leg["lef"]]
-    cells = liberty_cells(_input_path(leg["liberty"], installed, project))
-    macros = lef_macros(lefs) if area_mode == "lef" else None
-    exclude = read_synth_exclude(_input_path(leg["synth_exclude"], installed, project)) if leg["synth_exclude"] else []
-    eligible, excluded = select_cells(cells, macros, leg["exclude_patterns"], exclude, leg["allowlist"])
-    selected = {n: cells[n] for n in eligible}
-    if eligible != leg["eligible_cells"]:
-        bad("the eligible mapping set differs from the recorded one")
-    if excluded != leg["excluded_cells"]:
-        bad("the excluded cells or their reasons differ from the recorded ones")
-    areas = cell_areas(eligible, cells, macros, area_mode)
-    if areas != leg["cell_area_um2"]:
-        bad("the per-cell areas differ from the recorded ones")
-    selection = {"area_mode": area_mode, "eligible_cells": eligible, "excluded_cells": excluded, "cell_area_um2": areas}
-    if json.loads((out / "selection.json").read_text()) != selection:
-        bad("selection.json disagrees with what the inputs select")
-    if (out / "cells.genlib").read_text() != genlib(selected, areas):
-        bad("cells.genlib is not the genlib of the selected cells")
-    if (out / "cells_func.v").read_text() != function_models(selected):
-        bad("cells_func.v is not the function model of the selected cells")
+    if record_local:
+        eligible, excluded, areas = leg["eligible_cells"], leg["excluded_cells"], leg["cell_area_um2"]
+        selection = {"area_mode": area_mode, "eligible_cells": eligible, "excluded_cells": excluded,
+                     "cell_area_um2": areas}
+        if json.loads((out / "selection.json").read_text()) != selection:
+            bad("selection.json disagrees with the recorded selection")
+        genlib_areas = {n: float(a) for n, a in _GATE.findall((out / "cells.genlib").read_text())}
+        if sorted(areas) != eligible or genlib_areas != areas:
+            bad("cells.genlib does not price the eligible cells at the recorded areas")
+        modules = re.findall(r"^module (\w+) ", (out / "cells_func.v").read_text(), re.MULTILINE)
+        if modules != eligible:
+            bad("cells_func.v does not model exactly the eligible cells")
+    else:
+        lefs = [_input_path(e, installed, project) for e in leg["lef"]]
+        cells = liberty_cells(_input_path(leg["liberty"], installed, project))
+        macros = lef_macros(lefs) if area_mode == "lef" else None
+        exclude = read_synth_exclude(_input_path(leg["synth_exclude"], installed, project)) if leg["synth_exclude"] else []
+        eligible, excluded = select_cells(cells, macros, leg["exclude_patterns"], exclude, leg["allowlist"])
+        selected = {n: cells[n] for n in eligible}
+        if eligible != leg["eligible_cells"]:
+            bad("the eligible mapping set differs from the recorded one")
+        if excluded != leg["excluded_cells"]:
+            bad("the excluded cells or their reasons differ from the recorded ones")
+        areas = cell_areas(eligible, cells, macros, area_mode)
+        if areas != leg["cell_area_um2"]:
+            bad("the per-cell areas differ from the recorded ones")
+        selection = {"area_mode": area_mode, "eligible_cells": eligible, "excluded_cells": excluded, "cell_area_um2": areas}
+        if json.loads((out / "selection.json").read_text()) != selection:
+            bad("selection.json disagrees with what the inputs select")
+        if (out / "cells.genlib").read_text() != genlib(selected, areas):
+            bad("cells.genlib is not the genlib of the selected cells")
+        if (out / "cells_func.v").read_text() != function_models(selected):
+            bad("cells_func.v is not the function model of the selected cells")
     if legacy:
         check_legacy_proof(out, leg, top, bad)
     else:
@@ -1456,13 +1958,15 @@ def check_leg(out: Path, leg: dict, top: str, settings: dict, installed: Path, p
         bad("the worst path differs from the saved timing report")
     lef_entries = ([leg["tech_lef"]] if leg["tech_lef"] else []) + leg["lef"]
     lef_names = [f"{i}_{Path(e['path']).name}" for i, e in enumerate(lef_entries)]
-    if (out / "sta.tcl").read_text() != sta_script(Path(leg["liberty"]["path"]).name, lef_names, leg["netlist"], top,
-                                                   settings["constraints"]):
+    # A schema with energy annotates activity in the same session; check_energy compares that script.
+    # The schema version selects, never the files a record happens to hold.
+    if not energy and (out / "sta.tcl").read_text() != sta_script(
+            Path(leg["liberty"]["path"]).name, lef_names, leg["netlist"], top, settings["constraints"]):
         bad("sta.tcl is not the OpenSTA session of this leg's inputs and the shared constraints")
     return problems
 
 
-def check_design(design: dict, top: str, settings: dict) -> list[str]:
+def check_design(design: dict, top: str, settings: dict, energy: bool = False) -> list[str]:
     """Recompute the ratios and the control of one design from its legs' figures."""
     problems = []
 
@@ -1474,9 +1978,7 @@ def check_design(design: dict, top: str, settings: dict) -> list[str]:
         bad("the ratios do not cover exactly the configured comparisons")
     for pair, ratio in design["ratios"].items():
         a, b = pair.split("/")
-        if (a not in legs or b not in legs or round(legs[a]["area_um2"] / legs[b]["area_um2"], 4) != ratio["area"]
-                or round(legs[a]["worst_path"]["data_path_delay_ns"] / legs[b]["worst_path"]["data_path_delay_ns"], 4)
-                != ratio["delay"]):
+        if a not in legs or b not in legs or ratio != _leg_ratios(legs, (a, b), energy):
             bad(f"the {pair} ratios differ from the legs' figures")
     control = design["control"]
     if settings["control"] is None:
@@ -1492,8 +1994,7 @@ def check_design(design: dict, top: str, settings: dict) -> list[str]:
         "legs": [a, b],
         "identical": not differences,
         "differences": differences,
-        "area_ratio": round(legs[a]["area_um2"] / legs[b]["area_um2"], 4),
-        "delay_ratio": round(legs[a]["worst_path"]["data_path_delay_ns"] / legs[b]["worst_path"]["data_path_delay_ns"], 4),
+        **{f"{k}_ratio": v for k, v in _leg_ratios(legs, (a, b), energy).items()},
         "netlists_identical": legs[a]["netlist_sha256"] == legs[b]["netlist_sha256"],
     }
     if control != expected:
@@ -1568,7 +2069,8 @@ endmodule
 """
 
 
-def vcd_activity(vcd: Path, period_ns: float) -> dict[str, dict]:
+def vcd_activity(vcd: Path, period_ns: float, vector_count: int = VECTOR_COUNT,
+                 harness: str = "tb") -> dict[str, dict]:
     """Toggles and high-time fraction of every `dut.<instance>.<pin>` signal in a VCD."""
     ids = {}
     changes = {}
@@ -1577,7 +2079,7 @@ def vcd_activity(vcd: Path, period_ns: float) -> dict[str, dict]:
     text = vcd.read_text()
     scale = {"1ps": 1e-3, "10ps": 1e-2, "100ps": 1e-1, "1ns": 1, "10ns": 10}
     unit = re.search(r"\$timescale\s+(\S+)\s+\$end", text)[1]
-    window = round(VECTOR_COUNT * period_ns / scale[unit])
+    window = round(vector_count * period_ns / scale[unit])
     for line in text.splitlines():
         parts = line.split()
         if not parts:
@@ -1591,7 +2093,7 @@ def vcd_activity(vcd: Path, period_ns: float) -> dict[str, dict]:
         if parts[0] == "$var":
             if len(parts) >= 5 and parts[2] == "1":
                 # Icarus gives pins on one net one VCD id, so an id can name several pins.
-                if len(scope) == 3 and scope[:2] == ["tb", "dut"]:
+                if len(scope) == 3 and scope[:2] == [harness, "dut"]:
                     ids.setdefault(parts[3], []).append(f"{scope[2]}/{parts[4]}")
             continue
         if parts[0][0] == "#":
@@ -1610,7 +2112,7 @@ def vcd_activity(vcd: Path, period_ns: float) -> dict[str, dict]:
             high += (t - last) * level
             level, last = v, t
         high += (window - last) * level
-        activity[name] = {"toggles": toggles, "activity": toggles / VECTOR_COUNT, "duty": high / window}
+        activity[name] = {"toggles": toggles, "activity": toggles / vector_count, "duty": high / window}
     return activity
 
 
@@ -1769,18 +2271,22 @@ def main(argv=None) -> int:
                     help="comparison configuration (flow/README.md); without it the documented add8 pair runs")
     ap.add_argument("--check", action="store_true",
                     help="read-only: re-verify an existing comparison record, running no tool")
+    ap.add_argument("--record-local", action="store_true",
+                    help="with --check: read only the record directory (no PDK, no recorded inputs)")
     args = ap.parse_args(argv)
     record = args.record.resolve()
+    if args.record_local and not args.check:
+        ap.error("--record-local only qualifies --check")
     if args.check:
         if args.config:
             ap.error("--check verifies an existing record from its own config copy; it takes no --config")
         if not record.is_dir():
             ap.error(f"record {str(record)!r} does not exist")
-        problems = check_record(record)
+        problems = check_record(record, args.record_local)
         for problem in problems:
             print(problem, file=sys.stderr)
         print(json.dumps({"record": str(record), "status": "pass" if not problems else "fail",
-                          "problems": len(problems)}, indent=1))
+                          "problems": len(problems), "scope": SCOPES[args.record_local]}, indent=1))
         return 1 if problems else 0
     scratch_root = args.scratch.resolve()
     if any(c.isspace() for c in str(scratch_root)):
