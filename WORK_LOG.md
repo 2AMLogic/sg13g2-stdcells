@@ -4,8 +4,41 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-29
+
+- **PR #542**: Add nor2_1, a21oi_1 and o21ai_1 at TT and re-measure the add8 benchmark (#540)
+- **PR #537**: flow/benchmark: measure seeded-vector switching energy in configured comparisons and gate committed records
+- **PR #538**: layout: let the maze plan draw folded devices so more cells place (#531)
+- **PR #533**: Draw the three SG13CMOS5L NAND cells with their 1680 nm output PMOS
+- **PR #532**: layout: nand2_1 passes DRC beside, above and below a copy of itself (#529)
+- **PR #536**: Cite all four cell DRC reports and attest add8 digital design sources (#534)
+- **Issue #540** (closed): Characterize nor2_1, a21oi_1 and o21ai_1 at TT and re-measure the add8 benchmark with the larger cell set
+- **Issue #535** (closed): flow/benchmark: measure seeded-vector switching energy (spec row 11) in configured comparisons and gate committed benchmark records
+- **Issue #531** (closed): Let the maze-routed cell plan draw folded devices so more SG13G2 cells place
+- **Issue #530** (closed): Place the three SG13CMOS5L NAND cells with their 1680 nm output PMOS
+- **Issue #529** (closed): Make nand2_1 pass DRC when placed beside, above and below another cell
+- **Issue #534** (closed): T1 items 3 [analog] and 1 [digital]: cite all four shipped cell DRC reports and attest add8 digital design sources in manifests/sg13g2-stdcells.json
+
 ### 2026-12-28
 
+- **PR #528**: layout: place s5l_mux4_1, the last unplaced SG13CMOS5L catalog cell
+- **PR #504**: layout: target the maximal DRC deck — spec 0005 (proposed) and a pilot nand2_1 clean on both decks
+- **PR #527**: benchmark: allow for OpenROAD's rounding in the path delay check
+- **PR #522**: erc: grade cells through one supply and tie path
+- **PR #524**: layout: scan the Liberty cells once for the areas and the freshness check
+- **PR #525**: benchmark: explicit design metadata and per-output equivalence evidence for pinned reuse (#521)
+- **PR #519**: benchmark: generalize the runner to configured designs, PDK variant, legs and LEF-based area (#518)
+- **PR #514**: Measure the three add8 benchmark ratios against the re-characterized sg13g2_stdcell baseline (#286)
+- **PR #517**: Drop the discarded report-directory result from LVS/ERC argument parsing
+- **Issue #496** (closed): layout: place s5l_mux4_1, the last unplaced cell of the 40-cell SG13CMOS5L catalog
+- **Issue #494** (closed): layout: target the PDK's maximal DRC deck — amend spec row 7 and draw one pilot cell clean on both decks
+- **Issue #526** (closed): benchmark: worst_path rejects valid runs because OpenROAD rounds arrivals and slack
+- **Issue #520** (closed): Use one supply and tie grading path in the ERC runner
+- **Issue #516** (closed): Use one Liberty area scan for abstract generation and freshness checks
+- **Issue #521** (closed): benchmark: explicit design metadata and per-output equivalence evidence for pinned reuse
+- **Issue #518** (closed): benchmark: generalize flow/benchmark/run_benchmark.py -- designs, PDK variant, legs and LEF-based area as inputs
+- **Issue #286** (closed): Measure the three add8 benchmark ratios against re-characterized sg13g2_stdcell
+- **Issue #515** (closed): Drop the discarded report-directory result from LVS/ERC argument parsing
 - **PR #511**: feat(views): write LEF abstracts and Liberty cell areas from the generated layouts
 - **Issue #510** (closed): Write LEF abstracts and cell areas from the generated layouts
 
