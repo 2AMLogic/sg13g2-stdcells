@@ -409,6 +409,16 @@ def generate_netlists(config: Path, out: Path) -> None:
         raise CharacterizeFailed(f"gen_netlists failed: {(proc.stdout + proc.stderr).strip()[:2000]}")
 
 
+def netlist_sha256(cells, pdk_dir) -> dict[str, str]:
+    """sha256 of the netlist file each cell is simulated from, by cell name.
+
+    A relative ``CellSpec.netlist`` is relative to the PDK directory, as the
+    request builder resolves it.
+    """
+    return {c.name: hashlib.sha256((Path(pdk_dir) / c.netlist).read_bytes()).hexdigest()
+            for c in cells}
+
+
 def provenance_for(config: Path, corner: dict, data: dict, git: dict | None = None) -> dict:
     git = git or git_provenance(REPO_ROOT)
     rel = os.path.relpath(config, REPO_ROOT)
@@ -463,17 +473,19 @@ def characterize_library(config: Path, corner: str, pdk_dir, lib_path: Path | No
             netlist = f"design/gen_netlists.py --config {os.path.relpath(config, REPO_ROOT)}"
         request = build_library_request(cells, corner, pdk_dir,
                                         library_name=name, backend=backend)
+        simulated = netlist_sha256(cells, pdk_dir)  # of the bytes about to be simulated
         staged_lib = tmp / "staged.lib"  # klt writes here; published only after verification
         response = run_klt(request, backend=backend, workdir=tmp / "work", lib_path=staged_lib)
         if backend == "batch":
             verify_worker_pdk(response, pdk, tmp / "work")
         data = {**build_run_data(response, backend), "pdk": pdk,
                 "netlist_provenance": netlist,
+                "netlist_sha256": simulated,
+                "settle_ns": request["options"]["settle_ns"],
                 "cells": [build_cell_data(response, c) for c in cells]}
         if is_baseline:
             baseline.validate(cells, staged_lib.read_text())
             data["library"] = name
-            data["settle_ns"] = request["options"]["settle_ns"]
             data["comparison"] = baseline.comparison(vendor, data)
             data["synthesis"] = baseline.synthesize(staged_lib, cells, tmp)
         if staged_lib.exists():

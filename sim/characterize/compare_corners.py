@@ -1,0 +1,254 @@
+"""Compare ``cell_rise`` / ``cell_fall`` point by point across the TT, FF and SS views.
+
+    python3 -m sim.characterize.compare_corners            # print the report
+    python3 -m sim.characterize.compare_corners --write    # rewrite the committed report
+    python3 -m sim.characterize.compare_corners --check    # committed report is current
+
+Tool-free (stdlib only). At every (cell, arc, slew, load) point, SS must be
+strictly slower than TT and FF strictly faster than TT. Every point where that
+does not hold is listed in the report with its three values; nothing is clamped
+or dropped. Exceptions are a measured result, not a failure: the exit status is
+non-zero only when the views cannot be compared (different cells, arcs, tables,
+axes or placement areas) or, with ``--check``, when the committed report is not
+what the committed views give.
+
+The TT view is ``sg13g2_stdcells_add8_own_tt_1p20v_25c.lib``: the same four
+cells as the original TT view, measured with the 3 ns settling window the FF
+and SS runs use.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+from .request import library_view_name
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+REPORT = HERE / "corner_comparison.md"
+TABLES = ("cell_rise", "cell_fall")
+#: Every table that must exist, with the same axes, in all three views.
+ALL_TABLES = TABLES + ("rise_transition", "fall_transition", "rise_power", "fall_power")
+VIEWS = {
+    "tt": ROOT / "views" / f"{library_view_name('tt', family='sg13g2_stdcells_add8_own')}.lib",
+    "ff": ROOT / "views" / f"{library_view_name('ff')}.lib",
+    "ss": ROOT / "views" / f"{library_view_name('ss')}.lib",
+}
+#: Settling window of a record written before the runner recorded it: record id
+#: -> (window in ns, where that value comes from).
+UNRECORDED_SETTLE_NS = {
+    "20261228-084638-2de5e05": (3.0, "`sim/characterize/request.py` at commit 2de5e05"),
+}
+
+
+class CompareError(RuntimeError):
+    """The views cannot be compared."""
+
+
+# --------------------------------------------------------------- Liberty
+_TOKEN = re.compile(r'/\*.*?\*/|"(?:[^"\\]|\\.)*"|\\\n|[{}();:,]|[^\s{}();:,"\\]+', re.DOTALL)
+
+
+def parse_liberty(text: str) -> dict:
+    """The group tree ``{"name", "args", "attrs", "groups"}`` of a Liberty file."""
+    tokens = [t for t in _TOKEN.findall(text) if not t.startswith("/*") and t != "\\\n"]
+    pos = 0
+
+    def body(group: dict) -> None:
+        nonlocal pos
+        while pos < len(tokens) and tokens[pos] != "}":
+            key = tokens[pos]
+            pos += 1
+            if tokens[pos] == ":":
+                end = tokens.index(";", pos)
+                group["attrs"][key] = " ".join(tokens[pos + 1:end]).strip('"')
+                pos = end + 1
+                continue
+            if tokens[pos] != "(":
+                raise CompareError(f"unexpected token {tokens[pos]!r} after {key!r}")
+            end = tokens.index(")", pos)
+            args = [t.strip('"') for t in tokens[pos + 1:end] if t != ","]
+            pos = end + 1
+            if pos < len(tokens) and tokens[pos] == "{":
+                pos += 1
+                child = {"name": key, "args": args, "attrs": {}, "groups": []}
+                body(child)
+                pos += 1  # the closing brace
+                group["groups"].append(child)
+            else:
+                group["attrs"][key] = args
+                if pos < len(tokens) and tokens[pos] == ";":
+                    pos += 1
+
+    root = {"name": "", "args": [], "attrs": {}, "groups": []}
+    body(root)
+    return root
+
+
+def _numbers(strings) -> list[float]:
+    return [float(v) for s in strings for v in s.split(",") if v.strip()]
+
+
+def _groups(group: dict, name: str) -> list[dict]:
+    return [g for g in group["groups"] if g["name"] == name]
+
+
+def view_contents(path: Path) -> tuple[dict, dict]:
+    """``(areas, tables)`` of one view.
+
+    ``areas`` maps cell to its ``area`` string; ``tables`` maps
+    ``(cell, output pin, related pin, when, sense, table)`` to
+    ``(slews, loads, values)`` with ``values`` flattened slew-major.
+    """
+    if not path.is_file():
+        raise CompareError(f"{path}: view is missing")
+    libraries = _groups(parse_liberty(path.read_text()), "library")
+    if len(libraries) != 1:
+        raise CompareError(f"{path.name}: expected one library group")
+    areas, tables = {}, {}
+    for cell in _groups(libraries[0], "cell"):
+        name = cell["args"][0]
+        areas[name] = cell["attrs"].get("area")
+        for pin in _groups(cell, "pin"):
+            for group in _groups(pin, "timing") + _groups(pin, "internal_power"):
+                arc = (name, pin["args"][0], group["attrs"].get("related_pin", ""),
+                       group["attrs"].get("when", ""), group["attrs"].get("timing_sense", ""))
+                for table in group["groups"]:
+                    key = arc + (table["name"],)
+                    if table["name"] not in ALL_TABLES:
+                        raise CompareError(f"{path.name}: unexpected table {table['name']!r}")
+                    if key in tables:
+                        raise CompareError(f"{path.name}: duplicate table {key}")
+                    slews = _numbers(table["attrs"]["index_1"])
+                    loads = _numbers(table["attrs"]["index_2"])
+                    values = _numbers(table["attrs"]["values"])
+                    if len(values) != len(slews) * len(loads):
+                        raise CompareError(f"{path.name}: {key} does not fill its axes")
+                    tables[key] = (slews, loads, values)
+    if not tables:
+        raise CompareError(f"{path.name}: no tables")
+    return areas, tables
+
+
+def compare(views: dict[str, Path]) -> dict:
+    """Point-by-point comparison of the ``tt``, ``ff`` and ``ss`` views."""
+    contents = {corner: view_contents(path) for corner, path in views.items()}
+    areas, tables = contents["tt"]
+    for corner in ("ff", "ss"):
+        other_areas, other = contents[corner]
+        if other_areas != areas:
+            raise CompareError(f"{corner}: cells or placement areas differ from TT: "
+                               f"{other_areas} != {areas}")
+        if set(other) != set(tables):
+            raise CompareError(f"{corner}: arcs or tables differ from TT: "
+                               f"{sorted(set(other) ^ set(tables))}")
+        for key, (slews, loads, _) in tables.items():
+            if other[key][:2] != (slews, loads):
+                raise CompareError(f"{corner}: table axes of {key} differ from TT")
+    exceptions, points = [], 0
+    ratios = {"ff": [], "ss": []}
+    for key in sorted(tables):
+        if key[-1] not in TABLES:
+            continue
+        slews, loads, tt = tables[key]
+        ff, ss = contents["ff"][1][key][2], contents["ss"][1][key][2]
+        for i, slew in enumerate(slews):
+            for j, load in enumerate(loads):
+                n = i * len(loads) + j
+                points += 1
+                failed = []
+                if not ss[n] > tt[n]:
+                    failed.append("SS not slower than TT")
+                if not ff[n] < tt[n]:
+                    failed.append("FF not faster than TT")
+                if tt[n] != 0:
+                    ratios["ff"].append(ff[n] / tt[n])
+                    ratios["ss"].append(ss[n] / tt[n])
+                if failed:
+                    exceptions.append({"cell": key[0], "arc": f"{key[2]}->{key[1]}", "when": key[3],
+                                       "table": key[-1], "slew_ns": slew, "load_pf": load,
+                                       "tt": tt[n], "ff": ff[n], "ss": ss[n], "failed": failed})
+    if not points:
+        raise CompareError("no cell_rise / cell_fall points to compare")
+    return {"points": points, "exceptions": exceptions,
+            "ratios": {c: (min(r), max(r)) for c, r in ratios.items() if r}}
+
+
+# --------------------------------------------------------------- report
+def run_facts(view: Path) -> dict:
+    """Record id, klt version and settling window behind ``view``, from its sidecar and record."""
+    prov = json.loads(Path(str(view) + ".provenance").read_text())
+    record = prov["evidence_record"]
+    text = (HERE / "records" / f"{record}.md").read_text()
+    data = json.loads(text.split("\n## Data\n")[1].split("```json")[1].split("```")[0])
+    if "settle_ns" in data:
+        settle, source = data["settle_ns"], "the record"
+    elif record in UNRECORDED_SETTLE_NS:
+        settle, source = UNRECORDED_SETTLE_NS[record]
+    else:
+        raise CompareError(f"record {record} names no settling window")
+    return {"record": record, "klt": prov["klt_version"].removeprefix("klt "),
+            "settle_ns": settle, "settle_source": source}
+
+
+def render(result: dict, views: dict[str, Path], facts: dict[str, dict]) -> str:
+    lines = ["# Corner comparison: `cell_rise` and `cell_fall`", "",
+             "Written by `python3 -m sim.characterize.compare_corners --write`; do not edit.", "",
+             "| Corner | View | Record | klt | Settling window (source) |",
+             "| --- | --- | --- | --- | --- |"]
+    for corner in ("tt", "ff", "ss"):
+        f = facts[corner]
+        lines.append(f"| {corner.upper()} | `views/{views[corner].name}` | `{f['record']}` | "
+                     f"`{f['klt']}` | {f['settle_ns']:g} ns ({f['settle_source']}) |")
+    lines += ["", f"Points compared (cell, arc, table, slew, load): {result['points']}.",
+              f"Points where SS is not slower than TT or FF is not faster: "
+              f"{len(result['exceptions'])}.", ""]
+    for corner in ("ff", "ss"):
+        low, high = result["ratios"][corner]
+        lines.append(f"- {corner.upper()} / TT delay ratio over all points: {low:.3f} to {high:.3f}.")
+    if result["exceptions"]:
+        lines += ["", "## Exceptions", "",
+                  "| Cell | Arc | When | Table | Slew (ns) | Load (pF) | TT (ns) | FF (ns) "
+                  "| SS (ns) | Failed |",
+                  "| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |"]
+        for e in result["exceptions"]:
+            lines.append(f"| {e['cell']} | {e['arc']} | {e['when']} | {e['table']} | "
+                         f"{e['slew_ns']:g} | {e['load_pf']:g} | {e['tt']:g} | {e['ff']:g} | "
+                         f"{e['ss']:g} | {'; '.join(e['failed'])} |")
+    return "\n".join(lines) + "\n"
+
+
+def build_report(views: dict[str, Path] = VIEWS) -> str:
+    result = compare(views)
+    return render(result, views, {c: run_facts(p) for c, p in views.items()})
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="python3 -m sim.characterize.compare_corners")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--write", action="store_true", help="rewrite the committed report")
+    mode.add_argument("--check", action="store_true", help="fail if the committed report is stale")
+    args = ap.parse_args(argv)
+    try:
+        report = build_report()
+    except CompareError as exc:
+        print(f"cannot compare: {exc}", file=sys.stderr)
+        return 2
+    if args.write:
+        REPORT.write_text(report)
+    elif args.check:
+        if not REPORT.is_file() or REPORT.read_text() != report:
+            print(f"stale: {REPORT.relative_to(ROOT)}; rewrite it with --write", file=sys.stderr)
+            return 1
+        print(f"fresh: {REPORT.relative_to(ROOT)}")
+    else:
+        print(report, end="")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
