@@ -1710,6 +1710,17 @@ def _tie_column(lay, R, grid, H, n_y0, n_y1, p_y0, p_y1, dev_x0):
         raise PlaceError(f"channel {p_y0 - n_y1} nm between the two ties is narrower than their implant "
                          f"enclosures (2 x tap_implant_enc_nm {enc_imp}): the substrate tie's psd would "
                          "overlap the well tie's nsd")
+    # The well reaches down to enclose the PMOS strip and the well tie, and
+    # must stop short of the NMOS strip and the substrate tie, which both end
+    # at n_y1: a well over the tie turns it into a second well tie, joining the
+    # supplies. The distance asked is nwell_enc_pactiv_nm: the PDK's NW.d (well
+    # to n+ diffusion) equals that enclosure, and NW.f (to the substrate tie)
+    # is smaller.
+    clearance = p_y0 - well_enc - n_y1
+    if clearance < R["nwell_enc_pactiv_nm"]:
+        raise PlaceError(f"the n-well ends {clearance} nm above the substrate tie and the NMOS strip, under "
+                         f"nwell_enc_pactiv_nm={R['nwell_enc_pactiv_nm']} nm: the channel {p_y0 - n_y1} nm has to hold "
+                         f"that and the {well_enc} nm n-well enclosure (nwell_enc_pactiv_nm, nwell_enc_nactiv_nm)")
     return tap_x0, cut_x0, tap_x1, tap_imp_x1
 
 

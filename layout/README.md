@@ -174,7 +174,10 @@ too; both plans take them, the maze-routed one included):
   refused; neither is clipped. The two tie implants may abut in the channel;
   settings where they would overlap are refused. The n-well ends on the top
   edge, so a `p_diff_top_margin_nm` under `nwell_enc_pactiv_nm` or
-  `nwell_enc_nactiv_nm` is refused too.
+  `nwell_enc_nactiv_nm` is refused too. So is a channel in which the n-well,
+  reaching down by the larger of those two, would end less than
+  `nwell_enc_pactiv_nm` above the substrate tie and NMOS strip (the PDK's
+  `NW.d` equals that enclosure; `NW.f`, to the tie, is smaller).
 * `cell_width_step_nm` -- the cell width is rounded up to a multiple of this,
   whatever the gate pitch. At 420 it keeps a neighbour's pins on the grid.
 

@@ -8771,6 +8771,26 @@ class TieColumnCells(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, f"{key} must be a multiple of the 10 nm grid"):
                         gl.validate(one_cell_cfg(cell, cfg))
 
+    def test_the_well_stops_short_of_the_substrate_tie(self):
+        """Both plans: a well grown down by the well tie's enclosure would cover
+        the substrate tie and join VDD to VSS. At a 900 nm top margin the
+        channel holds a 450 nm enclosure and the 310 nm to the strip below."""
+        for name in ("sg13g2_inv_1", "sg13g2_nor2_1"):
+            cell = self.cells[name]
+            for enc in (240, 450, 460, 900):
+                with self.subTest(cell=name, nwell_enc_nactiv_nm=enc):
+                    cfg = copy.deepcopy(TIE_CFG)
+                    cfg["layout"]["p_diff_top_margin_nm"] = 900
+                    cfg["layout"]["rules"]["nwell_enc_nactiv_nm"] = enc
+                    if enc > 450:
+                        assert_place_error(self, one_cell_cfg(cell, cfg), "above the substrate tie and the NMOS strip",
+                                           "under nwell_enc_pactiv_nm=310 nm")
+                        continue
+                    S, _, _ = self.drawn(name, cfg)
+                    tie = min((b[1:] for b in S.boxes if b[0] == "activ" and b[1] < 500), key=lambda a: a[1])
+                    well = min(b[2] for b in S.boxes if b[0] == "nwell")
+                    self.assertGreaterEqual(well - tie[3], 310)
+
     def test_the_maze_plan_keeps_its_enclosures_past_the_cell_edges(self):
         """Where the row's top or right edge is nearer the PMOS strip than the
         implant's or the n-well's enclosure, the shape runs past the edge."""
