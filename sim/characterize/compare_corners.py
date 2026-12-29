@@ -10,7 +10,8 @@ does not hold is listed in the report with its three values; nothing is clamped
 or dropped. Before any number is read, each view must state ``time_unit`` 1ns and
 ``capacitive_load_unit`` 1 pF, and every table's template must give input slew
 as ``variable_1`` and output load as ``variable_2``: the report's ns and pF
-columns assume both. Exceptions are a measured result, not a failure: the exit status is
+columns assume both. All views must also share TT's delay and slew thresholds,
+and every table number must be finite. Exceptions are a measured result, not a failure: the exit status is
 non-zero only when the views cannot be compared (other units or axis variables,
 different cells, arcs, tables, axes or placement areas) or, with ``--check``, when the committed report is not
 what the committed views give.
@@ -24,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -42,6 +44,11 @@ VIEWS = {
     "ss": ROOT / "views" / f"{library_view_name('ss')}.lib",
 }
 #: Table -> (template group, variable_1, variable_2) it must be declared with.
+#: Delay and slew measurement points (percent). Every view must state all of them
+#: and agree with TT, or the tables do not measure the same thing.
+THRESHOLDS = tuple(f"{kind}_pct_{edge}" for kind in (
+    "input_threshold", "output_threshold", "slew_lower_threshold", "slew_upper_threshold")
+    for edge in ("rise", "fall")) + ("slew_derate_from_library",)
 _DELAY_AXES = ("lu_table_template", "input_net_transition", "total_output_net_capacitance")
 _POWER_AXES = ("power_lut_template", "input_transition_time", "total_output_net_capacitance")
 TABLE_AXES = {name: _POWER_AXES if name.endswith("_power") else _DELAY_AXES for name in ALL_TABLES}
@@ -123,8 +130,29 @@ def check_corner(path: Path, library: dict, corner: str) -> None:
                                f"expected {wanted:g} for {corner!r}")
 
 
-def view_contents(path: Path, corner: str) -> tuple[dict, dict]:
-    """``(areas, tables)`` of one view, which must declare ``corner``.
+def thresholds_of(path: Path, library: dict) -> dict[str, float]:
+    """The library's effective thresholds; cell or pin overrides are refused."""
+    values = {}
+    for name in THRESHOLDS:
+        # Liberty's default derate is 1; the percentages have to be stated.
+        value = library["attrs"].get(name, "1" if name == "slew_derate_from_library" else None)
+        if value is None:
+            raise CompareError(f"{path.name}: {name} is missing")
+        values[name] = float(value)
+
+    def refuse_overrides(group: dict) -> None:
+        for child in group["groups"]:
+            found = sorted(set(child["attrs"]) & set(THRESHOLDS))
+            if found:
+                raise CompareError(f"{path.name}: {child['name']} {child['args']} overrides {found}")
+            refuse_overrides(child)
+
+    refuse_overrides(library)
+    return values
+
+
+def view_contents(path: Path, corner: str) -> tuple[dict, dict, dict]:
+    """``(areas, tables, thresholds)`` of one view, which must declare ``corner``.
 
     ``areas`` maps cell to its ``area`` string; ``tables`` maps
     ``(cell, output pin, related pin, when, sense, timing type, table)`` to
@@ -136,6 +164,7 @@ def view_contents(path: Path, corner: str) -> tuple[dict, dict]:
     if len(libraries) != 1:
         raise CompareError(f"{path.name}: expected one library group")
     check_corner(path, libraries[0], corner)
+    thresholds = thresholds_of(path, libraries[0])
     attrs = libraries[0]["attrs"]
     if attrs.get("time_unit") != "1ns":
         raise CompareError(f"{path.name}: time_unit is {attrs.get('time_unit')!r}, expected '1ns'")
@@ -177,18 +206,23 @@ def view_contents(path: Path, corner: str) -> tuple[dict, dict]:
                                            f"{[len(row) for row in rows]} values for "
                                            f"{len(slews)} slews x {len(loads)} loads")
                     values = [v for row in rows for v in row]
+                    if not all(math.isfinite(v) for v in slews + loads + values):
+                        raise CompareError(f"{path.name}: {key} holds a non-finite number")
                     tables[key] = (slews, loads, values)
     if not tables:
         raise CompareError(f"{path.name}: no tables")
-    return areas, tables
+    return areas, tables, thresholds
 
 
 def compare(views: dict[str, Path]) -> dict:
     """Point-by-point comparison of the ``tt``, ``ff`` and ``ss`` views."""
     contents = {corner: view_contents(path, corner) for corner, path in views.items()}
-    areas, tables = contents["tt"]
+    areas, tables, thresholds = contents["tt"]
     for corner in ("ff", "ss"):
-        other_areas, other = contents[corner]
+        other_areas, other, other_thresholds = contents[corner]
+        if other_thresholds != thresholds:
+            differ = sorted(k for k in thresholds if thresholds[k] != other_thresholds[k])
+            raise CompareError(f"{corner}: measurement thresholds differ from TT: {differ}")
         if other_areas != areas:
             raise CompareError(f"{corner}: cells or placement areas differ from TT: "
                                f"{other_areas} != {areas}")
