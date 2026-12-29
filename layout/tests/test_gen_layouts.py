@@ -5844,6 +5844,130 @@ class Mux4MazeRouted(unittest.TestCase):
             gl.generate(cfg)
 
 
+MAZE_CENSUS = json.loads((LAYOUT / "tests" / "fixtures" / "maze_placement_census.json").read_text())
+PILOT_CFG = json.loads((LAYOUT / "pilot" / "config.json").read_text())
+FOLDED_CFG = json.loads((LAYOUT / "folded" / "config.json").read_text())
+
+
+class MazePlanFolding(unittest.TestCase):
+    """Issue #531: the maze-routed plan draws folded devices at their finger
+    width and steps a strip between two finger widths."""
+
+    def drawn(self, name):
+        cell = next(c for c in FOLDED_CFG["cells"] if c["name"] == name)
+        return gl.layout_cell(cell, FOLDED_CFG["process"], FOLDED_CFG["layout"])
+
+    def strip_heights(self, S, bottom):
+        """Heights of the diffusion boxes standing on the NMOS strip's edge."""
+        return {y1 - y0 for layer, _, y0, _, y1 in S.boxes if layer == "activ" and y0 == bottom}
+
+    def test_a_folded_device_is_one_column_per_finger_at_its_finger_width(self):
+        S, _, _ = self.drawn("sg13g2_nor2_1")
+        lay = FOLDED_CFG["layout"]
+        # PMOS: two devices of 1600 nm in two fingers; NMOS: two single 500 nm.
+        self.assertEqual(sum(b[0] == "gatpoly" and b[4] - b[2] > 1000 for b in S.boxes), 4)
+        top = lay["row_height_nm"] - lay["p_diff_top_margin_nm"]
+        self.assertEqual({y1 - y0 for layer, _, y0, _, y1 in S.boxes if layer == "activ" and y1 == top}, {800})
+        self.assertEqual(self.strip_heights(S, lay["n_diff_y0_nm"]), {500})
+
+    def test_a_strip_holds_two_finger_widths(self):
+        S, _, _ = self.drawn("sg13g2_o21ai_1")
+        self.assertEqual(self.strip_heights(S, FOLDED_CFG["layout"]["n_diff_y0_nm"]), {500, 1000})
+
+    def test_a_gate_order_lists_one_net_per_column(self):
+        cfg = one_cell_cfg(dict(FOLDED_CFG["cells"][0], stage_order=["Y:A,B"]), FOLDED_CFG)
+        assert_place_error(self, cfg, "sg13g2_nor2_1", "no gate order gives unbroken chains")
+
+    def test_endcap_landing_must_be_a_boolean(self):
+        cfg = one_cell_cfg(dict(FOLDED_CFG["cells"][0], endcap_landing="yes"), FOLDED_CFG)
+        assert_place_error(self, cfg, "endcap_landing must be true or false")
+
+    def test_grid_lines_keep_every_required_position(self):
+        self.assertEqual(gl.maze.lines([0, 290, 420], 80, 5), [0, 70, 145, 215, 290, 355, 420])
+
+
+class FoldedEvidence(unittest.TestCase):
+    """The committed cells and reports under `layout/folded/`, hashed against
+    the bytes they graded (CI has no klt)."""
+
+    ROOT = LAYOUT / "folded"
+
+    def test_the_config_is_the_catalog_under_the_pilot_settings(self):
+        self.assertEqual(FOLDED_CFG["process"], PILOT_CFG["process"])
+        self.assertEqual(FOLDED_CFG["layout"], PILOT_CFG["layout"])
+        catalog = {"sg13g2_" + c["name"]: c for c in ROADMAP_CENSUS}
+        for cell in FOLDED_CFG["cells"]:
+            want = dict(catalog[cell["name"]], name=cell["name"])
+            self.assertEqual({k: cell[k] for k in want}, want)
+
+    def test_the_committed_bytes_are_fresh(self):
+        r = run("--config", str(self.ROOT / "config.json"), "--check")
+        self.assertEqual((r.returncode, r.stdout), (0, "gen_layouts: 3 GDS fresh\n"))
+
+    def test_every_report_grades_the_committed_bytes(self):
+        for cell in FOLDED_CFG["cells"]:
+            name = cell["name"]
+            sha = hashlib.sha256((self.ROOT / "gds" / f"{name}.gds").read_bytes()).hexdigest()
+            for suffix, deck_engine in (("", None), (".maximal", "klayout")):
+                drc = json.loads((self.ROOT / "drc" / f"{name}{suffix}.json").read_text())
+                self.assertEqual((drc["status"], drc["violation_count"]), ("clean", 0), name)
+                self.assertEqual(drc["provenance"]["input"]["content_hash"], "sha256:" + sha, name)
+                if deck_engine:
+                    self.assertEqual(drc["engine"], deck_engine)
+                else:
+                    self.assertEqual(drc["deck"], "sg13g2")
+            netlist = (self.ROOT / "lvs" / "netlists" / f"{name}.spice").read_bytes()
+            self.assertEqual(netlist.decode(), gl.gn.render(cell, FOLDED_CFG["process"], "config.json",
+                                                            gl.gn.contact_floor_nm(FOLDED_CFG["layout"])))
+            lvs = json.loads((self.ROOT / "lvs" / f"{name}.json").read_text())
+            self.assertEqual((lvs["status"], lvs["error_count"]), ("match", 0), name)
+            self.assertEqual(lvs["environment"]["layout_sha256"], sha)
+            self.assertEqual(lvs["environment"]["reference_sha256"], hashlib.sha256(netlist).hexdigest())
+
+
+class MazePlanCensus(unittest.TestCase):
+    """ROADMAP.md's pilot-settings table (issue #531), every row read back from
+    the generator: the pattern plans, and the maze plan with the committed
+    `stage_order` of fixtures/maze_placement_census.json."""
+
+    ROW = re.compile(r"^\| `(\w+)` \| (places|refused)(?:, (\d+) nm|: ([^|]+?)) \| (places|refused)(?:, (\d+) nm|: ([^|]+?)) \|$")
+
+    @classmethod
+    def setUpClass(cls):
+        text = (LAYOUT.parent / "ROADMAP.md").read_text()
+        section = text.split("#### At the pilot settings, both plans (issue #531)")[1].split("\n## ")[0]
+        cls.rows = {m[1]: (m.groups()[1:4], m.groups()[4:]) for m in map(cls.ROW.match, section.splitlines()) if m}
+
+    def check(self, cell, row):
+        verdict, width, reason = row
+        cfg = one_cell_cfg(cell, PILOT_CFG)
+        if verdict == "places":
+            self.assertEqual(gl.layout_cell(cell, cfg["process"], cfg["layout"])[1], int(width), cell["name"])
+        else:
+            assert_place_error(self, cfg, cell["name"], reason)
+
+    def test_the_table_and_the_fixture_cover_the_23_cells(self):
+        names = [c["name"] for c in ROADMAP_CENSUS]
+        self.assertEqual(list(self.rows), names)
+        self.assertEqual(sorted([*MAZE_CENSUS["places"], *MAZE_CENSUS["refused"]]), sorted(names))
+        self.assertEqual({n for n in names if self.rows[n][1][0] == "places"}, set(MAZE_CENSUS["places"]))
+
+    def test_the_pattern_plan_column(self):
+        for cell in ROADMAP_CENSUS:
+            with self.subTest(cell["name"]):
+                self.check(cell, self.rows[cell["name"]][0])
+
+    def test_the_maze_plan_column(self):
+        # A refusal is a router that gave up; a short bound shows the same
+        # message in a fraction of the time of the full 200 rounds.
+        for cell in ROADMAP_CENSUS:
+            name = cell["name"]
+            placed = name in MAZE_CENSUS["places"]
+            order = MAZE_CENSUS["places" if placed else "refused"][name]
+            with self.subTest(name), patch.object(gl.maze, "MAX_ROUNDS", gl.maze.MAX_ROUNDS if placed else 20):
+                self.check(dict(cell, stage_order=order, endcap_landing=True), self.rows[name][1])
+
+
 class Mux4Metal1Limit(unittest.TestCase):
     """Issue #385: s5l_mux4_1 on the sibling 3360 nm, one-track, Metal1-only
     row at the historical settings -- the shipped 420 nm pitch, the compound

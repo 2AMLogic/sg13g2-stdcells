@@ -4,8 +4,10 @@ gen_layouts.py cannot draw on one Metal1 layer.
 Opt-in per cell with the config key `stage_order`; every other cell is drawn as
 before. The devices are grouped into static CMOS stages (connected over their
 diffusion, rails excluded). Each stage is one unbroken diffusion chain in both
-strips with one gate order, one finger per device. `stage_order` lists the
-stages by output net, left to right; a trailing `!` mirrors that stage. The
+strips over one row of gate columns, one column per finger; a column may gate
+one strip only, so the strips' finger counts may differ, and each finger is as
+tall as its own width. `stage_order` lists the stages by output net, left to
+right; a trailing `!` mirrors that stage. The
 stages part by one gate pitch in both strips' diffusion, except that the
 implants and the n-well run the whole row.
 
@@ -14,11 +16,13 @@ terminals are its diffusion nodes (a contact anywhere the diffusion encloses
 one), its gate columns (a poly pad and contact anywhere in the channel) and,
 for a pin, a routing-grid point for the label. A series node with no other
 terminal gets no contact. The router is a negotiated-congestion search on a
-uniform grid: nets first overlap at a price, the price of a contested point
+grid: nets first overlap at a price, the price of a contested point
 rises each round, until no two nets are within the Metal1 space. It is
 deterministic: the same arithmetic in the same order every run, sorted
 iteration, and a counter as the heap tie-break.
 """
+import bisect
+import functools
 import heapq
 import itertools
 
@@ -62,81 +66,139 @@ def stages(devices, rails):
     return out
 
 
-def _chains(devs, order):
-    """Node-net lists of the unbroken chains through `devs` taken in the gate
-    order `order`."""
-    by_gate = {d[2]: d for d in devs}
-    found = []
-
-    def extend(nets, k):
-        if k == len(order):
-            found.append(nets)
-            return
-        d = by_gate[order[k]]
-        for a, b in ((d[1], d[3]), (d[3], d[1])):
-            if not nets or nets[-1] == a:
-                extend((nets or [a]) + [b], k + 1)
-
-    extend([], 0)
-    return found
-
-
 def stage_columns(n, p, rails, gate_order=None):
-    """(gate nets, NMOS node nets, PMOS node nets) of one stage: the gate order
-    and orientations in which both strips are one chain, preferring the fewest
-    diffusion nodes to route."""
-    gates = sorted(d[2] for d in n)
-    if sorted(d[2] for d in p) != gates or len(set(gates)) != len(gates) or any(d[5] != 1 for d in n + p):
-        raise RouteError("a stage needs one single-finger NMOS and PMOS device per gate net")
+    """(gate nets, NMOS node nets, PMOS node nets, NMOS widths, PMOS widths) of
+    one stage, left to right. A device of F fingers is F gate columns, each at
+    its finger width `d[4] // d[5]`. A column gates one strip or both: its width
+    is None in a strip it does not gate, and that strip's diffusion either runs
+    on unbroken under it (the same net in the node lists on both sides) or has
+    not started or has ended (None on the outer side). Both strips are one chain
+    over the whole stage. The fewest columns win, then the fewest diffusion
+    nodes to route, then the gate order and node nets. `gate_order` lists the
+    gate net of every column instead."""
+    strips = [sorted(n), sorted(p)]
+    gates = sorted({d[2] for d in n + p})
+    if any({d[2] for d in devs} != set(gates) for devs in strips) or any(d[4] % d[5] for d in n + p):
+        raise RouteError(f"a stage needs NMOS and PMOS devices on each gate net of {gates}, "
+                         "each of equal finger widths")
+    if gate_order is not None and set(gate_order) != set(gates):
+        raise RouteError(f"gate order {gate_order} is not one of the stage on {gates}")
 
-    def cost(cols):
-        nodes = [x for strip in cols[1:] for x in strip if x not in rails]
-        return (len(nodes), cols)
+    def moves(devs, left, node, g):
+        """(remaining fingers, node, step) for one finger on gate `g`."""
+        for i, d in enumerate(devs):
+            if d[2] == g and left[i]:
+                for a, b in ((d[1], d[3]), (d[3], d[1])):
+                    if node is None or node == a:
+                        yield left[:i] + (left[i] - 1,) + left[i + 1:], b, (a, b, d[4] // d[5])
 
-    orders = itertools.permutations(gates)
-    if gate_order is not None:
-        if sorted(gate_order) != gates:
-            raise RouteError(f"gate order {gate_order} is not one of the stage on {gates}")
-        orders = [tuple(gate_order)]
-    found = [(list(order), a, b) for order in orders
-             for a in _chains(n, order) for b in _chains(p, order)]
-    if not found:
+    def added(node, step):
+        """Diffusion nodes to route that `step` adds after `node`."""
+        if not step:
+            return 0
+        return (step[1] not in rails) + (node is None and step[0] not in rails)
+
+    @functools.lru_cache(maxsize=None)
+    def best(k, nleft, nnode, pleft, pnode):
+        """The least (columns, nodes, gates, NMOS steps, PMOS steps) that draws
+        the remaining fingers, or None."""
+        if not any(nleft) and not any(pleft):
+            return (0, 0, (), (), ()) if gate_order is None or k == len(gate_order) else None
+        if gate_order is not None and k == len(gate_order):
+            return None
+        found = None
+        for g in gates if gate_order is None else (gate_order[k],):
+            ns = [(nleft, nnode, ())] + list(moves(strips[0], nleft, nnode, g))
+            ps = [(pleft, pnode, ())] + list(moves(strips[1], pleft, pnode, g))
+            for (nl, nn, nstep), (pl, pn, pstep) in itertools.product(ns, ps):
+                if not nstep and not pstep:
+                    continue
+                rest = best(k if gate_order is None else k + 1, nl, nn, pl, pn)
+                if rest is None:
+                    continue
+                here = (rest[0] + 1, rest[1] + added(nnode, nstep) + added(pnode, pstep),
+                        (g,) + rest[2], (nstep,) + rest[3], (pstep,) + rest[4])
+                if found is None or here < found:
+                    found = here
+        return found
+
+    left = [tuple(d[5] for d in devs) for devs in strips]
+    drawn = best(0, left[0], None, left[1], None)
+    if drawn is None:
         raise RouteError(f"no gate order gives unbroken chains in both strips of the stage on {gates}")
-    return min(found, key=cost)
+
+    def nodes(steps):
+        used = [k for k, step in enumerate(steps) if step]
+        nets = [None] * (len(steps) + 1)
+        node = steps[used[0]][0]
+        for k in range(used[0], used[-1] + 1):
+            nets[k] = node
+            node = steps[k][1] if steps[k] else node
+        nets[used[-1] + 1] = node
+        return nets
+
+    _, _, cols, nsteps, psteps = drawn
+    return (list(cols), nodes(nsteps), nodes(psteps),
+            [step[2] if step else None for step in nsteps], [step[2] if step else None for step in psteps])
+
+
+# The wire length one unit of path cost stands for.
+PITCH_OF_COST = 70
+
+
+def lines(required, widest, grid):
+    """Grid line positions: every one of `required`, and between two of them
+    evenly spaced lines (on the manufacturing `grid`) no more than `widest`
+    apart. Lines only where something can be, so settings whose columns and pin
+    grid share a small divisor do not cost a fine grid everywhere."""
+    marks = sorted(set(required))
+    out = marks[:1]
+    for a, b in zip(marks, marks[1:]):
+        parts = -(-(b - a) // widest)
+        out += [a + (b - a) * k // parts // grid * grid for k in range(1, parts)] + [b]
+    return out
 
 
 class Grid:
-    """Routing points (column, row) on a uniform `step`. `halves` are the two
-    squares a net draws: a wire and a contact landing."""
+    """Routing points (i, j) on the grid lines `xs` and `ys`. `halves` are the
+    two shapes a net draws, as (half width, half height): the wire's square and
+    the contact landing `landing` = (width, height)."""
 
-    def __init__(self, step, width, y0, y1, mw, ms, landing):
-        self.step, self.mw, self.ms, self.landing = step, mw, ms, landing
-        self.i1 = width // step
-        self.j0, self.j1 = -(-y0 // step), y1 // step
-        self.halves = (mw // 2, landing // 2)
+    def __init__(self, xs, ys, mw, ms, landing):
+        self.xs, self.ys, self.mw, self.ms = xs, ys, mw, ms
+        self.halves = ((mw // 2, mw // 2), (landing[0] // 2, landing[1] // 2))
 
     def near(self, rect, half):
-        """Points where a square of half-size `half` is under the Metal1 space
+        """Points where a shape of half-sizes `half` is under the Metal1 space
         from `rect`."""
         x0, y0, x1, y1 = rect
-        s, reach = self.step, half + self.ms
-        for i in range(max(0, (x0 - reach) // s), min(self.i1, (x1 + reach) // s + 1) + 1):
-            dx = max(x0 - i * s - half, i * s - half - x1, 0)
+        hx, hy = half
+        rx, ry = hx + self.ms, hy + self.ms
+        for i in range(bisect.bisect_left(self.xs, x0 - rx), bisect.bisect_right(self.xs, x1 + rx)):
+            dx = max(x0 - self.xs[i] - hx, self.xs[i] - hx - x1, 0)
             if dx >= self.ms:
                 continue
-            for j in range(max(self.j0, (y0 - reach) // s), min(self.j1, (y1 + reach) // s + 1) + 1):
-                dy = max(y0 - j * s - half, j * s - half - y1, 0)
+            for j in range(bisect.bisect_left(self.ys, y0 - ry), bisect.bisect_right(self.ys, y1 + ry)):
+                dy = max(y0 - self.ys[j] - hy, self.ys[j] - hy - y1, 0)
                 if dx * dx + dy * dy < self.ms * self.ms:
                     yield i, j
 
-    def square(self, point, half):
-        x, y = point[0] * self.step, point[1] * self.step
-        return (x - half, y - half, x + half, y + half)
+    def within(self, rect, half):
+        """Points whose shape of half-sizes `half` lies inside `rect`."""
+        x0, y0, x1, y1 = rect
+        hx, hy = half
+        for i in range(bisect.bisect_left(self.xs, x0 + hx), bisect.bisect_right(self.xs, x1 - hx)):
+            for j in range(bisect.bisect_left(self.ys, y0 + hy), bisect.bisect_right(self.ys, y1 - hy)):
+                yield i, j
+
+    def shape(self, point, half):
+        x, y = self.xs[point[0]], self.ys[point[1]]
+        return (x - half[0], y - half[1], x + half[0], y + half[1])
 
 
 def _span(grid, a, b):
     """The wire from point `a` to point `b` on one column or row."""
-    ra, rb = grid.square(a, grid.mw // 2), grid.square(b, grid.mw // 2)
+    ra, rb = grid.shape(a, grid.halves[0]), grid.shape(b, grid.halves[0])
     return (min(ra[0], rb[0]), min(ra[1], rb[1]), max(ra[2], rb[2]), max(ra[3], rb[3]))
 
 
@@ -145,14 +207,14 @@ def route(grid, nets, fixed, bare=()):
     `fixed` ([(net, Metal1 rect)]). `bare` names the (net, terminal index)
     pairs that take no landing. Returns {name: (wire rects, [chosen terminal
     points])}."""
-    high = grid.j1 - grid.j0 + 1
-    size = (grid.i1 + 1) * high
+    wide, high = len(grid.xs), len(grid.ys)
+    size = wide * high
 
     def cell(p):
-        return p[0] * high + p[1] - grid.j0
+        return p[0] * high + p[1]
 
     def point(c):
-        return c // high, c % high + grid.j0
+        return divmod(c, high)
 
     hard = {}  # net -> per square size, the points other nets' fixed metal closes
     for name in nets:
@@ -163,11 +225,13 @@ def route(grid, nets, fixed, bare=()):
                     for p in grid.near(rect, half):
                         shut[cell(p)] = 1
     history, occupied, done = [0] * size, ([0] * size, [0] * size), {}
-    steps = []  # point -> [(next point, whether the step is along x)]
+    steps = []  # point -> [(next point, whether the step is along x, its length in cost units)]
     for c in range(size):
         i, j = point(c)
-        steps.append([(cell((i + di, j + dj)), di != 0) for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1))
-                      if 0 < i + di < grid.i1 and grid.j0 <= j + dj <= grid.j1])
+        steps.append([(cell((i + di, j + dj)), di != 0,
+                       (abs(grid.xs[i + di] - grid.xs[i]) + abs(grid.ys[j + dj] - grid.ys[j])) / PITCH_OF_COST)
+                      for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                      if 0 < i + di < wide - 1 and 0 <= j + dj < high])
     order = sorted(nets, key=lambda n: (-len(nets[n]), n))
     pressure = PRESSURE
 
@@ -213,10 +277,10 @@ def route(grid, nets, fixed, bare=()):
                     tick += 1
                     heapq.heappush(heap, (cost + goals[here][0] * 3, tick, here, prev, True))
                 along = prev is not None and abs(prev - here) == high
-                for q, sideways in steps[here]:
+                for q, sideways, length in steps[here]:
                     if seen[q] or shut[q]:
                         continue
-                    total = cost + 1 + ((1 + history[q]) * (1 + pressure * used[q]) - 1) * 3
+                    total = cost + length + ((1 + history[q]) * (1 + pressure * used[q]) - 1) * 3 * length
                     if prev is not None and sideways != along:
                         total += 0.25  # a turn
                     if total < best[q]:
@@ -247,7 +311,7 @@ def route(grid, nets, fixed, bare=()):
     def shapes(name):
         """(rect, size) of what net `name` draws: size 0 a wire, 1 a landing."""
         wires, chosen = done[name]
-        return [(r, 0) for r in wires] + [(grid.square(p, grid.landing // 2), 1)
+        return [(r, 0) for r in wires] + [(grid.shape(p, grid.halves[1]), 1)
                                           for k, p in enumerate(chosen) if (name, k) not in bare]
 
     def mark(name, sign):
@@ -268,11 +332,9 @@ def route(grid, nets, fixed, bare=()):
             mine = shapes(name)
             mark(name, -1)
             for (x0, y0, x1, y1), size_ in mine:
-                half = grid.halves[size_]
-                for i in range((x0 + half) // grid.step, (x1 - half) // grid.step + 1):
-                    for j in range((y0 + half) // grid.step, (y1 - half) // grid.step + 1):
-                        if occupied[size_][cell((i, j))]:
-                            contested.setdefault((i, j), []).append(name)
+                for p in grid.within((x0, y0, x1, y1), grid.halves[size_]):
+                    if occupied[size_][cell(p)]:
+                        contested.setdefault(p, []).append(name)
             mark(name, 1)
         if not contested:
             return done
@@ -282,4 +344,4 @@ def route(grid, nets, fixed, bare=()):
     names = sorted({n for owners in contested.values() for n in owners})
     where = sorted(contested)[0]
     raise RouteError(f"nets {names} still within the Metal1 space after {MAX_ROUNDS} rounds, "
-                     f"{len(contested)} points, first at ({where[0] * grid.step}, {where[1] * grid.step}) nm")
+                     f"{len(contested)} points, first at ({grid.xs[where[0]]}, {grid.ys[where[1]]}) nm")

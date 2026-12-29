@@ -1,0 +1,877 @@
+{
+  "schema_version": 3,
+  "engine": "klayout",
+  "layout": {
+    "path": "layout/folded/gds/sg13g2_a21oi_1.gds",
+    "scope": "repo"
+  },
+  "reference": {
+    "path": "layout/folded/lvs/netlists/sg13g2_a21oi_1.spice",
+    "scope": "repo"
+  },
+  "top": "sg13g2_a21oi_1",
+  "reference_top": "SG13G2_A21OI_1",
+  "reference_conversion": {
+    "form": "subckt-call",
+    "deck": "sg13g2",
+    "device_map": null
+  },
+  "parameter_tolerance": null,
+  "options": {
+    "combine_devices": true,
+    "combine_devices_per_circuit": null,
+    "combine_devices_max_attempts": 25,
+    "flatten_layout": false,
+    "flatten_reference": false,
+    "netgen_setup": null,
+    "parameter_tolerance": null,
+    "compare_parameters": null,
+    "power_connectivity": null,
+    "anchor_top_level_pins": null,
+    "strict_top_level_pin_count": false,
+    "compare_mos_flavour": false,
+    "ignore_mos_bulk": false,
+    "supply_nets": [
+      "GND",
+      "VCC",
+      "VDD",
+      "VGND",
+      "VPWR",
+      "VSS"
+    ],
+    "finfet_bulk": null,
+    "normalize_stacks": false
+  },
+  "hints_applied": null,
+  "constant_nets_applied": null,
+  "status": "match",
+  "power_connectivity": {
+    "status": "unchecked",
+    "reason": "reference.form is 'subckt-call', whose reference netlist carries its own power/ground pins and nets -- they take part in the ordinary compare, so this check (which exists to cover the signal-only 'gate-level-verilog' form) does not apply",
+    "power_pins": [],
+    "power_pins_derivation": null,
+    "instance_count": 0,
+    "expected_nets": null,
+    "unchecked_expected_pins": [],
+    "excluded_pins": [],
+    "well_pin_method": null,
+    "substrate_pin_method": null,
+    "findings": [],
+    "finding_count": 0
+  },
+  "body_verification": {
+    "status": "verified",
+    "reason": null,
+    "device_classes": [],
+    "device_count": 0,
+    "inspected_count": 6,
+    "findings": [],
+    "finding_count": 0
+  },
+  "top_level_pin_anchoring": {
+    "enabled": false,
+    "anchored_pin_count": 0
+  },
+  "device_parameter_coverage": [
+    {
+      "class": "nfet",
+      "device_kind": "mos",
+      "layout_devices": 3,
+      "reference_devices": 3,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ],
+      "warning_absent_reason": "The ['AD', 'AS', 'PD', 'PS'] parameter(s) of this mos class are *secondary* -- KLayout declares them non-primary and kdb.NetlistComparer compares primary parameters only -- so none of them took part in this compare and each is NOT verified: they could differ between the two sides by any amount and this run would still report 'match'. No device.geometry_not_compared entry is raised for them. That warning is reserved for resistor and capacitor classes, whose whole geometry sits outside a default compare; a MOS class's L/W are primary and compared by default, so a warning here would land on essentially every klt lvs run. The compared parameter(s) in this run were ['L', 'W']. Only this block names these secondary parameters: mismatches[] and category_counts carry nothing about them, so a gate that must reject an unverified parameter has to read not_compared (see docs/cli/lvs.md, 'device.geometry_not_compared')."
+    },
+    {
+      "class": "pfet",
+      "device_kind": "mos",
+      "layout_devices": 3,
+      "reference_devices": 3,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ],
+      "warning_absent_reason": "The ['AD', 'AS', 'PD', 'PS'] parameter(s) of this mos class are *secondary* -- KLayout declares them non-primary and kdb.NetlistComparer compares primary parameters only -- so none of them took part in this compare and each is NOT verified: they could differ between the two sides by any amount and this run would still report 'match'. No device.geometry_not_compared entry is raised for them. That warning is reserved for resistor and capacitor classes, whose whole geometry sits outside a default compare; a MOS class's L/W are primary and compared by default, so a warning here would land on essentially every klt lvs run. The compared parameter(s) in this run were ['L', 'W']. Only this block names these secondary parameters: mismatches[] and category_counts carry nothing about them, so a gate that must reject an unverified parameter has to read not_compared (see docs/cli/lvs.md, 'device.geometry_not_compared')."
+    }
+  ],
+  "reference_parameter_coverage": [
+    {
+      "class": "nfet",
+      "device_kind": "mos",
+      "cards": 3,
+      "read": [
+        "l",
+        "m",
+        "ng",
+        "w"
+      ],
+      "ignored": [],
+      "dropped": [
+        "ng"
+      ]
+    },
+    {
+      "class": "pfet",
+      "device_kind": "mos",
+      "cards": 3,
+      "read": [
+        "l",
+        "m",
+        "w"
+      ],
+      "ignored": [],
+      "dropped": [
+        "ng"
+      ]
+    }
+  ],
+  "mismatches_omitted": false,
+  "mismatch_count": 2,
+  "error_count": 0,
+  "category_counts": {
+    "reference.parameter_dropped": 2
+  },
+  "category_error_counts": {},
+  "counts": {
+    "nets": {
+      "layout": 8,
+      "reference": 8,
+      "matched": 8
+    },
+    "devices": {
+      "layout": 6,
+      "reference": 6,
+      "matched": 6
+    },
+    "pins": {
+      "layout": 6,
+      "reference": 6,
+      "matched": 6
+    }
+  },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [],
+    "layout_only_pins_count": 0,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [],
+  "warnings": [],
+  "sg13g2_passive_pairing": {
+    "status": "all_devices_paired",
+    "findings": []
+  },
+  "device_classes": [
+    "nfet",
+    "pfet",
+    "cap_cmim",
+    "rfcmim",
+    "cap_cmomi",
+    "cap_cmomf",
+    "resistor",
+    "dantenna",
+    "dpantenna",
+    "inductor",
+    "inductor3"
+  ],
+  "environment": {
+    "engine": "klayout",
+    "engine_version": "0.30.14",
+    "netgen_binary": null,
+    "layout_sha256": "e5380068ac9c3892e1771d563a3162cfa4e7903f7ea0840804182a5c8bf6f133",
+    "reference_sha256": "a495027b44a79a47f4a7b26905f1c6b1ed0e9635e863a5886a54699600910f4c",
+    "reference_netlist_closure": [
+      {
+        "path": "layout/folded/lvs/netlists/sg13g2_a21oi_1.spice",
+        "scope": "repo",
+        "sha256": "a495027b44a79a47f4a7b26905f1c6b1ed0e9635e863a5886a54699600910f4c"
+      }
+    ],
+    "extracted_netlist": null
+  },
+  "provenance": {
+    "klt_version": "0.10.15.dev615+ga14b44f11295",
+    "klt_git_commit": "a14b44f112950352b0c3ee8b27615917e21b952c",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@a14b44f112950352b0c3ee8b27615917e21b952c",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": {
+      "name": "sg13g2",
+      "content_hash": "sha256:789879d45726d1c53e23e10c81beadab09be23121de330965428cb7df882d592",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:e5380068ac9c3892e1771d563a3162cfa4e7903f7ea0840804182a5c8bf6f133",
+      "role": "layout"
+    },
+    "klayout_version_mismatch": false
+  },
+  "mismatches": [
+    {
+      "category": "reference.parameter_dropped",
+      "severity": "warning",
+      "description": "reference device class 'nfet' was converted from 3 subcircuit-call card(s) (request.reference.form: \"subckt-call\") and the conversion did not carry instance parameter(s) 'ng' on XMN0 in 'sg13g2_a21oi_1', XMN1 in 'sg13g2_a21oi_1' -- each was dropped before the compare, which ran as if the card did not state it: a 'match' does not confirm the layout agrees with it, and a simulator reading the same card may see a different device. Parameters the conversion read for this class: 'l', 'm', 'ng', 'w'. Take a parameter the card should not state out of the reference, or set options.strict_reference_parameters to fail the run on it (see docs/cli/lvs.md, 'reference.parameter_dropped')",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "nfet"
+      },
+      "property": null,
+      "details": {
+        "device_kind": "mos",
+        "cards": 3,
+        "read_parameters": [
+          "l",
+          "m",
+          "ng",
+          "w"
+        ],
+        "ignored_parameters": [],
+        "dropped_parameters": [
+          {
+            "parameter": "ng",
+            "instance_count": 2,
+            "instances": [
+              {
+                "instance": "XMN0",
+                "circuit": "sg13g2_a21oi_1"
+              },
+              {
+                "instance": "XMN1",
+                "circuit": "sg13g2_a21oi_1"
+              }
+            ],
+            "instances_truncated": false
+          }
+        ]
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "reference.parameter_dropped",
+      "severity": "warning",
+      "description": "reference device class 'pfet' was converted from 3 subcircuit-call card(s) (request.reference.form: \"subckt-call\") and the conversion did not carry instance parameter(s) 'ng' on XMP0 in 'sg13g2_a21oi_1', XMP1 in 'sg13g2_a21oi_1', XMP2 in 'sg13g2_a21oi_1' -- each was dropped before the compare, which ran as if the card did not state it: a 'match' does not confirm the layout agrees with it, and a simulator reading the same card may see a different device. Parameters the conversion read for this class: 'l', 'm', 'w'. Take a parameter the card should not state out of the reference, or set options.strict_reference_parameters to fail the run on it (see docs/cli/lvs.md, 'reference.parameter_dropped')",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "pfet"
+      },
+      "property": null,
+      "details": {
+        "device_kind": "mos",
+        "cards": 3,
+        "read_parameters": [
+          "l",
+          "m",
+          "w"
+        ],
+        "ignored_parameters": [],
+        "dropped_parameters": [
+          {
+            "parameter": "ng",
+            "instance_count": 3,
+            "instances": [
+              {
+                "instance": "XMP0",
+                "circuit": "sg13g2_a21oi_1"
+              },
+              {
+                "instance": "XMP1",
+                "circuit": "sg13g2_a21oi_1"
+              },
+              {
+                "instance": "XMP2",
+                "circuit": "sg13g2_a21oi_1"
+              }
+            ],
+            "instances_truncated": false
+          }
+        ]
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    }
+  ],
+  "net_correspondence": [
+    {
+      "layout": "A1",
+      "layout_id": 3,
+      "layout_structural_id": "$2.g,$8.g",
+      "layout_circuit": "sg13g2_a21oi_1",
+      "layout_anchor": {
+        "cell": "sg13g2_a21oi_1",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 1.88,
+          "bottom": 1.11,
+          "right": 2.18,
+          "top": 1.41
+        }
+      },
+      "reference": "A1",
+      "reference_id": 0,
+      "reference_structural_id": "N0.g,P0.g",
+      "reference_circuit": "SG13G2_A21OI_1",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "A2",
+      "layout_id": 4,
+      "layout_structural_id": "$3.g,$9.g",
+      "layout_circuit": "sg13g2_a21oi_1",
+      "layout_anchor": {
+        "cell": "sg13g2_a21oi_1",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 2.46,
+          "bottom": 1.74,
+          "right": 2.76,
+          "top": 2.04
+        }
+      },
+      "reference": "A2",
+      "reference_id": 1,
+      "reference_structural_id": "N1.g,P1.g",
+      "reference_circuit": "SG13G2_A21OI_1",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "B1",
+      "layout_id": 2,
+      "layout_structural_id": "$1.g,$6.g",
+      "layout_circuit": "sg13g2_a21oi_1",
+      "layout_anchor": {
+        "cell": "sg13g2_a21oi_1",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.72,
+          "bottom": 1.53,
+          "right": 1.02,
+          "top": 1.83
+        }
+      },
+      "reference": "B1",
+      "reference_id": 2,
+      "reference_structural_id": "N2.g,P2.g",
+      "reference_circuit": "SG13G2_A21OI_1",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "\\$3",
+      "layout_id": 1,
+      "layout_structural_id": "$2.d,$3.s",
+      "layout_circuit": "sg13g2_a21oi_1",
+      "layout_anchor": {
+        "cell": "sg13g2_a21oi_1",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 2.24,
+          "bottom": 0.62,
+          "right": 2.4,
+          "top": 0.78
+        }
+      },
+      "reference": "N1",
+      "reference_id": 6,
+      "reference_structural_id": "N0.s,N1.d",
+      "reference_circuit": "SG13G2_A21OI_1",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$7",
+      "layout_id": 5,
+      "layout_structural_id": "$6.s,$8.s,$9.d",
+      "layout_circuit": "sg13g2_a21oi_1",
+      "layout_anchor": {
+        "cell": "sg13g2_a21oi_1",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.5,
+          "bottom": 2.3,
+          "right": 0.66,
+          "top": 2.46
+        }
+      },
+      "reference": "N2",
+      "reference_id": 7,
+      "reference_structural_id": "P0.s,P1.s,P2.d",
+      "reference_circuit": "SG13G2_A21OI_1",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 6,
+      "layout_structural_id": "$6.b,$6.d,$8.b,$9.b",
+      "layout_circuit": "sg13g2_a21oi_1",
+      "layout_anchor": {
+        "cell": "sg13g2_a21oi_1",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.5,
+          "bottom": 3.4,
+          "right": 0.66,
+          "top": 3.56
+        }
+      },
+      "reference": "VDD",
+      "reference_id": 4,
+      "reference_structural_id": "P0.b,P1.b,P2.b,P2.s",
+      "reference_circuit": "SG13G2_A21OI_1",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 7,
+      "layout_structural_id": "$1.b,$1.s,$2.b,$3.b,$3.d",
+      "layout_circuit": "sg13g2_a21oi_1",
+      "layout_anchor": {
+        "cell": "sg13g2_a21oi_1",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.5,
+          "bottom": -0.2,
+          "right": 0.66,
+          "top": -0.04
+        }
+      },
+      "reference": "VSS",
+      "reference_id": 5,
+      "reference_structural_id": "N0.b,N1.b,N1.s,N2.b,N2.s",
+      "reference_circuit": "SG13G2_A21OI_1",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "Y",
+      "layout_id": 0,
+      "layout_structural_id": "$1.d,$2.s,$8.d,$9.s",
+      "layout_circuit": "sg13g2_a21oi_1",
+      "layout_anchor": {
+        "cell": "sg13g2_a21oi_1",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 1.66,
+          "bottom": 0.48,
+          "right": 1.82,
+          "top": 0.64
+        }
+      },
+      "reference": "Y",
+      "reference_id": 3,
+      "reference_structural_id": "N0.d,N2.d,P0.d,P1.d",
+      "reference_circuit": "SG13G2_A21OI_1",
+      "reference_anchor": null,
+      "pin": true
+    }
+  ],
+  "device_correspondence": [
+    {
+      "reference": {
+        "circuit": "SG13G2_A21OI_1",
+        "class": "NFET",
+        "name": "N0",
+        "members": [
+          {
+            "name": "N0",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "SG13G2_A21OI_1",
+              "device": "N0",
+              "instance": "XMN0"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "sg13g2_a21oi_1",
+        "class": "nfet",
+        "name": "$2",
+        "members": [
+          {
+            "class": "nfet",
+            "name": "$2",
+            "placement": {
+              "cell": "sg13g2_a21oi_1",
+              "instance_path": [],
+              "x_um": 2.03,
+              "y_um": 0.65
+            },
+            "source": {
+              "circuit": "sg13g2_a21oi_1",
+              "device": "$2",
+              "instance": null
+            }
+          },
+          {
+            "class": "nfet",
+            "name": "$5",
+            "placement": {
+              "cell": "sg13g2_a21oi_1",
+              "instance_path": [],
+              "x_um": 3.77,
+              "y_um": 0.65
+            },
+            "source": {
+              "circuit": "sg13g2_a21oi_1",
+              "device": "$5",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "SG13G2_A21OI_1",
+        "class": "NFET",
+        "name": "N1",
+        "members": [
+          {
+            "name": "N1",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "SG13G2_A21OI_1",
+              "device": "N1",
+              "instance": "XMN1"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "sg13g2_a21oi_1",
+        "class": "nfet",
+        "name": "$3",
+        "members": [
+          {
+            "class": "nfet",
+            "name": "$3",
+            "placement": {
+              "cell": "sg13g2_a21oi_1",
+              "instance_path": [],
+              "x_um": 2.61,
+              "y_um": 0.65
+            },
+            "source": {
+              "circuit": "sg13g2_a21oi_1",
+              "device": "$3",
+              "instance": null
+            }
+          },
+          {
+            "class": "nfet",
+            "name": "$4",
+            "placement": {
+              "cell": "sg13g2_a21oi_1",
+              "instance_path": [],
+              "x_um": 3.19,
+              "y_um": 0.65
+            },
+            "source": {
+              "circuit": "sg13g2_a21oi_1",
+              "device": "$4",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "SG13G2_A21OI_1",
+        "class": "NFET",
+        "name": "N2",
+        "members": [
+          {
+            "name": "N2",
+            "class": "NFET",
+            "placement": null,
+            "source": {
+              "circuit": "SG13G2_A21OI_1",
+              "device": "N2",
+              "instance": "XMN2"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "sg13g2_a21oi_1",
+        "class": "nfet",
+        "name": "$1",
+        "members": [
+          {
+            "name": "$1",
+            "class": "nfet",
+            "placement": {
+              "cell": "sg13g2_a21oi_1",
+              "instance_path": [],
+              "x_um": 1.45,
+              "y_um": 0.65
+            },
+            "source": {
+              "circuit": "sg13g2_a21oi_1",
+              "device": "$1",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "SG13G2_A21OI_1",
+        "class": "PFET",
+        "name": "P0",
+        "members": [
+          {
+            "name": "P0",
+            "class": "PFET",
+            "placement": null,
+            "source": {
+              "circuit": "SG13G2_A21OI_1",
+              "device": "P0",
+              "instance": "XMP0"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "sg13g2_a21oi_1",
+        "class": "pfet",
+        "name": "$8",
+        "members": [
+          {
+            "class": "pfet",
+            "name": "$11",
+            "placement": {
+              "cell": "sg13g2_a21oi_1",
+              "instance_path": [],
+              "x_um": 3.77,
+              "y_um": 2.56
+            },
+            "source": {
+              "circuit": "sg13g2_a21oi_1",
+              "device": "$11",
+              "instance": null
+            }
+          },
+          {
+            "class": "pfet",
+            "name": "$8",
+            "placement": {
+              "cell": "sg13g2_a21oi_1",
+              "instance_path": [],
+              "x_um": 2.03,
+              "y_um": 2.56
+            },
+            "source": {
+              "circuit": "sg13g2_a21oi_1",
+              "device": "$8",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "SG13G2_A21OI_1",
+        "class": "PFET",
+        "name": "P1",
+        "members": [
+          {
+            "name": "P1",
+            "class": "PFET",
+            "placement": null,
+            "source": {
+              "circuit": "SG13G2_A21OI_1",
+              "device": "P1",
+              "instance": "XMP1"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "sg13g2_a21oi_1",
+        "class": "pfet",
+        "name": "$9",
+        "members": [
+          {
+            "class": "pfet",
+            "name": "$10",
+            "placement": {
+              "cell": "sg13g2_a21oi_1",
+              "instance_path": [],
+              "x_um": 3.19,
+              "y_um": 2.56
+            },
+            "source": {
+              "circuit": "sg13g2_a21oi_1",
+              "device": "$10",
+              "instance": null
+            }
+          },
+          {
+            "class": "pfet",
+            "name": "$9",
+            "placement": {
+              "cell": "sg13g2_a21oi_1",
+              "instance_path": [],
+              "x_um": 2.61,
+              "y_um": 2.56
+            },
+            "source": {
+              "circuit": "sg13g2_a21oi_1",
+              "device": "$9",
+              "instance": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "reference": {
+        "circuit": "SG13G2_A21OI_1",
+        "class": "PFET",
+        "name": "P2",
+        "members": [
+          {
+            "name": "P2",
+            "class": "PFET",
+            "placement": null,
+            "source": {
+              "circuit": "SG13G2_A21OI_1",
+              "device": "P2",
+              "instance": "XMP2"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "sg13g2_a21oi_1",
+        "class": "pfet",
+        "name": "$6",
+        "members": [
+          {
+            "class": "pfet",
+            "name": "$6",
+            "placement": {
+              "cell": "sg13g2_a21oi_1",
+              "instance_path": [],
+              "x_um": 0.87,
+              "y_um": 2.56
+            },
+            "source": {
+              "circuit": "sg13g2_a21oi_1",
+              "device": "$6",
+              "instance": null
+            }
+          },
+          {
+            "class": "pfet",
+            "name": "$7",
+            "placement": {
+              "cell": "sg13g2_a21oi_1",
+              "instance_path": [],
+              "x_um": 1.45,
+              "y_um": 2.56
+            },
+            "source": {
+              "circuit": "sg13g2_a21oi_1",
+              "device": "$7",
+              "instance": null
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "timing": {
+    "stages": {
+      "extract_layout": 0.028,
+      "reference_preparation": 0.005,
+      "netlist_preparation": 0.003,
+      "compare": 0.004
+    },
+    "total_seconds": 0.089,
+    "unattributed_seconds": 0.049,
+    "extract_layout": {
+      "stages": {
+        "read_layout": 0.002,
+        "l2n_extract_netlist": 0.006,
+        "region_preparation": 0.012,
+        "netlist_postprocess": 0.006,
+        "device_extraction": 0.0,
+        "diagnostics": 0.0,
+        "unsupported_devices": 0.0,
+        "unmodeled_marker_diagnostic": 0.0,
+        "extract_layout": 0.002
+      },
+      "total_seconds": 0.028,
+      "unattributed_seconds": 0.0
+    }
+  }
+}

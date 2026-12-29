@@ -1,0 +1,30 @@
+{
+ "_source": "The maze-plan half of ROADMAP.md's pilot-settings census (issue #531): one stage_order per cell of roadmap_placement_census.json, generated under the process and layout blocks of layout/pilot/config.json with endcap_landing. 'places': a committed order that draws. 'refused': one order the router gave up on; no order found by a time-bounded random search routed, which is not a proof that none exists.",
+ "places": {
+  "inv_1": ["Y!:A"],
+  "inv_2": ["Y!:A,A"],
+  "inv_4": ["Y!:A,A,A,A"],
+  "inv_8": ["Y!:A,A,A,A,A,A,A,A"],
+  "inv_16": ["Y!:A,A,A,A,A,A,A,A,A,A,A,A,A,A,A,A"],
+  "nand2_1": ["Y!:A,B"],
+  "and2_1": ["X_i!:A,B", "X:X_i"],
+  "buf_1": ["X_i!:A", "X:X_i"],
+  "nand2_2": ["Y!:B,A,A,B"],
+  "nor2_1": ["Y"],
+  "nor2_2": ["Y!:B,A,A,A,A,B,B,B"],
+  "or2_1": ["X_i:B,A,A,B", "X!:X_i"],
+  "or2_2": ["X:X_i,X_i", "X_i:B,A,A,B"],
+  "nand3_1": ["Y!:B,A,A,B,C,C"],
+  "nor3_1": ["Y:C,B,A,A,B,C"],
+  "o21ai_1": ["Y:A,B,B,A,C"],
+  "a21oi_1": ["Y:B1,B1,A1,A2,A2,A1"],
+  "nand4_1": ["Y!:B,A,A,B,C,D,D,C"],
+  "a22oi_1": ["X!:A2,A1,A1,A2,B2,B1,B1,B2"]
+ },
+ "refused": {
+  "nor4_1": ["Y:D,C,B,A,A,A,A,B,B,B,C,C,C,D,D,D"],
+  "xor2_1": ["B_b!:B,B", "A_b:A,A", "X_i:A_b,B,B_b,A,A,B_b,B,A_b", "X:X_i"],
+  "xnor2_1": ["A_b!:A,A", "Y:B,B_b,B_b,B,A_b,A,A,A_b", "B_b:B,B"],
+  "mux2_1": ["X:X_i", "S_b:S,S", "X_i:A0,A1,S,S_b,S_b,S,A1,A0"]
+ }
+}
