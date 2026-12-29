@@ -1,0 +1,218 @@
+"""The add8 benchmark view with `nor2_1`, `a21oi_1` and `o21ai_1` added (issue #540).
+
+    PDK_ROOT=<root> python3 -m sim.characterize.add8_ext extract
+    python3 -m sim.characterize.add8_ext characterize --pdk-dir <IHP-Open-PDK>/ihp-sg13g2
+    python3 -m sim.characterize.add8_ext check
+
+``extract`` writes one parasitic-annotated netlist per folded cell (`klt extract`).
+``characterize`` measures those netlists with the same runner, table axes and
+settling window as the four-cell benchmark view, then writes a *new* Liberty and
+LEF: the four cells of ``views/sg13g2_stdcells_add8_own_tt_1p20v_25c.lib``, byte
+for byte, plus the three, each with the area of its own layout. No existing view
+is written. ``check`` is tool-free and verifies the committed files.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from .request import DEFAULT_CORNER, library_view_name
+from .runner import RECORDS_DIR, characterize_library
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "layout"))
+import gen_abstracts  # noqa: E402  (layout/ is a script directory, not a package)
+
+NAME = library_view_name(DEFAULT_CORNER, family="sg13g2_stdcells_add8_ext")
+LIB = ROOT / "views" / f"{NAME}.lib"
+LEF = ROOT / "views" / "sg13g2_stdcells_add8_ext.lef"
+PROVENANCE = Path(str(LIB) + ".provenance")
+BASE_LIB = ROOT / "views" / f"{library_view_name(DEFAULT_CORNER, family='sg13g2_stdcells_add8_own')}.lib"
+BASE_LEF = ROOT / "views" / "sg13g2_stdcells.lef"
+BASE_CONFIG = ROOT / "layout" / "example_config.json"
+CONFIG = ROOT / "layout" / "folded" / "config.json"
+GDS_DIR = ROOT / "layout" / "folded" / "gds"
+NETLISTS = Path(__file__).resolve().parent / "add8_ext"
+
+LEF_NOTE = ("# add8 benchmark only (issue #540): the macros of sg13g2_stdcells.lef (0.42 um gate\n"
+            "# pitch) plus three of layout/folded (0.58 um). The latter are not multiples of the\n"
+            "# SITE width, so this file is not evidence that the cells place in one row.\n")
+
+
+class ViewError(RuntimeError):
+    pass
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def _rel(path: Path) -> str:
+    return str(Path(path).relative_to(ROOT))
+
+
+def folded_cells(config: Path = CONFIG) -> list[dict]:
+    return json.loads(config.read_text())["cells"]
+
+
+def cell_blocks(text: str) -> dict[str, str]:
+    """Each Liberty cell group, verbatim, by name."""
+    pattern = r"^([ \t]*)cell\s*\((\w+)\)\s*\{.*?^\1\}\n"
+    return {m[2]: m[0] for m in re.finditer(pattern, text, re.MULTILINE | re.DOTALL)}
+
+
+def lef_macro_blocks(text: str) -> dict[str, str]:
+    return {m[1]: m[0] for m in re.finditer(r"^MACRO (\S+)\n.*?^END \1\n", text, re.MULTILINE | re.DOTALL)}
+
+
+def _header(text: str) -> str:
+    """Everything before the first cell group, without the library's own name."""
+    head = text[:re.search(r"^[ \t]*cell\s*\(", text, re.MULTILINE).start()]
+    return re.sub(r"^library\s*\(\w+\)", "library ()", head, flags=re.MULTILINE)
+
+
+def merge_liberty(base: str, added: str, name: str) -> str:
+    """``base`` under the library name ``name`` with every cell group of ``added`` appended.
+
+    Refuses views whose headers (units, voltage, thresholds, table templates) differ.
+    """
+    if _header(base) != _header(added):
+        raise ViewError("the two Liberty views have different headers (units, corner or table axes)")
+    blocks = cell_blocks(added)
+    clash = sorted(set(blocks) & set(cell_blocks(base)))
+    if clash:
+        raise ViewError(f"cells defined in both views: {', '.join(clash)}")
+    body, closing, tail = base.rpartition("}")
+    merged = body + "".join(blocks.values()) + closing + tail
+    merged, count = re.subn(r"^library\s*\(\w+\)", f"library ({name})", merged, flags=re.MULTILINE)
+    if count != 1:
+        raise ViewError("expected exactly one library group")
+    return merged
+
+
+def merged_lef() -> str:
+    """The shipped LEF plus one macro per folded cell, built from the committed GDS."""
+    config = gen_abstracts._load_config(CONFIG)
+    folded = lef_macro_blocks(gen_abstracts.build(config, GDS_DIR)[0])
+    header = ("# Written by sim/characterize/add8_ext.py; do not edit. The first block below is\n"
+              "# sg13g2_stdcells.lef unchanged.\n")
+    return header + LEF_NOTE + BASE_LEF.read_text() + "".join(f"\n{block}" for block in folded.values())
+
+
+def extract(pdk_root: str) -> None:
+    """`klt extract` of every folded cell, run from the repo root so paths stay relative."""
+    NETLISTS.mkdir(exist_ok=True)
+    for cell in folded_cells():
+        name = cell["name"]
+        pins = ",".join([*cell["inputs"], *sorted(cell["outputs"]), "VDD", "VSS"])
+        proc = subprocess.run(
+            ["klt", "extract", _rel(GDS_DIR / f"{name}.gds"), "--deck", "sg13g2", "--parasitics",
+             "--pins", pins, "--top", name, "--pdk", "sg13g2", "--pdk-root", pdk_root,
+             "-o", _rel(NETLISTS / f"{name}.spice"), "--format", "json"],
+            cwd=ROOT, capture_output=True, text=True, check=False)
+        if proc.returncode:
+            raise ViewError(f"klt extract failed on {name}: {proc.stdout}{proc.stderr}"[:4000])
+        (NETLISTS / f"{name}.extract.json").write_text(proc.stdout)
+
+
+def characterize(pdk_dir: Path) -> None:
+    with tempfile.TemporaryDirectory(prefix="sg13g2-add8-ext-") as tmp:
+        tmp = Path(tmp)
+        staged = tmp / f"{NAME}.lib"
+        record = characterize_library(CONFIG, DEFAULT_CORNER, pdk_dir, lib_path=staged,
+                                      netlist_dir=NETLISTS)
+        run = json.loads(Path(str(staged) + ".provenance").read_text())
+        base = json.loads(Path(str(BASE_LIB) + ".provenance").read_text())
+        differences = [k for k in ("klt_version", "simulator", "pdk", "corner") if run[k] != base[k]]
+        config = gen_abstracts._load_config(CONFIG)
+        areas = gen_abstracts.build(config, GDS_DIR)[1]
+        added = gen_abstracts.apply_areas(staged.read_text(), areas)
+        LIB.write_text(merge_liberty(BASE_LIB.read_text(), added, NAME))
+    LEF.write_text(merged_lef())
+    cells = {}
+    for name in base["cells"]:
+        cells[name] = {"netlist": "schematic (design/gen_netlists.py)",
+                       "tables_from": base["evidence_record"],
+                       "layout_config": _rel(BASE_CONFIG),
+                       "gds": f"layout/gds/{name}.gds",
+                       "gds_sha256": sha256(ROOT / f"layout/gds/{name}.gds")}
+    for cell in folded_cells():
+        name = cell["name"]
+        cells[name] = {"netlist": _rel(NETLISTS / f"{name}.spice"),
+                       "netlist_sha256": sha256(NETLISTS / f"{name}.spice"),
+                       "tables_from": record.stem,
+                       "layout_config": _rel(CONFIG),
+                       "gds": _rel(GDS_DIR / f"{name}.gds"),
+                       "gds_sha256": sha256(GDS_DIR / f"{name}.gds")}
+    provenance = {"library": NAME, "liberty_sha256": sha256(LIB), "lef": _rel(LEF), "lef_sha256": sha256(LEF),
+                  "base_liberty": _rel(BASE_LIB), "base_liberty_sha256": sha256(BASE_LIB),
+                  "characterization": run, "differs_from_base": differences, "cells": cells}
+    PROVENANCE.write_text(json.dumps(provenance, indent=2, sort_keys=True) + "\n")
+    print(record)
+
+
+def check() -> list[str]:
+    """Problems with the committed files; empty when they agree with their sources."""
+    problems = []
+    prov = json.loads(PROVENANCE.read_text())
+    for path, digest in ((LIB, prov["liberty_sha256"]), (LEF, prov["lef_sha256"]),
+                         (BASE_LIB, prov["base_liberty_sha256"])):
+        if sha256(path) != digest:
+            problems.append(f"{_rel(path)} does not match its recorded sha256")
+    if LEF.read_text() != merged_lef():
+        problems.append(f"{_rel(LEF)} is not what the shipped LEF and the folded GDS give")
+    blocks, base = cell_blocks(LIB.read_text()), cell_blocks(BASE_LIB.read_text())
+    if sorted(blocks) != sorted(prov["cells"]):
+        problems.append("the Liberty cell set differs from the provenance")
+    problems += [f"{name}: cell group differs from the four-cell view"
+                 for name, block in base.items() if blocks.get(name) != block]
+    sizes = gen_abstracts.parse_lef(LEF.read_text())["macros"]
+    areas = gen_abstracts.liberty_areas(LIB.read_text())
+    for name, cell in prov["cells"].items():
+        width, height = sizes[name]["size"]
+        if areas.get(name) != gen_abstracts.area_string(width, height):
+            problems.append(f"{name}: Liberty area {areas.get(name)} is not its LEF macro's")
+        for key in ("gds", "netlist"):
+            if f"{key}_sha256" in cell and sha256(ROOT / cell[key]) != cell[f"{key}_sha256"]:
+                problems.append(f"{name}: {cell[key]} does not match its recorded sha256")
+    for cell in folded_cells():
+        name = cell["name"]
+        report = json.loads((NETLISTS / f"{name}.extract.json").read_text())
+        if report["provenance"]["input"]["content_hash"] != "sha256:" + prov["cells"][name]["gds_sha256"]:
+            problems.append(f"{name}: the extraction read another GDS")
+        if report["netlist_sha256"].removeprefix("sha256:") != prov["cells"][name]["netlist_sha256"]:
+            problems.append(f"{name}: the netlist is not the one the extraction wrote")
+    if not (RECORDS_DIR / f"{prov['characterization']['evidence_record']}.md").is_file():
+        problems.append("the characterization record is missing")
+    return problems
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="python3 -m sim.characterize.add8_ext")
+    ap.add_argument("step", choices=["extract", "characterize", "check"])
+    ap.add_argument("--pdk-root", default=os.environ.get("PDK_ROOT", ""), help="for extract")
+    ap.add_argument("--pdk-dir", type=Path, help="for characterize: a clean IHP-Open-PDK ihp-sg13g2 checkout")
+    args = ap.parse_args(argv)
+    if args.step == "extract":
+        extract(args.pdk_root)
+    elif args.step == "characterize":
+        if not args.pdk_dir:
+            ap.error("characterize needs --pdk-dir")
+        characterize(args.pdk_dir.resolve())
+    else:
+        problems = check()
+        print("\n".join(problems) or "pass")
+        return 1 if problems else 0
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
