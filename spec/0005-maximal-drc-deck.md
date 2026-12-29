@@ -311,3 +311,23 @@ recorded here so the reversal it allows has a starting point:
   pitch at which this cell placed, not a chosen one), and any device width.
 - Any rule of either deck: this record says which decks count, not what they
   ask for.
+
+## Later evidence for 0005-R2 (issue #529)
+
+Added after this record's ratification of 0005-R1. It changes no row and no
+status: **0005-R2 stays proposed**, and ratifying it is a later PR's act. The
+sections above describe the #494 pilot as measured then.
+
+A redraw of `sg13g2_nand2_1`, recorded in `layout/pilot/abuttable/RECORD.md`,
+puts both body ties in a column inside the cell, off the rails, and makes the
+cell 2940 nm (7 x 420) wide. Measured on it: `clean`, 0 violations, on the
+curated deck and on `sg13g2_maximal.drc` (the sha256 named above, its rule
+categories asserted) for the cell alone and for `row`, `row_my`, `vss` and
+`vdd`; every pin of both instances on the first instance's 0.42 um grid in all
+four; LVS `match` for the cell alone. The maximal-deck run of the cell alone
+carries the negative control; the abutted runs do not.
+
+The redraw takes neither of the two answers "The redraw this needs" names: not
+rail taps that survive the mirror, and not the sibling's tap cell. The record
+says why. It is one cell against itself; neighbours other than itself and LVS
+of abutted cells are still not established.

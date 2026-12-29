@@ -8164,5 +8164,232 @@ class MaximalDeckPilot(unittest.TestCase):
                                       gl.gn.contact_floor_nm(self.cfg["layout"])), self.netlist.decode())
 
 
+
+class AbuttablePilot(unittest.TestCase):
+    """Issue #529: the pilot redrawn with its body ties in a column off the
+    rails, clean alone and abutted on both decks. Tool-free: the reports are
+    read and hashed against the bytes they graded."""
+
+    ROOT_ = PILOT_ROOT / "abuttable"
+    PLACEMENTS = ("row", "row_my", "vss", "vdd", "row_left")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cfg = json.loads((cls.ROOT_ / "config.json").read_text())
+        cls.gds = cls.ROOT_ / "gds" / "sg13g2_nand2_1.gds"
+
+    def reports(self):
+        yield self.gds, self.ROOT_ / "drc" / "sg13g2_nand2_1"
+        for case in self.PLACEMENTS:
+            name = f"abuttable_{case}"
+            yield self.ROOT_ / "abut" / f"{name}.gds", self.ROOT_ / "abut" / "drc" / name
+
+    def test_the_cell_and_placements_are_fresh(self):
+        self.assertEqual(gl.generate(copy.deepcopy(self.cfg)), {"sg13g2_nand2_1.gds": self.gds.read_bytes()})
+        r = subprocess.run([sys.executable, str(PILOT_ROOT / "abut.py"), "--set", "abuttable", "--check"],
+                           capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout), (0, "abut: 5 GDS fresh\n"), r.stderr)
+
+    def test_every_pin_of_every_instance_is_on_the_grid(self):
+        sys.path.insert(0, str(PILOT_ROOT))
+        self.addCleanup(sys.path.remove, str(PILOT_ROOT))
+        import abut
+
+        S, W, H = layout_of(self.cfg["cells"][0], self.cfg)
+        self.assertEqual((W, W % 420, H), (2940, 0, 3360))
+        self.assertEqual(off_grid_labels(S, 420), [])
+        found = abut.off_grid_pins(abut.ABUTTABLE_CONFIGS, abut.ABUTTABLE_CASES)
+        self.assertEqual(found, {f"abuttable_{case}": [] for case in self.PLACEMENTS})
+
+    def test_the_record_states_the_drawn_edges_and_the_curated_coverage(self):
+        S, _, H = layout_of(self.cfg["cells"][0], self.cfg)
+        well = min(b[1] for b in S.boxes if b[0] == "nwell")
+        poly_y0 = min(b[2] for b in S.boxes if b[0] == "gatpoly")
+        poly_y1 = max(b[4] for b in S.boxes if b[0] == "gatpoly")
+        self.assertEqual((well, poly_y0, poly_y1, H), (-130, 220, 3140, 3360))
+        text = " ".join((self.ROOT_ / "RECORD.md").read_text().split())
+        self.assertIn(f"reaches {-well} nm past the left edge", text)
+        self.assertIn(f"y = {poly_y0} and {poly_y1} nm", text)
+        for _, stem in self.reports():
+            coverage = json.loads(stem.with_name(stem.name + ".json").read_text())["coverage"]
+            for key in ("rules_skipped", "deck_scope", "layers_in_stream_without_rules"):
+                for item in coverage[key]:
+                    self.assertIn(f"`{item}`", text, f"{stem.name}: {key}")
+
+    def test_both_decks_read_clean_alone_and_abutted(self):
+        for gds, stem in self.reports():
+            sha = "sha256:" + hashlib.sha256(gds.read_bytes()).hexdigest()
+            for suffix in (".json", ".maximal.json"):
+                with self.subTest(report=stem.name + suffix):
+                    d = json.loads(stem.with_name(stem.name + suffix).read_text())
+                    self.assertEqual((d["status"], d["violation_count"]), ("clean", 0))
+                    self.assertEqual(d["provenance"]["input"]["content_hash"], sha)
+                    if suffix == ".maximal.json":
+                        self.assertEqual(d["provenance"]["deck"]["content_hash"], MaximalDeckPilot.MAXIMAL_DECK)
+                        self.assertIs(d["coverage_assertion"]["satisfied"], True)
+                    else:
+                        self.assertEqual(d["deck"], "sg13g2")
+
+    def test_the_maximal_deck_verdict_carries_its_negative_control(self):
+        d = json.loads((self.ROOT_ / "drc" / "sg13g2_nand2_1.maximal.json").read_text())
+        control = d["negative_control"]
+        self.assertEqual((control["status"], control["violation_count"], sorted(control["rules_found"])),
+                         ("passed", 37, MaximalDeckPilot.FIVE))
+
+    def test_the_cell_matches_its_netlist_with_its_bodies_tied(self):
+        lvs = json.loads((self.ROOT_ / "lvs" / "sg13g2_nand2_1.json").read_text())
+        netlist = (self.ROOT_ / "lvs" / "netlists" / "sg13g2_nand2_1.spice").read_bytes()
+        self.assertEqual((lvs["status"], lvs["error_count"], lvs["mismatch_count"]), ("match", 0, 0))
+        self.assertEqual(lvs["environment"]["layout_sha256"], hashlib.sha256(self.gds.read_bytes()).hexdigest())
+        self.assertEqual(lvs["environment"]["reference_sha256"], hashlib.sha256(netlist).hexdigest())
+        # Six nets: A, B, Y, the series node, VDD, VSS -- no floating body.
+        self.assertEqual(lvs["counts"]["nets"], {"layout": 6, "reference": 6, "matched": 6})
+        self.assertEqual(netlist.decode(), gl.gn.render(self.cfg["cells"][0], self.cfg["process"], "config.json",
+                                                        gl.gn.contact_floor_nm(self.cfg["layout"])))
+
+    def test_no_tie_comes_near_a_rail(self):
+        """What lets a mirrored row share a rail: no diffusion or contact
+        within half an activ or contact space of either row edge."""
+        S, _, H = layout_of(self.cfg["cells"][0], self.cfg)
+        R = self.cfg["layout"]["rules"]
+        for layer, space in (("activ", R["activ_space_nm"]), ("cont", R["cont_space_nm"])):
+            for _, _, y0, _, y1 in (b for b in S.boxes if b[0] == layer):
+                self.assertTrue(space / 2 <= y0 and y1 <= H - space / 2, (layer, y0, y1))
+
+    def test_ties_and_device_implants_keep_their_enclosures(self):
+        """Every emitted rectangle, both tie types and both device strips, at
+        the pilot settings and at ones that move the tie or its contacts."""
+        for rules, column in (({}, 310), ({"tap_implant_enc_nm": 120}, 410),
+                              ({"activ_enc_cont_nm": 75}, 340)):
+            with self.subTest(rules=rules):
+                cfg = copy.deepcopy(self.cfg)
+                cfg["layout"]["rules"].update(rules)
+                cfg["layout"]["tap_column_nm"] = column
+                R = cfg["layout"]["rules"]
+                S, _, _ = layout_of(cfg["cells"][0], cfg)
+                boxes = {k: [b[1:] for b in S.boxes if b[0] == k] for k in ("activ", "cont", "nsd", "psd")}
+                ties = sorted((a for a in boxes["activ"] if a[2] - a[0] < 500), key=lambda a: a[1])
+                devices = sorted((a for a in boxes["activ"] if a not in ties), key=lambda a: a[1])
+                self.assertEqual((len(ties), len(devices)), (2, 2))
+
+                def margin(inner, outer):
+                    return min(inner[0] - outer[0], inner[1] - outer[1], outer[2] - inner[2], outer[3] - inner[3])
+
+                for shapes, implants, enc in ((ties, ("psd", "nsd"), R["tap_implant_enc_nm"]),
+                                              (devices, ("nsd", "psd"), R["sd_enc_activ_nm"])):
+                    for activ, implant in zip(shapes, implants):
+                        best = max(margin(activ, i) for i in boxes[implant])
+                        self.assertGreaterEqual(best, enc, (implant, activ))
+                for tie in ties:
+                    cuts = [c for c in boxes["cont"] if margin(c, tie) >= 0]
+                    self.assertTrue(cuts, tie)
+                    for cut in cuts:
+                        self.assertGreaterEqual(margin(cut, tie), R["activ_enc_cont_nm"], (cut, tie))
+
+    def test_a_column_too_narrow_for_both_implants_is_refused(self):
+        for key, value in (("tap_column_nm", 300), ("tap_implant_enc_nm", 700)):
+            with self.subTest(key=key, value=value):
+                cfg = copy.deepcopy(self.cfg)
+                (cfg["layout"] if key == "tap_column_nm" else cfg["layout"]["rules"])[key] = value
+                with self.assertRaisesRegex(gl.PlaceError, "need a column of at least"):
+                    layout_of(cfg["cells"][0], cfg)
+
+    def test_the_well_encloses_the_pmos_strip_and_the_tie_at_the_row_edge(self):
+        """The well ends on the row edge, so the top margin holds both
+        enclosures or the placement is refused."""
+        for rules, need in (({}, 310), ({"nwell_enc_nactiv_nm": 350}, 350)):
+            with self.subTest(rules=rules):
+                cfg = copy.deepcopy(self.cfg)
+                cfg["layout"]["rules"].update(rules)
+                R = cfg["layout"]["rules"]
+                cfg["layout"]["p_diff_top_margin_nm"] = need
+                S, _, H = layout_of(cfg["cells"][0], cfg)
+                wells = [b[1:] for b in S.boxes if b[0] == "nwell"]
+                pmos = [b[1:] for b in S.boxes if b[0] == "activ" and b[4] == H - need]
+                self.assertEqual(len(pmos), 2)  # the strip and the well tie
+                for activ in pmos:
+                    enc = R["nwell_enc_nactiv_nm" if activ[2] - activ[0] < 500 else "nwell_enc_pactiv_nm"]
+                    best = max(min(activ[0] - w[0], activ[1] - w[1], w[2] - activ[2], w[3] - activ[3])
+                               for w in wells)
+                    self.assertGreaterEqual(best, enc, activ)
+                cfg["layout"]["p_diff_top_margin_nm"] = need - 10
+                with self.assertRaisesRegex(gl.PlaceError, f"under the {need} nm n-well enclosure"):
+                    layout_of(cfg["cells"][0], cfg)
+
+    def test_tie_implants_that_would_overlap_in_the_channel_are_refused(self):
+        """A column wide enough in x, so only the y clearance can refuse."""
+        cfg = copy.deepcopy(self.cfg)
+        cfg["layout"]["tap_column_nm"] = 2300
+        # Implants this deep also come near the neighbour's across the edges;
+        # a small psd space leaves the y clearance as the only thing tested.
+        cfg["layout"]["rules"]["psd_space_nm"] = 40
+        S, _, _ = layout_of(cfg["cells"][0], cfg)
+        ties = sorted((b[1:] for b in S.boxes if b[0] == "activ" and b[3] - b[1] < 500), key=lambda a: a[1])
+        channel = ties[1][1] - ties[0][3]
+        cfg["layout"]["rules"]["tap_implant_enc_nm"] = channel // 2
+        S, _, _ = layout_of(cfg["cells"][0], cfg)  # abutting is allowed
+        cfg["layout"]["rules"]["tap_implant_enc_nm"] = 800
+        with self.assertRaisesRegex(gl.PlaceError, "between the two ties"):
+            layout_of(cfg["cells"][0], cfg)
+
+    def test_a_cell_that_cannot_abut_itself_is_refused(self):
+        """Each places alone; beside a copy it shorts or breaks a space."""
+        for rules, layout, why in (
+                # Gate poly reaches both rails and joins the mirrored row's.
+                ({"poly_endcap_nm": 400}, {}, "across the VSS rail, gatpoly joins"),
+                # Poly stops short of the rail but under poly_space_nm apart.
+                ({"poly_endcap_nm": 320}, {}, "across the VSS rail.*gatpoly space"),
+                # Tie implant under psd_space_nm from the neighbour's implant.
+                ({"tap_implant_enc_nm": 380}, {"tap_column_nm": 2300}, "psd space")):
+            with self.subTest(rules=rules):
+                cfg = copy.deepcopy(self.cfg)
+                cfg["layout"].update(layout)
+                cfg["layout"]["rules"].update(rules)
+                if why == "psd space":
+                    # Another pairing fails the area rule first and would be
+                    # the one reported.
+                    del cfg["layout"]["rules"]["m1_min_area_nm2"]
+                with self.assertRaisesRegex(gl.PlaceError, why):
+                    layout_of(cfg["cells"][0], cfg)
+
+    def test_each_abutment_direction_is_measured(self):
+        """One implant square 50 nm inside each edge: 100 nm from its copy."""
+        R = self.cfg["layout"]["rules"]
+        W, H = 2000, 3000
+        for box, why in (((50, 1000, 250, 1200), "left edge"), ((1750, 1000, 1950, 1200), "in a row|right edge"),
+                         ((900, 50, 1100, 250), "VSS rail"), ((900, 2750, 1100, 2950), "VDD rail")):
+            with self.subTest(box=box):
+                self.assertRegex(gl._abutment_violation([("psd", *box)], [], W, H, R, ()), why)
+        self.assertIsNone(gl._abutment_violation([("psd", 900, 1000, 1100, 1200)], [], W, H, R, ()))
+
+    def test_values_off_the_grid_are_refused(self):
+        for key, value in (("tap_column_nm", 311), ("cell_width_step_nm", 421), ("tap_implant_enc_nm", 31)):
+            with self.subTest(key=key):
+                cfg = copy.deepcopy(self.cfg)
+                (cfg["layout"]["rules"] if key == "tap_implant_enc_nm" else cfg["layout"])[key] = value
+                with self.assertRaisesRegex(ValueError, f"{key} must be a multiple of the 10 nm grid"):
+                    gl.validate(cfg)
+
+    def test_the_new_keys_are_checked(self):
+        for drop in ("tap_column_nm", "tap_implant_enc_nm"):
+            with self.subTest(without=drop):
+                cfg = copy.deepcopy(self.cfg)
+                (cfg["layout"] if drop == "tap_column_nm" else cfg["layout"]["rules"]).pop(drop)
+                with self.assertRaisesRegex(ValueError, "go together"):
+                    gl.validate(cfg)
+        for key in ("tap_column_nm", "cell_width_step_nm"):
+            for bad in (0, -1, 1.5, "1", True):
+                with self.subTest(key=key, value=bad):
+                    cfg = copy.deepcopy(self.cfg)
+                    cfg["layout"][key] = bad
+                    with self.assertRaises(ValueError):
+                        gl.validate(cfg)
+
+    def test_the_width_step_is_set_apart_from_the_pitch(self):
+        cfg = copy.deepcopy(self.cfg)
+        cfg["layout"]["cell_width_step_nm"] = 1680
+        self.assertEqual(layout_of(cfg["cells"][0], cfg)[1], 3360)
+
+
 if __name__ == "__main__":
     unittest.main()
