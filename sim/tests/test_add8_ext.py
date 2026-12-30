@@ -125,3 +125,18 @@ def test_stale_characterization_inputs_are_neither_merged_nor_passed(tmp_path, m
     with pytest.raises(add8_ext.ViewError, match=message):
         add8_ext.merge()
     assert not any((tmp_path / name).exists() for name in ("LIB", "LEF", "PROVENANCE"))
+
+
+def test_check_and_merge_each_build_the_folded_abstracts_once(tmp_path, monkeypatch):
+    build, builds = add8_ext.gen_abstracts.build, []
+    monkeypatch.setattr(add8_ext.gen_abstracts, "build", lambda *a: builds.append(a) or build(*a))
+    assert add8_ext.check() == []
+    assert len(builds) == 1
+
+    committed = (add8_ext.LIB, add8_ext.LEF)
+    for name in ("LIB", "LEF", "PROVENANCE"):
+        monkeypatch.setattr(add8_ext, name, tmp_path / name)
+    monkeypatch.setattr(add8_ext, "_rel", str)  # the outputs are outside the repo
+    add8_ext.merge()
+    assert len(builds) == 2
+    assert [(tmp_path / n).read_bytes() for n in ("LIB", "LEF")] == [p.read_bytes() for p in committed]
