@@ -6,6 +6,16 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2026-12-29
 
+- **PR #552**: views: add the FF and SS Liberty views and the three-corner delay comparison (#544)
+- **PR #551**: layout: close nor3_1 abutment DRC and check all pairs of the 17 tie-column cells (#550)
+- **PR #548**: layout/tie-maze: draw the remaining maze-routable cells with the tie column (#545)
+- **PR #547**: sim/characterize: record netlist hashes and settling window; add the corner delay comparator (#544)
+- **PR #543**: docs: Guide document maintenance update
+- **PR #541**: layout/tie: draw the inverters and folded NOR/AOI/OAI cells with the in-cell tie column
+- **Issue #550** (closed): layout/tie-maze: close sg13g2_nor3_1 abutment DRC and run pairwise abutment checks across all 17 tie-column cells
+- **Issue #545** (closed): Draw the remaining maze-routable cells with the in-cell tie column
+- **Issue #544** (closed): Characterize the shipped cells at the FF and SS corners and commit both Liberty views
+- **Issue #539** (closed): Draw the inverters and folded NOR/AOI/OAI cells with the in-cell tie column so they pass DRC when abutted
 - **PR #542**: Add nor2_1, a21oi_1 and o21ai_1 at TT and re-measure the add8 benchmark (#540)
 - **PR #537**: flow/benchmark: measure seeded-vector switching energy in configured comparisons and gate committed records
 - **PR #538**: layout: let the maze plan draw folded devices so more cells place (#531)
