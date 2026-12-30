@@ -143,16 +143,19 @@ def merge_liberty(base: str, added: str, name: str) -> str:
                   flags=re.MULTILINE)
 
 
-def merged_liberty() -> str:
+def folded_abstracts() -> tuple[str, dict[str, str]]:
+    """``(lef, areas)`` of the folded cells, from one geometry-checked build of the committed GDS."""
+    return gen_abstracts.build(gen_abstracts._load_config(CONFIG), GDS_DIR)
+
+
+def merged_liberty(areas: dict[str, str]) -> str:
     """The base view plus the raw three-cell output with each cell's own layout area."""
-    areas = gen_abstracts.build(gen_abstracts._load_config(CONFIG), GDS_DIR)[1]
     return merge_liberty(BASE_LIB.read_text(), gen_abstracts.apply_areas(RAW_LIB.read_text(), areas), NAME)
 
 
-def merged_lef() -> str:
-    """The shipped LEF plus one macro per folded cell, built from the committed GDS."""
-    config = gen_abstracts._load_config(CONFIG)
-    folded = lef_macro_blocks(gen_abstracts.build(config, GDS_DIR)[0])
+def merged_lef(folded_lef: str) -> str:
+    """The shipped LEF plus every macro of the folded cells' LEF."""
+    folded = lef_macro_blocks(folded_lef)
     header = ("# Written by sim/characterize/add8_ext.py; do not edit. The first block below is\n"
               "# sg13g2_stdcells.lef unchanged.\n")
     return header + LEF_NOTE + BASE_LEF.read_text() + "".join(f"\n{block}" for block in folded.values())
@@ -226,8 +229,9 @@ def merge() -> None:
     run = json.loads(Path(str(RAW_LIB) + ".provenance").read_text())
     base = json.loads(Path(str(BASE_LIB) + ".provenance").read_text())
     differences = [k for k in ("klt_version", "simulator", "pdk", "corner") if run[k] != base[k]]
-    LIB.write_text(merged_liberty())
-    LEF.write_text(merged_lef())
+    folded_lef, areas = folded_abstracts()
+    LIB.write_text(merged_liberty(areas))
+    LEF.write_text(merged_lef(folded_lef))
     cells = {}
     for name in base["cells"]:
         cells[name] = {"netlist": "schematic (design/gen_netlists.py)",
@@ -257,9 +261,10 @@ def check() -> list[str]:
                          (BASE_LIB, prov["base_liberty_sha256"])):
         if sha256(path) != digest:
             problems.append(f"{_rel(path)} does not match its recorded sha256")
-    if LIB.read_text() != merged_liberty():
+    folded_lef, folded_areas = folded_abstracts()
+    if LIB.read_text() != merged_liberty(folded_areas):
         problems.append(f"{_rel(LIB)} is not what the four-cell view, the raw Liberty and the areas give")
-    if LEF.read_text() != merged_lef():
+    if LEF.read_text() != merged_lef(folded_lef):
         problems.append(f"{_rel(LEF)} is not what the shipped LEF and the folded GDS give")
     blocks, base = cell_blocks(LIB.read_text()), cell_blocks(BASE_LIB.read_text())
     if sorted(blocks) != sorted(prov["cells"]):
