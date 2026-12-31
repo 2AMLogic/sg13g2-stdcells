@@ -180,15 +180,16 @@ PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/benchmark/run_benchmark.py \
   --own-view tie --previous flow/records/20261229-db80fc9 --record flow/records/<new id>
 ```
 
-Record: [`records/20261231-9529e7c`](records/20261231-9529e7c/RECORD.md). Area and
-energy are over the row 10 and 11 limits (2.2614x and 1.5218x) and delay is within
-the row 12 limit (0.8685x). The own leg is extracted RC and the baseline
+Record: [`records/20261231-b7c841a`](records/20261231-b7c841a/RECORD.md). Area and
+energy are over the row 10 and 11 limits (2.2614x and 1.5359x) and delay is within
+the row 12 limit (0.8737x). The own leg is extracted RC and the baseline
 schematic, so none of these is a spec verdict (spec 0001 requires one netlist
-level for both). It supersedes `records/20261229-7f40683`, which has the same
-figures but calls row 12 met, and was written without checking the view against
-its sidecar. It does not
-supersede `20261229-db80fc9`, which measures other layouts and another netlist
-mix.
+level for both). It supersedes `records/20261231-9529e7c` and
+`records/20261229-7f40683`: their view was characterized with every test
+instance sharing one floating substrate node, which moved the energy and delay
+figures (1.5218x, 0.8685x) and the leakage. `7f40683` also calls row 12 met and
+did not check the view against its sidecar. It does not supersede
+`20261229-db80fc9`, which measures other layouts and another netlist mix.
 
 The paragraphs below describe the flow; where
 they count the own leg's cell classes, they mean the four-cell run.

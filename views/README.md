@@ -135,6 +135,9 @@ tables came from, the layout config and the GDS hash that give its area.
 - **Mixed netlists.** The four shipped cells were characterized from schematic
   SPICE; the three added ones from `klt extract --parasitics` netlists of their
   layouts (`sim/characterize/add8_ext/`).
+- **Floating substrate (#562).** Those three were measured with all test
+  instances of a cell sharing one floating substrate node (see the all-extracted
+  view below). The effect on this view's figures has not been measured.
 - **Mixed drawing settings.** The shipped cells use a 0.42 um gate pitch, the
   folded ones 0.58 um, and the folded widths are not multiples of 0.42 um. The
   pair supports post-synthesis mapping and timing. It does not show the cells
@@ -187,15 +190,24 @@ python3 -m sim.characterize.add8_tie characterize --pdk-dir <IHP-Open-PDK>/ihp-s
 python3 -m sim.characterize.add8_tie check   # tool-free
 ```
 
+klt puts every grid point, leakage state and pin probe of a cell in one deck.
+The extractions declare a global substrate node with only 1 TOhm to ground, so
+those instances would couple through it. The simulated netlists
+(`sim/characterize/add8_tie/bench/`) are the extractions plus one 0 V source on
+that node, an ideal substrate tie. Replaying the `nand2_1` deck with ngspice-47
+at TT gives, for A=B=0 leakage current, 467.944 pA floating, 29.972 pA grounded
+and 29.9715 pA grounded with that state simulated alone; the first rise delay is
+the same grounded or alone (27.4659 ps).
+
 The view cites
-[`20261231-003029-b3b61ce`](../sim/characterize/records/20261231-003029-b3b61ce.md).
-Its benchmark record is `flow/records/20261231-9529e7c` (`flow/README.md`).
-It supersedes `20261229-155841-e972adf`, whose Liberty is byte-identical but which
-kept a klt input hash for `inv_1` only. For each cell,
+[`20261231-013907-cfcfe2e`](../sim/characterize/records/20261231-013907-cfcfe2e.md).
+Its benchmark record is `flow/records/20261231-b7c841a` (`flow/README.md`).
+It supersedes `20261231-003029-b3b61ce` and `20261229-155841-e972adf`, which were
+measured with the substrate floating. For each cell,
 `sim/characterize/add8_tie/jobs/<cell>/` holds the simulated testbench, the
 worker's report (with the hash of the included cell netlist) and the batch
 receipt. The record holds their hashes; `check` refuses files that do not match
-them or the committed netlist, a batch receipt for another job or netlist, and
+them or the committed bench netlist, a batch receipt for another job or netlist, and
 record tables that are not the Liberty's. `characterize` runs on the batch fleet
 only, and publishes nothing unless this attempt's output holds all three files
 for all seven cells.

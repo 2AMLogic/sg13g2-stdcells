@@ -85,8 +85,10 @@ from those files rather than restated here where they move.
   edges aligned; `layout/tie-closure/RECORD.md`).
   **Drawn cells against row 5 (target 40): 17 with the tie column, all 17
   closed** on DRC, LVS and pairwise abutment. Rows offset in x were not run,
-  and none of these tie-column drawings is extracted or characterized
-  (`layout/tie-closure/RECORD.md`, "What is not established"). ERC was run
+  and pairwise closure does not extract or characterize them
+  (`layout/tie-closure/RECORD.md`, "What is not established"). Seven of the
+  column drawings were extracted and characterized separately, for the
+  all-extracted add8 view (#546, below); the other ten were not. ERC was run
   later (2026-12-31, `41fd2e8`, #557; `layout/tie-erc/RECORD.md`): under
   `layout/erc-spec.json` unchanged, each of the 17 cells and an abutted row of
   them reads `violations`, one `erc.missing_tie` on VSS; with a spec that
@@ -158,14 +160,16 @@ from those files rather than restated here where they move.
   netlists and the other four from schematic ones, their layouts use different
   gate pitches (0.58 and 0.42 um, folded widths off the 0.42 um grid), and
   nothing shows they place in one row (`views/README.md`, "Extended add8
-  view").
+  view"). The three extracted cells here were characterized with a floating
+  substrate shared between test instances (#562); the effect on these figures
+  has not been measured.
 - **The same benchmark from extracted netlists only (issue #546)**:
-  `flow/records/20261231-9529e7c/benchmark.json`, the own leg mapped with the
+  `flow/records/20261231-b7c841a/benchmark.json`, the own leg mapped with the
   seven tie-column cells of `layout/tie/` and `layout/pilot/abuttable/`, every
   table from a `klt extract --parasitics` netlist at one 580 nm gate pitch, same
   method and baseline. Own / baseline: area 931.392 / 411.8688 um2 (2.2614x,
-  over the row 10 limit of 1.00x), energy 236.372 / 155.32 pJ (1.5218x, over the
-  row 11 limit of 1.00x), delay 0.84314 / 0.97075 ns (0.8685x, within the row 12
+  over the row 10 limit of 1.00x), energy 238.551 / 155.32 pJ (1.5359x, over the
+  row 11 limit of 1.00x), delay 0.848141 / 0.97075 ns (0.8737x, within the row 12
   limit of 1.10x). These compare extracted RC cells with a schematic-netlist
   baseline, so they are not spec verdicts: spec 0001 requires the same netlist
   level on both legs, and no matched-level measurement exists yet.
@@ -245,7 +249,7 @@ Deliberately not being built yet, and what each waits on:
   drawn cells ship toward row 5 (`ROADMAP.md`, "Now").
 - **Benchmark rows 10 and 11.** Both measurements
   (`flow/records/20261228-bbebfb5`, four cells; `20261229-db80fc9`, seven;
-  `20261231-9529e7c`, seven from extracted netlists only, not a spec verdict)
+  `20261231-b7c841a`, seven from extracted netlists only, not a spec verdict)
   are over the area and energy bounds and within the delay bound. The added cells are
   larger than the two the first netlist used, and the mapping script, which
   ran unchanged, chose a larger netlist although the old mapping stays
