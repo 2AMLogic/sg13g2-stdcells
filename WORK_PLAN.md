@@ -3,7 +3,7 @@
 This backlog snapshot comes from GitHub labels. The [project roadmap](ROADMAP.md) describes the milestones and their rationale.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-30T11:42:02Z (snapshot; compare against live labels)_
+_Generated: 2026-12-31T17:45:27Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -57,12 +57,13 @@ _None._
 Issues carrying `loom:curated`.
 
 - **#3**: Gap-to-T1 tracker: sg13g2-stdcells artifact-presence survey *(curated)*
-- **#546**: Characterize the tie-column cells from extracted netlists and re-measure add8 *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
-- **#523**: Use one command path for LVS and ERC report freshness *(hermit)*
-- **#549**: Reuse one folded GDS abstract build for both extended add8 views *(hermit)*
+- **#523**: Use one command path for LVS and ERC report freshness *(hermit)* *(held)*
+- **#555**: Check item 8 add8 vectors in memory instead of writing a temporary file per leg *(hermit)*
+- **#561**: Share the 17-cell drawing catalog between the DRC and ERC reproduction harnesses *(hermit)*
+- **#567**: Consolidate klt extract invocation and digest validation in the add8 workflows *(hermit)*
 
 ## Epics
 
@@ -80,7 +81,7 @@ _None._
 | Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 2 |
-| Architect / Hermit proposals | 2 |
+| Curated | 1 |
+| Architect / Hermit proposals | 4 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

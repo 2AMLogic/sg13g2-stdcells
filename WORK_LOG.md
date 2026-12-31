@@ -4,6 +4,26 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2026-12-31
+
+- **PR #568**: Place and route add8 on the tie-column LEF and record the routed own-library result (#565)
+- **PR #566**: Characterize all 17 tie-column cells and re-measure add8 with the 17-cell tie view
+- **PR #563**: Ground the add8_ext substrate and re-measure the mixed-view add8 benchmark
+- **PR #556**: Characterize the tie-column cells from extracted netlists and re-measure add8
+- **PR #559**: docs: bring ROADMAP.md and STATUS.md up to date with main
+- **PR #560**: Supply and body-tie ERC on the 17 tie-column cells and an abutted row (#557)
+- **Issue #565** (closed): Place and route add8 on the tie-column LEF and record the routed own-library result
+- **Issue #564** (closed): Extract and characterize the ten tie-maze and tie-closure cells and re-measure add8 with the 17-cell tie view
+- **Issue #562** (closed): add8_ext view was characterized with a floating substrate shared by all test instances
+- **Issue #546** (closed): Characterize the tie-column cells from extracted netlists and re-measure add8
+- **Issue #558** (closed): Bring ROADMAP.md and the stale parts of STATUS.md up to date with main
+- **Issue #557** (closed): Run supply and body-tie ERC on the 17 tie-column cells and an abutted row of them
+
+### 2026-12-30
+
+- **PR #554**: Reuse one folded GDS abstract build for both extended add8 views
+- **Issue #549** (closed): Reuse one folded GDS abstract build for both extended add8 views
+
 ### 2026-12-29
 
 - **PR #552**: views: add the FF and SS Liberty views and the three-corner delay comparison (#544)
