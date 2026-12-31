@@ -1,0 +1,1072 @@
+{
+  "schema_version": 8,
+  "file": {
+    "path": "layout/pilot/abuttable/gds/sg13g2_nand2_1.gds",
+    "scope": "repo"
+  },
+  "deck": "sg13g2",
+  "top": "sg13g2_nand2_1",
+  "dbu_um": 0.001,
+  "netlist_path": {
+    "path": "sim/characterize/add8_tie/sg13g2_nand2_1.spice",
+    "scope": "repo"
+  },
+  "netlist_sha256": "00fb6f3c7aabc54f6fc356a04e5418ff387e7de8ecbc53ee2daeef44717be7f3",
+  "netlist_normalized_sha256": "57d37a0331ff4d93e33a15331a864ef0dd61d666c537be1f6e4a5b432575aa2e",
+  "status": "extracted",
+  "device_count": 4,
+  "net_count": 6,
+  "pin_count": 5,
+  "device_counts": {
+    "nfet": 2,
+    "pfet": 2
+  },
+  "dummy_devices_dropped": 0,
+  "ignored_layers": [],
+  "device_recognition_only_layers": [],
+  "device_classes": [
+    "nfet",
+    "pfet",
+    "cap_cmim",
+    "rfcmim",
+    "cap_cmomi",
+    "cap_cmomf",
+    "resistor",
+    "dantenna",
+    "dpantenna",
+    "inductor",
+    "inductor3"
+  ],
+  "devices": [
+    {
+      "name": "$1",
+      "class": "nfet",
+      "nets": {
+        "s": "Y",
+        "g": "A",
+        "d": "\\$2",
+        "b": "VSS"
+      },
+      "params": {
+        "l_um": 0.13,
+        "w_um": 1.0,
+        "as_um2": 0.375,
+        "ad_um2": 0.225,
+        "ps_um": 2.75,
+        "pd_um": 1.45
+      },
+      "instance_path": []
+    },
+    {
+      "name": "$2",
+      "class": "nfet",
+      "nets": {
+        "s": "\\$2",
+        "g": "B",
+        "d": "VSS",
+        "b": "VSS"
+      },
+      "params": {
+        "l_um": 0.13,
+        "w_um": 1.0,
+        "as_um2": 0.225,
+        "ad_um2": 0.375,
+        "ps_um": 1.45,
+        "pd_um": 2.75
+      },
+      "instance_path": []
+    },
+    {
+      "name": "$3",
+      "class": "pfet",
+      "nets": {
+        "s": "VDD",
+        "g": "A",
+        "d": "Y",
+        "b": "VDD"
+      },
+      "params": {
+        "l_um": 0.13,
+        "w_um": 0.8,
+        "as_um2": 0.3,
+        "ad_um2": 0.18,
+        "ps_um": 2.35,
+        "pd_um": 1.25
+      },
+      "instance_path": []
+    },
+    {
+      "name": "$4",
+      "class": "pfet",
+      "nets": {
+        "s": "Y",
+        "g": "B",
+        "d": "VDD",
+        "b": "VDD"
+      },
+      "params": {
+        "l_um": 0.13,
+        "w_um": 0.8,
+        "as_um2": 0.18,
+        "ad_um2": 0.3,
+        "ps_um": 1.25,
+        "pd_um": 2.35
+      },
+      "instance_path": []
+    }
+  ],
+  "nets": [
+    {
+      "name": "A",
+      "pin": true,
+      "device_count": 2,
+      "structural_id": null,
+      "net_id": 3,
+      "pin_index": 0,
+      "label_positions_um": [
+        {
+          "text": "A",
+          "x_um": 0.84,
+          "y_um": 2.1
+        }
+      ]
+    },
+    {
+      "name": "B",
+      "pin": true,
+      "device_count": 2,
+      "structural_id": null,
+      "net_id": 4,
+      "pin_index": 1,
+      "label_positions_um": [
+        {
+          "text": "B",
+          "x_um": 2.1,
+          "y_um": 2.1
+        }
+      ]
+    },
+    {
+      "name": "VDD",
+      "pin": true,
+      "device_count": 4,
+      "structural_id": null,
+      "net_id": 6,
+      "pin_index": 2,
+      "label_positions_um": [
+        {
+          "text": "VDD",
+          "x_um": 1.26,
+          "y_um": 3.36
+        }
+      ]
+    },
+    {
+      "name": "VSS",
+      "pin": true,
+      "device_count": 3,
+      "structural_id": null,
+      "net_id": 7,
+      "pin_index": 3,
+      "label_positions_um": [
+        {
+          "text": "VSS",
+          "x_um": 1.26,
+          "y_um": 0.0
+        }
+      ]
+    },
+    {
+      "name": "Y",
+      "pin": true,
+      "device_count": 3,
+      "structural_id": null,
+      "net_id": 1,
+      "pin_index": 4,
+      "label_positions_um": [
+        {
+          "text": "Y",
+          "x_um": 0.84,
+          "y_um": 0.84
+        }
+      ]
+    },
+    {
+      "name": "\\$2",
+      "pin": false,
+      "device_count": 2,
+      "structural_id": "$anon<$1.d,$2.s>",
+      "net_id": 2,
+      "pin_index": null,
+      "label_positions_um": []
+    }
+  ],
+  "warnings": [
+    "deck 'sg13g2' declares MOS flavour 'hv' scoped by marker layer 44/0, but that layer has no shapes in the layout; every MOS device binds to the deck's default flavour",
+    "--parasitics star leg resistances on net 'VSS' differ 2.00x across terminals matched by layout geometry (device model nfet, W=1.0 um, L=0.13 um, terminal B; the extractor has no schematic at this stage): $1.B 1.4235 ohm, $2.B 0.7117 ohm. The spread is a lumped-star modelling artifact of the per-terminal position weights, not a property of the routed current path -- cross-check with --distributed-rc --critical-net 'VSS'. See docs/cli/extract.md's 'Leg-resistance spread across matched devices' section.",
+    "--parasitics: 1 net(s) are joined to a substrate global through a drawn substrate tap: 'VSS' (vsubs) -- each one's parasitics.nets[].capacitance_ff is still counted, as a capacitor to the synthesized 'vsubs' node that the netlist keeps separate from the net (--parasitic-variant drop-c-ground:<net> omits it), so do not read it as that net's capacitance against the substrate. See parasitics.nets[].substrate_globals and docs/cli/extract.md's 'Nets joined to the substrate' section."
+  ],
+  "black_box_regions": [],
+  "abstracted_cells": [],
+  "unmodelled_poly": [],
+  "merged_net_labels": [],
+  "split_net_labels": [],
+  "voltage_domain_warnings": [],
+  "missing_flavour_markers": [
+    {
+      "deck": "sg13g2",
+      "flavour": "hv",
+      "marker": "44/0"
+    }
+  ],
+  "unsupported_devices": [],
+  "resistor_bend_approximations": [],
+  "unbiased_pmos_body_nets": [],
+  "single_terminal_nets": [],
+  "dead_metal": [],
+  "dead_metal_omitted": false,
+  "dead_metal_summary": {
+    "clusters": 0,
+    "shapes": 0,
+    "area_um2": 0.0,
+    "by_layer": []
+  },
+  "matched_device_groups": [],
+  "def_pin_promotion": null,
+  "pin_renames": null,
+  "rename_declared_pins": false,
+  "declared_pins": [
+    "A",
+    "B",
+    "VDD",
+    "VSS",
+    "Y"
+  ],
+  "def_pins": null,
+  "label_layers": null,
+  "device_models": null,
+  "probes": [],
+  "pdk": {
+    "variant": "ihp-sg13g2",
+    "root": {
+      "path": null,
+      "scope": "external"
+    },
+    "version": "git:5cccb161f7492697cfa52eb14dc03beb00bdca9e"
+  },
+  "provenance": {
+    "klt_version": "0.10.16.dev180+g0710e2eb06af",
+    "klt_git_commit": "0710e2eb06afb86177ea0d5fdff03da857c64a46",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@0710e2eb06afb86177ea0d5fdff03da857c64a46",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "ihp-sg13g2",
+      "source": "--pdk-root flag",
+      "version": "git:5cccb161f7492697cfa52eb14dc03beb00bdca9e",
+      "install": null,
+      "store_layout": "flat"
+    },
+    "deck": {
+      "name": "sg13g2",
+      "content_hash": "sha256:55dca7944aba10166036ba324a32d2c7ae919e8b69ab7021c25b4f4e8387d7be",
+      "released": false,
+      "options": {
+        "parasitic_corner": "nominal"
+      },
+      "options_explicit": {
+        "parasitic_corner": false
+      },
+      "options_hash": "sha256:a433e944a4ca6fd4ae89a3d0239b2c0eb35742dd4ccc3b013da947e9d8c0913d"
+    },
+    "input": {
+      "content_hash": "sha256:12f5c03f36eda8245819d88932b902fb7cb243a664ecc76ecb41a589a55b09ba",
+      "role": "layout"
+    },
+    "klayout_version_mismatch": false
+  },
+  "parasitics": {
+    "r_count": 16,
+    "c_count": 6,
+    "cc_count": 0,
+    "l_count": 0,
+    "total_resistance_ohm": 7.931,
+    "total_capacitance_ff": 1.483238,
+    "total_coupling_capacitance_ff": 0.0,
+    "total_inductance_nh": 0.0,
+    "nets": [
+      {
+        "net": "\\$2",
+        "net_id": 2,
+        "spice_name": "\\$2",
+        "resistance_ohm": 0.3554,
+        "capacitance_ff": 0.094734,
+        "by_layer": [
+          {
+            "layer": "metal0",
+            "resistance_ohm": 0.3554,
+            "capacitance_ff": 0.094734
+          }
+        ],
+        "resistance_ohm_top_cell": null,
+        "capacitance_ff_top_cell": null,
+        "cut_landings": [
+          {
+            "lower_role": "nfet_sd",
+            "upper_role": "metal0",
+            "cut_count": 3,
+            "ohm_per_cut": 17.0
+          }
+        ],
+        "unlisted_cut_count": 0,
+        "inductance_nh": 0.0,
+        "hub_net": "\\$2",
+        "rc_model": "lumped",
+        "terminals": [
+          {
+            "device": "$1",
+            "terminal": "D",
+            "leg_net": "\\$2__t0",
+            "resistance_ohm": 0.1777
+          },
+          {
+            "device": "$2",
+            "terminal": "S",
+            "leg_net": "\\$2__t1",
+            "resistance_ohm": 0.1777
+          }
+        ],
+        "segments": [],
+        "pin_order": null,
+        "coupled": [],
+        "integrity": {
+          "open": {
+            "status": "not_applicable",
+            "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+            "disconnected_count": 0,
+            "disconnected_terminals": [],
+            "details_truncated": false
+          },
+          "islands": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "orphan_nodes": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "suspicious_resistors": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "short_candidates": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "capacitance": {
+            "status": "pass",
+            "declared_ff": 0.094734,
+            "computed_ff": 0.094734,
+            "delta_ff": 0.0,
+            "reason": null,
+            "tolerance": {
+              "absolute_ff": 1e-06,
+              "relative": 1e-09
+            }
+          },
+          "poly_dominance": {
+            "status": "pass",
+            "cause": null,
+            "poly_resistance_ohm": 0.0,
+            "metal_resistance_ohm": 0.3554,
+            "poly_dead_end_ohm": null,
+            "gate_terminal_count": 0,
+            "non_gate_terminal_count": 2,
+            "non_gate_terminals": [
+              "$1.D",
+              "$2.S"
+            ],
+            "details_truncated": false,
+            "reason": null
+          }
+        },
+        "substrate_globals": []
+      },
+      {
+        "net": "A",
+        "net_id": 3,
+        "spice_name": "A",
+        "resistance_ohm": 0.1806,
+        "capacitance_ff": 0.056741,
+        "by_layer": [
+          {
+            "layer": "metal0",
+            "resistance_ohm": 0.1806,
+            "capacitance_ff": 0.056741
+          }
+        ],
+        "resistance_ohm_top_cell": null,
+        "capacitance_ff_top_cell": null,
+        "cut_landings": [
+          {
+            "lower_role": "poly",
+            "upper_role": "metal0",
+            "cut_count": 1,
+            "ohm_per_cut": 15.0
+          }
+        ],
+        "unlisted_cut_count": 0,
+        "inductance_nh": 0.0,
+        "hub_net": "A",
+        "rc_model": "lumped",
+        "terminals": [
+          {
+            "device": "$1",
+            "terminal": "G",
+            "leg_net": "A__t0",
+            "resistance_ohm": 0.0903
+          },
+          {
+            "device": "$3",
+            "terminal": "G",
+            "leg_net": "A__t1",
+            "resistance_ohm": 0.0903
+          }
+        ],
+        "segments": [],
+        "pin_order": null,
+        "coupled": [],
+        "integrity": {
+          "open": {
+            "status": "not_applicable",
+            "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+            "disconnected_count": 0,
+            "disconnected_terminals": [],
+            "details_truncated": false
+          },
+          "islands": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "orphan_nodes": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "suspicious_resistors": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "short_candidates": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "capacitance": {
+            "status": "pass",
+            "declared_ff": 0.056741,
+            "computed_ff": 0.056741,
+            "delta_ff": 0.0,
+            "reason": null,
+            "tolerance": {
+              "absolute_ff": 1e-06,
+              "relative": 1e-09
+            }
+          },
+          "poly_dominance": {
+            "status": "not_applicable",
+            "cause": null,
+            "poly_resistance_ohm": 0.0,
+            "metal_resistance_ohm": 0.1806,
+            "poly_dead_end_ohm": null,
+            "gate_terminal_count": 2,
+            "non_gate_terminal_count": 0,
+            "non_gate_terminals": [],
+            "details_truncated": false,
+            "reason": "no non-gate leg: every leg is a MOS gate, so the poly term is each leg's own lead resistance"
+          }
+        },
+        "substrate_globals": []
+      },
+      {
+        "net": "B",
+        "net_id": 4,
+        "spice_name": "B",
+        "resistance_ohm": 0.1806,
+        "capacitance_ff": 0.056741,
+        "by_layer": [
+          {
+            "layer": "metal0",
+            "resistance_ohm": 0.1806,
+            "capacitance_ff": 0.056741
+          }
+        ],
+        "resistance_ohm_top_cell": null,
+        "capacitance_ff_top_cell": null,
+        "cut_landings": [
+          {
+            "lower_role": "poly",
+            "upper_role": "metal0",
+            "cut_count": 1,
+            "ohm_per_cut": 15.0
+          }
+        ],
+        "unlisted_cut_count": 0,
+        "inductance_nh": 0.0,
+        "hub_net": "B",
+        "rc_model": "lumped",
+        "terminals": [
+          {
+            "device": "$2",
+            "terminal": "G",
+            "leg_net": "B__t0",
+            "resistance_ohm": 0.0903
+          },
+          {
+            "device": "$4",
+            "terminal": "G",
+            "leg_net": "B__t1",
+            "resistance_ohm": 0.0903
+          }
+        ],
+        "segments": [],
+        "pin_order": null,
+        "coupled": [],
+        "integrity": {
+          "open": {
+            "status": "not_applicable",
+            "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+            "disconnected_count": 0,
+            "disconnected_terminals": [],
+            "details_truncated": false
+          },
+          "islands": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "orphan_nodes": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "suspicious_resistors": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "short_candidates": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "capacitance": {
+            "status": "pass",
+            "declared_ff": 0.056741,
+            "computed_ff": 0.056741,
+            "delta_ff": 0.0,
+            "reason": null,
+            "tolerance": {
+              "absolute_ff": 1e-06,
+              "relative": 1e-09
+            }
+          },
+          "poly_dominance": {
+            "status": "not_applicable",
+            "cause": null,
+            "poly_resistance_ohm": 0.0,
+            "metal_resistance_ohm": 0.1806,
+            "poly_dead_end_ohm": null,
+            "gate_terminal_count": 2,
+            "non_gate_terminal_count": 0,
+            "non_gate_terminals": [],
+            "details_truncated": false,
+            "reason": "no non-gate leg: every leg is a MOS gate, so the poly term is each leg's own lead resistance"
+          }
+        },
+        "substrate_globals": []
+      },
+      {
+        "net": "VDD",
+        "net_id": 6,
+        "spice_name": "VDD",
+        "resistance_ohm": 3.0141,
+        "capacitance_ff": 0.518775,
+        "by_layer": [
+          {
+            "layer": "metal0",
+            "resistance_ohm": 3.0141,
+            "capacitance_ff": 0.518775
+          }
+        ],
+        "resistance_ohm_top_cell": null,
+        "capacitance_ff_top_cell": null,
+        "cut_landings": [
+          {
+            "lower_role": "pfet_sd",
+            "upper_role": "metal0",
+            "cut_count": 4,
+            "ohm_per_cut": 17.0
+          }
+        ],
+        "unlisted_cut_count": 2,
+        "inductance_nh": 0.0,
+        "hub_net": "VDD",
+        "rc_model": "lumped",
+        "terminals": [
+          {
+            "device": "$3",
+            "terminal": "S",
+            "leg_net": "VDD__t0",
+            "resistance_ohm": 0.7535
+          },
+          {
+            "device": "$3",
+            "terminal": "B",
+            "leg_net": "VDD__t1",
+            "resistance_ohm": 0.7535
+          },
+          {
+            "device": "$4",
+            "terminal": "D",
+            "leg_net": "VDD__t2",
+            "resistance_ohm": 0.7535
+          },
+          {
+            "device": "$4",
+            "terminal": "B",
+            "leg_net": "VDD__t3",
+            "resistance_ohm": 0.7535
+          }
+        ],
+        "segments": [],
+        "pin_order": null,
+        "coupled": [],
+        "integrity": {
+          "open": {
+            "status": "not_applicable",
+            "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+            "disconnected_count": 0,
+            "disconnected_terminals": [],
+            "details_truncated": false
+          },
+          "islands": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "orphan_nodes": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "suspicious_resistors": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "short_candidates": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "capacitance": {
+            "status": "pass",
+            "declared_ff": 0.518775,
+            "computed_ff": 0.518775,
+            "delta_ff": 0.0,
+            "reason": null,
+            "tolerance": {
+              "absolute_ff": 1e-06,
+              "relative": 1e-09
+            }
+          },
+          "poly_dominance": {
+            "status": "pass",
+            "cause": null,
+            "poly_resistance_ohm": 0.0,
+            "metal_resistance_ohm": 3.0141,
+            "poly_dead_end_ohm": null,
+            "gate_terminal_count": 0,
+            "non_gate_terminal_count": 4,
+            "non_gate_terminals": [
+              "$3.S",
+              "$3.B",
+              "$4.D",
+              "$4.B"
+            ],
+            "details_truncated": false,
+            "reason": null
+          }
+        },
+        "substrate_globals": []
+      },
+      {
+        "net": "VSS",
+        "net_id": 7,
+        "spice_name": "VSS",
+        "resistance_ohm": 2.847,
+        "capacitance_ff": 0.480817,
+        "by_layer": [
+          {
+            "layer": "metal0",
+            "resistance_ohm": 2.847,
+            "capacitance_ff": 0.480817
+          }
+        ],
+        "resistance_ohm_top_cell": null,
+        "capacitance_ff_top_cell": null,
+        "cut_landings": [
+          {
+            "lower_role": "nfet_sd",
+            "upper_role": "metal0",
+            "cut_count": 3,
+            "ohm_per_cut": 17.0
+          }
+        ],
+        "unlisted_cut_count": 3,
+        "inductance_nh": 0.0,
+        "hub_net": "VSS",
+        "rc_model": "lumped",
+        "terminals": [
+          {
+            "device": "$1",
+            "terminal": "B",
+            "leg_net": "VSS__t0",
+            "resistance_ohm": 1.4235
+          },
+          {
+            "device": "$2",
+            "terminal": "B",
+            "leg_net": "VSS__t1",
+            "resistance_ohm": 0.7117
+          },
+          {
+            "device": "$2",
+            "terminal": "D",
+            "leg_net": "VSS__t2",
+            "resistance_ohm": 0.7117
+          }
+        ],
+        "segments": [],
+        "pin_order": null,
+        "coupled": [],
+        "integrity": {
+          "open": {
+            "status": "not_applicable",
+            "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+            "disconnected_count": 0,
+            "disconnected_terminals": [],
+            "details_truncated": false
+          },
+          "islands": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "orphan_nodes": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "suspicious_resistors": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "short_candidates": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "capacitance": {
+            "status": "pass",
+            "declared_ff": 0.480817,
+            "computed_ff": 0.480817,
+            "delta_ff": 0.0,
+            "reason": null,
+            "tolerance": {
+              "absolute_ff": 1e-06,
+              "relative": 1e-09
+            }
+          },
+          "poly_dominance": {
+            "status": "pass",
+            "cause": null,
+            "poly_resistance_ohm": 0.0,
+            "metal_resistance_ohm": 2.847,
+            "poly_dead_end_ohm": null,
+            "gate_terminal_count": 0,
+            "non_gate_terminal_count": 3,
+            "non_gate_terminals": [
+              "$1.B",
+              "$2.B",
+              "$2.D"
+            ],
+            "details_truncated": false,
+            "reason": null
+          }
+        },
+        "substrate_globals": [
+          "vsubs"
+        ]
+      },
+      {
+        "net": "Y",
+        "net_id": 1,
+        "spice_name": "Y",
+        "resistance_ohm": 1.3533,
+        "capacitance_ff": 0.27543,
+        "by_layer": [
+          {
+            "layer": "metal0",
+            "resistance_ohm": 1.3533,
+            "capacitance_ff": 0.27543
+          }
+        ],
+        "resistance_ohm_top_cell": null,
+        "capacitance_ff_top_cell": null,
+        "cut_landings": [
+          {
+            "lower_role": "nfet_sd",
+            "upper_role": "metal0",
+            "cut_count": 3,
+            "ohm_per_cut": 17.0
+          },
+          {
+            "lower_role": "pfet_sd",
+            "upper_role": "metal0",
+            "cut_count": 2,
+            "ohm_per_cut": 17.0
+          }
+        ],
+        "unlisted_cut_count": 0,
+        "inductance_nh": 0.0,
+        "hub_net": "Y",
+        "rc_model": "lumped",
+        "terminals": [
+          {
+            "device": "$1",
+            "terminal": "S",
+            "leg_net": "Y__t0",
+            "resistance_ohm": 0.6376
+          },
+          {
+            "device": "$3",
+            "terminal": "D",
+            "leg_net": "Y__t1",
+            "resistance_ohm": 0.3326
+          },
+          {
+            "device": "$4",
+            "terminal": "S",
+            "leg_net": "Y__t2",
+            "resistance_ohm": 0.3831
+          }
+        ],
+        "segments": [],
+        "pin_order": null,
+        "coupled": [],
+        "integrity": {
+          "open": {
+            "status": "not_applicable",
+            "reason": "lumped model: terminal legs attach to the hub by construction; no distributed segments to check connectivity over",
+            "disconnected_count": 0,
+            "disconnected_terminals": [],
+            "details_truncated": false
+          },
+          "islands": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "orphan_nodes": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "suspicious_resistors": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "short_candidates": {
+            "count": 0,
+            "details": [],
+            "details_truncated": false,
+            "reason": null
+          },
+          "capacitance": {
+            "status": "pass",
+            "declared_ff": 0.27543,
+            "computed_ff": 0.27543,
+            "delta_ff": 0.0,
+            "reason": null,
+            "tolerance": {
+              "absolute_ff": 1e-06,
+              "relative": 1e-09
+            }
+          },
+          "poly_dominance": {
+            "status": "pass",
+            "cause": null,
+            "poly_resistance_ohm": 0.0,
+            "metal_resistance_ohm": 1.3533,
+            "poly_dead_end_ohm": null,
+            "gate_terminal_count": 0,
+            "non_gate_terminal_count": 3,
+            "non_gate_terminals": [
+              "$1.S",
+              "$3.D",
+              "$4.S"
+            ],
+            "details_truncated": false,
+            "reason": null
+          }
+        },
+        "substrate_globals": []
+      }
+    ],
+    "substrate_dc_tie": {
+      "resistance_ohm": 1000000000000.0,
+      "mode": "shunt",
+      "nets": [
+        {
+          "net": "vsubs",
+          "device": "Rvsubs_dctie"
+        }
+      ],
+      "node_scope": "global"
+    },
+    "integrity": {
+      "short_threshold_ohm": 1.0,
+      "cap_tolerance": {
+        "absolute_ff": 1e-06,
+        "relative": 1e-09
+      },
+      "max_detail_items": 20,
+      "nets_checked": 6,
+      "nets_with_findings": 0,
+      "open_nets": 0,
+      "island_components": 0,
+      "orphan_nodes": 0,
+      "suspicious_resistors": 0,
+      "short_candidates": 0,
+      "capacitance_mismatches": 0,
+      "poly_dominant_nets": 0
+    },
+    "leg_resistance_spread": [
+      {
+        "net": "VSS",
+        "net_id": 7,
+        "group": {
+          "model": "nfet",
+          "w_um": 1.0,
+          "l_um": 0.13,
+          "terminal": "B"
+        },
+        "min_resistance_ohm": 0.7117,
+        "max_resistance_ohm": 1.4235,
+        "ratio": 2.0001,
+        "threshold_ratio": 1.5,
+        "terminals": [
+          {
+            "device": "$1",
+            "terminal": "B",
+            "resistance_ohm": 1.4235
+          },
+          {
+            "device": "$2",
+            "terminal": "B",
+            "resistance_ohm": 0.7117
+          }
+        ]
+      }
+    ],
+    "metals_without_coefficient": [],
+    "overlap_pairs_without_coefficient": [],
+    "critical_nets": [],
+    "lateral_coupling": null,
+    "parasitics_nets": [],
+    "distributed_rc": false,
+    "top_cell_only": false,
+    "model": {
+      "capacitance": "net-to-ground for every net's own (non-coupled) area/perimeter, plus net-to-net for the vertical-overlap coupling `coupling` describes below -- a coupled net pair gets a direct capacitor between their two hub nodes, not just capacitors to the deck's ground/substrate net",
+      "coupling": "vertical overlap (crossover) unconditionally -- where one net's conductor on an adjacent metal level sits directly over another *distinct* net's conductor, that overlap area is charged between the two nets instead of to ground (issue #760) -- plus lateral (same-layer, sidewall) coupling, but only for a net pair naming one of the caller's declared `--critical-net` nets (issue #976): facing-edge length within that layer's own minimum-spacing lookback is charged between the two nets, *additively* (not deducted from either net's substrate fringe term, unlike the vertical case -- a known simplification). Any same-layer pair with neither side named `--critical-net`, and fringe shielding in general, are still not modelled",
+      "resistance": "single lumped series resistance per net, counted from the sheet resistance of the net's conductor fragments (poly and the metal stack) only -- contact and via (cut) resistance is not part of the written star or ladder, although a terminal's own contact or via stack sits in series with its leg: each net's `cut_landings[]` lists the landings left out with the deck's per-cut ohms (`null` where it curates none), `unlisted_cut_count` counts the net's other cuts, and `--resistance-graph` prices the landings between conductor roles it models into its terminal-pair matrix (issue #10571). The total is distributed as a star across that net's device terminals (issue #592) -- not a per-segment, distributed RC ladder, *unless* `--distributed-rc` names this net via `--critical-net` (issue #977, Epic #709 Phase 2b): then the net's terminals are ordered along their approximate physical spread and its total R/C is broken into a chain of per-segment resistors (segment length proportional to inter-terminal distance) with a ground capacitor at each terminal node (proportional to its adjacent segment length/2), instead of one star hub -- still an approximation (terminal position is a device-placement proxy, not true per-segment routing geometry), but a strictly finer-grained one than the single-hub star",
+      "frequency": "quasi-static -- one frequency-independent R and C per net; no skin effect, no distributed transmission-line behavior"
+    },
+    "model_revision": 5,
+    "mom_crosscheck": null,
+    "substrate_spreading": null,
+    "mom_rlc_override": null,
+    "unmodelled_overlaps": [],
+    "unmodelled_overlap_by_layer_pair": {},
+    "mom_capacitor_metal": null
+  },
+  "spef_path": null,
+  "spef_content_hash": null,
+  "spef_sha256": null,
+  "subcircuit": null,
+  "metrics": {
+    "extract__device__count": 4,
+    "extract__net__count": 6,
+    "extract__pin__count": 5,
+    "extract__resistor__count": 16,
+    "extract__capacitor__count": 6,
+    "extract__coupling__capacitor__count": 0,
+    "extract__inductor__count": 0,
+    "extract__resistance__ohm": 7.931,
+    "extract__capacitance__ff": 1.483238,
+    "extract__coupling__capacitance__ff": 0.0,
+    "extract__inductance__nh": 0.0
+  },
+  "timing": {
+    "stages": {
+      "read_layout": 0.005,
+      "l2n_extract_netlist": 0.002,
+      "region_preparation": 0.025,
+      "parasitics_compute": 0.01,
+      "netlist_postprocess": 0.081,
+      "device_extraction": 0.0,
+      "diagnostics": 0.0,
+      "unsupported_devices": 0.0,
+      "unmodeled_marker_diagnostic": 0.0,
+      "parasitics_inject": 0.002,
+      "netlist_spellings": 0.003,
+      "netlist_write": 0.002,
+      "netlist_hash": 0.001,
+      "netlist_normalized_hash": 0.0
+    },
+    "total_seconds": 0.344,
+    "unattributed_seconds": 0.213
+  }
+}
