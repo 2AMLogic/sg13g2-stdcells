@@ -227,7 +227,8 @@ The view cites
 [`20261231-064413-47b3888`](../sim/characterize/records/20261231-064413-47b3888.md),
 characterized with klt `c10ca4b5f898`, ngspice-47 and IHP-Open-PDK `5cccb161` from
 netlists extracted by klt `0710e2eb06af`. Its benchmark record is
-`flow/records/20261231-dea9f30` (`flow/README.md`).
+`flow/records/20261231-dea9f30` (`flow/README.md`). Own/baseline there: area
+2.0661x, energy 1.5072x, delay 0.9337x (comparisons only, not spec verdicts).
 
 **Earlier records.** `20261231-013907-cfcfe2e` characterized seven of these cells
 and backs the benchmark record `flow/records/20261231-b7c841a`; both stay as

@@ -43,6 +43,7 @@ earlier record.
    hashes, then counts, figures, per-output verdicts, energy and ratios recomputed from
    the saved evidence, without synthesis, simulation or STA. `--check --record-local`
    needs neither the PDK nor the recorded inputs and reads the record directory alone.
+   `--check` also verifies an add8 pair record (`check_pair_record`).
 
 For both, the record directory is staged beside its destination and appears there only
 after the run succeeds, so a failed run can be retried with the same `--record`; an
@@ -1704,8 +1705,7 @@ def check_record(record: Path, record_local: bool = False) -> list[str]:
     versions = (COMPARISON_SCHEMA_VERSION, PROOF_SCHEMA_VERSION, LEGACY_SCHEMA_VERSION)
     if summary.get("kind") != "comparison" or summary.get("schema_version") not in versions:
         raise SystemExit(f"{record} is not a comparison record of schema version {versions[0]}, or of {versions[1]} "
-                         f"or {versions[2]} which still verify; the add8 pair's records are checked by "
-                         "manifests/check_item8_digital_report.py")
+                         f"or {versions[2]} which still verify")
     legacy = summary["schema_version"] == LEGACY_SCHEMA_VERSION
     energy = summary["schema_version"] == COMPARISON_SCHEMA_VERSION
     if summary.get("status") != "pass":
@@ -1804,6 +1804,161 @@ def check_record(record: Path, record_local: bool = False) -> list[str]:
             problems.append(f"{top}: {error}")
         except _EVIDENCE_ERRORS as error:
             problems.append(f"{top}: the evidence does not recompute ({error!r})")
+    return problems
+
+
+# --- checking an add8 pair record ----------------------------------------------------------
+
+#: What `--check` reads of an add8 pair record, as it is reported.
+PAIR_SCOPES = {
+    False: "full: recorded inputs and view hashes, mapped netlists, equivalence evidence and rows 10-12 "
+           "recomputed from the saved activity and timing reports",
+    True: "record-local: mapped netlists, equivalence evidence and rows 10-12 against the record's own files; "
+          "the inputs outside it (Liberty, LEF, sidecar, RTL, earlier record) were not read, so cell "
+          "areas are not re-derived",
+}
+
+
+def is_pair_record(summary: dict) -> bool:
+    """A record `build_record` wrote: the add8 pair, not a configured comparison."""
+    return (summary.get("kind"), summary.get("schema_version"), summary.get("design")) == ("generic", 1, "add8")
+
+
+def check_pair_leg(record: Path, b: dict, name: str, spec: dict, record_local: bool) -> tuple[dict, list[str]]:
+    """One leg of an add8 pair record; returns its recomputed row 10-12 figures and its problems."""
+    leg, out, problems = b["legs"][name], record / name, []
+
+    def need(ok, message):
+        if not ok:
+            problems.append(f"{name}: {message}")
+
+    netlist = out / "add8.v"
+    netlist_hash = sha256(netlist)
+    functions = (out / "cells_func.v").read_text()
+    counts = leg["instance_counts_by_type"]
+    need(leg["liberty"] == _relative(spec["lib"], ROOT), "the Liberty is not the one of the recorded view")
+    need(leg["netlist"] == netlist.name and leg["netlist_sha256"] == netlist_hash,
+         "add8.v is not the netlist whose hash is recorded")
+    need(netlist_census(netlist, counts, "the recorded cell counts") == counts
+         and leg["instance_count"] == sum(counts.values()), "the instance counts are not the netlist's")
+
+    area = round(sum(leg["area_by_type_um2"].values()), 6)
+    if not record_local:
+        cells = liberty_cells(spec["lib"])
+        need(sha256(spec["lib"]) == leg["liberty_sha256"], f"{leg['liberty']} changed since the run")
+        need(functions == function_models(cells), "cells_func.v does not model the Liberty's functions")
+        by_type = {t: round(n * cells[t]["area_um2"], 6) for t, n in sorted(counts.items())}
+        need(leg["area_by_type_um2"] == by_type, "the areas by type are not counts x Liberty `area`")
+        area = round(sum(n * cells[t]["area_um2"] for t, n in counts.items()), 6)
+    need(leg["area_um2"] == area and set(leg["area_by_type_um2"]) == set(counts),
+         "the recorded area does not recompute")
+
+    script = miter_script(netlist.name, "add8", "miter -equiv -flatten -make_assert gold gate miter",
+                          "sat -verify -prove-asserts -show-ports miter")
+    need((out / "equiv.ys").read_text() == script and proof_succeeded(out / "equiv.log")
+         and leg["equivalence"] == "equivalent" and leg["cells_in_liberty"] is True,
+         "the equivalence evidence does not show this netlist equivalent to the RTL")
+
+    activity = json.loads((out / "activity.json").read_text())
+    need(set(activity) == netlist_pins(netlist.read_text(), functions)
+         and all(_possible_activity(
+             {**a, "activity": round(a["activity"], 9), "duty": round(a["duty"], 9)}, VECTOR_COUNT)
+             for a in activity.values()), "activity.json is not a possible activity of the netlist's pins")
+    need((leg["activity_pins"], leg["activity_toggles"])
+         == (len(activity), sum(a["toggles"] for a in activity.values())),
+         "the recorded activity totals differ from activity.json")
+
+    request = json.loads((out / "sta.request.json").read_text())
+    annotated = [{"pins": [pin], "activity": round(a["activity"], 6), "duty": round(a["duty"], 6)}
+                 for pin, a in sorted(activity.items())]
+    need(request == {"verilog": netlist.name, "hdl_toplevel": "add8",
+                     "pdk": {"cell_library": spec["cell_library"], "corner": spec["corner"]},
+                     "constraints": {**CONSTRAINTS, "power_activity_pins": annotated}},
+         "sta.request.json is not the request of this netlist's activity and the shared constraints")
+    report = json.loads((out / "sta.json").read_text())
+    provenance = report["provenance"]
+    canonical = json.dumps(request, sort_keys=True, separators=(",", ":")).encode()
+    need(report["status"] == "ok"
+         and provenance["input"]["content_hash"] == f"sha256:{netlist_hash}"
+         and provenance["deck"]["content_hash"] == f"sha256:{leg['liberty_sha256']}"
+         and provenance["request_sha256"] == hashlib.sha256(canonical).hexdigest(),
+         "sta.json was not produced from this netlist, Liberty and request")
+
+    corner = report if "corners" not in report else report["corners"][0]
+    stages = corner["worst_setup_path"]["stages"]["stages"]
+    delay = round(stages[-1]["path_ns"] - stages[0]["path_ns"], 6)
+    power = corner["power_breakdown_mw"]["total"]
+    energy = round(power * VECTOR_COUNT * CONSTRAINTS["clock_period_ns"], 6)
+    need(leg["power_breakdown_mw"] == corner["power_breakdown_mw"] and leg["power_mw"] == power
+         and corner["power_basis"]["activity_source"] == "pins" and leg["energy_pj"] == energy,
+         "the recorded power or energy differs from sta.json")
+    need(leg["worst_setup_path"]["data_path_delay_ns"] == delay,
+         "the recorded delay differs from sta.json")
+    return {"area": area, "energy": energy, "delay": delay}, problems
+
+
+def check_pair_record(record: Path, record_local: bool = False) -> list[str]:
+    """Re-verify an add8 pair record read-only, running no tool; returns its problems.
+
+    `record_local` reads nothing outside `record`."""
+    links = record_links(record)
+    if links:
+        return links
+    b = json.loads((record / "benchmark.json").read_text())
+    problems = []
+
+    def need(ok, message):
+        if not ok:
+            problems.append(message)
+
+    try:
+        view = b.get("own_view", "base")
+        legs = {**LEGS, "own": OWN_VIEWS[view]}
+        need(sorted(b["legs"]) == sorted(legs), "the record does not hold exactly the own and baseline legs")
+        need(b["status"] == "pass", "the record's status is not pass")
+        need(b["constraints"] == CONSTRAINTS and b["targets"] == TARGETS,
+             "the recorded constraints or targets are not the benchmark's")
+        with tempfile.TemporaryDirectory() as scratch:
+            vectors = write_vectors(Path(scratch) / "vectors.txt")
+            need((Path(scratch) / "vectors.txt").read_bytes() == (record / "vectors.txt").read_bytes(),
+                 "vectors.txt is not the seeded vector sequence")
+        stimulus = b["stimulus"]
+        need((stimulus["seed"], stimulus["vector_count"], stimulus["first_vector"], stimulus["last_vector"])
+             == (SEED, VECTOR_COUNT, vectors[0], vectors[-1]), "the recorded stimulus is not the benchmark's")
+
+        own_inputs = b.get("own_view_inputs")
+        need(own_inputs is not None or view not in HASHED_VIEWS, f"the {view} view's input hashes are not recorded")
+        if own_inputs:
+            need(own_inputs["liberty_sha256"] == b["legs"]["own"]["liberty_sha256"],
+                 "own_view_inputs and the own leg record different Liberty hashes")
+        if not record_local:
+            need(b["rtl"] == {"path": _relative(RTL, ROOT), "sha256": sha256(RTL)}, "the RTL changed since the run")
+            if own_inputs:
+                lib = legs["own"]["lib"]
+                sidecar = Path(str(lib) + ".provenance")
+                lef, = legs["own"]["lef"]
+                need(own_inputs["lef"] == _relative(lef, ROOT), "the LEF is not the one of the recorded view")
+                for key, path in (("liberty_sha256", lib), ("lef_sha256", lef), ("provenance_sha256", sidecar)):
+                    need(own_inputs[key] == sha256(path), f"own view: {key} does not match {_relative(path, ROOT)}")
+                need(b["own_cells"] == json.loads(sidecar.read_text())["cells"],
+                     "own_cells differs from the view's sidecar")
+            if "previous" in b:
+                need(b["previous"] == previous_figures(ROOT / b["previous"]["record"]),
+                     "the `previous` block differs from the earlier record it names")
+
+        figures = {}
+        for name, spec in legs.items():
+            figures[name], found = check_pair_leg(record, b, name, spec, record_local)
+            problems.extend(found)
+        exact = {k: figures["own"][k] / figures["baseline"][k] for k in TARGETS}
+        need(b["ratios_own_over_baseline"] == {k: round(v, 4) for k, v in exact.items()},
+             "the recorded ratios differ from the recomputed ones")
+        need(b["meets_target"] == {k: v <= TARGETS[k] for k, v in exact.items()},
+             "the recorded target comparisons differ from the recomputed ones")
+    except SystemExit as error:
+        problems.append(str(error))
+    except _EVIDENCE_ERRORS as error:
+        problems.append(f"the evidence does not recompute ({error!r})")
     return problems
 
 
@@ -2349,7 +2504,7 @@ def main(argv=None) -> int:
     ap.add_argument("--config", type=Path,
                     help="comparison configuration (flow/README.md); without it the documented add8 pair runs")
     ap.add_argument("--check", action="store_true",
-                    help="read-only: re-verify an existing comparison record, running no tool")
+                    help="read-only: re-verify an existing comparison or add8 pair record, running no tool")
     ap.add_argument("--record-local", action="store_true",
                     help="with --check: read only the record directory (no PDK, no recorded inputs)")
     ap.add_argument("--own-view", choices=sorted(OWN_VIEWS), default="base",
@@ -2367,11 +2522,14 @@ def main(argv=None) -> int:
             ap.error("--check verifies an existing record from its own config copy; it takes no --config")
         if not record.is_dir():
             ap.error(f"record {str(record)!r} does not exist")
-        problems = check_record(record, args.record_local)
+        summary_path = record / "benchmark.json"
+        pair = summary_path.is_file() and is_pair_record(json.loads(summary_path.read_text()))
+        problems = (check_pair_record if pair else check_record)(record, args.record_local)
+        scope = (PAIR_SCOPES if pair else SCOPES)[args.record_local]
         for problem in problems:
             print(problem, file=sys.stderr)
         print(json.dumps({"record": str(record), "status": "pass" if not problems else "fail",
-                          "problems": len(problems), "scope": SCOPES[args.record_local]}, indent=1))
+                          "problems": len(problems), "scope": scope}, indent=1))
         return 1 if problems else 0
     scratch_root = args.scratch.resolve()
     if any(c.isspace() for c in str(scratch_root)):

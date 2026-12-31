@@ -4,6 +4,7 @@ import json
 import os
 import random
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -1624,3 +1625,59 @@ def test_extracted_against_schematic_is_not_reported_as_a_spec_verdict():
     text = run_benchmark.render_record(data)
     assert "not a spec verdict" in text and "within limit" in text
     assert "| met |" not in text and "| miss |" not in text
+
+
+# --- --check on the add8 pair's records -----------------------------------------------------
+
+TIE_RECORD = run_benchmark.ROOT / "flow/records/20261231-dea9f30"
+
+
+def _check_pair(record, *flags):
+    return run_benchmark.main(["--record", str(record), "--check", *flags])
+
+
+@pytest.mark.parametrize("flags", [(), ("--record-local",)])
+def test_check_accepts_the_committed_tie_pair_record(flags, capsys):
+    assert _check_pair(TIE_RECORD, *flags) == 0, capsys.readouterr().err
+
+
+def _alter_pair_value(*path, value):
+    def edit(record):
+        summary = json.loads((record / "benchmark.json").read_text())
+        target = summary
+        for key in path[:-1]:
+            target = target[key]
+        assert target[path[-1]] != value
+        target[path[-1]] = value
+        (record / "benchmark.json").write_text(json.dumps(summary))
+    return edit
+
+
+def _alter_pair_file(name, old, new):
+    def edit(record):
+        text = (record / name).read_text()
+        assert old in text
+        (record / name).write_text(text.replace(old, new, 1))
+    return edit
+
+
+@pytest.mark.parametrize(("edit", "message"), [
+    (_alter_pair_value("ratios_own_over_baseline", "area", value=1.0), "ratios differ"),
+    (_alter_pair_value("meets_target", "energy", value=True), "target comparisons differ"),
+    (_alter_pair_value("legs", "own", "area_um2", value=400.0), "area does not recompute"),
+    (_alter_pair_value("legs", "own", "energy_pj", value=100.0), "energy differs"),
+    (_alter_pair_value("legs", "own", "worst_setup_path", "data_path_delay_ns", value=0.1), "delay differs"),
+    (_alter_pair_value("legs", "baseline", "liberty_sha256", value="0" * 64), "changed since the run"),
+    (_alter_pair_value("legs", "own", "netlist_sha256", value="0" * 64), "netlist whose hash"),
+    (_alter_pair_value("own_view_inputs", "lef_sha256", value="0" * 64), "lef_sha256 does not match"),
+    (_alter_pair_value("rtl", "sha256", value="0" * 64), "RTL changed"),
+    (_alter_pair_file("own/add8.v", "module", "// edited\nmodule"), "netlist whose hash"),
+    (_alter_pair_file("own/equiv.log", "SUCCESS!", "FAIL!"), "equivalent to the RTL"),
+    (_alter_pair_file("vectors.txt", "\n", " \n"), "seeded vector sequence"),
+])
+def test_check_rejects_an_altered_tie_pair_record(tmp_path, capsys, edit, message):
+    record = tmp_path / "record"
+    shutil.copytree(TIE_RECORD, record)
+    edit(record)
+    assert _check_pair(record) == 1
+    assert message in capsys.readouterr().err
