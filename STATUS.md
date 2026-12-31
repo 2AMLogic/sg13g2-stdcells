@@ -67,6 +67,20 @@ and are re-derived from those files rather than restated here where they move.
   both decks alone and in seven placements each (42 total), beside itself and beside the #529
   `nand2_1`, pins on grid, LVS `match`. That is seven cells, not the shipped
   library: `layout/gds/` is unchanged.
+  `layout/tie-maze/` (#545) draws ten more: `nand2_2`, `nand3_1`, `nand4_1`,
+  `nor2_2`, `nor3_1`, `a22oi_1`, `and2_1`, `or2_1`, `or2_2`, `buf_1`. All ten
+  read `clean` on both decks alone and `match` under LVS. Nine are also clean
+  against themselves and beside the seven earlier column cells; `nor3_1` fails
+  beside some of them (`NW.d`, `NW.f`, `pSD.b`; `layout/tie-maze/RECORD.md`).
+  `layout/tie-closure/` (#550) redraws `nor3_1` one pin pitch wider (5460 nm)
+  with its deep n-well and PMOS implant stood back from the cell edges: `clean`
+  on both decks, LVS `match`. With it, all 289 ordered pairs of the 17
+  column cells are `clean` on both decks side by side (upright, and with either
+  one mirrored) and stacked across a shared VSS and a shared VDD rail (left
+  edges aligned; `layout/tie-closure/RECORD.md`).
+  **Drawn cells against row 5 (target 40): 17 with the tie column, all 17
+  closed** on DRC, LVS and pairwise abutment. Rows offset in x were not run,
+  and none of this is characterized.
   Spec 0005 (#494) is `RATIFIED (0005-R1); 0005-R2 proposed`: the
   two-deck standalone requirement is in force, and the four shipped cells do
   not yet meet it; the placed verdict (0005-R2) is not ratified.
@@ -86,12 +100,23 @@ and are re-derived from those files rather than restated here where they move.
   chain being whatever `sim/characterize/records/` holds), raw per-arc
   delay, transition and energy tables from `klt characterize`, recorded as
   `Data provenance: simulated`.
-- **One Liberty view**: `views/sg13g2_stdcells_tt_1p20v_25c.lib`, real
+- **The TT Liberty view**: `views/sg13g2_stdcells_tt_1p20v_25c.lib`, real
   `klt characterize` output covering all four cells at TT / 1.20 V / 25 C (spec
-  row 9) — a single corner, combinational arcs only. It is not itself the
+  row 9's target), combinational arcs only. It is not itself the
   characterization report cited for T1 item #8 — the record behind it is —
   and its `.provenance` sidecar pins the committed config's SHA-256, fresh as
   of that record.
+- **FF and SS Liberty views (spec row 9's stretch, issue #544)**:
+  `views/sg13g2_stdcells_ff_1p32v_m40c.lib` (FF / 1.32 V / -40 C, record
+  `sim/characterize/records/20261229-225052-edfd20b.md`) and
+  `views/sg13g2_stdcells_ss_1p08v_125c.lib` (SS / 1.08 V / 125 C, record
+  `20261229-212611-edfd20b.md`), the same four cells from schematic SPICE
+  (pre-layout), with a 3 ns settling window, klt `0.10.4.dev57+gc10ca4b5f898`,
+  IHP-Open-PDK `5cccb161`.
+  [`sim/characterize/corner_comparison.md`](sim/characterize/corner_comparison.md)
+  compares 250 `cell_rise` / `cell_fall` points with the 3 ns TT view: SS is
+  slower than TT and FF faster at every one (FF / TT 0.567 to 0.792, SS / TT
+  1.275 to 1.667).
 - **Digital half**: the `add8` synthesis and place-and-route flow runs on the
   stock `sg13g2_stdcell` baseline, not yet on this library's cells —
   `flow/records/20261107-a1a4ec6/drc.json` (`clean`) and
@@ -194,9 +219,6 @@ Deliberately not being built yet, and what each waits on:
   search, which is strictly harder than a combinational arc sweep. The
   combinational set comes first; sequential cells wait on that machinery
   working.
-- **Liberty at the FF and SS corners.** The committed `.lib` is TT only (spec
-  row 9's target); the two-corner stretch goal waits on a multi-corner
-  `klt characterize` run and the evidence record for it.
 - **Benchmark rows 10 and 11.** Both measurements
   (`flow/records/20261228-bbebfb5`, four cells; `20261229-db80fc9`, seven;
   `20261229-7f40683`, seven from extracted netlists only)

@@ -83,6 +83,11 @@ LEGS = {
         "lef": [],
     },
 }
+#: Own views whose sidecar records the sha256 of the Liberty and LEF.
+HASHED_VIEWS = ("ext", "tie")
+#: Own views measured from extracted netlists against the schematic baseline. Spec 0001
+#: asks for both legs at one netlist level, so their thresholds are not spec verdicts.
+MIXED_LEVEL_VIEWS = ("tie",)
 #: The add8 pair with `nor2_1`, `a21oi_1` and `o21ai_1` added to the own leg (issue #540),
 #: selected by `--own-view ext`. The baseline leg is the same.
 OWN_VIEWS = {
@@ -2261,19 +2266,34 @@ def render_record(b: dict) -> str:
             f"- max_capacitance / max_transition violations: {leg['max_capacitance_violations']} / {leg['max_transition_violations']}",
             "",
         ]
-    lines += [
-        "## Spec rows 10-12 (own / re-characterized baseline)", "",
-        "| Row | Quantity | Own | Baseline | Ratio | Target | Verdict |",
-        "|---|---|---|---|---|---|---|",
-    ]
+    mixed = b.get("own_view") in MIXED_LEVEL_VIEWS
+    if "own_view_inputs" in b:
+        v = b["own_view_inputs"]
+        lines += [f"Own view checked against its sidecar before mapping: Liberty sha256 `{v['liberty_sha256']}`,"
+                  f" LEF `{v['lef']}` sha256 `{v['lef_sha256']}`, sidecar sha256 `{v['provenance_sha256']}`.", ""]
+    if mixed:
+        lines += [
+            "## Comparison with the spec 0001 rows 10-12 limits (not a spec verdict)", "",
+            "The own leg is characterized from extracted RC netlists and the baseline from schematic"
+            " netlists. Spec 0001 requires both at the same netlist level, so no row here passes or"
+            " fails the spec; a verdict needs a matched-level measurement.", "",
+            "| Row | Quantity | Own | Baseline | Ratio | Limit | Against the schematic baseline |",
+        ]
+    else:
+        lines += [
+            "## Spec rows 10-12 (own / re-characterized baseline)", "",
+            "| Row | Quantity | Own | Baseline | Ratio | Target | Verdict |",
+        ]
+    lines += ["|---|---|---|---|---|---|---|"]
     o, a = b["legs"]["own"], b["legs"]["baseline"]
     rows = [
         ("10", "Mapped cell area (um2)", f"{o['area_um2']}", f"{a['area_um2']}"),
         ("11", f"Energy over {b['stimulus']['vector_count']} seeded vectors (pJ)", f"{o['energy_pj']}", f"{a['energy_pj']}"),
         ("12", "Worst input-to-output data-path delay (ns)", f"{o['worst_setup_path']['data_path_delay_ns']}", f"{a['worst_setup_path']['data_path_delay_ns']}"),
     ]
+    words = ("within limit", "over limit") if mixed else ("met", "miss")
     for (row, label, ov, av), key in zip(rows, ("area", "energy", "delay")):
-        lines.append(f"| {row} | {label} | {ov} | {av} | {r[key]}x | <= {b['targets'][key]:.2f}x | {'met' if b['meets_target'][key] else 'miss'} |")
+        lines.append(f"| {row} | {label} | {ov} | {av} | {r[key]}x | <= {b['targets'][key]:.2f}x | {words[not b['meets_target'][key]]} |")
     if "own_cells" in b:
         used = b["legs"]["own"]["instance_counts_by_type"]
         lines += [
@@ -2382,6 +2402,27 @@ def main(argv=None) -> int:
     return 0 if summary["status"] == "pass" else 1
 
 
+def verify_view(view: str) -> dict:
+    """The hashes of an own view's Liberty and LEF, checked against its sidecar before use.
+
+    Only views whose sidecar records them (`HASHED_VIEWS`) are checked; a missing
+    or different hash stops the run, so a sidecar never describes other files.
+    """
+    if view not in HASHED_VIEWS:
+        return {}
+    leg = OWN_VIEWS[view]
+    sidecar = Path(str(leg["lib"]) + ".provenance")
+    prov = json.loads(sidecar.read_text())
+    lef, = leg["lef"]
+    found = {}
+    for key, path in (("liberty_sha256", leg["lib"]), ("lef_sha256", lef)):
+        found[key] = sha256(path)
+        if prov.get(key) != found[key]:
+            raise SystemExit(f"{path}: sha256 {found[key]} is not the {key} of {sidecar} ({prov.get(key)})")
+    return {**found, "lef": _relative(lef, ROOT), "provenance_sha256": sha256(sidecar),
+            "cells": prov["cells"]}
+
+
 def comparison_inputs(data: dict) -> dict:
     """What an add8 summary records about its inputs, for comparing one record with another."""
     return {
@@ -2420,6 +2461,7 @@ def previous_figures(previous: Path) -> dict:
 def build_record(record: Path, scratch: Path, own_view: str = "base", previous: Path | None = None) -> dict:
     """Run both legs, writing every record file into `record`; returns `benchmark.json`'s content."""
     earlier = previous_figures(previous) if previous else None
+    verified = verify_view(own_view)  # before any tool maps with the view
     vectors = write_vectors(record / "vectors.txt")
     tools = {
         "yosys": tool_version(["yosys", "-V"], r"Yosys (\S+)"),
@@ -2484,8 +2526,14 @@ def build_record(record: Path, scratch: Path, own_view: str = "base", previous: 
     }
     if own_view != "base":
         summary["own_view"] = own_view
-        sidecar = Path(str(OWN_VIEWS[own_view]["lib"]) + ".provenance")
-        summary["own_cells"] = json.loads(sidecar.read_text())["cells"]
+        if verified:
+            if verify_view(own_view) != verified or own["liberty_sha256"] != verified["liberty_sha256"]:
+                raise SystemExit(f"the {own_view} view changed while it was being benchmarked")
+            summary["own_cells"] = verified.pop("cells")
+            summary["own_view_inputs"] = verified
+        else:
+            sidecar = Path(str(OWN_VIEWS[own_view]["lib"]) + ".provenance")
+            summary["own_cells"] = json.loads(sidecar.read_text())["cells"]
     if earlier:
         summary["previous"] = earlier
     (record / "benchmark.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")

@@ -21,6 +21,7 @@ a mock would merely restate.
 Run from the repo root:  python -m pytest sim/tests
 """
 
+import hashlib
 import subprocess
 from pathlib import Path
 import json
@@ -137,6 +138,13 @@ def library_response():
     }
 
 
+def fake_netlists(config, out):
+    """Stand-in for the generator: one placeholder netlist per configured cell."""
+    out.mkdir(parents=True)
+    for cell in json.loads(Path(config).read_text())["cells"]:
+        (out / f"{cell['name']}.spice").write_text(f"* {cell['name']}\n")
+
+
 def write_config(tmp_path):
     config = tmp_path / "layout" / "example_config.json"
     config.parent.mkdir(exist_ok=True)
@@ -174,7 +182,7 @@ def test_characterize_library_snapshots_once_before_writing(tmp_path, monkeypatc
 
     monkeypatch.setattr(runner, "git_provenance", snapshot)
     monkeypatch.setattr(runner, "pdk_provenance", pdk_snapshot)
-    monkeypatch.setattr(runner, "generate_netlists", lambda config, out: None)
+    monkeypatch.setattr(runner, "generate_netlists", fake_netlists)
     monkeypatch.setattr(runner, "run_klt", lambda request, *, workdir,
                         backend="local", lib_path=None: library_response())
     status_before = repo_status()
@@ -192,6 +200,10 @@ def test_characterize_library_snapshots_once_before_writing(tmp_path, monkeypatc
     assert prov["pdk"] == PDK  # one snapshot, both writers
     assert pdk_calls == [tmp_path / "pdk"]  # captured before anything ran
     assert repo_status() == status_before  # nothing written inside the repository
+    record_data = json.loads(path.read_text().split("```json\n", 1)[1].split("```", 1)[0])
+    assert record_data["netlist_sha256"] == {
+        "sg13g2_inv_1": hashlib.sha256(b"* sg13g2_inv_1\n").hexdigest()}
+    assert record_data["settle_ns"] == 3.0
 
 
 # --- PDK revision capture (issue #178) ---------------------------------------
@@ -326,7 +338,7 @@ def scratch_run_setup(tmp_path, monkeypatch, run):
     config = write_config(tmp_path)
     hermetic_tempdir(tmp_path, monkeypatch)
     monkeypatch.setattr(runner, "pdk_provenance", lambda pdk_dir: PDK)
-    monkeypatch.setattr(runner, "generate_netlists", lambda config, out: None)
+    monkeypatch.setattr(runner, "generate_netlists", fake_netlists)
     monkeypatch.setattr(runner.subprocess, "run", run)
     monkeypatch.setattr(runner, "git_provenance", lambda repo_root: GIT)
     return config
@@ -389,7 +401,7 @@ def _batch_run(tmp_path, monkeypatch, worker_version, revision, remote=None, cal
     monkeypatch.setattr(runner, "git_provenance", lambda root: GIT)
     monkeypatch.setattr(runner, "pdk_provenance",
                         lambda d: {"name": runner.PDK_NAME, "revision": revision})
-    monkeypatch.setattr(runner, "generate_netlists", lambda config, out: None)
+    monkeypatch.setattr(runner, "generate_netlists", fake_netlists)
     monkeypatch.setattr(runner, "run_klt", fake_run)
     return config, lib
 
@@ -438,3 +450,29 @@ def test_batch_matching_worker_pdk_publishes(tmp_path, monkeypatch):
     runner.characterize_library(config, "tt", tmp_path / "pdk", lib_path=lib,
                                 backend="batch", records_dir=tmp_path / "records")
     assert lib.read_text() == "NEW\n"
+
+
+def test_work_dir_is_kept_and_resumes_without_reusing_a_staged_view(tmp_path, monkeypatch):
+    """A failed attempt's ``--work-dir`` survives so its cells can be resumed
+    (issue #544); a view staged by an earlier attempt is never published."""
+    config = write_config(tmp_path)
+    work = tmp_path / "work-dir"
+    work.mkdir()
+    (work / "staged.lib").write_text("STALE\n")
+    seen = {}
+
+    def fake_run(request, *, workdir, backend="local", lib_path=None, resume=False):
+        seen.update(workdir=workdir, resume=resume, staged=lib_path.exists())
+        return library_response()
+
+    monkeypatch.setattr(runner, "git_provenance", lambda root: GIT)
+    monkeypatch.setattr(runner, "pdk_provenance", lambda pdk_dir: PDK)
+    monkeypatch.setattr(runner, "generate_netlists", fake_netlists)
+    monkeypatch.setattr(runner, "run_klt", fake_run)
+
+    runner.characterize_library(config, "tt", tmp_path / "pdk", lib_path=tmp_path / "out.lib",
+                                records_dir=tmp_path / "records", work_dir=work)
+
+    assert seen == {"workdir": work / "work", "resume": True, "staged": False}
+    assert work.is_dir()
+    assert not (tmp_path / "out.lib").exists()

@@ -191,7 +191,25 @@ naming the `tap_implant_enc_nm` that would meet the minimum and the column it
 needs; the config author sets both. Without the key the generator does not
 measure it, and without `tap_column_nm` the key does nothing.
 
-`tap_column_nm`, `tap_implant_enc_nm` and `cell_width_step_nm` must be
+A fifth, `well_tie_min_height_nm` (under `rules`, issue #545), keeps the well
+tie at least that tall. The tie is otherwise as tall as the PMOS strip, and on
+a 400 nm strip it is 300 x 400 nm, 120000 nm2, under the maximal deck's `Act.d`
+(0.122 um2); the n-well, reaching down from the strip, also ends higher than a
+taller neighbour's, and the maximal deck flags `NW.d` at that step. With the key
+the tie grows toward the channel, and the n-well bottom is drawn where a PMOS
+strip that tall would put it, so the two cells share one well line. It does
+nothing without `tap_column_nm`, or on a strip already that tall.
+
+A sixth, `nwell_edge_strip_nm` (under `rules`, issue #550), is the other side of
+that line, for a PMOS strip deeper than the value: the well tie, and the n-well
+and PMOS implant that reach the cell edges, stay at the line of a strip that
+tall, and the deeper part of both stands back around the strip itself. The cell
+is widened until that part ends half `nwell_space_nm` inside the right edge, so
+a mirrored copy does not notch the well. Maze plan (`stage_order`) only; the
+pattern plans refuse such a strip.
+
+`tap_column_nm`, `tap_implant_enc_nm`, `well_tie_min_height_nm`,
+`nwell_edge_strip_nm` and `cell_width_step_nm` must be
 multiples of the process grid, so that no contact leaves it. With
 `tap_column_nm` the finished cell is also measured against a copy of itself,
 moved along the row and mirrored about each of its four edges. It is refused
@@ -3819,6 +3837,23 @@ strip the #529 substrate tie's p+ implant is 246400 nm2, under `pSD.k`'s
 measures through `psd_min_area_nm2`. The widths, the hashes, the coverage and
 what is not established are in [`tie/RECORD.md`](tie/RECORD.md). The shipped
 cells are not replaced.
+
+### Ten more maze-routed cells (issue #545)
+
+`layout/tie-maze/` holds `nand2_2`, `nand3_1`, `nand4_1`, `nor2_2`, `nor3_1`,
+`a22oi_1`, `and2_1`, `or2_1`, `or2_2` and `buf_1` with the column, under the
+settings of `layout/tie/` plus `well_tie_min_height_nm`. Nine are clean on both
+decks alone, against themselves and beside the seven earlier column cells
+(`layout/pilot/abut.py --set tie_maze`); `nor3_1` is not closed. Widths, the
+failing rules and what is not established are in
+[`tie-maze/RECORD.md`](tie-maze/RECORD.md).
+
+### `nor3_1` closed and every pair abutted (issue #550)
+
+`layout/tie-closure/` holds the redrawn `nor3_1` (`nwell_edge_strip_nm` 800) and
+the DRC reports of all 289 ordered pairs of the 17 column cells, composed by
+`layout/pilot/abut_sheets.py`. See
+[`tie-closure/RECORD.md`](tie-closure/RECORD.md).
 
 ### Recorded notch and break controls (issues #86, #169)
 

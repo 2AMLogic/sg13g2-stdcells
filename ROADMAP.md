@@ -269,8 +269,9 @@ or the other (`nor4_1` under the pattern plans only). The four maze refusals
 mean that a time-bounded random search over stage orders, mirrorings and gate
 orders found none the router completes; that is not a proof that none exists.
 "Places" means the generator draws the cell and its own width and space checks
-pass. Only `nor2_1`, `a21oi_1` and `o21ai_1` have committed DRC and LVS
-evidence for the maze plan (`layout/folded/RECORD.md`). None of the widths is
+pass. Committed DRC and LVS evidence for the maze plan is in
+`layout/folded/RECORD.md`, `layout/tie/RECORD.md` and, for ten more cells (one
+of which, `nor3_1`, is not abuttable), `layout/tie-maze/RECORD.md`. None of the widths is
 optimised, and nothing here has been simulated.
 
 ## Now

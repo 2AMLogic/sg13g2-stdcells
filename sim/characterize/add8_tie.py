@@ -20,10 +20,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
+from contextlib import nullcontext
 from pathlib import Path
 
 from ..harness.report import git_provenance
@@ -44,6 +47,10 @@ SOURCES = ((ROOT / "layout" / "tie" / "config.json", ROOT / "layout" / "tie" / "
            (ROOT / "layout" / "pilot" / "abuttable" / "config.json",
             ROOT / "layout" / "pilot" / "abuttable" / "gds"))
 NETLISTS = Path(__file__).resolve().parent / "add8_tie"
+#: Per cell, what klt and the worker wrote for the simulation the tables come from.
+JOBS = NETLISTS / "jobs"
+EVIDENCE = {"testbench.spice": "testbench.spice", "sim-report.json": "sim-report.json",
+            "batch-receipt.json": "sim/batch-receipt.json"}
 
 LEF_NOTE = ("# add8 benchmark only (issue #546): the tie-column cells of layout/tie and\n"
             "# layout/pilot/abuttable (0.58 um gate pitch). The SITE is their 0.42 um width step.\n"
@@ -94,6 +101,30 @@ def extraction_problems() -> list[str]:
     return problems
 
 
+def job_evidence(cell_dir: Path, name: str) -> tuple[dict, list[str]]:
+    """What one cell's job files show, and where they do not tie it to the committed netlist.
+
+    ``cell_dir`` holds the files named in ``EVIDENCE``. The worker's report gives
+    the hashes of the testbench and of every file it included, as staged.
+    """
+    paths = {k: cell_dir / k for k in EVIDENCE}
+    if not all(p.is_file() for p in paths.values()):
+        return {}, [f"{name}: a job evidence file is missing"]
+    report = json.loads(paths["sim-report.json"].read_text())
+    receipt = json.loads(paths["batch-receipt.json"].read_text())
+    netlist = NETLISTS / f"{name}.spice"
+    closure = report["environment"].get("netlist_closure") or []
+    testbench, problems = sha256(paths["testbench.spice"]), []
+    if not testbench == report["environment"].get("netlist_sha256") == receipt.get("netlist_sha256"):
+        problems.append(f"{name}: the job did not simulate the kept testbench")
+    if [c["sha256"] for c in closure if c["path"] == _rel(netlist)] != [sha256(netlist)]:
+        problems.append(f"{name}: the job did not include the committed netlist")
+    if report.get("status") != "pass":
+        problems.append(f"{name}: the job did not pass")
+    return ({"job_id": receipt.get("job_id"), "netlist_sha256": sha256(netlist),
+             **{f"{Path(k).stem.replace('-', '_')}_sha256": sha256(p) for k, p in paths.items()}}, problems)
+
+
 def extract(pdk_root: str) -> None:
     """`klt extract` of every cell, run from the repo root so paths stay relative."""
     NETLISTS.mkdir(exist_ok=True)
@@ -136,11 +167,13 @@ def layout_views() -> tuple[str, dict[str, str]]:
 
 
 def characterize(pdk_dir: Path, backend: str = "batch", lib: Path = LIB, lef: Path = LEF,
-                 records_dir: Path = RECORDS_DIR) -> Path:
+                 records_dir: Path = RECORDS_DIR, workdir: Path | None = None,
+                 jobs_dir: Path = JOBS) -> Path:
     """One `klt characterize` request over the seven extracted netlists; publishes the view.
 
     Composed here, like `add8_ext.measure`, because the item 9 attestation pins
-    the runner's bytes.
+    the runner's bytes. A ``workdir`` is kept, and a rerun with it resumes klt's
+    submitted jobs.
     """
     gate_pitch()  # refuse a mixed set before anything else
     stale = extraction_problems()
@@ -154,21 +187,39 @@ def characterize(pdk_dir: Path, backend: str = "batch", lib: Path = LIB, lef: Pa
     cells = [spec for config, _ in SOURCES for spec in cells_from_config(config, NETLISTS)]
     request = build_library_request(cells, DEFAULT_CORNER, pdk_dir, library_name=NAME, backend=backend)
     lef_text, areas = layout_views()
-    with tempfile.TemporaryDirectory(prefix="sg13g2-add8-tie-") as tmp:
+    with (nullcontext(workdir) if workdir else
+          tempfile.TemporaryDirectory(prefix="sg13g2-add8-tie-")) as tmp:
         tmp = Path(tmp)
-        response = run_klt(request, backend=backend, workdir=tmp / "work", lib_path=tmp / "staged.lib")
+        response = run_klt(request, backend=backend, workdir=tmp, lib_path=tmp / "staged.lib",
+                           resume=bool(workdir))
         if backend == "batch":
-            verify_worker_pdk(response, pdk, tmp / "work")
+            verify_worker_pdk(response, pdk, tmp)
         data = {**build_run_data(response, backend), "pdk": pdk, "library": NAME,
                 "netlist_provenance": (f"`klt extract --parasitics` netlists in {_rel(NETLISTS)}, every "
                                        f"layout at a {gate_pitch()} nm gate pitch"),
                 "cells": [build_cell_data(response, c) for c in cells]}
         raw = (tmp / "staged.lib").read_bytes()
+        kept, evidence = {}, {}
+        if backend == "batch":
+            for cell in cells:
+                out = tmp / "out" / "cells" / cell.name
+                staged = tmp / "evidence" / cell.name
+                staged.mkdir(parents=True, exist_ok=True)
+                for name, source in EVIDENCE.items():
+                    if (out / source).is_file():
+                        kept[cell.name, name] = (out / source).read_bytes()
+                        (staged / name).write_bytes(kept[cell.name, name])
+                evidence[cell.name], problems = job_evidence(staged, cell.name)
+                if problems:
+                    raise ViewError("; ".join(problems))
     if view_sources() != sources:
         raise ViewError("a netlist or layout changed while it was being characterized; nothing recorded")
-    data.update(view_sources=sources, raw_liberty_sha256=hashlib.sha256(raw).hexdigest())
+    data.update(cell_evidence=evidence, view_sources=sources, raw_liberty_sha256=hashlib.sha256(raw).hexdigest())
     path = record(data, records_dir=records_dir, git=git)
     data["record_id"] = path.stem
+    for (cell, name), content in kept.items():
+        (jobs_dir / cell).mkdir(parents=True, exist_ok=True)
+        (jobs_dir / cell / name).write_bytes(content)
     lib.write_text(gen_abstracts.apply_areas(raw.decode(), areas))
     lef.write_text(lef_text)
     sidecar = provenance_for(SOURCES[0][0], response["corner"], data, git=git)
@@ -177,6 +228,44 @@ def characterize(pdk_dir: Path, backend: str = "batch", lib: Path = LIB, lef: Pa
                    cells={n: {**s, "tables_from": path.stem} for n, s in sources.items()})
     Path(str(lib) + ".provenance").write_text(json.dumps(sidecar, indent=2, sort_keys=True) + "\n")
     return path
+
+
+def table_problems(text: str, cells: list[dict]) -> list[str]:
+    """Where the record's per-cell tables and leakage are not the Liberty's (to its 6 digits)."""
+    def numbers(s: str) -> list[float]:
+        return [float(v) for v in re.findall(r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?", s)]
+
+    def same(a: list[float], b: list[float]) -> bool:
+        return len(a) == len(b) and all(math.isclose(x, y, rel_tol=1e-5, abs_tol=1e-12) for x, y in zip(a, b))
+
+    blocks, problems = cell_blocks(text), []
+    if sorted(c["cell"] for c in cells) != sorted(blocks):
+        return ["the record's cells are not the Liberty's"]
+    for cell in cells:
+        block = blocks[cell["cell"]]
+        found = {}
+        for group in re.split(r"(?=\b(?:timing|internal_power) \(\))", block)[1:]:
+            pin = re.search(r'related_pin : "(\w+)"', group)[1]
+            for name, values in re.findall(
+                    r"\b(cell_rise|cell_fall|rise_transition|fall_transition|rise_power|fall_power)\b"
+                    r".*?values \((.*?)\);", group, re.DOTALL):
+                found.setdefault((pin, name), []).append(numbers(values.replace("\\", " ")))
+        recorded = {}
+        for arc in cell["arcs"]:
+            for name in ("cell_rise", "cell_fall", "rise_transition", "fall_transition",
+                         "rise_power", "fall_power"):
+                if name in arc:
+                    recorded.setdefault((arc["related_pin"], name), []).append([v for row in arc[name] for v in row])
+        if sorted(found) != sorted(recorded) or not all(
+                len(found[k]) == len(recorded[k]) and all(map(same, found[k], recorded[k])) for k in found):
+            problems.append(f"{cell['cell']}: the record's tables are not the Liberty's")
+        leakage = cell["leakage"]
+        average = numbers(" ".join(re.findall(r"cell_leakage_power : ([^;]+);", block)))
+        states = numbers(" ".join(re.findall(r"leakage_power \(\) \{\s*value : ([^;]+);", block)))
+        if not (same(average, [leakage["cell_leakage_power_pw"]])
+                and same(states, [s["value_pw"] for s in leakage["states"]])):
+            problems.append(f"{cell['cell']}: the record's leakage is not the Liberty's")
+    return problems
 
 
 def check() -> list[str]:
@@ -189,8 +278,14 @@ def check() -> list[str]:
     problems = [f"{_rel(f)} does not match its recorded sha256"
                 for f, key in ((LIB, "liberty_sha256"), (LEF, "lef_sha256")) if sha256(f) != prov[key]]
     sources = view_sources()
+    problems += table_problems(LIB.read_text(), data["cells"])
     if data["view_sources"] != sources:
         problems.append(f"the netlists or layouts are not those record {path.stem} characterized")
+    for name in sources:
+        found, more = job_evidence(JOBS / name, name)
+        problems += more
+        if found != data.get("cell_evidence", {}).get(name):
+            problems.append(f"{name}: the job evidence is not what record {path.stem} holds")
     if prov["cells"] != {n: {**s, "tables_from": path.stem} for n, s in data["view_sources"].items()}:
         problems.append("the sidecar's cells are not the record's")
     text = LIB.read_text()
@@ -219,13 +314,15 @@ def main(argv=None) -> int:
     ap.add_argument("--pdk-dir", type=Path, help="for characterize: a clean IHP-Open-PDK ihp-sg13g2 checkout")
     ap.add_argument("--backend", choices=["local", "batch"], default="batch",
                     help="for characterize (default: %(default)s)")
+    ap.add_argument("--workdir", type=Path, help="for characterize: keep klt's work here and resume from it")
     args = ap.parse_args(argv)
     if args.step == "extract":
         extract(args.pdk_root)
     elif args.step == "characterize":
         if not args.pdk_dir:
             ap.error("characterize needs --pdk-dir")
-        print(characterize(args.pdk_dir.resolve(), args.backend))
+        workdir = args.workdir.resolve() if args.workdir else None
+        print(characterize(args.pdk_dir.resolve(), args.backend, workdir=workdir))
         print("differs from the baseline view:", baseline_differences())
     else:
         problems = check()

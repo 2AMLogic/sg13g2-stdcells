@@ -42,3 +42,25 @@ def test_an_edited_netlist_is_neither_characterized_nor_passed(tmp_path, monkeyp
     assert any("not the one the extraction wrote" in p for p in add8_tie.check())
     with pytest.raises(add8_tie.ViewError, match="not the one the extraction wrote"):
         add8_tie.characterize(tmp_path)
+
+
+def test_a_record_table_that_is_not_the_libertys_is_reported():
+    prov = json.loads(add8_tie.PROVENANCE.read_text())
+    text = (add8_tie.RECORDS_DIR / f"{prov['evidence_record']}.md").read_text()
+    cells = json.loads(text.split("\n## Data\n")[1].split("```json")[1].split("```")[0])["cells"]
+    assert add8_tie.table_problems(add8_tie.LIB.read_text(), cells) == []
+    inv = next(c for c in cells if c["cell"] == "sg13g2_inv_1")
+    inv["arcs"][0]["cell_fall"][0][0] = 0.0203658  # the schematic cell's first fall delay
+    assert add8_tie.table_problems(add8_tie.LIB.read_text(), cells) == [
+        "sg13g2_inv_1: the record's tables are not the Liberty's"]
+
+
+def test_job_evidence_for_another_netlist_is_refused(tmp_path):
+    name = "sg13g2_inv_1"
+    cell = shutil.copytree(add8_tie.JOBS / name, tmp_path / name)
+    assert add8_tie.job_evidence(cell, name)[1] == []
+    report = json.loads((cell / "sim-report.json").read_text())
+    for entry in report["environment"]["netlist_closure"]:
+        entry["sha256"] = "0" * 64
+    (cell / "sim-report.json").write_text(json.dumps(report))
+    assert add8_tie.job_evidence(cell, name)[1] == [f"{name}: the job did not include the committed netlist"]

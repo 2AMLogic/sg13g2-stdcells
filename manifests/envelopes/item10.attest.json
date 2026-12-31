@@ -31,14 +31,14 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:c372d0d30f6d742e982de54ab0c47587f7b061b2c4c01d5c36189cf22bcf7dd0"
+        "content_hash": "sha256:843b7cc0f101d0c1dcfd54b42d6e104b3408b045449e896e4fc059e9b37fe856"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "check-ci.sh",
         "passed": true,
-        "content_hash": "sha256:aa0130eb9208572cfa210c2b359dbd5e43393440a6d0ee744135e6a2eb229eed"
+        "content_hash": "sha256:6f21c1fbcb3fa79248d19b35d693679c8d4d12a81103ef31beeb83d7797a373d"
       },
       {
         "check": "command",
@@ -80,9 +80,9 @@
     "description": "Repo hygiene: the four repo-owned files README.md names as its T1 item 10 inventory, backed by the three dependency-free gates of .github/workflows/ci.yml. check-ci.sh is pinned because it holds the bytes of those three gates, so a weakening edit to a stage function fails the attestations stage until item 10 is re-minted. Each gate fails when a committed artifact drifts from the generator or config that produced it, so none of them can pass vacuously. Resync-managed paths (.gitignore, .loom/, .claude/, CLAUDE.md) are deliberately not listed -- see klt signoff docs, 'what belongs in a hygiene inventory'. One envelope serves both partitions."
   },
   "provenance": {
-    "klt_version": "0.10.14.dev1524+g726c726c001a",
-    "klt_git_commit": "726c726c001a44deab844d61016059737ae0d7a9",
-    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@726c726c001a44deab844d61016059737ae0d7a9",
+    "klt_version": "0.10.4.dev57+gc10ca4b5f898",
+    "klt_git_commit": "c10ca4b5f898b7099cb84bd788d2a25292dce632",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@c10ca4b5f898b7099cb84bd788d2a25292dce632",
     "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
