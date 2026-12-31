@@ -5,7 +5,8 @@ built by generators and verified through klayout-tools (`klt`) and the open flow
 
 Status as of 2026-12-30, `main` @ `7070e5d`
 (`7070e5d7349c420cfd1635bb149ea506c553b4f1`). Observations that name an earlier
-date or revision are of that revision and those settings.
+date or revision are of that revision and those settings. The tie-column ERC
+status is updated to 2026-12-31, `main` @ `41fd2e8`.
 
 `WORK_PLAN.md` (generated from label state) and `WORK_LOG.md` (merged-PR log)
 are separate files and are not replaced by this one.
@@ -334,7 +335,13 @@ above. What their evidence does not yet cover:
    shared VDD rail). The shared-rail placements are left-aligned. The record
    lists as absent: rows offset in x, longer rows, three or more rows, function
    beyond LVS, ERC, parasitic extraction, Liberty, simulation, latch-up spacing
-   of long rows and the PDK's split deck. ERC is open as #557.
+   of long rows and the PDK's split deck. ERC has since been run
+   (2026-12-31, `41fd2e8`, #557; `layout/tie-erc/RECORD.md`): under the
+   default spec, each of the 17 cells and an abutted row of them reports one
+   `erc.missing_tie` on VSS; with a spec that asserts an enclosing substrate,
+   all 18 are `clean`. That second result depends on the parent layout
+   providing substrate at one end of the row, and no parent layout was
+   checked. Antenna ratios were not graded.
    Extraction and characterization of seven of the 17 cells (those from #541)
    and an `add8` re-measurement with that view are open as #546; the other ten
    have no such follow-up named here and remain outstanding after it.

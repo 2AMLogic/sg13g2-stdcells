@@ -85,9 +85,14 @@ from those files rather than restated here where they move.
   edges aligned; `layout/tie-closure/RECORD.md`).
   **Drawn cells against row 5 (target 40): 17 with the tie column, all 17
   closed** on DRC, LVS and pairwise abutment. Rows offset in x were not run,
-  and none of these tie-column drawings is characterized; ERC and extraction
-  are absent for them too (`layout/tie-closure/RECORD.md`, "What is not
-  established").
+  and none of these tie-column drawings is extracted or characterized
+  (`layout/tie-closure/RECORD.md`, "What is not established"). ERC was run
+  later (2026-12-31, `41fd2e8`, #557; `layout/tie-erc/RECORD.md`): under
+  `layout/erc-spec.json` unchanged, each of the 17 cells and an abutted row of
+  them reads `violations`, one `erc.missing_tie` on VSS; with a spec that
+  asserts an enclosing substrate, all 18 are `clean`. The `clean` result
+  depends on the parent layout providing substrate at one end of the row, and
+  no parent layout was checked. Antenna ratios were not graded.
   Spec 0005 (#494) is `RATIFIED (0005-R1); 0005-R2 proposed`: the
   two-deck standalone requirement is in force, and the four shipped cells do
   not yet meet it; the placed verdict (0005-R2) is not ratified.
