@@ -156,3 +156,38 @@ def test_characterization_inputs_hold_the_substrate_at_ground(name):
     floating = netlist.replace("Rvsubs_dctie vsubs 0 0.001", "Rvsubs_dctie vsubs 0 1e+12")
     assert floating != netlist
     assert add8_ext.substrate_tie_problems(name, floating)
+
+
+@pytest.mark.parametrize("when", ["before", "during"])
+def test_a_gds_its_extraction_did_not_read_is_not_characterized(tmp_path, monkeypatch, when):
+    """An edited layout under an unchanged netlist is refused before submission, and one
+    edited while the job runs leaves no Liberty, sidecar or record."""
+    gds = tmp_path / "gds"
+    shutil.copytree(add8_ext.GDS_DIR, gds)
+    monkeypatch.setattr(add8_ext, "GDS_DIR", gds)
+
+    def edit():
+        with open(gds / "sg13g2_nor2_1.gds", "ab") as fh:
+            fh.write(b"\0")
+
+    submitted = []
+
+    def run_klt(request, *, workdir, backend, lib_path):
+        submitted.append(request)
+        lib_path.write_text("lib\n")
+        edit()
+        return {}
+
+    monkeypatch.setattr(add8_ext, "run_klt", run_klt)
+    monkeypatch.setattr(add8_ext, "pdk_provenance", lambda pdk_dir: {})
+    monkeypatch.setattr(add8_ext, "build_run_data", lambda response, backend: {})
+    monkeypatch.setattr(add8_ext, "build_cell_data", lambda response, cell: {})
+    monkeypatch.setattr(add8_ext, "build_library_request", lambda *a, **k: {})
+    if when == "before":
+        edit()
+        assert "sg13g2_nor2_1: the extraction read another GDS" in add8_ext.characterization_problems()
+    message = "extraction read another GDS" if when == "before" else "changed while"
+    with pytest.raises(add8_ext.ViewError, match=message):
+        add8_ext.measure(tmp_path, "local", lib=tmp_path / "three.lib", records_dir=tmp_path / "records")
+    assert len(submitted) == (when == "during")
+    assert not list(tmp_path.glob("three.lib*")) and not (tmp_path / "records").exists()

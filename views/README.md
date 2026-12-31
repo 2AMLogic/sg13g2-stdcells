@@ -170,7 +170,9 @@ the netlists tied that net through 1e12 ohm. `20261229-053510-676139b` and the t
 records it had itself superseded (`20261229-034153-2256ac5`, whose merge step failed,
 and `20261229-035242-3733dd9`, which lacks input hashes) measured those netlists.
 The benchmark records that used the resulting Liberty (sha256 `6f0cb7a4…`),
-`flow/records/20261229-db80fc9` and `20261229-f7a180f`, are historical. Grounding the
+`flow/records/20261229-db80fc9` and `20261229-f7a180f`, are historical; the
+benchmark on the grounded view is
+[`flow/records/20261231-03f1c74`](../flow/records/20261231-03f1c74/RECORD.md). Grounding the
 substrate changed delay and transition tables by at most about 1.3%, internal power
 tables by at most about 6%, and reduced the reported average cell leakage of
 `a21oi_1` from 722 to 124 pW and of `o21ai_1` from 1162 to 120 pW (`nor2_1`:

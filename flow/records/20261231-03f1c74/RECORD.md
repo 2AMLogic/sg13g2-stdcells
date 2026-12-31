@@ -33,13 +33,15 @@ copy of everything below. Tools: yosys 0.67+post, openroad 26Q3-1510-g6cb3f2b704
 - Power under 129 annotated pins: 0.015532 mW (internal 0.00831648, switching 0.00721031, leakage 5.17672e-06); energy 155.32 pJ
 - max_capacitance / max_transition violations: 0 / 0
 
-## Spec rows 10-12 (own / re-characterized baseline)
+## Comparison with the spec 0001 rows 10-12 limits (not a spec verdict)
 
-| Row | Quantity | Own | Baseline | Ratio | Target | Verdict |
+The own leg mixes tables from extracted RC netlists and from schematic netlists, and the baseline is from schematic netlists. Spec 0001 requires both at the same netlist level, so no row here passes or fails the spec; a verdict needs a matched-level measurement.
+
+| Row | Quantity | Own | Baseline | Ratio | Limit | Against the schematic baseline |
 |---|---|---|---|---|---|---|
-| 10 | Mapped cell area (um2) | 628.9248 | 411.8688 | 1.527x | <= 1.00x | miss |
-| 11 | Energy over 1000 seeded vectors (pJ) | 243.445 | 155.32 | 1.5674x | <= 1.00x | miss |
-| 12 | Worst input-to-output data-path delay (ns) | 0.804578 | 0.97075 | 0.8288x | <= 1.10x | met |
+| 10 | Mapped cell area (um2) | 628.9248 | 411.8688 | 1.527x | <= 1.00x | over limit |
+| 11 | Energy over 1000 seeded vectors (pJ) | 243.445 | 155.32 | 1.5674x | <= 1.00x | over limit |
+| 12 | Worst input-to-output data-path delay (ns) | 0.804578 | 0.97075 | 0.8288x | <= 1.10x | within limit |
 
 ## Own-leg cells
 

@@ -167,8 +167,10 @@ PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/benchmark/run_benchmark.py \
   --own-view ext --previous flow/records/20261229-db80fc9 --record flow/records/<new id>
 ```
 
-Record: [`records/20261231-03f1c74`](records/20261231-03f1c74/RECORD.md). Rows 10
-and 11 miss and row 12 is met. It supersedes `records/20261229-db80fc9` and
+Record: [`records/20261231-03f1c74`](records/20261231-03f1c74/RECORD.md). Area and
+energy are over the row 10 and 11 limits (1.527x and 1.5674x) and delay is within
+the row 12 limit (0.8288x). The own leg mixes extracted and schematic tables and
+the baseline is schematic, so none of these is a spec verdict. It supersedes `records/20261229-db80fc9` and
 `records/20261229-f7a180f`, which are historical results from a view whose three
 extracted cells were characterized with a floating substrate (issue #562,
 [`views/README.md`](../views/README.md#extended-add8-view)). Against `db80fc9`,

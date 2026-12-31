@@ -113,6 +113,19 @@ def substrate_tie_problems(name: str, netlist: str) -> list[str]:
     return problems
 
 
+def extraction_problems() -> list[str]:
+    """Why the netlists are not what their extraction reports wrote from the present GDS."""
+    problems = []
+    gds, netlists = gds_hashes(), netlist_hashes()
+    for name in netlists:
+        report = json.loads((NETLISTS / f"{name}.extract.json").read_text())
+        if report["provenance"]["input"]["content_hash"] != "sha256:" + gds[name]:
+            problems.append(f"{name}: the extraction read another GDS")
+        if report["netlist_sha256"].removeprefix("sha256:") != netlists[name]:
+            problems.append(f"{name}: the netlist is not the one the extraction wrote")
+    return problems
+
+
 def characterization_problems() -> list[str]:
     """Where the netlists, GDS, layout config, raw Liberty or its sidecar are not those of the cited
     record, or a netlist leaves its substrate floating.
@@ -127,7 +140,7 @@ def characterization_problems() -> list[str]:
     data = json.loads(path.read_text().split("\n## Data\n")[1].split("```json")[1].split("```")[0])
     if "netlist_sha256" not in data or "raw_liberty_sha256" not in data:
         return [f"record {path.stem} does not hold the hashes of its inputs and raw Liberty"]
-    problems = []
+    problems = extraction_problems()
     for cell in folded_cells():
         name = cell["name"]
         problems += substrate_tie_problems(name, (NETLISTS / f"{name}.spice").read_text())
@@ -225,11 +238,12 @@ def measure(pdk_dir: Path, backend: str = "batch", lib: Path = RAW_LIB,
         expected_worker_version(pdk)  # refuse before any paid fleet submission
     git = git_provenance(ROOT)
     cells = cells_from_config(CONFIG, NETLISTS)
-    simulated = netlist_hashes()
-    floating = [p for name in simulated
-                for p in substrate_tie_problems(name, (NETLISTS / f"{name}.spice").read_text())]
-    if floating:
-        raise ViewError("; ".join(floating))  # before any paid fleet submission
+    simulated, layouts = netlist_hashes(), gds_hashes()
+    unfit = extraction_problems()
+    unfit += [p for name in simulated
+              for p in substrate_tie_problems(name, (NETLISTS / f"{name}.spice").read_text())]
+    if unfit:
+        raise ViewError("; ".join(unfit))  # before any paid fleet submission
     extraction = {name: json.loads((NETLISTS / f"{name}.extract.json").read_text())["provenance"]["klt_version"]
                   for name in simulated}
     request = build_library_request(cells, DEFAULT_CORNER, pdk_dir,
@@ -242,11 +256,15 @@ def measure(pdk_dir: Path, backend: str = "batch", lib: Path = RAW_LIB,
         data = {**build_run_data(response, backend), "pdk": pdk,
                 "netlist_provenance": f"supplied netlists in {_rel(NETLISTS)}",
                 "cells": [build_cell_data(response, c) for c in cells]}
+        # The verified inputs must still be the ones on disk before anything is written.
+        if netlist_hashes() != simulated:
+            raise ViewError("a netlist changed while it was being characterized; nothing recorded")
+        if gds_hashes() != layouts or extraction_problems():
+            raise ViewError("a GDS or extraction report changed while the netlists were being "
+                            "characterized; nothing recorded")
         lib.write_bytes((tmp / "staged.lib").read_bytes())
-    if netlist_hashes() != simulated:
-        raise ViewError("a netlist changed while it was being characterized; nothing recorded")
     data.update(netlist_sha256=simulated, raw_liberty_sha256=sha256(lib),
-                gds_sha256=gds_hashes(), extraction_klt_version=extraction)
+                gds_sha256=layouts, extraction_klt_version=extraction)
     if supersedes:
         data["supersedes"] = supersedes
     path = record(data, records_dir=records_dir, git=git)
@@ -323,13 +341,6 @@ def check() -> list[str]:
         for key in ("gds", "netlist"):
             if f"{key}_sha256" in cell and sha256(ROOT / cell[key]) != cell[f"{key}_sha256"]:
                 problems.append(f"{name}: {cell[key]} does not match its recorded sha256")
-    for cell in folded_cells():
-        name = cell["name"]
-        report = json.loads((NETLISTS / f"{name}.extract.json").read_text())
-        if report["provenance"]["input"]["content_hash"] != "sha256:" + prov["cells"][name]["gds_sha256"]:
-            problems.append(f"{name}: the extraction read another GDS")
-        if report["netlist_sha256"].removeprefix("sha256:") != prov["cells"][name]["netlist_sha256"]:
-            problems.append(f"{name}: the netlist is not the one the extraction wrote")
     if prov["characterization"] != json.loads(Path(str(RAW_LIB) + ".provenance").read_text()):
         problems.append("the view cites another characterization than the raw Liberty's sidecar")
     return problems + characterization_problems()

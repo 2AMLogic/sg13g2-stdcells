@@ -85,9 +85,15 @@ LEGS = {
 }
 #: Own views whose sidecar records the sha256 of the Liberty and LEF.
 HASHED_VIEWS = ("ext", "tie")
-#: Own views measured from extracted netlists against the schematic baseline. Spec 0001
+#: Own views with tables from extracted netlists, against the schematic baseline. Spec 0001
 #: asks for both legs at one netlist level, so their thresholds are not spec verdicts.
-MIXED_LEVEL_VIEWS = ("tie",)
+#: Each value says what the own leg's tables come from.
+MIXED_LEVEL_VIEWS = {
+    "ext": "The own leg mixes tables from extracted RC netlists and from schematic netlists, and"
+           " the baseline is from schematic netlists.",
+    "tie": "The own leg is characterized from extracted RC netlists and the baseline from schematic"
+           " netlists.",
+}
 #: The add8 pair with `nor2_1`, `a21oi_1` and `o21ai_1` added to the own leg (issue #540),
 #: selected by `--own-view ext`. The baseline leg is the same.
 OWN_VIEWS = {
@@ -2274,8 +2280,7 @@ def render_record(b: dict) -> str:
     if mixed:
         lines += [
             "## Comparison with the spec 0001 rows 10-12 limits (not a spec verdict)", "",
-            "The own leg is characterized from extracted RC netlists and the baseline from schematic"
-            " netlists. Spec 0001 requires both at the same netlist level, so no row here passes or"
+            f"{MIXED_LEVEL_VIEWS[b['own_view']]} Spec 0001 requires both at the same netlist level, so no row here passes or"
             " fails the spec; a verdict needs a matched-level measurement.", "",
             "| Row | Quantity | Own | Baseline | Ratio | Limit | Against the schematic baseline |",
         ]
