@@ -141,12 +141,15 @@ and are re-derived from those files rather than restated here where they move.
   gate pitches, and nothing shows they place in one row
   (`views/README.md`, "Extended add8 view").
 - **The same benchmark from extracted netlists only (issue #546)**:
-  `flow/records/20261229-7f40683/benchmark.json`, the own leg mapped with the
+  `flow/records/20261231-9529e7c/benchmark.json`, the own leg mapped with the
   seven tie-column cells of `layout/tie/` and `layout/pilot/abuttable/`, every
   table from a `klt extract --parasitics` netlist at one 580 nm gate pitch, same
   method and baseline. Own / baseline: area 931.392 / 411.8688 um2 (2.2614x,
-  row 10 misses <= 1.00x), energy 236.372 / 155.32 pJ (1.5218x, row 11 misses
-  <= 1.00x), delay 0.84314 / 0.97075 ns (0.8685x, row 12 meets <= 1.10x).
+  over the row 10 limit of 1.00x), energy 236.372 / 155.32 pJ (1.5218x, over the
+  row 11 limit of 1.00x), delay 0.84314 / 0.97075 ns (0.8685x, within the row 12
+  limit of 1.10x). These compare extracted RC cells with a schematic-netlist
+  baseline, so they are not spec verdicts: spec 0001 requires the same netlist
+  level on both legs, and no matched-level measurement exists yet.
   Post-synthesis: nothing shows these cells place in one row
   (`views/README.md`, "All-extracted add8 view").
 - **Configured comparisons with energy (issue #535)**:
@@ -221,8 +224,8 @@ Deliberately not being built yet, and what each waits on:
   working.
 - **Benchmark rows 10 and 11.** Both measurements
   (`flow/records/20261228-bbebfb5`, four cells; `20261229-db80fc9`, seven;
-  `20261229-7f40683`, seven from extracted netlists only)
-  miss the area and energy bounds and meet the delay bound. The added cells are
+  `20261231-9529e7c`, seven from extracted netlists only, not a spec verdict)
+  are over the area and energy bounds and within the delay bound. The added cells are
   larger than the two the first netlist used, and the mapping script, which
   ran unchanged, chose a larger netlist although the old mapping stays
   available within the new set. No cell was tuned to move a ratio.

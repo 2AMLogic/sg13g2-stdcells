@@ -173,6 +173,8 @@ The sidecar names, per cell, the netlist, the layout config, the GDS hash and
 the gate pitch; the record it cites holds the same, with the sha256 of the raw
 Liberty. The Liberty is that output plus one `area` line per cell.
 
+- **Not a spec verdict.** The baseline view is from schematic netlists, so a
+  ratio of this view to it does not pass or fail spec 0001 rows 10-12.
 - **Not a placement claim.** The LEF's SITE is the cells' 0.42 um width step,
   not their 580 nm gate pitch, and the pair supports post-synthesis mapping and
   timing only.
@@ -186,8 +188,14 @@ python3 -m sim.characterize.add8_tie check   # tool-free
 ```
 
 The view cites
-[`20261229-155841-e972adf`](../sim/characterize/records/20261229-155841-e972adf.md).
-Its benchmark record is `flow/records/20261229-7f40683` (`flow/README.md`).
+[`20261231-003029-b3b61ce`](../sim/characterize/records/20261231-003029-b3b61ce.md).
+Its benchmark record is `flow/records/20261231-9529e7c` (`flow/README.md`).
+It supersedes `20261229-155841-e972adf`, whose Liberty is byte-identical but which
+kept a klt input hash for `inv_1` only. For each cell,
+`sim/characterize/add8_tie/jobs/<cell>/` holds the simulated testbench, the
+worker's report (with the hash of the included cell netlist) and the batch
+receipt. The record holds their hashes; `check` refuses files that do not match
+them or the committed netlist, and record tables that are not the Liberty's.
 
 `characterize` needs the klt revision and PDK commit of the baseline view. It
 refuses cells at more than one gate pitch, and netlists that are not the

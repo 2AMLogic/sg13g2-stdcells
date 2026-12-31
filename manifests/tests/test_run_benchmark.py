@@ -1605,7 +1605,7 @@ def test_a_view_that_is_not_its_sidecars_stops_before_mapping(tmp_path, monkeypa
 
 
 def test_extracted_against_schematic_is_not_reported_as_a_spec_verdict():
-    data = json.loads((run_benchmark.ROOT / "flow" / "records" / "20261229-7f40683" / "benchmark.json").read_text())
+    data = json.loads((run_benchmark.ROOT / "flow" / "records" / "20261231-9529e7c" / "benchmark.json").read_text())
     text = run_benchmark.render_record(data)
     assert "not a spec verdict" in text and "within limit" in text
     assert "| met |" not in text and "| miss |" not in text
