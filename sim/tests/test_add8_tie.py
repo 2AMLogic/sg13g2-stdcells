@@ -1,4 +1,4 @@
-"""The all-extracted add8 view of issue #546 (tool-free)."""
+"""The all-extracted add8 view of issues #546 and #564 (tool-free)."""
 
 import json
 import shutil
@@ -7,8 +7,9 @@ import pytest
 
 from sim.characterize import add8_tie
 
-SEVEN = ["sg13g2_a21oi_1", "sg13g2_inv_1", "sg13g2_inv_2", "sg13g2_inv_4",
-         "sg13g2_nand2_1", "sg13g2_nor2_1", "sg13g2_o21ai_1"]
+CELLS = [f"sg13g2_{n}" for n in (
+    "a21oi_1", "a22oi_1", "and2_1", "buf_1", "inv_1", "inv_2", "inv_4", "nand2_1", "nand2_2", "nand3_1",
+    "nand4_1", "nor2_1", "nor2_2", "nor3_1", "o21ai_1", "or2_1", "or2_2")]
 
 
 def test_committed_view_agrees_with_its_sources():
@@ -17,13 +18,14 @@ def test_committed_view_agrees_with_its_sources():
 
 def test_every_table_is_from_an_extracted_netlist_at_one_gate_pitch():
     cells = json.loads(add8_tie.PROVENANCE.read_text())["cells"]
-    assert sorted(cells) == SEVEN == sorted(add8_tie.cell_blocks(add8_tie.LIB.read_text()))
+    assert sorted(cells) == CELLS == sorted(add8_tie.cell_blocks(add8_tie.LIB.read_text()))
+    assert sorted(add8_tie.lef_macro_blocks(add8_tie.LEF.read_text())) == CELLS
     assert {c["gate_pitch_nm"] for c in cells.values()} == {580}
     assert all(c["netlist"].startswith("sim/characterize/add8_tie/") for c in cells.values())
     assert add8_tie.baseline_differences() == []
 
 
-@pytest.mark.parametrize("name", SEVEN)
+@pytest.mark.parametrize("name", CELLS)
 def test_the_simulated_netlist_is_the_extraction_with_only_its_substrate_grounded(name):
     """A floating global substrate couples the instances klt packs into one deck."""
     extraction = (add8_tie.NETLISTS / f"{name}.spice").read_text()
@@ -35,21 +37,43 @@ def test_the_simulated_netlist_is_the_extraction_with_only_its_substrate_grounde
     assert f"sim/characterize/add8_tie/bench/{name}.spice\n" in testbench
 
 
-def test_a_floating_substrate_is_not_passed(tmp_path, monkeypatch):
-    bench = tmp_path / "bench"
-    shutil.copytree(add8_tie.BENCH, bench)
-    shutil.copy(add8_tie.NETLISTS / "sg13g2_nand2_1.spice", bench)
+def test_each_stage_selects_every_cell_once_and_nor3_from_tie_closure():
+    found = add8_tie.layout_cells()
+    assert sorted(cell["name"] for cell, _, _ in found) == CELLS
+    nor3 = next(gds for cell, _, gds in found if cell["name"] == "sg13g2_nor3_1")
+    assert nor3 == add8_tie.ROOT / "layout/tie-closure/gds/sg13g2_nor3_1.gds"
+    assert add8_tie.sha256(nor3).startswith("979bc4dcfebb91e7")
+    assert sorted(add8_tie.layout_views()[1]) == CELLS
+
+
+def test_a_cell_taken_from_two_sources_is_refused(monkeypatch):
+    monkeypatch.setattr(add8_tie, "SOURCES", (*add8_tie.SOURCES, add8_tie.SOURCES[-1]))
+    with pytest.raises(add8_tie.ViewError, match="more than one layout source"):
+        add8_tie.layout_cells()
+
+
+@pytest.mark.parametrize("replacement", ["", "Rsubs_ground vsubs 0 2\n", "Rsubs_ground vsubs 0 1e12\n"],
+                         ids=["removed", "2ohm", "1Tohm"])
+@pytest.mark.parametrize("name", CELLS)
+def test_a_floating_substrate_is_not_passed(tmp_path, monkeypatch, name, replacement):
+    """The ideal ground removed, or replaced with only a resistance above 1 ohm."""
+    bench = shutil.copytree(add8_tie.BENCH, tmp_path / "bench")
+    text = (bench / f"{name}.spice").read_text()
+    assert "Vsubs_ground vsubs 0 DC 0\n" in text
+    (bench / f"{name}.spice").write_text(text.replace("Vsubs_ground vsubs 0 DC 0\n", replacement))
     monkeypatch.setattr(add8_tie, "BENCH", bench)
     monkeypatch.setattr(add8_tie, "_rel", str)
-    assert ("sg13g2_nand2_1: the simulated netlist is not the extraction with its substrate grounded"
-            in add8_tie.check())
+    assert (f"{name}: the simulated netlist is not the extraction with its substrate grounded"
+            in add8_tie.extraction_problems())
+    assert f"{name}: the job did not include the committed netlist" in add8_tie.check()
 
 
 def test_a_second_gate_pitch_is_refused(tmp_path, monkeypatch):
-    config = json.loads(add8_tie.SOURCES[1][0].read_text())
+    path, gds_dir, names = add8_tie.SOURCES[1]
+    config = json.loads(path.read_text())
     config["layout"]["gate_pitch_nm"] = 420
     (tmp_path / "config.json").write_text(json.dumps(config))
-    monkeypatch.setattr(add8_tie, "SOURCES", (add8_tie.SOURCES[0], (tmp_path / "config.json", add8_tie.SOURCES[1][1])))
+    monkeypatch.setattr(add8_tie, "SOURCES", (add8_tie.SOURCES[0], (tmp_path / "config.json", gds_dir, names)))
     with pytest.raises(add8_tie.ViewError, match="more than one gate pitch"):
         add8_tie.characterize(tmp_path)
 
@@ -119,7 +143,7 @@ def test_a_receipt_that_disagrees_with_its_report_is_refused(tmp_path, edit, pro
 
 def test_a_resumed_run_missing_a_current_receipt_publishes_nothing(tmp_path, monkeypatch):
     workdir = tmp_path / "work"
-    for name in SEVEN:
+    for name in CELLS:
         out = workdir / "out" / "cells" / name
         for kept, source in add8_tie.EVIDENCE.items():
             (out / source).parent.mkdir(parents=True, exist_ok=True)

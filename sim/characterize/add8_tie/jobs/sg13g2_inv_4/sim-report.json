@@ -38,18 +38,18 @@
       "sha256": null
     },
     "models_lib": {
-      "path": null,
-      "scope": "external"
+      "path": "ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib",
+      "scope": "repo"
     },
     "models_lib_sha256": "03d505847c880d233b341be115a1e5460edf4d8e9b3e8a7df791a52fa4455d67",
     "models_lib_sha256_scope": "client",
-    "netlist_sha256": "e8f71f6081607f78f3067c06bd0d812327b4edd6ac39343dd68cf56d923a73c6",
+    "netlist_sha256": "7a4665a0f508df85bbd1d380f0652fd4c827ffb1c226755908a55e32d8baa964",
     "netlist_sha256_scope": "staged",
     "netlist_closure": [
       {
         "path": null,
         "scope": "external",
-        "sha256": "e8f71f6081607f78f3067c06bd0d812327b4edd6ac39343dd68cf56d923a73c6"
+        "sha256": "7a4665a0f508df85bbd1d380f0652fd4c827ffb1c226755908a55e32d8baa964"
       },
       {
         "path": "sim/characterize/add8_tie/bench/sg13g2_inv_4.spice",
@@ -69,7 +69,7 @@
     ],
     "remote": {
       "provider": "aws-batch-fleet",
-      "job_id": "klt-sim-b386d0e926df",
+      "job_id": "klt-sim-077b9f2f6e45",
       "image_profile": "sim",
       "region": "us-east-1",
       "instance_type": "m6i.4xlarge",
@@ -79,11 +79,11 @@
       "exit_code": "0",
       "concurrency": "1",
       "physical_cores": "8",
-      "elapsed_seconds": 59,
-      "client_submitted_at": "2026-12-31T01:33:56.402326Z",
-      "client_launched_at": "2026-12-31T01:35:31.803843Z",
-      "client_status_terminal_at": "2026-12-31T01:37:05.719025Z",
-      "client_collected_at": "2026-12-31T01:37:06.678310Z",
+      "elapsed_seconds": 23,
+      "client_submitted_at": "2026-12-31T06:15:03.933974Z",
+      "client_launched_at": "2026-12-31T06:29:30.413736Z",
+      "client_status_terminal_at": "2026-12-31T06:30:04.956610Z",
+      "client_collected_at": "2026-12-31T06:30:08.139669Z",
       "capacity_wait": {
         "requested_s": 600.0,
         "source": "flag",
@@ -1250,14 +1250,12 @@
     "klayout_version": "0.30.14",
     "pdk": {
       "name": "ihp-sg13g2",
-      "source": "search root: ~/share/pdk",
-      "version": "fetched:0.3.0",
-      "install": {
-        "sha256": "b3943b5757f106b62bf54d3477f76e4ea6deed9ff3e9772dab598e03b9f4b863",
-        "version": "0.3.0",
-        "via": "artifact-broker",
-        "synced": "2026-12-26T06:20:24Z"
-      },
+      "source": "PDK_ROOT environment variable",
+      "version": "git:5cccb161f7492697cfa52eb14dc03beb00bdca9e",
+      "ambiguous_sources": [
+        "search root: ~/share/pdk"
+      ],
+      "install": null,
       "store_layout": "flat"
     },
     "deck": {
@@ -1266,7 +1264,7 @@
       "released": false
     },
     "input": {
-      "content_hash": "sha256:e8f71f6081607f78f3067c06bd0d812327b4edd6ac39343dd68cf56d923a73c6",
+      "content_hash": "sha256:7a4665a0f508df85bbd1d380f0652fd4c827ffb1c226755908a55e32d8baa964",
       "role": "netlist"
     }
   },
@@ -5157,8 +5155,8 @@
       },
       "temperature_c": 25.0,
       "status": "pass",
-      "runtime_s": 11.934,
-      "peak_rss_bytes": 182505472,
+      "runtime_s": 12.894,
+      "peak_rss_bytes": 182456320,
       "engine_exit_code": 0,
       "engine_killed_by_signal": null,
       "measurements": [

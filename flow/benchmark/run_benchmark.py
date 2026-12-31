@@ -12,7 +12,7 @@ re-characterized `sg13g2_stdcell` baseline.
    OpenROAD through `klt sta` (netlist mode, virtual clock, identical I/O constraints on
    both legs) under per-pin switching activity from one zero-delay gate-level simulation
    of the same seeded vector set. Area is counts x Liberty `area`. `--own-view ext` maps the
-own leg onto the larger cell set of issue #540 (`tie`: the extracted tie-column cells of issue #546); `--previous DIR` reports the change from an
+own leg onto the larger cell set of issue #540 (`tie`: the extracted tie-column cells of issues #546 and #564); `--previous DIR` reports the change from an
 earlier record.
 
 2. A configured comparison of any number of clockless combinational designs over any
@@ -104,7 +104,7 @@ OWN_VIEWS = {
         "lib": ROOT / "views/sg13g2_stdcells_add8_ext_tt_1p20v_25c.lib",
         "lef": [ROOT / "views/sg13g2_stdcells_add8_ext.lef"],
     },
-    #: The seven tie-column cells, every table from an extracted netlist (issue #546).
+    #: The 17 tie-column cells, every table from an extracted netlist (issues #546, #564).
     "tie": {
         "cell_library": "sg13g2_stdcells",
         "corner": "add8_tie_tt_1p20v_25c",
