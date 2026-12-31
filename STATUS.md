@@ -234,5 +234,7 @@ Deliberately not being built yet, and what each waits on:
   available within the new set. No cell was tuned to move a ratio.
 - **Any claim about beating `sg13g2_stdcell`.** The reference numbers in this
   repo are ETH Zurich's, measured with commercial tools on their own library.
-  Nothing here restates them as ours, and nothing will until this repo has
-  produced its own measurement on its own cells.
+  Nothing here restates them as ours. This repo's paired records
+  (`flow/records/20261229-db80fc9`) measure its own cells' area, energy and
+  delay post-synthesis only, against a re-characterized PDK baseline; a routed
+  `add8` on this library's cells has not been run.

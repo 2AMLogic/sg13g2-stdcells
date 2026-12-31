@@ -28,8 +28,11 @@ The ratified target is `spec/0001-target-specification.md` (rows 1-12). Against 
   half-pitch offsets from the cell edge
   (`Geometry.test_cell_width_follows_pitch` asserts `W == 4 * 420`, and
   `MultiFinger.test_width_grows_with_finger_count` asserts widths of
-  `3/4/6 * 420`, both in `layout/tests/test_gen_layouts.py`); the vertical grid is not
-  separately checked. Row 3 (Metal1 only) is **met by construction** — the
+  `3/4/6 * 420`, both in `layout/tests/test_gen_layouts.py`). The 0.42 um grid on
+  both axes is verified for the shipped-cell smoke configuration: the pin-access
+  smoke run on the four cells' LEF (`flow/records/20261228-c4e1012/RECORD.md`)
+  reads back X and Y tracks on Metal1 through Metal5, and its routed DEF
+  (`lef-smoke.def`) records a 420 nm step on both axes for each. Row 3 (Metal1 only) is **met by construction** — the
   only metal entries in the `layout.layers` map in
   `layout/example_config.json` are `metal1` and `metal1_label` (its other six
   are well, diffusion, poly, implant and contact layers), and no generator
@@ -56,7 +59,8 @@ The ratified target is `spec/0001-target-specification.md` (rows 1-12). Against 
   `sg13g2` deck (`layout/drc/*.json`; the reports the manifest cites are
   `layout/drc/records/20261228-2304661/`), whose coverage limits each report
   lists. They are not clean on the PDK's `sg13g2_maximal.drc`
-  (`layout/pilot/drc/shipped/`). Spec 0005
+  (`layout/pilot/drc/shipped/` for the three inverters; `nand2_1`, 37
+  violations, is the negative control in `layout/pilot/RECORD.md`). Spec 0005
   (`spec/0005-maximal-drc-deck.md`) is `RATIFIED (0005-R1); 0005-R2 proposed`:
   cells must be clean standalone on both decks, which the shipped four do not
   yet meet; the placed verdict is not ratified. The 17 tie-column cells are
@@ -330,9 +334,10 @@ above. What their evidence does not yet cover:
    shared VDD rail). The shared-rail placements are left-aligned. The record
    lists as absent: rows offset in x, longer rows, three or more rows, function
    beyond LVS, ERC, parasitic extraction, Liberty, simulation, latch-up spacing
-   of long rows and the PDK's split deck. ERC is open as #557;
-   characterization from extracted netlists and an `add8` re-measurement are
-   open as #546.
+   of long rows and the PDK's split deck. ERC is open as #557.
+   Extraction and characterization of seven of the 17 cells (those from #541)
+   and an `add8` re-measurement with that view are open as #546; the other ten
+   have no such follow-up named here and remain outstanding after it.
 2. **Row 5 and what ships.** 40 cells targeted, 17 drawn with the tie column,
    four shipped. Which drawing and which cells the library ships is not
    decided: the shipped four (`layout/example_config.json`, 420 nm gate pitch,
