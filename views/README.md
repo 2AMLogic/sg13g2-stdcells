@@ -134,7 +134,8 @@ tables came from, the layout config and the GDS hash that give its area.
 
 - **Mixed netlists.** The four shipped cells were characterized from schematic
   SPICE; the three added ones from `klt extract --parasitics` netlists of their
-  layouts (`sim/characterize/add8_ext/`).
+  layouts (`sim/characterize/add8_ext/`), with the extracted substrate net
+  hard-tied to ground (`--substrate-tie-ohms 0`, a 1 mohm resistor to node 0).
 - **Mixed drawing settings.** The shipped cells use a 0.42 um gate pitch, the
   folded ones 0.58 um, and the folded widths are not multiples of 0.42 um. The
   pair supports post-synthesis mapping and timing. It does not show the cells
@@ -153,12 +154,33 @@ Its record holds the sha256 of each simulated netlist and of the raw Liberty;
 a new `characterize` run (`--supersedes` states in its record what it replaces
 and why).
 
-The view cites `20261229-053510-676139b`. Two earlier records of the same three
-cells are superseded by it: `20261229-034153-2256ac5` (that run's merge step
-failed) and `20261229-035242-3733dd9`. All three hold identical measured cell
-values, but the earlier two lack the input and raw-Liberty hashes, so `check`
-would refuse a view citing them. `flow/records/20261229-f7a180f` names
-`3733dd9` as its `tables_from` and is itself superseded (`flow/README.md`).
+The view cites `20261231-015024-bd7db86`, characterized with klt `c10ca4b5f898`,
+ngspice-47 and IHP-Open-PDK `5cccb161` from netlists extracted by klt
+`f8010b904faa`. The record holds the sha256 of each netlist, GDS and the raw
+Liberty. `extract` reproduces the committed netlists with that klt revision
+(`uvx --from "git+https://github.com/2AMLogic/klayout-tools@f8010b904faa"`);
+another revision may extract different parasitics.
+
+**The substrate tie.** Every test instance of a cell sits in one characterization
+deck and they share the netlist's global substrate net. `check`, `merge` and
+`characterize` refuse a netlist that ties it to ground through more than 1 ohm.
+
+**Superseded: the floating-substrate view (issue #562).** Until `20261231-015024-bd7db86`,
+the netlists tied that net through 1e12 ohm. `20261229-053510-676139b` and the two
+records it had itself superseded (`20261229-034153-2256ac5`, whose merge step failed,
+and `20261229-035242-3733dd9`, which lacks input hashes) measured those netlists.
+The benchmark records that used the resulting Liberty (sha256 `6f0cb7a4…`),
+`flow/records/20261229-db80fc9` and `20261229-f7a180f`, are historical. Grounding the
+substrate changed delay and transition tables by at most about 1.3%, internal power
+tables by at most about 6%, and reduced the reported average cell leakage of
+`a21oi_1` from 722 to 124 pW and of `o21ai_1` from 1162 to 120 pW (`nor2_1`:
+86.6 to 86.7 pW). The exact files those records pin are in git at commit
+`fc62db8`, for example:
+
+```
+git show fc62db8:views/sg13g2_stdcells_add8_ext_tt_1p20v_25c.lib
+git show fc62db8:sim/characterize/add8_ext/sg13g2_nor2_1.spice
+```
 
 ## Matched add8 baseline
 

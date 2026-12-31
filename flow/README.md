@@ -164,15 +164,18 @@ same run with another own leg:
 
 ```
 PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/benchmark/run_benchmark.py \
-  --own-view ext --previous flow/records/20261228-bbebfb5 --record flow/records/<new id>
+  --own-view ext --previous flow/records/20261229-db80fc9 --record flow/records/<new id>
 ```
 
-Record: [`records/20261229-db80fc9`](records/20261229-db80fc9/RECORD.md). Rows 10
-and 11 miss and row 12 is met. It supersedes `records/20261229-f7a180f`, which has
-the same ratios but names a characterization record without input hashes as its
-tables' source (`views/README.md`, "Extended add8 view") and has no `inputs` in
-its `previous` block. The paragraphs below describe the flow; where
-they count the own leg's cell classes, they mean the four-cell run.
+Record: [`records/20261231-03f1c74`](records/20261231-03f1c74/RECORD.md). Rows 10
+and 11 miss and row 12 is met. It supersedes `records/20261229-db80fc9` and
+`records/20261229-f7a180f`, which are historical results from a view whose three
+extracted cells were characterized with a floating substrate (issue #562,
+[`views/README.md`](../views/README.md#extended-add8-view)). Against `db80fc9`,
+with the same tools, mapped netlists and constraints, area is unchanged, energy
+goes from 242.319 to 243.445 pJ and delay from 0.80051 to 0.804578 ns. The
+paragraphs below describe the flow; where they count the own leg's cell classes,
+they mean the four-cell run.
 
 The record appears at `--record` only after both legs succeed, so a failed run
 can be retried with the same path; an existing record is never overwritten. The
