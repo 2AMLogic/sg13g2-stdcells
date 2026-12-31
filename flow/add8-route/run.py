@@ -375,11 +375,13 @@ def main(argv=None) -> int:
     scratch = REPO / "flow/build/add8-route" / record_id
     shutil.rmtree(scratch, ignore_errors=True)
     scratch.mkdir(parents=True)
-    env = {"ROUTE_TECH_LEF": tech_lef, "ROUTE_CELL_LEF": CELL_LEF, "ROUTE_LIBERTY": LIBERTY,
-           "ROUTE_NETLIST": NETLIST, "ROUTE_OUT": record}
+    # Repository files are named relative to it, so the log carries no checkout path.
+    env = {"ROUTE_TECH_LEF": tech_lef, **{key: path.relative_to(REPO) for key, path in (
+        ("ROUTE_CELL_LEF", CELL_LEF), ("ROUTE_LIBERTY", LIBERTY),
+        ("ROUTE_NETLIST", NETLIST), ("ROUTE_OUT", record))}}
     prelude = scratch / "env.tcl"
     prelude.write_text("".join(f'set ::env({k}) "{v}"\n' for k, v in env.items())
-                       + f'source "{HERE / "route.tcl"}"\n')
+                       + f'source "{(HERE / "route.tcl").relative_to(REPO)}"\n')
     os.environ["PDK_ROOT"] = str(variant.parent)
     with (record / "openroad.log").open("w") as log_file:
         try:
