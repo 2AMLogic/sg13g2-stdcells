@@ -3855,6 +3855,14 @@ the DRC reports of all 289 ordered pairs of the 17 column cells, composed by
 `layout/pilot/abut_sheets.py`. See
 [`tie-closure/RECORD.md`](tie-closure/RECORD.md).
 
+### Supply and body-tie ERC on the column cells (issue #557)
+
+`layout/tie-erc/` holds `klt erc` reports for the 17 column cells and one abutted
+row of them. Under `layout/erc-spec.json` unchanged all fail on the substrate
+strip above the n-well; with the enclosing substrate asserted (`well_boxes`)
+all are clean. The assumption, the negative controls and the klt build (not the
+pinned one) are in [`tie-erc/RECORD.md`](tie-erc/RECORD.md).
+
 ### Recorded notch and break controls (issues #86, #169)
 
 `layout/drc/controls/` holds the measured counterpart of the height-profile

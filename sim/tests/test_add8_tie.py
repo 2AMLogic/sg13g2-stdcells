@@ -23,6 +23,28 @@ def test_every_table_is_from_an_extracted_netlist_at_one_gate_pitch():
     assert add8_tie.baseline_differences() == []
 
 
+@pytest.mark.parametrize("name", SEVEN)
+def test_the_simulated_netlist_is_the_extraction_with_only_its_substrate_grounded(name):
+    """A floating global substrate couples the instances klt packs into one deck."""
+    extraction = (add8_tie.NETLISTS / f"{name}.spice").read_text()
+    bench = (add8_tie.BENCH / f"{name}.spice").read_text()
+    assert bench.startswith(extraction)
+    added = [line for line in bench[len(extraction):].splitlines() if line and not line.startswith("*")]
+    assert added == ["Vsubs_ground vsubs 0 DC 0"]
+    testbench = (add8_tie.JOBS / name / "testbench.spice").read_text()
+    assert f"sim/characterize/add8_tie/bench/{name}.spice\n" in testbench
+
+
+def test_a_floating_substrate_is_not_passed(tmp_path, monkeypatch):
+    bench = tmp_path / "bench"
+    shutil.copytree(add8_tie.BENCH, bench)
+    shutil.copy(add8_tie.NETLISTS / "sg13g2_nand2_1.spice", bench)
+    monkeypatch.setattr(add8_tie, "BENCH", bench)
+    monkeypatch.setattr(add8_tie, "_rel", str)
+    assert ("sg13g2_nand2_1: the simulated netlist is not the extraction with its substrate grounded"
+            in add8_tie.check())
+
+
 def test_a_second_gate_pitch_is_refused(tmp_path, monkeypatch):
     config = json.loads(add8_tie.SOURCES[1][0].read_text())
     config["layout"]["gate_pitch_nm"] = 420
@@ -60,7 +82,7 @@ def test_job_evidence_for_another_netlist_is_refused(tmp_path):
     cell = shutil.copytree(add8_tie.JOBS / name, tmp_path / name)
     assert add8_tie.job_evidence(cell, name)[1] == []
     committed = (cell / "sim-report.json").read_text()
-    netlist = add8_tie.sha256(add8_tie.NETLISTS / f"{name}.spice")
+    netlist = add8_tie.sha256(add8_tie.BENCH / f"{name}.spice")
     other = {"path": None, "scope": "external", "sha256": "0" * 64}
     for edit in (lambda c: [{**e, "sha256": "0" * 64} if e["sha256"] == netlist else e for e in c],
                  lambda c: [e for e in c if e["sha256"] != netlist],

@@ -27,8 +27,9 @@ Design stage: layout-DRC-LVS-clean
 `sg13g2` deck and LVS-matched.** On the IHP PDK's own `sg13g2_maximal.drc`
 they are not clean: see the DRC bullet. Nothing has been taped out, and
 nothing has been measured in silicon. Every claim below
-names the tracked file that records it; counts are as of `623982b`, 2026-12-15,
-and are re-derived from those files rather than restated here where they move.
+names the tracked file that records it; counts are as of `7070e5d`
+(`7070e5d7349c420cfd1635bb149ea506c553b4f1`), 2026-12-30, and are re-derived
+from those files rather than restated here where they move.
 
 - **Two generators**, which are the unit of work here — not hand-drawn cells.
   `design/gen_netlists.py` emits transistor-level SPICE from a cell config and
@@ -37,6 +38,10 @@ and are re-derived from those files rather than restated here where they move.
   outputs under `--check`.
 - **Four cells** — `sg13g2_inv_1`, `sg13g2_inv_2`, `sg13g2_inv_4`,
   `sg13g2_nand2_1` — with GDS in `layout/gds/`.
+- **Placement views**: `views/sg13g2_stdcells.lef` and the matching `area`
+  values in `views/sg13g2_stdcells_tt_1p20v_25c.lib` (4.2336, 5.6448, 8.4672
+  and 5.6448 um^2 in LEF order; `views/README.md`). These are per-cell
+  placement outlines, not a measured block area.
 - **DRC clean on the curated `sg13g2` deck**, `klt drc`: every per-cell report
   in `layout/drc/` reads `status: "clean"`, `violation_count: 0` (the notch
   controls under `layout/drc/controls/` are negative evidence and read
@@ -80,7 +85,14 @@ and are re-derived from those files rather than restated here where they move.
   edges aligned; `layout/tie-closure/RECORD.md`).
   **Drawn cells against row 5 (target 40): 17 with the tie column, all 17
   closed** on DRC, LVS and pairwise abutment. Rows offset in x were not run,
-  and none of this is characterized.
+  and none of these tie-column drawings is extracted or characterized
+  (`layout/tie-closure/RECORD.md`, "What is not established"). ERC was run
+  later (2026-12-31, `41fd2e8`, #557; `layout/tie-erc/RECORD.md`): under
+  `layout/erc-spec.json` unchanged, each of the 17 cells and an abutted row of
+  them reads `violations`, one `erc.missing_tie` on VSS; with a spec that
+  asserts an enclosing substrate, all 18 are `clean`. The `clean` result
+  depends on the parent layout providing substrate at one end of the row, and
+  no parent layout was checked. Antenna ratios were not graded.
   Spec 0005 (#494) is `RATIFIED (0005-R1); 0005-R2 proposed`: the
   two-deck standalone requirement is in force, and the four shipped cells do
   not yet meet it; the placed verdict (0005-R2) is not ratified.
@@ -117,19 +129,25 @@ and are re-derived from those files rather than restated here where they move.
   compares 250 `cell_rise` / `cell_fall` points with the 3 ns TT view: SS is
   slower than TT and FF faster at every one (FF / TT 0.567 to 0.792, SS / TT
   1.275 to 1.667).
-- **Digital half**: the `add8` synthesis and place-and-route flow runs on the
-  stock `sg13g2_stdcell` baseline, not yet on this library's cells —
-  `flow/records/20261107-a1a4ec6/drc.json` (`clean`) and
-  `flow/records/20261104-df96543/lvs.json` (`match`).
-- **The paired `add8` benchmark (spec rows 10-12, issue #286)**:
+- **Digital half**, three separate results (`flow/README.md`):
+  - *Stock-library routed `add8`* (`sg13g2_stdcell`, none of this library's
+    cells): `flow/records/20261104-df96543/lvs.json` (`match`), with updated
+    DRC (`clean`) and ERC (`clean`) in `flow/records/20261215-0e8b4d0/`.
+  - *Own-library routed pin-access smoke*
+    (`flow/records/20261228-c4e1012/RECORD.md`): the four shipped cells,
+    placed and detail-routed with every signal pin accessible. Not `add8`, not
+    a DRC or LVS signoff, not a benchmark.
+  - *Paired post-synthesis `add8`* (spec rows 10-12, issue #286), below. This
+    library has no routed `add8`.
+- **The paired `add8` benchmark, four cells**:
   `flow/records/20261228-bbebfb5/benchmark.json`, this library's four TT cells
-  against the `klt characterize` re-characterized `sg13g2_stdcell` view, one
-  Yosys/ABC/OpenROAD flow post-synthesis. Own / baseline: area 495.3312 /
-  411.8688 um2 (1.2026x, row 10 misses <= 1.00x), energy 219.647 / 155.32 pJ
-  over 1000 seeded vectors at 10 ns (1.4142x, row 11 misses <= 1.00x), worst
-  input-to-output delay 1.041045 / 0.97075 ns (1.0724x, row 12 meets <= 1.10x).
-  Both Liberty views come from klt 0.10.4 at IHP-Open-PDK `5cccb161` with the
-  shared 3 ns settling window.
+  against the restricted, `klt characterize` re-characterized `sg13g2_stdcell`
+  view, one Yosys/ABC/OpenROAD flow post-synthesis. Own / baseline: area
+  495.3312 / 411.8688 um2 (1.2026x, row 10 misses <= 1.00x), energy 219.647 /
+  155.32 pJ over 1000 seeded vectors at 10 ns (1.4142x, row 11 misses
+  <= 1.00x), worst input-to-output delay 1.041045 / 0.97075 ns (1.0724x, row 12
+  meets <= 1.10x). Both Liberty views come from klt 0.10.4 at IHP-Open-PDK
+  `5cccb161` with the shared 3 ns settling window.
 - **The same benchmark with three more cells (issue #540)**:
   `flow/records/20261229-db80fc9/benchmark.json` adds `nor2_1`, `a21oi_1` and
   `o21ai_1` from `layout/folded/` to the own leg, same method and baseline.
@@ -138,8 +156,9 @@ and are re-derived from those files rather than restated here where they move.
   (0.8246x, row 12 meets). Area and energy are worse than with four cells,
   delay is better. The three added cells are characterized from extracted
   netlists and the other four from schematic ones, their layouts use different
-  gate pitches, and nothing shows they place in one row
-  (`views/README.md`, "Extended add8 view").
+  gate pitches (0.58 and 0.42 um, folded widths off the 0.42 um grid), and
+  nothing shows they place in one row (`views/README.md`, "Extended add8
+  view").
 - **The same benchmark from extracted netlists only (issue #546)**:
   `flow/records/20261231-9529e7c/benchmark.json`, the own leg mapped with the
   seven tie-column cells of `layout/tie/` and `layout/pilot/abuttable/`, every
@@ -192,14 +211,14 @@ or hidden, and the bench reproduces through `python3 -m sim.item7`
 Caveats the reports record themselves, rather than suppress: the DRC and LVS
 runs both carry `provenance.deck.released: false` and
 `provenance.klayout_version_mismatch: false`, and the DRC coverage block of
-the report the manifest cites for T1 #3 analog,
-`layout/drc/records/20261215-247f00a/sg13g2_inv_1.json` (klt
+the report the manifest cites first for T1 #3 analog,
+`layout/drc/records/20261228-2304661/sg13g2_inv_1.json` (klt
 `0.10.4.dev57+gc10ca4b5f898`), lists 38 rules in `rules_skipped` and
 `layers_in_stream_without_rules` holding the one entry `8/25` (the config's
 `metal1_label` layer) against a `deck_scope` of 25. The five reports directly
-under `layout/drc/` are the earlier records that one supersedes, kept unedited.
-Those values are read from the committed report, not retyped; on `623982b`
-this prints `38 25 ['8/25'] False False`:
+under `layout/drc/` and the `20261215-247f00a` set are earlier records, kept
+unedited. Those values are read from the committed reports, not retyped; on
+`7070e5d` every line this prints ends `38 25 ['8/25'] False False`:
 
 ```
 python3 -c 'import glob,json
@@ -222,6 +241,8 @@ Deliberately not being built yet, and what each waits on:
   search, which is strictly harder than a combinational arc sweep. The
   combinational set comes first; sequential cells wait on that machinery
   working.
+- **A routed or post-layout benchmark on this library**, and a choice of which
+  drawn cells ship toward row 5 (`ROADMAP.md`, "Now").
 - **Benchmark rows 10 and 11.** Both measurements
   (`flow/records/20261228-bbebfb5`, four cells; `20261229-db80fc9`, seven;
   `20261231-9529e7c`, seven from extracted netlists only, not a spec verdict)
@@ -231,5 +252,7 @@ Deliberately not being built yet, and what each waits on:
   available within the new set. No cell was tuned to move a ratio.
 - **Any claim about beating `sg13g2_stdcell`.** The reference numbers in this
   repo are ETH Zurich's, measured with commercial tools on their own library.
-  Nothing here restates them as ours, and nothing will until this repo has
-  produced its own measurement on its own cells.
+  Nothing here restates them as ours. This repo's paired records
+  (`flow/records/20261229-db80fc9`) measure its own cells' area, energy and
+  delay post-synthesis only, against a re-characterized PDK baseline; a routed
+  `add8` on this library's cells has not been run.
