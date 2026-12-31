@@ -115,7 +115,9 @@ PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/add8-route/run.py [--record <n
 The LEF, Liberty, its sidecar and the five drawn cells are frozen copies in
 [`add8-route/inputs/`](add8-route/inputs/), so the run does not change when
 `views/` or `layout/tie/` are regenerated. The first three are checked against
-the hashes in the benchmark record, the cells against the sidecar. Record
+the hashes in the benchmark record before routing, the cells against the sidecar
+at streamout: a missing or different drawing blocks streamout and both decks,
+not the routing verdict. Record
 `20261231-7bfb3d2` lists them by their `views/` and `layout/tie/gds/` paths at
 the time; the bytes are the same.
 

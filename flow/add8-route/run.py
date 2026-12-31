@@ -8,8 +8,8 @@ OpenROAD log, placed and routed DEF, router violation report, the streamed GDS,
 both `klt drc` reports, `route.json` and `RECORD.md`. An existing record is
 never written into. A run that fails after the directory is claimed leaves its
 diagnostics there with a `fail` verdict. The views and netlist must be the ones
-the synthesis benchmark recorded. A missing or hung streamout or DRC dependency
-blocks the stages that use it, never the routing verdict.
+the synthesis benchmark recorded. A missing, mismatched or hung streamout or DRC
+dependency blocks the stages that use it, never the routing verdict.
 
 Needs `openroad` (the Docker wrapper, so the record lies under the repository),
 `klayout` and `klt` on PATH. It draws no power grid and is not a spec verdict.
@@ -230,15 +230,47 @@ def maximal_deck(variant: Path) -> Path:
     return variant / "libs.tech/klayout/tech/drc/rule_decks/sg13g2_maximal.drc"
 
 
-def stream_out(record: Path, variant: Path, masters: dict[str, Path], census: dict[str, int],
-               scratch: Path) -> dict:
-    """Stream the routed DEF to GDS."""
+def pdk_metadata(variant: Path) -> dict:
+    """Version and store digest of the PDK install; unreadable metadata is a diagnostic."""
+    version, digest, diagnostics = None, None, []
+
+    def diagnose(path, error):
+        diagnostics.append(f"unreadable $PDK_ROOT/{variant.name}/{path.name}: {type(error).__name__}")
+
+    store = variant / ".pdk-store.json"
+    if store.is_file():
+        try:
+            stamp = json.loads(store.read_text())
+            if not isinstance(stamp, dict):
+                raise ValueError("not an object")
+            version, digest = stamp.get("version"), stamp.get("sha256")
+        except (OSError, ValueError) as error:
+            diagnose(store, error)
+    fetched = variant / ".fetched-version"
+    if not version and fetched.is_file():
+        try:
+            version = fetched.read_text().strip()
+        except (OSError, ValueError) as error:
+            diagnose(fetched, error)
+    # without klt's install-source prefix (`store:`, `fetched:`), as the benchmark records it
+    return {"version": str(version).split(":", 1)[-1] if version else "unknown",
+            "store_sha256": digest or "unknown", "diagnostics": diagnostics}
+
+
+def stream_out(record: Path, variant: Path, masters: dict[str, Path], drawings: dict[str, str],
+               census: dict[str, int], scratch: Path) -> dict:
+    """Stream the routed DEF to GDS, from the drawings the Liberty sidecar names."""
     routed = record / "add8.routed.def"
     if not routed.is_file():
         return blocked("no routed DEF")
     layer_map = variant / "libs.tech/klayout/tech/sg13g2.map"
     if not layer_map.is_file():
         return blocked(f"no stream layer map at {layer_map}")
+    for name, path in sorted(masters.items()):
+        if not path.is_file():
+            return blocked(f"no drawing {path.name}")
+        if sha256(path) != drawings[name]:
+            return blocked(f"{path.name} is not the drawing the Liberty sidecar names")
     gds = record / "add8.gds"
     job = scratch / "stream.json"
     job.write_text(json.dumps({
@@ -293,10 +325,10 @@ def maximal_drc(record: Path, variant: Path, scratch: Path, row_ys: list[int]) -
     return drc_summary(record / "drc-maximal.json", run, row_ys)
 
 
-def stream_and_check(record: Path, variant: Path, masters: dict[str, Path], census: dict[str, int],
-                     scratch: Path, row_ys: list[int]) -> tuple[dict, dict]:
+def stream_and_check(record: Path, variant: Path, masters: dict[str, Path], drawings: dict[str, str],
+                     census: dict[str, int], scratch: Path, row_ys: list[int]) -> tuple[dict, dict]:
     """Stream the routed DEF to GDS, then run each deck on it independently."""
-    stream = guarded(lambda: stream_out(record, variant, masters, census, scratch))
+    stream = guarded(lambda: stream_out(record, variant, masters, drawings, census, scratch))
     if stream["status"] != "ok":
         no_gds = blocked(f"no streamed GDS: {stream['blocker']}")
         return stream, {"curated": no_gds, "maximal": no_gds}
@@ -370,6 +402,7 @@ def render(data: dict) -> str:
     stream = (f"`add8.gds` (sha256 `{s['gds_sha256']}`): routed DEF with each LEF macro replaced by "
               "its drawn tie-column cell; every LEF pin rectangle lies on that cell's Metal1."
               if s["status"] == "ok" else f"Streamout blocked: {s['blocker']}")
+    pdk_notes = "".join(f"\nPDK provenance diagnostic: {d}.\n" for d in data["pdk"]["diagnostics"])
     return f"""# add8 routed on the tie-column LEF (issue #565)
 
 **Routing verdict: `{data['route_verdict']}`.** DRC is reported separately below.
@@ -384,7 +417,7 @@ Input netlist: the own leg of [`../20261231-b7c841a`](../20261231-b7c841a/RECORD
 {sum(data['netlist_masters'].values())} instances: {masters}.
 OpenROAD `{data['tools']['openroad']}`, {data['tools']['klayout']}, `{data['tools']['klt']}`,
 IHP-Open-PDK `ihp-sg13g2` `{data['pdk']['version']}` (store `{data['pdk']['store_sha256']}`).
-
+{pdk_notes}
 ## Place and route
 
 | Quantity | Value | Source |
@@ -440,12 +473,9 @@ def main(argv=None) -> int:
     for master in netlist.values():
         census[master] = census.get(master, 0) + 1
     provenance = json.loads(PROVENANCE.read_text())
-    masters = {}
-    for name in census:
-        entry = provenance["cells"][name]
-        masters[name] = INPUTS / Path(entry["gds"]).name
-        if sha256(masters[name]) != entry["gds_sha256"]:
-            raise SystemExit(f"{masters[name].name} is not the drawing the Liberty sidecar names")
+    # Only streamout reads the drawings, so it is what checks them.
+    masters = {name: INPUTS / Path(provenance["cells"][name]["gds"]).name for name in census}
+    drawings = {name: provenance["cells"][name]["gds_sha256"] for name in census}
 
     head = first_line(["git", "rev-parse", "--short", "HEAD"])
     tools = {"openroad": first_line(["openroad", "-version"]),
@@ -485,18 +515,14 @@ def main(argv=None) -> int:
     utilization = (round(metrics["instance_area_um2"] / metrics["core_area_um2"], 4)
                    if UNAVAILABLE not in (metrics["instance_area_um2"], metrics["core_area_um2"])
                    else UNAVAILABLE)
-    stream, drc = stream_and_check(record, variant, masters, census, scratch, row_ys)
+    stream, drc = stream_and_check(record, variant, masters, drawings, census, scratch, row_ys)
 
-    store = variant / ".pdk-store.json"
     data = {
         "issue": 565,
         "route_verdict": route_verdict(metrics, status, matches),
         "repo_commit": head,
         "tools": tools,
-        "pdk": {"name": "IHP-Open-PDK", "variant": "ihp-sg13g2",
-                "version": (variant / ".fetched-version").read_text().strip()
-                if (variant / ".fetched-version").is_file() else "unknown",
-                "store_sha256": json.loads(store.read_text()).get("sha256") if store.is_file() else "unknown"},
+        "pdk": {"name": "IHP-Open-PDK", "variant": "ihp-sg13g2", **pdk_metadata(variant)},
         "inputs": hashes,
         "netlist_masters": census,
         "openroad_exit_status": status,

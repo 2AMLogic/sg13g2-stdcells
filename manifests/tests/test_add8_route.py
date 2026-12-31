@@ -1,7 +1,9 @@
 """flow/add8-route/run.py (issue #565): parsers, verdict, append-only claim."""
 import importlib.util
 import json
+import shutil
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -180,7 +182,7 @@ def fake_post_route(tmp_path, monkeypatch, fail):
     monkeypatch.setattr(route, "REPO", tmp_path)
     monkeypatch.setattr(route, "MAXIMAL_TEMPLATE", REPO / route.MAXIMAL_TEMPLATE)
     monkeypatch.setattr(route, "command", command)
-    return lambda: route.stream_and_check(record, variant, {}, {}, scratch, []), variant
+    return lambda: route.stream_and_check(record, variant, {}, {}, {}, scratch, []), variant
 
 
 def test_streamout_timeout_is_a_blocker(tmp_path, monkeypatch):
@@ -232,3 +234,77 @@ def test_runner_inputs_are_frozen_copies_of_what_the_record_used():
     assert len(frozen) == 8
     for path in frozen:
         assert route.sha256(path) == used[path.name]
+
+
+def run_main(tmp_path, monkeypatch, damage=lambda inputs, variant: None):
+    """main() on a copy of its inputs, with a passing fake OpenROAD and fake tools."""
+    repo, variant = tmp_path / "repo", tmp_path / "pdk/ihp-sg13g2"
+    for name in ("flow/add8-route", "flow/records/20261231-b7c841a"):
+        shutil.copytree(REPO / name, repo / name)
+    tech_lef = variant / "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef"
+    tech_lef.parent.mkdir(parents=True)
+    tech_lef.write_text("x")
+    layer_map = variant / "libs.tech/klayout/tech/sg13g2.map"
+    layer_map.parent.mkdir(parents=True)
+    layer_map.write_text("x")
+    damage(repo / "flow/add8-route/inputs", variant)
+    spec = importlib.util.spec_from_file_location("add8_copy", repo / "flow/add8-route/run.py")
+    copy = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(copy)
+
+    def openroad(argv, stdout, **kwargs):
+        stdout.write(LOG)
+        (repo / "flow/records/r1/route.drc.rpt").write_text("")
+        components = copy.netlist_masters(copy.NETLIST.read_text())
+        (repo / "flow/records/r1/add8.placed.def").write_text(
+            f"ROW R0 CoreSite 0 0 N DO 1 BY 1 ;\nCOMPONENTS {len(components)} ;\n" + "".join(
+                f" - {n} {m} + PLACED ( 0 0 ) N ;\n" for n, m in components.items())
+            + "END COMPONENTS\n")
+        (repo / "flow/records/r1/add8.routed.def").write_text("x")
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setenv("PDK_ROOT", str(variant.parent))
+    monkeypatch.setattr(copy, "subprocess", SimpleNamespace(
+        run=openroad, STDOUT=None, TimeoutExpired=route.subprocess.TimeoutExpired,
+        SubprocessError=route.subprocess.SubprocessError,
+        CompletedProcess=route.subprocess.CompletedProcess))
+    monkeypatch.setattr(copy, "first_line", lambda argv: "v1")
+    monkeypatch.setattr(copy, "tool_version", lambda argv: "v1")
+    # every post-route tool call fails, so no layout is produced
+    monkeypatch.setattr(copy, "command",
+                        lambda argv, timeout=0: route.subprocess.CompletedProcess(argv, 1, "", "no tool"))
+    assert copy.main(["--record", "r1"]) == 0
+    record = repo / "flow/records/r1"
+    data = json.loads((record / "route.json").read_text())
+    assert data["route_verdict"] == "pass"
+    return data, (record / "RECORD.md").read_text()
+
+
+@pytest.mark.parametrize("damage,blocker", [
+    (lambda path: path.unlink(), "no drawing sg13g2_inv_1.gds"),
+    (lambda path: path.write_bytes(b"other"), "not the drawing the Liberty sidecar names"),
+])
+def test_bad_drawing_blocks_streamout_not_the_route(tmp_path, monkeypatch, damage, blocker):
+    data, summary = run_main(tmp_path, monkeypatch,
+                             lambda inputs, variant: damage(inputs / "sg13g2_inv_1.gds"))
+    assert data["streamout"]["status"] == "blocked" and blocker in data["streamout"]["blocker"]
+    for deck in data["klt_drc"].values():
+        assert deck["status"] == "blocked" and blocker in deck["blocker"]
+    assert blocker in summary
+
+
+@pytest.mark.parametrize("files,version,digest,diagnosed", [
+    ({".pdk-store.json": '{"version": "store:0.3.0", "sha256": "abc"}'}, "0.3.0", "abc", False),
+    ({".pdk-store.json": '{"sha256": "abc"}', ".fetched-version": "0.2.0\n"}, "0.2.0", "abc", False),
+    ({".pdk-store.json": '{"version": ', ".fetched-version": "0.2.0"}, "0.2.0", "unknown", True),
+    ({".pdk-store.json": "[]"}, "unknown", "unknown", True),
+])
+def test_pdk_metadata_never_suppresses_the_record(tmp_path, monkeypatch, files, version, digest, diagnosed):
+    def stamp(inputs, variant):
+        for name, text in files.items():
+            (variant / name).write_text(text)
+
+    data, summary = run_main(tmp_path, monkeypatch, stamp)
+    assert (data["pdk"]["version"], data["pdk"]["store_sha256"]) == (version, digest)
+    assert bool(data["pdk"]["diagnostics"]) is diagnosed
+    assert ("PDK provenance diagnostic" in summary) is diagnosed
