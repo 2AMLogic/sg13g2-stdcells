@@ -59,11 +59,26 @@ def test_job_evidence_for_another_netlist_is_refused(tmp_path):
     name = "sg13g2_inv_1"
     cell = shutil.copytree(add8_tie.JOBS / name, tmp_path / name)
     assert add8_tie.job_evidence(cell, name)[1] == []
+    committed = (cell / "sim-report.json").read_text()
+    netlist = add8_tie.sha256(add8_tie.NETLISTS / f"{name}.spice")
+    other = {"path": None, "scope": "external", "sha256": "0" * 64}
+    for edit in (lambda c: [{**e, "sha256": "0" * 64} if e["sha256"] == netlist else e for e in c],
+                 lambda c: [e for e in c if e["sha256"] != netlist],
+                 lambda c: [*c, other]):
+        report = json.loads(committed)
+        report["environment"]["netlist_closure"] = edit(report["environment"]["netlist_closure"])
+        (cell / "sim-report.json").write_text(json.dumps(report))
+        assert add8_tie.job_evidence(cell, name)[1] == [f"{name}: the job did not include the committed netlist"]
+
+
+def test_job_evidence_from_a_work_directory_in_another_checkout_is_accepted(tmp_path):
+    name = "sg13g2_inv_1"
+    cell = shutil.copytree(add8_tie.JOBS / name, tmp_path / name)
     report = json.loads((cell / "sim-report.json").read_text())
     for entry in report["environment"]["netlist_closure"]:
-        entry["sha256"] = "0" * 64
+        entry.update(path=None, scope="external")  # what klt writes for the included cell there
     (cell / "sim-report.json").write_text(json.dumps(report))
-    assert add8_tie.job_evidence(cell, name)[1] == [f"{name}: the job did not include the committed netlist"]
+    assert add8_tie.job_evidence(cell, name)[1] == []
 
 
 @pytest.mark.parametrize("edit, problem", [

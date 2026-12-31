@@ -105,8 +105,11 @@ def job_evidence(cell_dir: Path, name: str) -> tuple[dict, list[str]]:
     """What one cell's job files show, and where they do not tie it to the committed netlist.
 
     ``cell_dir`` holds the files named in ``EVIDENCE``. The worker's report gives
-    the hashes of the testbench and of every file it included, as staged. The
-    batch receipt must name the same job and the same included netlist.
+    the hashes of the testbench and of every file it included, as staged: those
+    must be the kept testbench and the committed netlist, and nothing else. Files
+    are matched by digest, because the paths klt reports depend on where the work
+    directory is (a path outside its checkout is ``null``). The batch receipt
+    must name the same job and the same included netlist.
     """
     paths = {k: cell_dir / k for k in EVIDENCE}
     if not all(p.is_file() for p in paths.values()):
@@ -118,7 +121,7 @@ def job_evidence(cell_dir: Path, name: str) -> tuple[dict, list[str]]:
     testbench, problems = sha256(paths["testbench.spice"]), []
     if not testbench == report["environment"].get("netlist_sha256") == receipt.get("netlist_sha256"):
         problems.append(f"{name}: the job did not simulate the kept testbench")
-    if [c["sha256"] for c in closure if c["path"] == _rel(netlist)] != [sha256(netlist)]:
+    if sorted(c["sha256"] for c in closure) != sorted([testbench, sha256(netlist)]):
         problems.append(f"{name}: the job did not include the committed netlist")
     job_id = (report["environment"].get("remote") or {}).get("job_id")
     if not job_id or receipt.get("job_id") != job_id:
