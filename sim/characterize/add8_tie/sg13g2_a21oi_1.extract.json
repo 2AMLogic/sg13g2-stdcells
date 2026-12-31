@@ -1813,22 +1813,22 @@
   },
   "timing": {
     "stages": {
-      "read_layout": 0.001,
-      "l2n_extract_netlist": 0.002,
-      "region_preparation": 0.012,
-      "parasitics_compute": 0.008,
-      "netlist_postprocess": 0.01,
+      "read_layout": 0.011,
+      "l2n_extract_netlist": 0.005,
+      "region_preparation": 0.01,
+      "parasitics_compute": 0.006,
+      "netlist_postprocess": 0.005,
       "device_extraction": 0.0,
       "diagnostics": 0.0,
       "unsupported_devices": 0.0,
       "unmodeled_marker_diagnostic": 0.0,
-      "parasitics_inject": 0.006,
+      "parasitics_inject": 0.003,
       "netlist_spellings": 0.001,
       "netlist_write": 0.001,
       "netlist_hash": 0.0,
       "netlist_normalized_hash": 0.0
     },
-    "total_seconds": 0.174,
-    "unattributed_seconds": 0.131
+    "total_seconds": 0.178,
+    "unattributed_seconds": 0.137
   }
 }

@@ -1721,21 +1721,21 @@
   "timing": {
     "stages": {
       "read_layout": 0.002,
-      "l2n_extract_netlist": 0.002,
-      "region_preparation": 0.013,
-      "parasitics_compute": 0.012,
-      "netlist_postprocess": 0.037,
+      "l2n_extract_netlist": 0.001,
+      "region_preparation": 0.008,
+      "parasitics_compute": 0.044,
+      "netlist_postprocess": 0.005,
       "device_extraction": 0.0,
       "diagnostics": 0.0,
       "unsupported_devices": 0.0,
       "unmodeled_marker_diagnostic": 0.0,
-      "parasitics_inject": 0.004,
-      "netlist_spellings": 0.002,
-      "netlist_write": 0.002,
+      "parasitics_inject": 0.003,
+      "netlist_spellings": 0.011,
+      "netlist_write": 0.001,
       "netlist_hash": 0.0,
       "netlist_normalized_hash": 0.0
     },
-    "total_seconds": 0.18,
-    "unattributed_seconds": 0.105
+    "total_seconds": 0.12,
+    "unattributed_seconds": 0.045
   }
 }
