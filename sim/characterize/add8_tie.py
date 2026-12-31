@@ -6,7 +6,8 @@
 
 ``extract`` writes one parasitic-annotated netlist per cell (`klt extract`) from
 the layouts of ``layout/tie`` and ``layout/pilot/abuttable``. ``characterize``
-measures those seven netlists in one `klt characterize` request, at the typical
+measures those seven netlists (each with its global substrate grounded, so that
+the instances of one deck do not couple) in one `klt characterize` request, at the typical
 corner with the table axes and settling window of the benchmark baseline, and
 publishes the Liberty (each cell with the area of its own layout), a LEF, a
 sidecar and one appended record. No existing view is read or written: nothing
@@ -47,6 +48,15 @@ SOURCES = ((ROOT / "layout" / "tie" / "config.json", ROOT / "layout" / "tie" / "
            (ROOT / "layout" / "pilot" / "abuttable" / "config.json",
             ROOT / "layout" / "pilot" / "abuttable" / "gds"))
 NETLISTS = Path(__file__).resolve().parent / "add8_tie"
+#: Per cell, the netlist klt simulates: the extraction with its substrate grounded.
+BENCH = NETLISTS / "bench"
+#: klt puts every grid point, leakage state and pin probe in one deck. The extraction
+#: declares `.GLOBAL vsubs` with only 1 TOhm to ground, so without this source all
+#: those instances share one floating substrate and each one's edges move the others.
+#: On silicon the substrate is held by taps to ground, taken here as ideal.
+SUBSTRATE_TIE = ("\n* sim/characterize/add8_tie.py: ground the global substrate so that the test\n"
+                 "* instances of one deck cannot couple through it.\n"
+                 "Vsubs_ground vsubs 0 DC 0\n")
 #: Per cell, what klt and the worker wrote for the simulation the tables come from.
 JOBS = NETLISTS / "jobs"
 EVIDENCE = {"testbench.spice": "testbench.spice", "sim-report.json": "sim-report.json",
@@ -75,11 +85,21 @@ def gate_pitch() -> int:
     return pitches.pop()
 
 
+def bench_netlist(name: str) -> str:
+    """The text of the simulated netlist, derived from the extraction and nothing else."""
+    text = (NETLISTS / f"{name}.spice").read_text()
+    if ".GLOBAL vsubs" not in text:
+        raise ViewError(f"{name}: the extraction declares no global vsubs to ground")
+    return text + SUBSTRATE_TIE
+
+
 def view_sources() -> dict[str, dict]:
     """What each cell's tables and area come from, hashed from the files as they are now."""
     pitch = gate_pitch()
     return {cell["name"]: {"netlist": _rel(NETLISTS / f"{cell['name']}.spice"),
                            "netlist_sha256": sha256(NETLISTS / f"{cell['name']}.spice"),
+                           "simulated_netlist": _rel(BENCH / f"{cell['name']}.spice"),
+                           "simulated_netlist_sha256": sha256(BENCH / f"{cell['name']}.spice"),
                            "layout_config": _rel(config), "layout_config_sha256": sha256(config),
                            "gds": _rel(gds), "gds_sha256": sha256(gds), "gate_pitch_nm": pitch}
             for cell, config, gds in layout_cells()}
@@ -98,6 +118,9 @@ def extraction_problems() -> list[str]:
         parasitics = report.get("parasitics") or {}
         if not (parasitics.get("r_count") and parasitics.get("c_count")):
             problems.append(f"{name}: the extraction wrote no parasitic R and C")
+        bench = BENCH / f"{name}.spice"
+        if not bench.is_file() or bench.read_text() != bench_netlist(name):
+            problems.append(f"{name}: the simulated netlist is not the extraction with its substrate grounded")
     return problems
 
 
@@ -106,7 +129,7 @@ def job_evidence(cell_dir: Path, name: str) -> tuple[dict, list[str]]:
 
     ``cell_dir`` holds the files named in ``EVIDENCE``. The worker's report gives
     the hashes of the testbench and of every file it included, as staged: those
-    must be the kept testbench and the committed netlist, and nothing else. Files
+    must be the kept testbench and the committed bench netlist, and nothing else. Files
     are matched by digest, because the paths klt reports depend on where the work
     directory is (a path outside its checkout is ``null``). The batch receipt
     must name the same job and the same included netlist.
@@ -116,7 +139,7 @@ def job_evidence(cell_dir: Path, name: str) -> tuple[dict, list[str]]:
         return {}, [f"{name}: a job evidence file is missing"]
     report = json.loads(paths["sim-report.json"].read_text())
     receipt = json.loads(paths["batch-receipt.json"].read_text())
-    netlist = NETLISTS / f"{name}.spice"
+    netlist = BENCH / f"{name}.spice"
     closure = report["environment"].get("netlist_closure") or []
     testbench, problems = sha256(paths["testbench.spice"]), []
     if not testbench == report["environment"].get("netlist_sha256") == receipt.get("netlist_sha256"):
@@ -148,6 +171,8 @@ def extract(pdk_root: str) -> None:
         if proc.returncode:
             raise ViewError(f"klt extract failed on {name}: {proc.stdout}{proc.stderr}"[:4000])
         (NETLISTS / f"{name}.extract.json").write_text(proc.stdout)
+        BENCH.mkdir(exist_ok=True)
+        (BENCH / f"{name}.spice").write_text(bench_netlist(name))
 
 
 def layout_views() -> tuple[str, dict[str, str]]:
@@ -209,7 +234,7 @@ def characterize(pdk_dir: Path, lib: Path = LIB, lef: Path = LEF,
     expected_worker_version(pdk)  # refuse before any paid fleet submission
     git = git_provenance(ROOT)
     sources = view_sources()
-    cells = [spec for config, _ in SOURCES for spec in cells_from_config(config, NETLISTS)]
+    cells = [spec for config, _ in SOURCES for spec in cells_from_config(config, BENCH)]
     request = build_library_request(cells, DEFAULT_CORNER, pdk_dir, library_name=NAME, backend="batch")
     lef_text, areas = layout_views()
     with (nullcontext(workdir) if workdir else
@@ -220,7 +245,8 @@ def characterize(pdk_dir: Path, lib: Path = LIB, lef: Path = LEF,
         verify_worker_pdk(response, pdk, tmp)
         data = {**build_run_data(response, "batch"), "pdk": pdk, "library": NAME,
                 "netlist_provenance": (f"`klt extract --parasitics` netlists in {_rel(NETLISTS)}, every "
-                                       f"layout at a {gate_pitch()} nm gate pitch"),
+                                       f"layout at a {gate_pitch()} nm gate pitch, simulated with the global substrate "
+                                       f"grounded ({_rel(BENCH)})"),
                 "cells": [build_cell_data(response, c) for c in cells]}
         raw = (tmp / "staged.lib").read_bytes()
         kept, evidence = {}, {}
