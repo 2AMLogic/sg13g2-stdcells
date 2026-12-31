@@ -1,0 +1,147 @@
+* extracted by klt extract --deck sg13g2
+* parasitic model (--parasitics):
+* - capacitance: net-to-ground for every net's own (non-coupled) area/perimeter, plus net-to-net for the vertical-overlap coupling `coupling` describes below -- a coupled net pair gets a direct capacitor between their two hub nodes, not just capacitors to the deck's ground/substrate net
+* - coupling: vertical overlap (crossover) unconditionally -- where one net's conductor on an adjacent metal level sits directly over another *distinct* net's conductor, that overlap area is charged between the two nets instead of to ground (issue #760) -- plus lateral (same-layer, sidewall) coupling, but only for a net pair naming one of the caller's declared `--critical-net` nets (issue #976): facing-edge length within that layer's own minimum-spacing lookback is charged between the two nets, *additively* (not deducted from either net's substrate fringe term, unlike the vertical case -- a known simplification). Any same-layer pair with neither side named `--critical-net`, and fringe shielding in general, are still not modelled
+* - resistance: single lumped series resistance per net, counted from the sheet resistance of the net's conductor fragments (poly and the metal stack) only -- contact and via (cut) resistance is not part of the written star or ladder, although a terminal's own contact or via stack sits in series with its leg: each net's `cut_landings[]` lists the landings left out with the deck's per-cut ohms (`null` where it curates none), `unlisted_cut_count` counts the net's other cuts, and `--resistance-graph` prices the landings between conductor roles it models into its terminal-pair matrix (issue #10571). The total is distributed as a star across that net's device terminals (issue #592) -- not a per-segment, distributed RC ladder, *unless* `--distributed-rc` names this net via `--critical-net` (issue #977, Epic #709 Phase 2b): then the net's terminals are ordered along their approximate physical spread and its total R/C is broken into a chain of per-segment resistors (segment length proportional to inter-terminal distance) with a ground capacitor at each terminal node (proportional to its adjacent segment length/2), instead of one star hub -- still an approximation (terminal position is a device-placement proxy, not true per-segment routing geometry), but a strictly finer-grained one than the single-hub star
+* - frequency: quasi-static -- one frequency-independent R and C per net; no skin effect, no distributed transmission-line behavior
+* - substrate tie: 1e+12 ohm to ground -- the substrate is capacitively floating in transient analysis (DC reference only); see --substrate-tie-ohms
+.GLOBAL vsubs
+
+* cell sg13g2_or2_2
+* pin A
+* pin B
+* pin VDD
+* pin VSS
+* pin X
+.SUBCKT sg13g2_or2_2 A B X VDD VSS
+* device instance $1 r0 *1 1.19,0.65 nfet
+X$1 X__t2 \$6__t0 VSS__t0 VSS__t4 sg13_lv_nmos L=0.13U W=0.5U AS=0.1875P
++ AD=0.1125P PS=1.75U PD=0.95U
+* device instance $2 r0 *1 1.77,0.65 nfet
+X$2 VSS__t1 \$6__t3 X__t3 VSS__t6 sg13_lv_nmos L=0.13U W=0.5U AS=0.1125P
++ AD=0.1875P PS=0.95U PD=1.75U
+* device instance $3 r0 *1 4.09,0.65 nfet
+X$3 \$6__t7 A__t0 VSS__t3 VSS__t5 sg13_lv_nmos L=0.13U W=0.5U AS=0.1875P
++ AD=0.1125P PS=1.75U PD=0.95U
+* device instance $4 r0 *1 4.67,0.65 nfet
+X$4 VSS__t2 B__t0 \$6__t6 VSS__t7 sg13_lv_nmos L=0.13U W=0.5U AS=0.1125P
++ AD=0.1875P PS=0.95U PD=1.75U
+* device instance $5 r0 *1 1.19,2.56 pfet
+X$5 X__t0 \$6__t2 VDD__t0 VDD__t1 sg13_lv_pmos L=0.13U W=0.8U AS=0.3P AD=0.18P
++ PS=2.35U PD=1.25U
+* device instance $6 r0 *1 1.77,2.56 pfet
+X$6 VDD__t2 \$6__t1 X__t1 VDD__t3 sg13_lv_pmos L=0.13U W=0.8U AS=0.18P AD=0.3P
++ PS=1.25U PD=2.35U
+* device instance $7 r0 *1 2.93,2.56 pfet
+X$7 \$7__t2 B__t1 VDD__t9 VDD__t8 sg13_lv_pmos L=0.13U W=0.8U AS=0.3P AD=0.18P
++ PS=2.35U PD=1.25U
+* device instance $8 r0 *1 3.51,2.56 pfet
+X$8 \$6__t5 A__t1 \$7__t3 VDD__t4 sg13_lv_pmos L=0.13U W=0.8U AS=0.18P AD=0.18P
++ PS=1.25U PD=1.25U
+* device instance $9 r0 *1 4.09,2.56 pfet
+X$9 \$7__t0 A__t2 \$6__t4 VDD__t5 sg13_lv_pmos L=0.13U W=0.8U AS=0.18P AD=0.18P
++ PS=1.25U PD=1.25U
+* device instance $10 r0 *1 4.67,2.56 pfet
+X$10 VDD__t7 B__t2 \$7__t1 VDD__t6 sg13_lv_pmos L=0.13U W=0.8U AS=0.18P AD=0.3P
++ PS=1.25U PD=2.35U
+* device instance _6_t0 r0 *1 0,0 
+R_6_t0 \$6__t0 \$6 0.688851826534
+* device instance _6_t1 r0 *1 0,0 
+R_6_t1 \$6__t1 \$6 0.516402541362
+* device instance _6_t2 r0 *1 0,0 
+R_6_t2 \$6__t2 \$6 0.688851826534
+* device instance _6_t3 r0 *1 0,0 
+R_6_t3 \$6__t3 \$6 0.516402541362
+* device instance _6_t4 r0 *1 0,0 
+R_6_t4 \$6__t4 \$6 0.599205518379
+* device instance _6_t5 r0 *1 0,0 
+R_6_t5 \$6__t5 \$6 0.444285756386
+* device instance _6_t6 r0 *1 0,0 
+R_6_t6 \$6__t6 \$6 0.782994471063
+* device instance _6_t7 r0 *1 0,0 
+R_6_t7 \$6__t7 \$6 0.599205518379
+* device instance _6 r0 *1 0,0 
+C_6 \$6 vsubs 6.13101e-16
+* device instance _7_t0 r0 *1 0,0 
+R_7_t0 \$7__t0 \$7 0.122025
+* device instance _7_t1 r0 *1 0,0 
+R_7_t1 \$7__t1 \$7 0.366075
+* device instance _7_t2 r0 *1 0,0 
+R_7_t2 \$7__t2 \$7 0.366075
+* device instance _7_t3 r0 *1 0,0 
+R_7_t3 \$7__t3 \$7 0.122025
+* device instance _7 r0 *1 0,0 
+C_7 \$7 vsubs 1.33044e-16
+* device instance A_t0 r0 *1 0,0 
+RA_t0 A__t0 A 0.298617951712
+* device instance A_t1 r0 *1 0,0 
+RA_t1 A__t1 A 0.172708887389
+* device instance A_t2 r0 *1 0,0 
+RA_t2 A__t2 A 0.154273160898
+* device instance A r0 *1 0,0 
+CA A vsubs 8.981e-17
+* device instance B_t0 r0 *1 0,0 
+RB_t0 B__t0 B 0.66030850479
+* device instance B_t1 r0 *1 0,0 
+RB_t1 B__t1 B 0.624455330242
+* device instance B_t2 r0 *1 0,0 
+RB_t2 B__t2 B 0.406436164967
+* device instance B r0 *1 0,0 
+CB B vsubs 2.21207e-16
+* device instance VDD_t0 r0 *1 0,0 
+RVDD_t0 VDD__t0 VDD 0.778347916667
+* device instance VDD_t1 r0 *1 0,0 
+RVDD_t1 VDD__t1 VDD 0.778347916667
+* device instance VDD_t2 r0 *1 0,0 
+RVDD_t2 VDD__t2 VDD 0.509952083333
+* device instance VDD_t3 r0 *1 0,0 
+RVDD_t3 VDD__t3 VDD 0.509952083333
+* device instance VDD_t4 r0 *1 0,0 
+RVDD_t4 VDD__t4 VDD 0.295235416667
+* device instance VDD_t5 r0 *1 0,0 
+RVDD_t5 VDD__t5 VDD 0.56363125
+* device instance VDD_t6 r0 *1 0,0 
+RVDD_t6 VDD__t6 VDD 0.832027083333
+* device instance VDD_t7 r0 *1 0,0 
+RVDD_t7 VDD__t7 VDD 0.832027083333
+* device instance VDD_t8 r0 *1 0,0 
+RVDD_t8 VDD__t8 VDD 0.0268395833333
+* device instance VDD_t9 r0 *1 0,0 
+RVDD_t9 VDD__t9 VDD 0.0268395833333
+* device instance VDD r0 *1 0,0 
+CVDD VDD vsubs 8.12143e-16
+* device instance VSS_t0 r0 *1 0,0 
+RVSS_t0 VSS__t0 VSS 0.75519
+* device instance VSS_t1 r0 *1 0,0 
+RVSS_t1 VSS__t1 VSS 0.50346
+* device instance VSS_t2 r0 *1 0,0 
+RVSS_t2 VSS__t2 VSS 0.75519
+* device instance VSS_t3 r0 *1 0,0 
+RVSS_t3 VSS__t3 VSS 0.50346
+* device instance VSS_t4 r0 *1 0,0 
+RVSS_t4 VSS__t4 VSS 0.75519
+* device instance VSS_t5 r0 *1 0,0 
+RVSS_t5 VSS__t5 VSS 0.50346
+* device instance VSS_t6 r0 *1 0,0 
+RVSS_t6 VSS__t6 VSS 0.50346
+* device instance VSS_t7 r0 *1 0,0 
+RVSS_t7 VSS__t7 VSS 0.75519
+* device instance VSS r0 *1 0,0 
+CVSS VSS vsubs 7.83895e-16
+* device instance X_t0 r0 *1 0,0 
+RX_t0 X__t0 X 0.620475
+* device instance X_t1 r0 *1 0,0 
+RX_t1 X__t1 X 0.620475
+* device instance X_t2 r0 *1 0,0 
+RX_t2 X__t2 X 0.620475
+* device instance X_t3 r0 *1 0,0 
+RX_t3 X__t3 X 0.620475
+* device instance X r0 *1 0,0 
+CX X vsubs 3.18696e-16
+* device instance vsubs_dctie r0 *1 0,0 
+Rvsubs_dctie vsubs 0 1e+12
+.ENDS sg13g2_or2_2
+
+* sim/characterize/add8_tie.py: ground the global substrate so that the test
+* instances of one deck cannot couple through it.
+Vsubs_ground vsubs 0 DC 0

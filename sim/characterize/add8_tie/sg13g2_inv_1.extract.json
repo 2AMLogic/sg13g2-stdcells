@@ -724,22 +724,22 @@
   },
   "timing": {
     "stages": {
-      "read_layout": 0.001,
-      "l2n_extract_netlist": 0.0,
-      "region_preparation": 0.006,
-      "parasitics_compute": 0.003,
-      "netlist_postprocess": 0.003,
+      "read_layout": 0.023,
+      "l2n_extract_netlist": 0.006,
+      "region_preparation": 0.079,
+      "parasitics_compute": 0.007,
+      "netlist_postprocess": 0.034,
       "device_extraction": 0.0,
       "diagnostics": 0.0,
       "unsupported_devices": 0.0,
       "unmodeled_marker_diagnostic": 0.0,
-      "parasitics_inject": 0.001,
-      "netlist_spellings": 0.001,
+      "parasitics_inject": 0.002,
+      "netlist_spellings": 0.002,
       "netlist_write": 0.0,
       "netlist_hash": 0.0,
       "netlist_normalized_hash": 0.0
     },
-    "total_seconds": 0.182,
-    "unattributed_seconds": 0.165
+    "total_seconds": 0.247,
+    "unattributed_seconds": 0.094
   }
 }

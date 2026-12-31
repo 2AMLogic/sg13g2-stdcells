@@ -1,12 +1,13 @@
-"""The add8 benchmark view of the seven tie-column cells, all from extracted netlists (issue #546).
+"""The add8 benchmark view of the 17 tie-column cells, all from extracted netlists (issues #546, #564).
 
     PDK_ROOT=<root> python3 -m sim.characterize.add8_tie extract
     python3 -m sim.characterize.add8_tie characterize --pdk-dir <IHP-Open-PDK>/ihp-sg13g2
     python3 -m sim.characterize.add8_tie check
 
 ``extract`` writes one parasitic-annotated netlist per cell (`klt extract`) from
-the layouts of ``layout/tie`` and ``layout/pilot/abuttable``. ``characterize``
-measures those seven netlists (each with its global substrate grounded, so that
+the layouts named in ``SOURCES`` (``layout/tie``, ``layout/pilot/abuttable``,
+``layout/tie-maze`` and ``layout/tie-closure``). ``characterize``
+measures those 17 netlists (each with its global substrate grounded, so that
 the instances of one deck do not couple) in one `klt characterize` request, at the typical
 corner with the table axes and settling window of the benchmark baseline, and
 publishes the Liberty (each cell with the area of its own layout), a LEF, a
@@ -43,10 +44,21 @@ LEF = ROOT / "views" / "sg13g2_stdcells_add8_tie.lef"
 PROVENANCE = Path(str(LIB) + ".provenance")
 BASELINE_PROVENANCE = ROOT / "views" / (
     f"{library_view_name(DEFAULT_CORNER, family='sg13g2_stdcell_add8_baseline')}.lib.provenance")
-#: (layout config, its GDS directory). The second holds the one `nand2_1`.
-SOURCES = ((ROOT / "layout" / "tie" / "config.json", ROOT / "layout" / "tie" / "gds"),
-           (ROOT / "layout" / "pilot" / "abuttable" / "config.json",
-            ROOT / "layout" / "pilot" / "abuttable" / "gds"))
+def _source(directory: str, *names: str) -> tuple[Path, Path, tuple[str, ...]]:
+    base = ROOT / "layout" / directory
+    return base / "config.json", base / "gds", tuple(f"sg13g2_{n}" for n in names)
+
+
+#: (layout config, its GDS directory, the cells taken from it). A config may hold more
+#: cells than are taken: the tie-maze `nor3_1` fails some neighbour placements, so
+#: `nor3_1` comes from layout/tie-closure only.
+SOURCES = (
+    _source("tie", "inv_1", "inv_2", "inv_4", "nor2_1", "a21oi_1", "o21ai_1"),
+    _source("pilot/abuttable", "nand2_1"),
+    _source("tie-maze", "nand2_2", "nand3_1", "nand4_1", "nor2_2", "a22oi_1", "and2_1", "or2_1",
+            "or2_2", "buf_1"),
+    _source("tie-closure", "nor3_1"),
+)
 NETLISTS = Path(__file__).resolve().parent / "add8_tie"
 #: Per cell, the netlist klt simulates: the extraction with its substrate grounded.
 BENCH = NETLISTS / "bench"
@@ -62,8 +74,8 @@ JOBS = NETLISTS / "jobs"
 EVIDENCE = {"testbench.spice": "testbench.spice", "sim-report.json": "sim-report.json",
             "batch-receipt.json": "sim/batch-receipt.json"}
 
-LEF_NOTE = ("# add8 benchmark only (issue #546): the tie-column cells of layout/tie and\n"
-            "# layout/pilot/abuttable (0.58 um gate pitch). The SITE is their 0.42 um width step.\n"
+LEF_NOTE = ("# add8 benchmark only (issues #546, #564): the tie-column cells of layout/tie, pilot/abuttable,\n"
+            "# tie-maze and tie-closure (0.58 um gate pitch). The SITE is their 0.42 um width step.\n"
             "# This file is not evidence that the cells place in one row.\n")
 
 
@@ -71,15 +83,28 @@ def _rel(path: Path) -> str:
     return str(Path(path).relative_to(ROOT))
 
 
+def selected(config: dict, path: Path, names: tuple[str, ...]) -> dict:
+    """``config`` with only the cells ``names``; refuses a name it does not hold exactly once."""
+    cells = [c for c in config["cells"] if c["name"] in names]
+    if sorted(c["name"] for c in cells) != sorted(names):
+        raise ViewError(f"{path}: does not hold each of {', '.join(names)} exactly once")
+    return {**config, "cells": cells}
+
+
 def layout_cells() -> list[tuple[dict, Path, Path]]:
-    """(cell entry, layout config, GDS) for every cell of the view."""
-    return [(cell, config, gds_dir / f"{cell['name']}.gds")
-            for config, gds_dir in SOURCES for cell in json.loads(config.read_text())["cells"]]
+    """(cell entry, layout config, GDS) for every cell of the view, each cell once."""
+    found = [(cell, config, gds_dir / f"{cell['name']}.gds")
+             for config, gds_dir, names in SOURCES
+             for cell in selected(json.loads(config.read_text()), config, names)["cells"]]
+    taken = [cell["name"] for cell, _, _ in found]
+    if len(set(taken)) != len(taken):
+        raise ViewError("a cell is taken from more than one layout source")
+    return found
 
 
 def gate_pitch() -> int:
     """The one gate pitch of every source config; refuses a mixed set."""
-    pitches = {json.loads(config.read_text())["layout"]["gate_pitch_nm"] for config, _ in SOURCES}
+    pitches = {json.loads(config.read_text())["layout"]["gate_pitch_nm"] for config, *_ in SOURCES}
     if len(pitches) != 1:
         raise ViewError(f"the cells are drawn at more than one gate pitch: {sorted(pitches)} nm")
     return pitches.pop()
@@ -183,15 +208,15 @@ def layout_views() -> tuple[str, dict[str, str]]:
     one that is not a multiple of the SITE.
     """
     built = []
-    for config_path, gds_dir in SOURCES:
-        config = gen_abstracts._load_config(config_path)
+    for config_path, gds_dir, names in SOURCES:
+        config = selected(gen_abstracts._load_config(config_path), config_path, names)
         site = config["layout"]["cell_width_step_nm"]
         config = {**config, "layout": {**config["layout"], "gate_pitch_nm": site}}
         built.append(gen_abstracts.build(config, gds_dir))
     (text, areas), *others = built
     for other, more in others:
         if other.split("\nMACRO ")[0].split("\n", 1)[1] != text.split("\nMACRO ")[0].split("\n", 1)[1]:
-            raise ViewError("the two layout configs give different SITEs")
+            raise ViewError("the layout configs give different SITEs")
         macros = "".join(f"\n{block}" for block in lef_macro_blocks(other).values())
         head, end, tail = text.rpartition("END LIBRARY")
         text = head + macros + end + tail if end else text + macros
@@ -219,7 +244,7 @@ def current_evidence(cell_out: Path, staged: Path, name: str) -> tuple[dict, dic
 def characterize(pdk_dir: Path, lib: Path = LIB, lef: Path = LEF,
                  records_dir: Path = RECORDS_DIR, workdir: Path | None = None,
                  jobs_dir: Path = JOBS) -> Path:
-    """One `klt characterize` request over the seven extracted netlists; publishes the view.
+    """One `klt characterize` request over the 17 extracted netlists; publishes the view.
 
     Batch fleet only: `check` requires each cell's job evidence, which only a
     fleet job writes. Composed here, like `add8_ext.measure`, because the item 9
@@ -234,7 +259,8 @@ def characterize(pdk_dir: Path, lib: Path = LIB, lef: Path = LEF,
     expected_worker_version(pdk)  # refuse before any paid fleet submission
     git = git_provenance(ROOT)
     sources = view_sources()
-    cells = [spec for config, _ in SOURCES for spec in cells_from_config(config, BENCH)]
+    cells = [spec for config, _, names in SOURCES for spec in cells_from_config(config, BENCH)
+             if spec.name in names]
     request = build_library_request(cells, DEFAULT_CORNER, pdk_dir, library_name=NAME, backend="batch")
     lef_text, areas = layout_views()
     with (nullcontext(workdir) if workdir else
@@ -266,7 +292,7 @@ def characterize(pdk_dir: Path, lib: Path = LIB, lef: Path = LEF,
     lib.write_text(gen_abstracts.apply_areas(raw.decode(), areas))
     lef.write_text(lef_text)
     sidecar = provenance_for(SOURCES[0][0], response["corner"], data, git=git)
-    del sidecar["config"], sidecar["config_sha256"]  # per cell below: there are two configs
+    del sidecar["config"], sidecar["config_sha256"]  # per cell below: there are several configs
     sidecar.update(liberty_sha256=sha256(lib), lef=_rel(LEF), lef_sha256=sha256(lef),
                    cells={n: {**s, "tables_from": path.stem} for n, s in sources.items()})
     Path(str(lib) + ".provenance").write_text(json.dumps(sidecar, indent=2, sort_keys=True) + "\n")
