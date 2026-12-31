@@ -351,9 +351,10 @@ above. What their evidence does not yet cover:
    all 18 are `clean`. That second result depends on the parent layout
    providing substrate at one end of the row, and no parent layout was
    checked. Antenna ratios were not graded.
-   Extraction and characterization of seven of the 17 cells (those from #541)
-   and an `add8` re-measurement with that view are open as #546; the other ten
-   have no such follow-up named here and remain outstanding after it.
+   All 17 have since been extracted (lumped RC, each cell alone) and
+   characterized at TT / 1.20 V / 25 C, and `add8` re-measured with that view
+   (#546, #564; `flow/records/20261231-dea9f30`). Other corners and the other
+   items above remain outstanding.
 2. **Row 5 and what ships.** 40 cells targeted, 17 drawn with the tie column,
    four shipped. Which drawing and which cells the library ships is not
    decided: the shipped four (`layout/example_config.json`, 420 nm gate pitch,
@@ -374,9 +375,14 @@ above. What their evidence does not yet cover:
    so the paired `add8` comparison remains post-synthesis. Still to do: close
    the row-to-row offset violations, and measure a routed comparison.
 4. **Rows 10 and 11.** The four-cell paired record misses them, and the
-   seven-cell one, not a spec verdict, is over both limits. No cell was tuned to move
-   a ratio; `flow/records/20261231-03f1c74` shows that adding three cell types
-   improved delay and worsened area and energy.
+   17-cell extracted one, not a spec verdict, is over both limits (2.0661x area,
+   1.5072x energy, 0.9337x delay; `flow/records/20261231-dea9f30`). The own leg is
+   extracted RC and the baseline schematic (spec 0001 requires one level for
+   both), so these are comparisons only. Against the seven-cell run kept as
+   history (`flow/records/20261231-b7c841a`: 2.2614x, 1.5359x, 0.8737x), more
+   cell choices lowered area and energy and raised delay. No cell was tuned to
+   move a ratio; `flow/records/20261231-03f1c74` shows that adding three cell
+   types to the four shipped ones improved delay and worsened area and energy.
 
 ## Next
 

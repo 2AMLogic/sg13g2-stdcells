@@ -188,11 +188,14 @@ git show fc62db8:sim/characterize/add8_ext/sg13g2_nor2_1.spice
 
 [`sg13g2_stdcells_add8_tie_tt_1p20v_25c.lib`](sg13g2_stdcells_add8_tie_tt_1p20v_25c.lib)
 and `sg13g2_stdcells_add8_tie.lef` are a benchmark-only pair (issue #546): the
-seven tie-column cells, `inv_1`, `inv_2`, `inv_4`, `nor2_1`, `a21oi_1` and
-`o21ai_1` from `layout/tie/` and `nand2_1` from `layout/pilot/abuttable/`.
+17 tie-column cells (issue #564): `inv_1`, `inv_2`, `inv_4`, `nor2_1`, `a21oi_1`
+and `o21ai_1` from `layout/tie/`; `nand2_1` from `layout/pilot/abuttable/`;
+`nand2_2`, `nand3_1`, `nand4_1`, `nor2_2`, `a22oi_1`, `and2_1`, `or2_1`, `or2_2`
+and `buf_1` from `layout/tie-maze/`; and `nor3_1` from `layout/tie-closure/`
+only (the `layout/tie-maze/` drawing of it is not used).
 Every table comes from a `klt extract --parasitics` netlist
 (`sim/characterize/add8_tie/`) of a layout drawn at a 580 nm gate pitch. One
-`klt characterize` request measures all seven, and no other view is merged in.
+`klt characterize` request measures all 17, and no other view is merged in.
 The sidecar names, per cell, the netlist, the layout config, the GDS hash and
 the gate pitch; the record it cites holds the same, with the sha256 of the raw
 Liberty. The Liberty is that output plus one `area` line per cell.
@@ -221,9 +224,16 @@ and 29.9715 pA grounded with that state simulated alone; the first rise delay is
 the same grounded or alone (27.4659 ps).
 
 The view cites
-[`20261231-013907-cfcfe2e`](../sim/characterize/records/20261231-013907-cfcfe2e.md).
-Its benchmark record is `flow/records/20261231-b7c841a` (`flow/README.md`).
-It supersedes `20261231-003029-b3b61ce` and `20261229-155841-e972adf`, which were
+[`20261231-064413-47b3888`](../sim/characterize/records/20261231-064413-47b3888.md),
+characterized with klt `c10ca4b5f898`, ngspice-47 and IHP-Open-PDK `5cccb161` from
+netlists extracted by klt `0710e2eb06af`. Its benchmark record is
+`flow/records/20261231-dea9f30` (`flow/README.md`). Own/baseline there: area
+2.0661x, energy 1.5072x, delay 0.9337x (comparisons only, not spec verdicts).
+
+**Earlier records.** `20261231-013907-cfcfe2e` characterized seven of these cells
+and backs the benchmark record `flow/records/20261231-b7c841a`; both stay as
+history, and the view files they pin are in git at commit `8f44e68`. It had
+superseded `20261231-003029-b3b61ce` and `20261229-155841-e972adf`, which were
 measured with the substrate floating. For each cell,
 `sim/characterize/add8_tie/jobs/<cell>/` holds the simulated testbench, the
 worker's report (with the hash of the included cell netlist) and the batch
@@ -231,7 +241,7 @@ receipt. The record holds their hashes; `check` refuses files that do not match
 them or the committed bench netlist, a batch receipt for another job or netlist, and
 record tables that are not the Liberty's. `characterize` runs on the batch fleet
 only, and publishes nothing unless this attempt's output holds all three files
-for all seven cells.
+for all 17 cells.
 
 `characterize` needs the klt revision and PDK commit of the baseline view. It
 refuses cells at more than one gate pitch, and netlists that are not the

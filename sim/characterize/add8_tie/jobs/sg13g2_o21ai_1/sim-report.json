@@ -38,18 +38,18 @@
       "sha256": null
     },
     "models_lib": {
-      "path": null,
-      "scope": "external"
+      "path": "ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib",
+      "scope": "repo"
     },
     "models_lib_sha256": "03d505847c880d233b341be115a1e5460edf4d8e9b3e8a7df791a52fa4455d67",
     "models_lib_sha256_scope": "client",
-    "netlist_sha256": "faf1153d443455fafbec1003ad1ac8574fbe22178fd9a41a91ff95684a273bca",
+    "netlist_sha256": "5e08cbfb48c640577fe5238e09371090f419c107d690daa3aaf1f9273906b9fa",
     "netlist_sha256_scope": "staged",
     "netlist_closure": [
       {
         "path": null,
         "scope": "external",
-        "sha256": "faf1153d443455fafbec1003ad1ac8574fbe22178fd9a41a91ff95684a273bca"
+        "sha256": "5e08cbfb48c640577fe5238e09371090f419c107d690daa3aaf1f9273906b9fa"
       },
       {
         "path": "sim/characterize/add8_tie/bench/sg13g2_o21ai_1.spice",
@@ -69,21 +69,21 @@
     ],
     "remote": {
       "provider": "aws-batch-fleet",
-      "job_id": "klt-sim-735df3f4ca2d",
+      "job_id": "klt-sim-0482ad9aed1d",
       "image_profile": "sim",
       "region": "us-east-1",
-      "instance_type": "m6i.4xlarge",
+      "instance_type": "c7i.4xlarge",
       "lifecycle": "spot",
       "spot": true,
       "state": "done",
       "exit_code": "0",
       "concurrency": "1",
       "physical_cores": "8",
-      "elapsed_seconds": 85,
-      "client_submitted_at": "2026-12-31T01:36:05.809537Z",
-      "client_launched_at": "2026-12-31T01:37:00.280580Z",
-      "client_status_terminal_at": "2026-12-31T01:39:04.449274Z",
-      "client_collected_at": "2026-12-31T01:39:05.382626Z",
+      "elapsed_seconds": 92,
+      "client_submitted_at": "2026-12-31T06:30:11.511030Z",
+      "client_launched_at": "2026-12-31T06:34:03.930507Z",
+      "client_status_terminal_at": "2026-12-31T06:35:46.409985Z",
+      "client_collected_at": "2026-12-31T06:35:50.333519Z",
       "capacity_wait": {
         "requested_s": 600.0,
         "source": "flag",
@@ -135,7 +135,7 @@
           },
           "store_layout": "flat"
         },
-        "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
         "omp_num_threads": null,
         "image_manifest": null,
         "model_inputs": null,
@@ -3300,14 +3300,12 @@
     "klayout_version": "0.30.14",
     "pdk": {
       "name": "ihp-sg13g2",
-      "source": "search root: ~/share/pdk",
-      "version": "fetched:0.3.0",
-      "install": {
-        "sha256": "b3943b5757f106b62bf54d3477f76e4ea6deed9ff3e9772dab598e03b9f4b863",
-        "version": "0.3.0",
-        "via": "artifact-broker",
-        "synced": "2026-12-26T06:20:24Z"
-      },
+      "source": "PDK_ROOT environment variable",
+      "version": "git:5cccb161f7492697cfa52eb14dc03beb00bdca9e",
+      "ambiguous_sources": [
+        "search root: ~/share/pdk"
+      ],
+      "install": null,
       "store_layout": "flat"
     },
     "deck": {
@@ -3316,7 +3314,7 @@
       "released": false
     },
     "input": {
-      "content_hash": "sha256:faf1153d443455fafbec1003ad1ac8574fbe22178fd9a41a91ff95684a273bca",
+      "content_hash": "sha256:5e08cbfb48c640577fe5238e09371090f419c107d690daa3aaf1f9273906b9fa",
       "role": "netlist"
     }
   },
@@ -14997,8 +14995,8 @@
       },
       "temperature_c": 25.0,
       "status": "pass",
-      "runtime_s": 46.159,
-      "peak_rss_bytes": 656781312,
+      "runtime_s": 56.883,
+      "peak_rss_bytes": 655454208,
       "engine_exit_code": 0,
       "engine_killed_by_signal": null,
       "measurements": [

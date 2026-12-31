@@ -1,0 +1,279 @@
+* klt characterize -- generated testbench, do not edit
+* cell: sg13g2_nand2_2 (.subckt sg13g2_nand2_2)
+* corner: tt
+*
+* One instance per (arc, input transition, output load) grid point;
+* a single tran run drives every input low->high->low once. Every
+* instance reaches the rails through its own 0 V ammeter pair (Vpd*/Vpg*)
+* so its per-edge supply charge can be integrated; lk* instances never
+* switch and measure the static (leakage) current of one input state;
+* cp* instances drive one input pin through its own 0 V ammeter so the
+* charge it draws over each edge gives that pin's capacitance.
+.include /home/ubuntu/GitHub/sg13g2-stdcells/.loom/worktrees/issue-564/sim/characterize/add8_tie/bench/sg13g2_nand2_2.spice
+Vdd vdd 0 DC 1.2
+Va0s0l0 i_a0s0l0 0 PWL(0 0 3n 0 3.033333333n 1.2 6.666666667n 1.2 6.7n 0)
+Vpda0s0l0 vdd pd_a0s0l0 DC 0
+Vpga0s0l0 pg_a0s0l0 0 DC 0
+Xa0s0l0 i_a0s0l0 vdd o_a0s0l0_Y pd_a0s0l0 pg_a0s0l0 sg13g2_nand2_2
+Ca0s0l0_Y o_a0s0l0_Y 0 0.001p
+Va0s0l1 i_a0s0l1 0 PWL(0 0 3n 0 3.033333333n 1.2 6.666666667n 1.2 6.7n 0)
+Vpda0s0l1 vdd pd_a0s0l1 DC 0
+Vpga0s0l1 pg_a0s0l1 0 DC 0
+Xa0s0l1 i_a0s0l1 vdd o_a0s0l1_Y pd_a0s0l1 pg_a0s0l1 sg13g2_nand2_2
+Ca0s0l1_Y o_a0s0l1_Y 0 0.003p
+Va0s0l2 i_a0s0l2 0 PWL(0 0 3n 0 3.033333333n 1.2 6.666666667n 1.2 6.7n 0)
+Vpda0s0l2 vdd pd_a0s0l2 DC 0
+Vpga0s0l2 pg_a0s0l2 0 DC 0
+Xa0s0l2 i_a0s0l2 vdd o_a0s0l2_Y pd_a0s0l2 pg_a0s0l2 sg13g2_nand2_2
+Ca0s0l2_Y o_a0s0l2_Y 0 0.01p
+Va0s0l3 i_a0s0l3 0 PWL(0 0 3n 0 3.033333333n 1.2 6.666666667n 1.2 6.7n 0)
+Vpda0s0l3 vdd pd_a0s0l3 DC 0
+Vpga0s0l3 pg_a0s0l3 0 DC 0
+Xa0s0l3 i_a0s0l3 vdd o_a0s0l3_Y pd_a0s0l3 pg_a0s0l3 sg13g2_nand2_2
+Ca0s0l3_Y o_a0s0l3_Y 0 0.03p
+Va0s0l4 i_a0s0l4 0 PWL(0 0 3n 0 3.033333333n 1.2 6.666666667n 1.2 6.7n 0)
+Vpda0s0l4 vdd pd_a0s0l4 DC 0
+Vpga0s0l4 pg_a0s0l4 0 DC 0
+Xa0s0l4 i_a0s0l4 vdd o_a0s0l4_Y pd_a0s0l4 pg_a0s0l4 sg13g2_nand2_2
+Ca0s0l4_Y o_a0s0l4_Y 0 0.1p
+Va0s1l0 i_a0s1l0 0 PWL(0 0 3n 0 3.083333333n 1.2 6.666666667n 1.2 6.75n 0)
+Vpda0s1l0 vdd pd_a0s1l0 DC 0
+Vpga0s1l0 pg_a0s1l0 0 DC 0
+Xa0s1l0 i_a0s1l0 vdd o_a0s1l0_Y pd_a0s1l0 pg_a0s1l0 sg13g2_nand2_2
+Ca0s1l0_Y o_a0s1l0_Y 0 0.001p
+Va0s1l1 i_a0s1l1 0 PWL(0 0 3n 0 3.083333333n 1.2 6.666666667n 1.2 6.75n 0)
+Vpda0s1l1 vdd pd_a0s1l1 DC 0
+Vpga0s1l1 pg_a0s1l1 0 DC 0
+Xa0s1l1 i_a0s1l1 vdd o_a0s1l1_Y pd_a0s1l1 pg_a0s1l1 sg13g2_nand2_2
+Ca0s1l1_Y o_a0s1l1_Y 0 0.003p
+Va0s1l2 i_a0s1l2 0 PWL(0 0 3n 0 3.083333333n 1.2 6.666666667n 1.2 6.75n 0)
+Vpda0s1l2 vdd pd_a0s1l2 DC 0
+Vpga0s1l2 pg_a0s1l2 0 DC 0
+Xa0s1l2 i_a0s1l2 vdd o_a0s1l2_Y pd_a0s1l2 pg_a0s1l2 sg13g2_nand2_2
+Ca0s1l2_Y o_a0s1l2_Y 0 0.01p
+Va0s1l3 i_a0s1l3 0 PWL(0 0 3n 0 3.083333333n 1.2 6.666666667n 1.2 6.75n 0)
+Vpda0s1l3 vdd pd_a0s1l3 DC 0
+Vpga0s1l3 pg_a0s1l3 0 DC 0
+Xa0s1l3 i_a0s1l3 vdd o_a0s1l3_Y pd_a0s1l3 pg_a0s1l3 sg13g2_nand2_2
+Ca0s1l3_Y o_a0s1l3_Y 0 0.03p
+Va0s1l4 i_a0s1l4 0 PWL(0 0 3n 0 3.083333333n 1.2 6.666666667n 1.2 6.75n 0)
+Vpda0s1l4 vdd pd_a0s1l4 DC 0
+Vpga0s1l4 pg_a0s1l4 0 DC 0
+Xa0s1l4 i_a0s1l4 vdd o_a0s1l4_Y pd_a0s1l4 pg_a0s1l4 sg13g2_nand2_2
+Ca0s1l4_Y o_a0s1l4_Y 0 0.1p
+Va0s2l0 i_a0s2l0 0 PWL(0 0 3n 0 3.166666667n 1.2 6.666666667n 1.2 6.833333333n 0)
+Vpda0s2l0 vdd pd_a0s2l0 DC 0
+Vpga0s2l0 pg_a0s2l0 0 DC 0
+Xa0s2l0 i_a0s2l0 vdd o_a0s2l0_Y pd_a0s2l0 pg_a0s2l0 sg13g2_nand2_2
+Ca0s2l0_Y o_a0s2l0_Y 0 0.001p
+Va0s2l1 i_a0s2l1 0 PWL(0 0 3n 0 3.166666667n 1.2 6.666666667n 1.2 6.833333333n 0)
+Vpda0s2l1 vdd pd_a0s2l1 DC 0
+Vpga0s2l1 pg_a0s2l1 0 DC 0
+Xa0s2l1 i_a0s2l1 vdd o_a0s2l1_Y pd_a0s2l1 pg_a0s2l1 sg13g2_nand2_2
+Ca0s2l1_Y o_a0s2l1_Y 0 0.003p
+Va0s2l2 i_a0s2l2 0 PWL(0 0 3n 0 3.166666667n 1.2 6.666666667n 1.2 6.833333333n 0)
+Vpda0s2l2 vdd pd_a0s2l2 DC 0
+Vpga0s2l2 pg_a0s2l2 0 DC 0
+Xa0s2l2 i_a0s2l2 vdd o_a0s2l2_Y pd_a0s2l2 pg_a0s2l2 sg13g2_nand2_2
+Ca0s2l2_Y o_a0s2l2_Y 0 0.01p
+Va0s2l3 i_a0s2l3 0 PWL(0 0 3n 0 3.166666667n 1.2 6.666666667n 1.2 6.833333333n 0)
+Vpda0s2l3 vdd pd_a0s2l3 DC 0
+Vpga0s2l3 pg_a0s2l3 0 DC 0
+Xa0s2l3 i_a0s2l3 vdd o_a0s2l3_Y pd_a0s2l3 pg_a0s2l3 sg13g2_nand2_2
+Ca0s2l3_Y o_a0s2l3_Y 0 0.03p
+Va0s2l4 i_a0s2l4 0 PWL(0 0 3n 0 3.166666667n 1.2 6.666666667n 1.2 6.833333333n 0)
+Vpda0s2l4 vdd pd_a0s2l4 DC 0
+Vpga0s2l4 pg_a0s2l4 0 DC 0
+Xa0s2l4 i_a0s2l4 vdd o_a0s2l4_Y pd_a0s2l4 pg_a0s2l4 sg13g2_nand2_2
+Ca0s2l4_Y o_a0s2l4_Y 0 0.1p
+Va0s3l0 i_a0s3l0 0 PWL(0 0 3n 0 3.333333333n 1.2 6.666666667n 1.2 7n 0)
+Vpda0s3l0 vdd pd_a0s3l0 DC 0
+Vpga0s3l0 pg_a0s3l0 0 DC 0
+Xa0s3l0 i_a0s3l0 vdd o_a0s3l0_Y pd_a0s3l0 pg_a0s3l0 sg13g2_nand2_2
+Ca0s3l0_Y o_a0s3l0_Y 0 0.001p
+Va0s3l1 i_a0s3l1 0 PWL(0 0 3n 0 3.333333333n 1.2 6.666666667n 1.2 7n 0)
+Vpda0s3l1 vdd pd_a0s3l1 DC 0
+Vpga0s3l1 pg_a0s3l1 0 DC 0
+Xa0s3l1 i_a0s3l1 vdd o_a0s3l1_Y pd_a0s3l1 pg_a0s3l1 sg13g2_nand2_2
+Ca0s3l1_Y o_a0s3l1_Y 0 0.003p
+Va0s3l2 i_a0s3l2 0 PWL(0 0 3n 0 3.333333333n 1.2 6.666666667n 1.2 7n 0)
+Vpda0s3l2 vdd pd_a0s3l2 DC 0
+Vpga0s3l2 pg_a0s3l2 0 DC 0
+Xa0s3l2 i_a0s3l2 vdd o_a0s3l2_Y pd_a0s3l2 pg_a0s3l2 sg13g2_nand2_2
+Ca0s3l2_Y o_a0s3l2_Y 0 0.01p
+Va0s3l3 i_a0s3l3 0 PWL(0 0 3n 0 3.333333333n 1.2 6.666666667n 1.2 7n 0)
+Vpda0s3l3 vdd pd_a0s3l3 DC 0
+Vpga0s3l3 pg_a0s3l3 0 DC 0
+Xa0s3l3 i_a0s3l3 vdd o_a0s3l3_Y pd_a0s3l3 pg_a0s3l3 sg13g2_nand2_2
+Ca0s3l3_Y o_a0s3l3_Y 0 0.03p
+Va0s3l4 i_a0s3l4 0 PWL(0 0 3n 0 3.333333333n 1.2 6.666666667n 1.2 7n 0)
+Vpda0s3l4 vdd pd_a0s3l4 DC 0
+Vpga0s3l4 pg_a0s3l4 0 DC 0
+Xa0s3l4 i_a0s3l4 vdd o_a0s3l4_Y pd_a0s3l4 pg_a0s3l4 sg13g2_nand2_2
+Ca0s3l4_Y o_a0s3l4_Y 0 0.1p
+Va0s4l0 i_a0s4l0 0 PWL(0 0 3n 0 3.666666667n 1.2 6.666666667n 1.2 7.333333333n 0)
+Vpda0s4l0 vdd pd_a0s4l0 DC 0
+Vpga0s4l0 pg_a0s4l0 0 DC 0
+Xa0s4l0 i_a0s4l0 vdd o_a0s4l0_Y pd_a0s4l0 pg_a0s4l0 sg13g2_nand2_2
+Ca0s4l0_Y o_a0s4l0_Y 0 0.001p
+Va0s4l1 i_a0s4l1 0 PWL(0 0 3n 0 3.666666667n 1.2 6.666666667n 1.2 7.333333333n 0)
+Vpda0s4l1 vdd pd_a0s4l1 DC 0
+Vpga0s4l1 pg_a0s4l1 0 DC 0
+Xa0s4l1 i_a0s4l1 vdd o_a0s4l1_Y pd_a0s4l1 pg_a0s4l1 sg13g2_nand2_2
+Ca0s4l1_Y o_a0s4l1_Y 0 0.003p
+Va0s4l2 i_a0s4l2 0 PWL(0 0 3n 0 3.666666667n 1.2 6.666666667n 1.2 7.333333333n 0)
+Vpda0s4l2 vdd pd_a0s4l2 DC 0
+Vpga0s4l2 pg_a0s4l2 0 DC 0
+Xa0s4l2 i_a0s4l2 vdd o_a0s4l2_Y pd_a0s4l2 pg_a0s4l2 sg13g2_nand2_2
+Ca0s4l2_Y o_a0s4l2_Y 0 0.01p
+Va0s4l3 i_a0s4l3 0 PWL(0 0 3n 0 3.666666667n 1.2 6.666666667n 1.2 7.333333333n 0)
+Vpda0s4l3 vdd pd_a0s4l3 DC 0
+Vpga0s4l3 pg_a0s4l3 0 DC 0
+Xa0s4l3 i_a0s4l3 vdd o_a0s4l3_Y pd_a0s4l3 pg_a0s4l3 sg13g2_nand2_2
+Ca0s4l3_Y o_a0s4l3_Y 0 0.03p
+Va0s4l4 i_a0s4l4 0 PWL(0 0 3n 0 3.666666667n 1.2 6.666666667n 1.2 7.333333333n 0)
+Vpda0s4l4 vdd pd_a0s4l4 DC 0
+Vpga0s4l4 pg_a0s4l4 0 DC 0
+Xa0s4l4 i_a0s4l4 vdd o_a0s4l4_Y pd_a0s4l4 pg_a0s4l4 sg13g2_nand2_2
+Ca0s4l4_Y o_a0s4l4_Y 0 0.1p
+Va1s0l0 i_a1s0l0 0 PWL(0 0 3n 0 3.033333333n 1.2 6.666666667n 1.2 6.7n 0)
+Vpda1s0l0 vdd pd_a1s0l0 DC 0
+Vpga1s0l0 pg_a1s0l0 0 DC 0
+Xa1s0l0 vdd i_a1s0l0 o_a1s0l0_Y pd_a1s0l0 pg_a1s0l0 sg13g2_nand2_2
+Ca1s0l0_Y o_a1s0l0_Y 0 0.001p
+Va1s0l1 i_a1s0l1 0 PWL(0 0 3n 0 3.033333333n 1.2 6.666666667n 1.2 6.7n 0)
+Vpda1s0l1 vdd pd_a1s0l1 DC 0
+Vpga1s0l1 pg_a1s0l1 0 DC 0
+Xa1s0l1 vdd i_a1s0l1 o_a1s0l1_Y pd_a1s0l1 pg_a1s0l1 sg13g2_nand2_2
+Ca1s0l1_Y o_a1s0l1_Y 0 0.003p
+Va1s0l2 i_a1s0l2 0 PWL(0 0 3n 0 3.033333333n 1.2 6.666666667n 1.2 6.7n 0)
+Vpda1s0l2 vdd pd_a1s0l2 DC 0
+Vpga1s0l2 pg_a1s0l2 0 DC 0
+Xa1s0l2 vdd i_a1s0l2 o_a1s0l2_Y pd_a1s0l2 pg_a1s0l2 sg13g2_nand2_2
+Ca1s0l2_Y o_a1s0l2_Y 0 0.01p
+Va1s0l3 i_a1s0l3 0 PWL(0 0 3n 0 3.033333333n 1.2 6.666666667n 1.2 6.7n 0)
+Vpda1s0l3 vdd pd_a1s0l3 DC 0
+Vpga1s0l3 pg_a1s0l3 0 DC 0
+Xa1s0l3 vdd i_a1s0l3 o_a1s0l3_Y pd_a1s0l3 pg_a1s0l3 sg13g2_nand2_2
+Ca1s0l3_Y o_a1s0l3_Y 0 0.03p
+Va1s0l4 i_a1s0l4 0 PWL(0 0 3n 0 3.033333333n 1.2 6.666666667n 1.2 6.7n 0)
+Vpda1s0l4 vdd pd_a1s0l4 DC 0
+Vpga1s0l4 pg_a1s0l4 0 DC 0
+Xa1s0l4 vdd i_a1s0l4 o_a1s0l4_Y pd_a1s0l4 pg_a1s0l4 sg13g2_nand2_2
+Ca1s0l4_Y o_a1s0l4_Y 0 0.1p
+Va1s1l0 i_a1s1l0 0 PWL(0 0 3n 0 3.083333333n 1.2 6.666666667n 1.2 6.75n 0)
+Vpda1s1l0 vdd pd_a1s1l0 DC 0
+Vpga1s1l0 pg_a1s1l0 0 DC 0
+Xa1s1l0 vdd i_a1s1l0 o_a1s1l0_Y pd_a1s1l0 pg_a1s1l0 sg13g2_nand2_2
+Ca1s1l0_Y o_a1s1l0_Y 0 0.001p
+Va1s1l1 i_a1s1l1 0 PWL(0 0 3n 0 3.083333333n 1.2 6.666666667n 1.2 6.75n 0)
+Vpda1s1l1 vdd pd_a1s1l1 DC 0
+Vpga1s1l1 pg_a1s1l1 0 DC 0
+Xa1s1l1 vdd i_a1s1l1 o_a1s1l1_Y pd_a1s1l1 pg_a1s1l1 sg13g2_nand2_2
+Ca1s1l1_Y o_a1s1l1_Y 0 0.003p
+Va1s1l2 i_a1s1l2 0 PWL(0 0 3n 0 3.083333333n 1.2 6.666666667n 1.2 6.75n 0)
+Vpda1s1l2 vdd pd_a1s1l2 DC 0
+Vpga1s1l2 pg_a1s1l2 0 DC 0
+Xa1s1l2 vdd i_a1s1l2 o_a1s1l2_Y pd_a1s1l2 pg_a1s1l2 sg13g2_nand2_2
+Ca1s1l2_Y o_a1s1l2_Y 0 0.01p
+Va1s1l3 i_a1s1l3 0 PWL(0 0 3n 0 3.083333333n 1.2 6.666666667n 1.2 6.75n 0)
+Vpda1s1l3 vdd pd_a1s1l3 DC 0
+Vpga1s1l3 pg_a1s1l3 0 DC 0
+Xa1s1l3 vdd i_a1s1l3 o_a1s1l3_Y pd_a1s1l3 pg_a1s1l3 sg13g2_nand2_2
+Ca1s1l3_Y o_a1s1l3_Y 0 0.03p
+Va1s1l4 i_a1s1l4 0 PWL(0 0 3n 0 3.083333333n 1.2 6.666666667n 1.2 6.75n 0)
+Vpda1s1l4 vdd pd_a1s1l4 DC 0
+Vpga1s1l4 pg_a1s1l4 0 DC 0
+Xa1s1l4 vdd i_a1s1l4 o_a1s1l4_Y pd_a1s1l4 pg_a1s1l4 sg13g2_nand2_2
+Ca1s1l4_Y o_a1s1l4_Y 0 0.1p
+Va1s2l0 i_a1s2l0 0 PWL(0 0 3n 0 3.166666667n 1.2 6.666666667n 1.2 6.833333333n 0)
+Vpda1s2l0 vdd pd_a1s2l0 DC 0
+Vpga1s2l0 pg_a1s2l0 0 DC 0
+Xa1s2l0 vdd i_a1s2l0 o_a1s2l0_Y pd_a1s2l0 pg_a1s2l0 sg13g2_nand2_2
+Ca1s2l0_Y o_a1s2l0_Y 0 0.001p
+Va1s2l1 i_a1s2l1 0 PWL(0 0 3n 0 3.166666667n 1.2 6.666666667n 1.2 6.833333333n 0)
+Vpda1s2l1 vdd pd_a1s2l1 DC 0
+Vpga1s2l1 pg_a1s2l1 0 DC 0
+Xa1s2l1 vdd i_a1s2l1 o_a1s2l1_Y pd_a1s2l1 pg_a1s2l1 sg13g2_nand2_2
+Ca1s2l1_Y o_a1s2l1_Y 0 0.003p
+Va1s2l2 i_a1s2l2 0 PWL(0 0 3n 0 3.166666667n 1.2 6.666666667n 1.2 6.833333333n 0)
+Vpda1s2l2 vdd pd_a1s2l2 DC 0
+Vpga1s2l2 pg_a1s2l2 0 DC 0
+Xa1s2l2 vdd i_a1s2l2 o_a1s2l2_Y pd_a1s2l2 pg_a1s2l2 sg13g2_nand2_2
+Ca1s2l2_Y o_a1s2l2_Y 0 0.01p
+Va1s2l3 i_a1s2l3 0 PWL(0 0 3n 0 3.166666667n 1.2 6.666666667n 1.2 6.833333333n 0)
+Vpda1s2l3 vdd pd_a1s2l3 DC 0
+Vpga1s2l3 pg_a1s2l3 0 DC 0
+Xa1s2l3 vdd i_a1s2l3 o_a1s2l3_Y pd_a1s2l3 pg_a1s2l3 sg13g2_nand2_2
+Ca1s2l3_Y o_a1s2l3_Y 0 0.03p
+Va1s2l4 i_a1s2l4 0 PWL(0 0 3n 0 3.166666667n 1.2 6.666666667n 1.2 6.833333333n 0)
+Vpda1s2l4 vdd pd_a1s2l4 DC 0
+Vpga1s2l4 pg_a1s2l4 0 DC 0
+Xa1s2l4 vdd i_a1s2l4 o_a1s2l4_Y pd_a1s2l4 pg_a1s2l4 sg13g2_nand2_2
+Ca1s2l4_Y o_a1s2l4_Y 0 0.1p
+Va1s3l0 i_a1s3l0 0 PWL(0 0 3n 0 3.333333333n 1.2 6.666666667n 1.2 7n 0)
+Vpda1s3l0 vdd pd_a1s3l0 DC 0
+Vpga1s3l0 pg_a1s3l0 0 DC 0
+Xa1s3l0 vdd i_a1s3l0 o_a1s3l0_Y pd_a1s3l0 pg_a1s3l0 sg13g2_nand2_2
+Ca1s3l0_Y o_a1s3l0_Y 0 0.001p
+Va1s3l1 i_a1s3l1 0 PWL(0 0 3n 0 3.333333333n 1.2 6.666666667n 1.2 7n 0)
+Vpda1s3l1 vdd pd_a1s3l1 DC 0
+Vpga1s3l1 pg_a1s3l1 0 DC 0
+Xa1s3l1 vdd i_a1s3l1 o_a1s3l1_Y pd_a1s3l1 pg_a1s3l1 sg13g2_nand2_2
+Ca1s3l1_Y o_a1s3l1_Y 0 0.003p
+Va1s3l2 i_a1s3l2 0 PWL(0 0 3n 0 3.333333333n 1.2 6.666666667n 1.2 7n 0)
+Vpda1s3l2 vdd pd_a1s3l2 DC 0
+Vpga1s3l2 pg_a1s3l2 0 DC 0
+Xa1s3l2 vdd i_a1s3l2 o_a1s3l2_Y pd_a1s3l2 pg_a1s3l2 sg13g2_nand2_2
+Ca1s3l2_Y o_a1s3l2_Y 0 0.01p
+Va1s3l3 i_a1s3l3 0 PWL(0 0 3n 0 3.333333333n 1.2 6.666666667n 1.2 7n 0)
+Vpda1s3l3 vdd pd_a1s3l3 DC 0
+Vpga1s3l3 pg_a1s3l3 0 DC 0
+Xa1s3l3 vdd i_a1s3l3 o_a1s3l3_Y pd_a1s3l3 pg_a1s3l3 sg13g2_nand2_2
+Ca1s3l3_Y o_a1s3l3_Y 0 0.03p
+Va1s3l4 i_a1s3l4 0 PWL(0 0 3n 0 3.333333333n 1.2 6.666666667n 1.2 7n 0)
+Vpda1s3l4 vdd pd_a1s3l4 DC 0
+Vpga1s3l4 pg_a1s3l4 0 DC 0
+Xa1s3l4 vdd i_a1s3l4 o_a1s3l4_Y pd_a1s3l4 pg_a1s3l4 sg13g2_nand2_2
+Ca1s3l4_Y o_a1s3l4_Y 0 0.1p
+Va1s4l0 i_a1s4l0 0 PWL(0 0 3n 0 3.666666667n 1.2 6.666666667n 1.2 7.333333333n 0)
+Vpda1s4l0 vdd pd_a1s4l0 DC 0
+Vpga1s4l0 pg_a1s4l0 0 DC 0
+Xa1s4l0 vdd i_a1s4l0 o_a1s4l0_Y pd_a1s4l0 pg_a1s4l0 sg13g2_nand2_2
+Ca1s4l0_Y o_a1s4l0_Y 0 0.001p
+Va1s4l1 i_a1s4l1 0 PWL(0 0 3n 0 3.666666667n 1.2 6.666666667n 1.2 7.333333333n 0)
+Vpda1s4l1 vdd pd_a1s4l1 DC 0
+Vpga1s4l1 pg_a1s4l1 0 DC 0
+Xa1s4l1 vdd i_a1s4l1 o_a1s4l1_Y pd_a1s4l1 pg_a1s4l1 sg13g2_nand2_2
+Ca1s4l1_Y o_a1s4l1_Y 0 0.003p
+Va1s4l2 i_a1s4l2 0 PWL(0 0 3n 0 3.666666667n 1.2 6.666666667n 1.2 7.333333333n 0)
+Vpda1s4l2 vdd pd_a1s4l2 DC 0
+Vpga1s4l2 pg_a1s4l2 0 DC 0
+Xa1s4l2 vdd i_a1s4l2 o_a1s4l2_Y pd_a1s4l2 pg_a1s4l2 sg13g2_nand2_2
+Ca1s4l2_Y o_a1s4l2_Y 0 0.01p
+Va1s4l3 i_a1s4l3 0 PWL(0 0 3n 0 3.666666667n 1.2 6.666666667n 1.2 7.333333333n 0)
+Vpda1s4l3 vdd pd_a1s4l3 DC 0
+Vpga1s4l3 pg_a1s4l3 0 DC 0
+Xa1s4l3 vdd i_a1s4l3 o_a1s4l3_Y pd_a1s4l3 pg_a1s4l3 sg13g2_nand2_2
+Ca1s4l3_Y o_a1s4l3_Y 0 0.03p
+Va1s4l4 i_a1s4l4 0 PWL(0 0 3n 0 3.666666667n 1.2 6.666666667n 1.2 7.333333333n 0)
+Vpda1s4l4 vdd pd_a1s4l4 DC 0
+Vpga1s4l4 pg_a1s4l4 0 DC 0
+Xa1s4l4 vdd i_a1s4l4 o_a1s4l4_Y pd_a1s4l4 pg_a1s4l4 sg13g2_nand2_2
+Ca1s4l4_Y o_a1s4l4_Y 0 0.1p
+Vccp0 cs_cp0 0 PWL(0 0 3n 0 3.033333333n 1.2 6.666666667n 1.2 6.7n 0)
+Vcmcp0 cs_cp0 ci_cp0 DC 0
+Xcp0 ci_cp0 vdd o_cp0_Y vdd 0 sg13g2_nand2_2
+Ccp0_Y o_cp0_Y 0 0.001p
+Vccp1 cs_cp1 0 PWL(0 0 3n 0 3.033333333n 1.2 6.666666667n 1.2 6.7n 0)
+Vcmcp1 cs_cp1 ci_cp1 DC 0
+Xcp1 vdd ci_cp1 o_cp1_Y vdd 0 sg13g2_nand2_2
+Ccp1_Y o_cp1_Y 0 0.001p
+Vpllk0 vdd pl_lk0 DC 0
+Xlk0 0 0 o_lk0_Y pl_lk0 0 sg13g2_nand2_2
+Vpllk1 vdd pl_lk1 DC 0
+Xlk1 0 pl_lk1 o_lk1_Y pl_lk1 0 sg13g2_nand2_2
+Vpllk2 vdd pl_lk2 DC 0
+Xlk2 pl_lk2 0 o_lk2_Y pl_lk2 0 sg13g2_nand2_2
+Vpllk3 vdd pl_lk3 DC 0
+Xlk3 pl_lk3 pl_lk3 o_lk3_Y pl_lk3 0 sg13g2_nand2_2

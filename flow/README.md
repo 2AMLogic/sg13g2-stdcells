@@ -205,20 +205,28 @@ extracted cells were characterized with a floating substrate (issue #562,
 with the same tools, mapped netlists and constraints, area is unchanged, energy
 goes from 242.319 to 243.445 pJ and delay from 0.80051 to 0.804578 ns.
 
-The all-extracted view of issue #546 (seven tie-column cells,
+The all-extracted view of issues #546 and #564 (17 tie-column cells,
 [`views/README.md`](../views/README.md#all-extracted-add8-view)) is the own leg
 selected by `--own-view tie`:
 
 ```
 PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/benchmark/run_benchmark.py \
-  --own-view tie --previous flow/records/20261229-db80fc9 --record flow/records/<new id>
+  --own-view tie --previous flow/records/20261231-b7c841a --record flow/records/<new id>
 ```
 
-Record: [`records/20261231-b7c841a`](records/20261231-b7c841a/RECORD.md). Area and
-energy are over the row 10 and 11 limits (2.2614x and 1.5359x) and delay is within
-the row 12 limit (0.8737x). The own leg is extracted RC and the baseline
-schematic, so none of these is a spec verdict (spec 0001 requires one netlist
-level for both). It supersedes `records/20261231-9529e7c` and
+Record: [`records/20261231-dea9f30`](records/20261231-dea9f30/RECORD.md). Area and
+energy are over the row 10 and 11 limits (2.0661x and 1.5072x) and delay is within
+the row 12 limit (0.9337x). The own leg is extracted RC and the baseline
+schematic, so these are comparisons only and none is a spec verdict (spec 0001
+requires one netlist level for both). It maps 64 instances of eight types; the
+other nine cells of the view are unused. Verify it, without running a tool, with
+`run_benchmark.py --check --record flow/records/20261231-dea9f30` ("Checking an add8
+pair record" below).
+
+The seven-cell run, [`records/20261231-b7c841a`](records/20261231-b7c841a/RECORD.md)
+(2.2614x area, 1.5359x energy, 0.8737x delay, 85 instances of five types), stays
+as history. With the same tools, baseline and constraints, the 17-cell view gives
+less area and energy and more delay. The seven-cell record supersedes `records/20261231-9529e7c` and
 `records/20261229-7f40683`: their view was characterized with every test
 instance sharing one floating substrate node, which moved the energy and delay
 figures (1.5218x, 0.8685x) and the leakage. `7f40683` also calls row 12 met and
@@ -259,6 +267,27 @@ pin capacitance only (no wires), and no sizing on the own leg (two cell
 classes, one NAND drive). `python3 manifests/check_item8_digital_report.py`
 recomputes every figure in the item 8 report from the record, and rejects a timing
 report whose netlist, Liberty or request digest differs from the leg's own.
+
+### Checking an add8 pair record
+
+```
+python3 flow/benchmark/run_benchmark.py --record flow/records/<id> --check
+python3 flow/benchmark/run_benchmark.py --record flow/records/<id> --check --record-local
+```
+
+The check holds `vectors.txt` to the seed, each netlist to its recorded hash and
+instance counts, `equiv.ys`/`equiv.log` to a successful proof, and `sta.request.json`
+and `sta.json` to that netlist, Liberty hash and activity. It recomputes rows 10-12
+and their ratios. A full check also re-hashes the RTL, both Liberty files and, where
+recorded, the own view's LEF and sidecar, and takes cell areas from the Liberty;
+`--record-local` reads none of those. The pair's record holds no artifact hash list and
+no OpenROAD transcript, so power and path figures are only as good as the committed
+`sta.json` and `activity.json`.
+
+A record passes a full check only while the views it names are unchanged:
+`20261231-9529e7c` and `20261231-b7c841a` now pass record-local only. Records from
+before the own view's input hashes were recorded, or with the earlier proof script
+(`20261228-39bba18`, `20261228-aa243f1`), do not pass either check.
 
 ## Configured comparisons (issues #518, #521)
 
