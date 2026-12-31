@@ -8,7 +8,7 @@
       "layout_config_sha256": "ff27613315b461207fcb09a94f302aa95a96a34f531dddaccbbbaba9551d96b2",
       "netlist": "sim/characterize/add8_tie/sg13g2_a21oi_1.spice",
       "netlist_sha256": "ef8727398b3009e5021b901ef5d069eb1fd6f65a97ae33689145e43576c9e781",
-      "tables_from": "20261229-155841-e972adf"
+      "tables_from": "20261231-003029-b3b61ce"
     },
     "sg13g2_inv_1": {
       "gate_pitch_nm": 580,
@@ -18,7 +18,7 @@
       "layout_config_sha256": "ff27613315b461207fcb09a94f302aa95a96a34f531dddaccbbbaba9551d96b2",
       "netlist": "sim/characterize/add8_tie/sg13g2_inv_1.spice",
       "netlist_sha256": "68de581319d917298d96f26709000319a47638f35e45e089670addbe816e95d8",
-      "tables_from": "20261229-155841-e972adf"
+      "tables_from": "20261231-003029-b3b61ce"
     },
     "sg13g2_inv_2": {
       "gate_pitch_nm": 580,
@@ -28,7 +28,7 @@
       "layout_config_sha256": "ff27613315b461207fcb09a94f302aa95a96a34f531dddaccbbbaba9551d96b2",
       "netlist": "sim/characterize/add8_tie/sg13g2_inv_2.spice",
       "netlist_sha256": "4e563344c9426be4e9fddc2c0e6036512b5d12377ee71904c685b3e26b0966f1",
-      "tables_from": "20261229-155841-e972adf"
+      "tables_from": "20261231-003029-b3b61ce"
     },
     "sg13g2_inv_4": {
       "gate_pitch_nm": 580,
@@ -38,7 +38,7 @@
       "layout_config_sha256": "ff27613315b461207fcb09a94f302aa95a96a34f531dddaccbbbaba9551d96b2",
       "netlist": "sim/characterize/add8_tie/sg13g2_inv_4.spice",
       "netlist_sha256": "033de8f2a1fa9faef0e1da41863aede8e194c2b194ed317bb85125ab9fb72ce1",
-      "tables_from": "20261229-155841-e972adf"
+      "tables_from": "20261231-003029-b3b61ce"
     },
     "sg13g2_nand2_1": {
       "gate_pitch_nm": 580,
@@ -48,7 +48,7 @@
       "layout_config_sha256": "3ac74b98947b28684f5e0d35b6d201fb627c525ba8eac0e18999b5ab38cb8363",
       "netlist": "sim/characterize/add8_tie/sg13g2_nand2_1.spice",
       "netlist_sha256": "00fb6f3c7aabc54f6fc356a04e5418ff387e7de8ecbc53ee2daeef44717be7f3",
-      "tables_from": "20261229-155841-e972adf"
+      "tables_from": "20261231-003029-b3b61ce"
     },
     "sg13g2_nor2_1": {
       "gate_pitch_nm": 580,
@@ -58,7 +58,7 @@
       "layout_config_sha256": "ff27613315b461207fcb09a94f302aa95a96a34f531dddaccbbbaba9551d96b2",
       "netlist": "sim/characterize/add8_tie/sg13g2_nor2_1.spice",
       "netlist_sha256": "e37fab01bf3ca251b921ecfccd489d67be6ade17376b40031d7abeb6e42a3965",
-      "tables_from": "20261229-155841-e972adf"
+      "tables_from": "20261231-003029-b3b61ce"
     },
     "sg13g2_o21ai_1": {
       "gate_pitch_nm": 580,
@@ -68,7 +68,7 @@
       "layout_config_sha256": "ff27613315b461207fcb09a94f302aa95a96a34f531dddaccbbbaba9551d96b2",
       "netlist": "sim/characterize/add8_tie/sg13g2_o21ai_1.spice",
       "netlist_sha256": "63a23864b27545573a74a9f01ac92dc020b0673774fcf513e3034b81a46f2d53",
-      "tables_from": "20261229-155841-e972adf"
+      "tables_from": "20261231-003029-b3b61ce"
     }
   },
   "corner": {
@@ -77,7 +77,7 @@
     "supply_v": 1.2,
     "temperature_c": 25.0
   },
-  "evidence_record": "20261229-155841-e972adf",
+  "evidence_record": "20261231-003029-b3b61ce",
   "klt_version": "klt 0.10.4.dev57+gc10ca4b5f898",
   "lef": "views/sg13g2_stdcells_add8_tie.lef",
   "lef_sha256": "e881c5359ee36267f82c5d528f255a1f2619583c024b944c9a0be52ba00d222d",
@@ -87,6 +87,6 @@
     "name": "IHP-Open-PDK",
     "revision": "5cccb161f7492697cfa52eb14dc03beb00bdca9e"
   },
-  "repo_commit": "e972adf1241d63b560e29b07bded191b810fe24d",
+  "repo_commit": "b3b61ce6f4cf6beacefdec87d7a26e19a7ba2f0e",
   "simulator": "ngspice-47"
 }
