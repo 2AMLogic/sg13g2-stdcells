@@ -272,10 +272,13 @@ def stream_out(record: Path, variant: Path, masters: dict[str, Path], drawings: 
         if sha256(path) != drawings[name]:
             return blocked(f"{path.name} is not the drawing the Liberty sidecar names")
     gds = record / "add8.gds"
+    # KLayout expands `$` in the names it is given: hand it copies, as for OpenROAD.
+    tech_lef = shutil.copyfile(variant / "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef", scratch / "sg13g2_tech.lef")
+    layer_map = shutil.copyfile(layer_map, scratch / "sg13g2.map")
     job = scratch / "stream.json"
     job.write_text(json.dumps({
         "def": str(routed), "out": str(gds), "report": str(scratch / "stream-report.json"),
-        "tech_lef": str(variant / "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef"),
+        "tech_lef": str(tech_lef),
         "cell_lef": str(CELL_LEF), "map": str(layer_map),
         "masters": {name: str(path) for name, path in masters.items()},
     }))
@@ -486,17 +489,20 @@ def main(argv=None) -> int:
     scratch = REPO / "flow/build/add8-route" / record_id
     shutil.rmtree(scratch, ignore_errors=True)
     scratch.mkdir(parents=True)
-    # Repository files are named relative to it, so the log carries no checkout path.
-    env = {"ROUTE_TECH_LEF": tech_lef, **{key: path.relative_to(REPO) for key, path in (
+    # Every file is named relative to the repository, so the log carries no
+    # checkout path, and no `$PDK_ROOT` text is ever read as Tcl: the technology
+    # LEF is copied in.
+    env = {key: path.relative_to(REPO) for key, path in (
+        ("ROUTE_TECH_LEF", Path(shutil.copyfile(tech_lef, scratch / "sg13g2_tech.lef"))),
         ("ROUTE_CELL_LEF", CELL_LEF), ("ROUTE_LIBERTY", LIBERTY),
-        ("ROUTE_NETLIST", NETLIST), ("ROUTE_OUT", record))}}
+        ("ROUTE_NETLIST", NETLIST), ("ROUTE_OUT", record))}
     prelude = scratch / "env.tcl"
     prelude.write_text("".join(f'set ::env({k}) "{v}"\n' for k, v in env.items())
                        + f'source "{(HERE / "route.tcl").relative_to(REPO)}"\n')
     os.environ["PDK_ROOT"] = str(variant.parent)
     with (record / "openroad.log").open("w") as log_file:
         try:
-            status = subprocess.run(["openroad", "-no_splash", "-exit", str(prelude.relative_to(REPO))],
+            status = subprocess.run(["openroad", "-no_init", "-no_splash", "-exit", str(prelude.relative_to(REPO))],
                                     cwd=REPO, stdout=log_file, stderr=subprocess.STDOUT, timeout=1800).returncode
         except subprocess.TimeoutExpired:
             status = 124

@@ -117,7 +117,10 @@ The LEF, Liberty, its sidecar and the five drawn cells are frozen copies in
 `views/` or `layout/tie/` are regenerated. The first three are checked against
 the hashes in the benchmark record before routing, the cells against the sidecar
 at streamout: a missing or different drawing blocks streamout and both decks,
-not the routing verdict. Record
+not the routing verdict. The technology
+LEF and stream map are read from copies under `flow/build/`, so a `$` in
+`PDK_ROOT` is not expanded by Tcl or KLayout, and OpenROAD runs with `-no_init`,
+so no `~/.openroad` changes the run. Record
 `20261231-7bfb3d2` lists them by their `views/` and `layout/tie/gds/` paths at
 the time; the bytes are the same.
 

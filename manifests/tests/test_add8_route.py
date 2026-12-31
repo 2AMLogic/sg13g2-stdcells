@@ -1,6 +1,7 @@
 """flow/add8-route/run.py (issue #565): parsers, verdict, append-only claim."""
 import importlib.util
 import json
+import re
 import shutil
 from pathlib import Path
 from types import SimpleNamespace
@@ -161,9 +162,10 @@ def fake_post_route(tmp_path, monkeypatch, fail):
     """Run stream_and_check on fake tools; `fail(argv)` raises for one of them."""
     record, variant, scratch = tmp_path / "record", tmp_path / "pdk/v", tmp_path / "scratch"
     layer_map = variant / "libs.tech/klayout/tech/sg13g2.map"
-    for directory in (record, scratch, route.maximal_deck(variant).parent):
+    tech_lef = variant / "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef"
+    for directory in (record, scratch, tech_lef.parent, route.maximal_deck(variant).parent):
         directory.mkdir(parents=True)
-    for path in (record / "add8.routed.def", layer_map, route.maximal_deck(variant)):
+    for path in (record / "add8.routed.def", tech_lef, layer_map, route.maximal_deck(variant)):
         path.write_text("x")
 
     def command(argv, timeout=0):
@@ -236,23 +238,25 @@ def test_runner_inputs_are_frozen_copies_of_what_the_record_used():
         assert route.sha256(path) == used[path.name]
 
 
-def run_main(tmp_path, monkeypatch, damage=lambda inputs, variant: None):
+def run_main(tmp_path, monkeypatch, damage=lambda inputs, variant: None, pdk_root="pdk",
+             on_openroad=lambda argv, repo: None, on_tool=lambda argv: None):
     """main() on a copy of its inputs, with a passing fake OpenROAD and fake tools."""
-    repo, variant = tmp_path / "repo", tmp_path / "pdk/ihp-sg13g2"
+    repo, variant = tmp_path / "repo", tmp_path / pdk_root / "ihp-sg13g2"
     for name in ("flow/add8-route", "flow/records/20261231-b7c841a"):
         shutil.copytree(REPO / name, repo / name)
     tech_lef = variant / "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef"
     tech_lef.parent.mkdir(parents=True)
-    tech_lef.write_text("x")
+    tech_lef.write_text("tech")
     layer_map = variant / "libs.tech/klayout/tech/sg13g2.map"
     layer_map.parent.mkdir(parents=True)
-    layer_map.write_text("x")
+    layer_map.write_text("map")
     damage(repo / "flow/add8-route/inputs", variant)
     spec = importlib.util.spec_from_file_location("add8_copy", repo / "flow/add8-route/run.py")
     copy = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(copy)
 
     def openroad(argv, stdout, **kwargs):
+        on_openroad(argv, repo)
         stdout.write(LOG)
         (repo / "flow/records/r1/route.drc.rpt").write_text("")
         components = copy.netlist_masters(copy.NETLIST.read_text())
@@ -271,8 +275,11 @@ def run_main(tmp_path, monkeypatch, damage=lambda inputs, variant: None):
     monkeypatch.setattr(copy, "first_line", lambda argv: "v1")
     monkeypatch.setattr(copy, "tool_version", lambda argv: "v1")
     # every post-route tool call fails, so no layout is produced
-    monkeypatch.setattr(copy, "command",
-                        lambda argv, timeout=0: route.subprocess.CompletedProcess(argv, 1, "", "no tool"))
+    def command(argv, timeout=0):
+        on_tool(argv)
+        return route.subprocess.CompletedProcess(argv, 1, "", "no tool")
+
+    monkeypatch.setattr(copy, "command", command)
     assert copy.main(["--record", "r1"]) == 0
     record = repo / "flow/records/r1"
     data = json.loads((record / "route.json").read_text())
@@ -308,3 +315,29 @@ def test_pdk_metadata_never_suppresses_the_record(tmp_path, monkeypatch, files, 
     assert (data["pdk"]["version"], data["pdk"]["store_sha256"]) == (version, digest)
     assert bool(data["pdk"]["diagnostics"]) is diagnosed
     assert ("PDK provenance diagnostic" in summary) is diagnosed
+
+
+def test_pdk_path_is_literal_and_no_startup_file_is_read(tmp_path, monkeypatch):
+    """A `$` in PDK_ROOT reaches neither Tcl nor KLayout; `~/.openroad` is not run."""
+    seen = {}
+
+    def inspect_openroad(argv, repo):
+        seen["argv"] = argv
+        seen["prelude"] = (repo / argv[-1]).read_text()
+        lef = re.search(r'set ::env\(ROUTE_TECH_LEF\) "(.*)"', seen["prelude"]).group(1)
+        seen["routed_lef"] = (repo / lef).read_text()
+
+    def inspect_tool(argv):
+        if any(a.endswith("stream.py") for a in argv):
+            job = json.loads(Path(argv[-1].removeprefix("job=")).read_text())
+            seen["stream"] = {key: (job[key], Path(job[key]).read_text()) for key in ("tech_lef", "map")}
+
+    run_main(tmp_path, monkeypatch, pdk_root="Lab $Archive",
+             on_openroad=inspect_openroad, on_tool=inspect_tool)
+    assert "-no_init" in seen["argv"]
+    assert "Archive" not in seen["prelude"]
+    assert seen["routed_lef"] == "tech"
+    for key, text in (("tech_lef", "tech"), ("map", "map")):
+        path, content = seen["stream"][key]
+        assert content == text
+        assert "$" not in path
