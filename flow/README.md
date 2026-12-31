@@ -177,20 +177,27 @@ extracted cells were characterized with a floating substrate (issue #562,
 with the same tools, mapped netlists and constraints, area is unchanged, energy
 goes from 242.319 to 243.445 pJ and delay from 0.80051 to 0.804578 ns.
 
-The all-extracted view of issue #546 (seven tie-column cells,
+The all-extracted view of issues #546 and #564 (17 tie-column cells,
 [`views/README.md`](../views/README.md#all-extracted-add8-view)) is the own leg
 selected by `--own-view tie`:
 
 ```
 PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/benchmark/run_benchmark.py \
-  --own-view tie --previous flow/records/20261229-db80fc9 --record flow/records/<new id>
+  --own-view tie --previous flow/records/20261231-b7c841a --record flow/records/<new id>
 ```
 
-Record: [`records/20261231-b7c841a`](records/20261231-b7c841a/RECORD.md). Area and
-energy are over the row 10 and 11 limits (2.2614x and 1.5359x) and delay is within
-the row 12 limit (0.8737x). The own leg is extracted RC and the baseline
-schematic, so none of these is a spec verdict (spec 0001 requires one netlist
-level for both). It supersedes `records/20261231-9529e7c` and
+Record: [`records/20261231-dea9f30`](records/20261231-dea9f30/RECORD.md). Area and
+energy are over the row 10 and 11 limits (2.0661x and 1.5072x) and delay is within
+the row 12 limit (0.9337x). The own leg is extracted RC and the baseline
+schematic, so these are comparisons only and none is a spec verdict (spec 0001
+requires one netlist level for both). It maps 64 instances of eight types; the
+other nine cells of the view are unused. `run_benchmark.py --check` does not read
+the add8 pair's records.
+
+The seven-cell run, [`records/20261231-b7c841a`](records/20261231-b7c841a/RECORD.md)
+(2.2614x area, 1.5359x energy, 0.8737x delay, 85 instances of five types), stays
+as history. With the same tools, baseline and constraints, the 17-cell view gives
+less area and energy and more delay. The seven-cell record supersedes `records/20261231-9529e7c` and
 `records/20261229-7f40683`: their view was characterized with every test
 instance sharing one floating substrate node, which moved the energy and delay
 figures (1.5218x, 0.8685x) and the leakage. `7f40683` also calls row 12 met and
