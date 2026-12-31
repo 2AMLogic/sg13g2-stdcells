@@ -6,7 +6,8 @@ built by generators and verified through klayout-tools (`klt`) and the open flow
 Status as of 2026-12-30, `main` @ `7070e5d`
 (`7070e5d7349c420cfd1635bb149ea506c553b4f1`). Observations that name an earlier
 date or revision are of that revision and those settings. The tie-column ERC
-status is updated to 2026-12-31, `main` @ `41fd2e8`.
+status is updated to 2026-12-31, `main` @ `41fd2e8`, and the routed `add8`
+result (#565) is of the same date.
 
 `WORK_PLAN.md` (generated from label state) and `WORK_LOG.md` (merged-PR log)
 are separate files and are not replaced by this one.
@@ -129,7 +130,7 @@ The ratified target is `spec/0001-target-specification.md` (rows 1-12). Against 
   `spec_row`-tagged `9`, so the report's row coverage is derived, and the
   item's declared row set is row 9 alone (the other eleven rows are graded
   elsewhere or not electrical — disposition in PR #180's description).
-- **Digital flow: three separate results** ([`flow/README.md`](flow/README.md)).
+- **Digital flow: four separate results** ([`flow/README.md`](flow/README.md)).
   - *Stock-library routed `add8`* (`sg13g2_stdcell`, none of this library's
     cells): routed GDS in `flow/records/20261107-a1a4ec6/`, gate-level LVS in
     `flow/records/20261104-df96543/lvs.json` (the manifest cites the re-run
@@ -143,6 +144,10 @@ The ratified target is `spec/0001-target-specification.md` (rows 1-12). Against 
   - *Paired post-synthesis `add8`* (rows 10-12): this library against the same
     restricted, re-characterized TT PDK view
     ([baseline](views/README.md#matched-add8-baseline)). Not routed.
+  - *Own-library routed `add8`* (`flow/records/20261231-7bfb3d2/RECORD.md`): the
+    tie-column own leg routed with no router violation; 9 DRC violations per
+    deck and no power grid (Now, item 3). It is not a routed
+    comparison.
 - **Benchmark (rows 10-12): measured post-synthesis; rows 10 and 11 miss, row
   12 meets.**
 
@@ -355,10 +360,19 @@ above. What their evidence does not yet cover:
    one channel track) do not meet 0005-R1, and the tie-column set (580 nm gate
    pitch, `layout/pilot/abuttable/`, `layout/tie/`, `layout/tie-maze/`,
    `layout/tie-closure/`) has not been moved into `layout/gds/` or `views/`.
-3. **A routed own-library benchmark.** The paired `add8` results are
-   post-synthesis, and the only routed run on this library's cells is the
-   pin-access smoke. Routing the benchmark itself on the own LEF is still to
-   do.
+3. **A routed own-library benchmark.** The mapped `add8` own leg of
+   `flow/records/20261231-b7c841a` (85 instances, tie-column LEF) has been
+   placed in 10 rows and routed ([`flow/records/20261231-7bfb3d2`](flow/records/20261231-7bfb3d2/RECORD.md), issue #565):
+   routing `pass` (legal placement, no standard-cell pin without an access
+   point, no unrouted signal net, no detailed-router violation; 931.392 um2 of
+   instances in a 1227.744 um2 core, 1644 um of wire). The streamed layout is
+   **not DRC clean**: 9 violations on each of the curated and PDK maximal decks
+   (n-well width and pSD space), all across a boundary between two rows, where
+   the pair record above tested only left-aligned cells. The design has **no
+   power grid**, tapcells or fillers. This is one netlist, floorplan and seed,
+   with no LVS, extraction, post-route timing or power and no routed baseline,
+   so the paired `add8` comparison remains post-synthesis. Still to do: close
+   the row-to-row offset violations, and measure a routed comparison.
 4. **Rows 10 and 11.** The four-cell paired record misses them, and the
    seven-cell one, not a spec verdict, is over both limits. No cell was tuned to move
    a ratio; `flow/records/20261231-03f1c74` shows that adding three cell types

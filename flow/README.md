@@ -99,6 +99,34 @@ PDK_ROOT=<dir holding ihp-sg13g2> flow/lef-smoke/run.sh
 Record: `records/20261228-c4e1012/RECORD.md`. This exercises pin access on the
 shipped geometry; it is not a `klt drc`/LVS signoff and not a benchmark result.
 
+## add8 routed on the tie-column LEF (issue #565)
+
+`add8-route/run.py` places and routes the recorded own-leg netlist of
+[`records/20261231-b7c841a`](records/20261231-b7c841a/RECORD.md) with OpenROAD,
+on `sg13g2_tech.lef` and `views/sg13g2_stdcells_add8_tie.lef` / `.lib` (the
+grid set up as in the smoke run above), streams the routed DEF to GDS with the
+drawn tie-column cells, and runs `klt drc` with the curated and PDK maximal
+decks. From the repository root:
+
+```
+PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/add8-route/run.py [--record <new id>]
+```
+
+It refuses an existing record, and exits non-zero unless the routing verdict is
+`pass`; the DRC results do not enter that verdict. It needs `openroad`,
+`klayout` and `klt`, so CI does not run it
+(`manifests/tests/test_add8_route.py` covers its parsers and verdict).
+
+Record: [`records/20261231-7bfb3d2`](records/20261231-7bfb3d2/RECORD.md). Measured on
+this block: routing `pass` (85 instances in 10 rows, legal; 243 standard-cell
+pins, none without an access point; 102 signal nets, none unrouted; 0 router
+violations; 1227.744 um2 core, 931.392 um2 instances, 1644 um of wire). DRC on
+the streamed layout: 9 violations on each deck (2 n-well width, 7 pSD space),
+all across a row boundary. **The routed design has no power grid**, and no
+tapcells or fillers. It is evidence for one netlist, floorplan and placement
+seed on one block: not LVS, not post-route timing or power, not a comparison
+with another library and not a spec verdict.
+
 ## Post-route verification (T1 item 7, issue #176)
 
 `request-par.json` sets `post_route_spef` and `post_route_sdf`, so

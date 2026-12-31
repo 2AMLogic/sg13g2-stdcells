@@ -1,0 +1,184 @@
+{
+  "issue": 565,
+  "route_verdict": "pass",
+  "repo_commit": "7bfb3d2",
+  "tools": {
+    "openroad": "26Q3-1510-g6cb3f2b704",
+    "klayout": "KLayout 0.30.12",
+    "klt": "klt 0.10.18.dev3+g0f00d46a4054"
+  },
+  "pdk": {
+    "name": "IHP-Open-PDK",
+    "variant": "ihp-sg13g2",
+    "version": "0.3.0",
+    "store_sha256": "b3943b5757f106b62bf54d3477f76e4ea6deed9ff3e9772dab598e03b9f4b863"
+  },
+  "inputs": {
+    "$PDK_ROOT/ihp-sg13g2/libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef": "a12fecdead5721dc3bd14fb75bd0915c61afba064e38af8c7b69d59d9da05080",
+    "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_maximal.drc": "9516612355c2d96aaffd15281727816b52cda43beffbcc54df42488aaac812db",
+    "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/sg13g2.map": "7a359ddacd8f4517b5986e6cc46c436ba2232aaf6951f7d0f2849c920f338207",
+    "flow/add8-route/route.tcl": "1396d279b81d38800b36ec359062350a2ceb5740bd6be9679a078d060b94ddf1",
+    "flow/add8-route/run.py": "979be6507c760301877f396aef369adc6fa6a3f11342a2756b0310a2c32b6d9d",
+    "flow/add8-route/stream.py": "8c603f4a4d304f6b71e2e13a0a2d03e1d7f403f0b828bdef6f26fee415a99fb3",
+    "flow/records/20261231-b7c841a/own/add8.v": "a2e21073400fdfab0ed35b1df57f5f6f84e49c28189a672bfe9cdad922ead45c",
+    "layout/pilot/abuttable/gds/sg13g2_nand2_1.gds": "12f5c03f36eda8245819d88932b902fb7cb243a664ecc76ecb41a589a55b09ba",
+    "layout/pilot/drc/sg13g2_maximal.categories.txt": "39d118cb6cca7dd57859a46c59c9d1fb9ca759d3ba3a72b3c25e136018769915",
+    "layout/tie/control/gds/sg13g2_a21oi_1.gds": "bd10983d25cd36ba8e8eac0d90cb70e2e8c6f32972a13df5fbbee034fb02b464",
+    "layout/tie/drc/sg13g2_a21oi_1.maximal.request.json": "ca946c83dbc5683970b89c30e6364f82cdf82567b61eadf5e0b49af29777969a",
+    "layout/tie/gds/sg13g2_a21oi_1.gds": "c2cf826daa0b4e9928258d1508bce596d43c0e1ca34ec8b428d6b3a9c46cead7",
+    "layout/tie/gds/sg13g2_inv_1.gds": "0ceae59f8f160fb996cffe2e5479004f5ca074fa5faec4bf18d3b00bcbd3ed97",
+    "layout/tie/gds/sg13g2_nor2_1.gds": "592120c8c6212209bb201af323b6c7043e6fc3a845d49e4b5181162201a456c2",
+    "layout/tie/gds/sg13g2_o21ai_1.gds": "8cdef0111794192e8d631f9b22a5e82767d2af64bc60e5559edebb106eabe960",
+    "views/sg13g2_stdcells_add8_tie.lef": "e881c5359ee36267f82c5d528f255a1f2619583c024b944c9a0be52ba00d222d",
+    "views/sg13g2_stdcells_add8_tie_tt_1p20v_25c.lib": "570b88cd16f260bbee6d72d5fa0e14f6f57dbe92b39e3ebf0080adf56d429fe1",
+    "views/sg13g2_stdcells_add8_tie_tt_1p20v_25c.lib.provenance": "b5986373b72143a30cf7f2c57bc3353fc444fddc2756a077b8325320e39b5f0c"
+  },
+  "netlist_masters": {
+    "sg13g2_inv_1": 24,
+    "sg13g2_nand2_1": 30,
+    "sg13g2_nor2_1": 19,
+    "sg13g2_o21ai_1": 4,
+    "sg13g2_a21oi_1": 8
+  },
+  "openroad_exit_status": 0,
+  "openroad_metrics": {
+    "last_stage": "done",
+    "placement_legal": true,
+    "instances": 85,
+    "core_area_um2": 1227.744,
+    "die_area_um2": 1676.8584,
+    "instance_area_um2": 931.392,
+    "std_cell_pins": 243,
+    "std_cell_pins_without_access_point": 0,
+    "detail_route_complete": true,
+    "design_is_routed": 1,
+    "signal_nets": 102,
+    "unrouted_signal_nets": 0,
+    "drt_violations": 0,
+    "drc_report_violations": 0,
+    "wirelength_um": 1644.0,
+    "errors": []
+  },
+  "placement_matches_netlist": true,
+  "placement": {
+    "rows_in_floorplan": 10,
+    "rows_occupied": 10,
+    "occupied_rows": [
+      {
+        "y_um": 3.36,
+        "row": "ROW_0",
+        "orient": "N",
+        "instances": 9
+      },
+      {
+        "y_um": 6.72,
+        "row": "ROW_1",
+        "orient": "FS",
+        "instances": 7
+      },
+      {
+        "y_um": 10.08,
+        "row": "ROW_2",
+        "orient": "N",
+        "instances": 8
+      },
+      {
+        "y_um": 13.44,
+        "row": "ROW_3",
+        "orient": "FS",
+        "instances": 9
+      },
+      {
+        "y_um": 16.8,
+        "row": "ROW_4",
+        "orient": "N",
+        "instances": 8
+      },
+      {
+        "y_um": 20.16,
+        "row": "ROW_5",
+        "orient": "FS",
+        "instances": 8
+      },
+      {
+        "y_um": 23.52,
+        "row": "ROW_6",
+        "orient": "N",
+        "instances": 9
+      },
+      {
+        "y_um": 26.88,
+        "row": "ROW_7",
+        "orient": "FS",
+        "instances": 10
+      },
+      {
+        "y_um": 30.24,
+        "row": "ROW_8",
+        "orient": "N",
+        "instances": 10
+      },
+      {
+        "y_um": 33.6,
+        "row": "ROW_9",
+        "orient": "FS",
+        "instances": 7
+      }
+    ],
+    "orientations": {
+      "FS": 41,
+      "N": 44
+    },
+    "neighbour_gaps_sites": {
+      "0": 42,
+      "2": 8,
+      "3": 6,
+      "4": 6,
+      "5": 2,
+      "6": 5,
+      "7": 2,
+      "8": 3,
+      "10": 1
+    }
+  },
+  "utilization": 0.7586,
+  "power_grid": false,
+  "streamout": {
+    "lef_pin_rects_on_metal1": true,
+    "placed_masters": {
+      "sg13g2_a21oi_1": 8,
+      "sg13g2_inv_1": 24,
+      "sg13g2_nand2_1": 30,
+      "sg13g2_nor2_1": 19,
+      "sg13g2_o21ai_1": 4
+    },
+    "status": "ok",
+    "gds": "add8.gds",
+    "gds_sha256": "d05178f84eb3bbb83be545e5f2e64bc268676419305489e12b75193c88355aea"
+  },
+  "klt_drc": {
+    "curated": {
+      "status": "violations",
+      "violation_count": 9,
+      "rule_counts": {
+        "nwell.width.1": 2,
+        "psd.space.1": 7
+      },
+      "exit_status": 3,
+      "straddling_a_row_boundary": 9,
+      "report": "drc-curated.json"
+    },
+    "maximal": {
+      "status": "violations",
+      "violation_count": 9,
+      "rule_counts": {
+        "NW.a": 2,
+        "pSD.b": 7
+      },
+      "exit_status": 3,
+      "straddling_a_row_boundary": 9,
+      "report": "drc-maximal.json",
+      "negative_control": "passed"
+    }
+  }
+}
