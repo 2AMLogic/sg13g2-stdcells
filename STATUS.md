@@ -151,18 +151,19 @@ from those files rather than restated here where they move.
   meets <= 1.10x). Both Liberty views come from klt 0.10.4 at IHP-Open-PDK
   `5cccb161` with the shared 3 ns settling window.
 - **The same benchmark with three more cells (issue #540)**:
-  `flow/records/20261229-db80fc9/benchmark.json` adds `nor2_1`, `a21oi_1` and
+  `flow/records/20261231-03f1c74/benchmark.json` adds `nor2_1`, `a21oi_1` and
   `o21ai_1` from `layout/folded/` to the own leg, same method and baseline.
-  Own / baseline: area 628.9248 / 411.8688 um2 (1.527x, row 10 misses), energy
-  242.319 / 155.32 pJ (1.5601x, row 11 misses), delay 0.80051 / 0.97075 ns
-  (0.8246x, row 12 meets). Area and energy are worse than with four cells,
-  delay is better. The three added cells are characterized from extracted
+  Own / baseline: area 628.9248 / 411.8688 um2 (1.527x, over the row 10 limit
+  of 1.00x), energy 243.445 / 155.32 pJ (1.5674x, over the row 11 limit of
+  1.00x), delay 0.804578 / 0.97075 ns (0.8288x, within the row 12 limit of
+  1.10x). These are not spec verdicts: spec 0001 requires the same netlist level
+  on both legs. Area and energy are worse than with four cells, delay is better. The three added cells are characterized from extracted
   netlists and the other four from schematic ones, their layouts use different
   gate pitches (0.58 and 0.42 um, folded widths off the 0.42 um grid), and
   nothing shows they place in one row (`views/README.md`, "Extended add8
-  view"). The three extracted cells here were characterized with a floating
-  substrate shared between test instances (#562); the effect on these figures
-  has not been measured.
+  view").
+  `20261229-db80fc9` and `20261229-f7a180f` are historical results from a
+  floating-substrate view (issue #562).
 - **The same benchmark from extracted netlists only (issue #546)**:
   `flow/records/20261231-b7c841a/benchmark.json`, the own leg mapped with the
   seven tie-column cells of `layout/tie/` and `layout/pilot/abuttable/`, every
@@ -247,16 +248,17 @@ Deliberately not being built yet, and what each waits on:
   working.
 - **A routed or post-layout benchmark on this library**, and a choice of which
   drawn cells ship toward row 5 (`ROADMAP.md`, "Now").
-- **Benchmark rows 10 and 11.** Both measurements
-  (`flow/records/20261228-bbebfb5`, four cells; `20261229-db80fc9`, seven;
-  `20261231-b7c841a`, seven from extracted netlists only, not a spec verdict)
-  are over the area and energy bounds and within the delay bound. The added cells are
+- **Benchmark rows 10 and 11.** All three measurements
+  (`flow/records/20261228-bbebfb5`, four cells; `20261231-03f1c74`, seven with
+  mixed netlist levels, not a spec verdict; `20261231-b7c841a`, seven from
+  extracted netlists only, not a spec verdict) are over the area and energy
+  bounds and within the delay bound. The added cells are
   larger than the two the first netlist used, and the mapping script, which
   ran unchanged, chose a larger netlist although the old mapping stays
   available within the new set. No cell was tuned to move a ratio.
 - **Any claim about beating `sg13g2_stdcell`.** The reference numbers in this
   repo are ETH Zurich's, measured with commercial tools on their own library.
   Nothing here restates them as ours. This repo's paired records
-  (`flow/records/20261229-db80fc9`) measure its own cells' area, energy and
+  (`flow/records/20261231-03f1c74`) measure its own cells' area, energy and
   delay post-synthesis only, against a re-characterized PDK baseline; a routed
   `add8` on this library's cells has not been run.

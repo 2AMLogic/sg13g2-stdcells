@@ -149,14 +149,18 @@ The ratified target is `spec/0001-target-specification.md` (rows 1-12). Against 
   | Record (`flow/records/.../benchmark.json`) | Own cells | Row 10 area (<= 1.00x) | Row 11 energy (<= 1.00x) | Row 12 delay (<= 1.10x) |
   |---|---|---|---|---|
   | `20261228-bbebfb5` | four shipped | 1.2026x, miss | 1.4142x, miss | 1.0724x, met |
-  | `20261229-db80fc9` | four plus `nor2_1`, `a21oi_1`, `o21ai_1` | 1.527x, miss | 1.5601x, miss | 0.8246x, met |
+  | `20261231-03f1c74` | four plus `nor2_1`, `a21oi_1`, `o21ai_1` | 1.527x, over limit | 1.5674x, over limit | 0.8288x, within limit |
 
   The three added cells are the `layout/folded/` drawings, characterized from
-  extracted netlists; the other four tables are from schematic netlists. The
+  extracted netlists; the other four tables are from schematic netlists, as is
+  the whole baseline, so the seven-cell ratios are comparisons with the limits
+  and not spec verdicts (spec 0001 requires one netlist level for both legs). The
   folded cells use a 0.58 um gate pitch against the shipped 0.42 um and their
   widths are not multiples of 0.42 um, so the seven-cell figures do not show a
-  placeable row (`flow/records/20261229-db80fc9/RECORD.md`,
-  [`views/README.md`](views/README.md#extended-add8-view)). A post-layout
+  placeable row (`flow/records/20261231-03f1c74/RECORD.md`,
+  [`views/README.md`](views/README.md#extended-add8-view)). `20261229-db80fc9`
+  and `20261229-f7a180f` are historical: their view was characterized with a
+  floating substrate (issue #562). A post-layout
   benchmark would be a separately labelled result
   (`spec/0001-target-specification.md`, "Benchmark basis").
 - **Evidence grade.** See the committed
@@ -355,8 +359,9 @@ above. What their evidence does not yet cover:
    post-synthesis, and the only routed run on this library's cells is the
    pin-access smoke. Routing the benchmark itself on the own LEF is still to
    do.
-4. **Rows 10 and 11.** Both paired records miss them. No cell was tuned to move
-   a ratio; `flow/records/20261229-db80fc9` shows that adding three cell types
+4. **Rows 10 and 11.** The four-cell paired record misses them, and the
+   seven-cell one, not a spec verdict, is over both limits. No cell was tuned to move
+   a ratio; `flow/records/20261231-03f1c74` shows that adding three cell types
    improved delay and worsened area and energy.
 
 ## Next

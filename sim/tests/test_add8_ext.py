@@ -140,3 +140,74 @@ def test_check_and_merge_each_build_the_folded_abstracts_once(tmp_path, monkeypa
     add8_ext.merge()
     assert len(builds) == 2
     assert [(tmp_path / n).read_bytes() for n in ("LIB", "LEF")] == [p.read_bytes() for p in committed]
+
+
+@pytest.mark.parametrize("ohms, grounded", [("0.001", True), ("1", True), ("1e+12", False), ("1k", False)])
+def test_substrate_tie_must_be_low_impedance(ohms, grounded):
+    netlist = f".GLOBAL vsubs\n.SUBCKT c A VSS\nCA A vsubs 1e-16\nRvsubs_dctie vsubs 0 {ohms}\n.ENDS c\n"
+    assert (add8_ext.substrate_tie_problems("c", netlist) == []) is grounded
+
+
+@pytest.mark.parametrize("name", [c["name"] for c in add8_ext.folded_cells()])
+def test_characterization_inputs_hold_the_substrate_at_ground(name):
+    """Issue #562: the netlists first characterized tied the shared substrate through 1e12 ohm."""
+    netlist = (add8_ext.NETLISTS / f"{name}.spice").read_text()
+    assert add8_ext.substrate_tie_problems(name, netlist) == []
+    floating = netlist.replace("Rvsubs_dctie vsubs 0 0.001", "Rvsubs_dctie vsubs 0 1e+12")
+    assert floating != netlist
+    assert add8_ext.substrate_tie_problems(name, floating)
+
+
+@pytest.mark.parametrize("when", ["before", "during"])
+def test_a_gds_its_extraction_did_not_read_is_not_characterized(tmp_path, monkeypatch, when):
+    """An edited layout under an unchanged netlist is refused before submission, and one
+    edited while the job runs leaves no Liberty, sidecar or record."""
+    gds = tmp_path / "gds"
+    shutil.copytree(add8_ext.GDS_DIR, gds)
+    monkeypatch.setattr(add8_ext, "GDS_DIR", gds)
+
+    def edit():
+        with open(gds / "sg13g2_nor2_1.gds", "ab") as fh:
+            fh.write(b"\0")
+
+    submitted = []
+
+    def run_klt(request, *, workdir, backend, lib_path):
+        submitted.append(request)
+        lib_path.write_text("lib\n")
+        edit()
+        return {}
+
+    monkeypatch.setattr(add8_ext, "run_klt", run_klt)
+    monkeypatch.setattr(add8_ext, "pdk_provenance", lambda pdk_dir: {})
+    monkeypatch.setattr(add8_ext, "build_run_data", lambda response, backend: {})
+    monkeypatch.setattr(add8_ext, "build_cell_data", lambda response, cell: {})
+    monkeypatch.setattr(add8_ext, "build_library_request", lambda *a, **k: {})
+    if when == "before":
+        edit()
+        assert "sg13g2_nor2_1: the extraction read another GDS" in add8_ext.characterization_problems()
+    message = "extraction read another GDS" if when == "before" else "changed while"
+    with pytest.raises(add8_ext.ViewError, match=message):
+        add8_ext.measure(tmp_path, "local", lib=tmp_path / "three.lib", records_dir=tmp_path / "records")
+    assert len(submitted) == (when == "during")
+    assert not list(tmp_path.glob("three.lib*")) and not (tmp_path / "records").exists()
+
+
+@pytest.mark.parametrize("keys", [("gds", "gds_sha256", "netlist", "netlist_sha256"),
+                                  ("gds", "gds_sha256"), ("netlist", "netlist_sha256"),
+                                  ("tables_from",), ("layout_config",)])
+def test_check_refuses_a_cell_described_by_another_cells_sources(tmp_path, monkeypatch, keys):
+    """A path and its hash that agree with each other must also be the named cell's own."""
+    prov = json.loads(add8_ext.PROVENANCE.read_text())
+    cells = prov["cells"]
+    names = ["sg13g2_nor2_1", "sg13g2_a21oi_1"]
+    if keys[0] in ("tables_from", "layout_config"):
+        names = ["sg13g2_nor2_1", "sg13g2_inv_1"]  # a folded and a four-cell-view cell
+    first, second = (cells[n] for n in names)
+    for key in keys:
+        assert first[key] != second[key]
+        first[key], second[key] = second[key], first[key]
+    swapped = tmp_path / "swapped.provenance"
+    swapped.write_text(json.dumps(prov))
+    monkeypatch.setattr(add8_ext, "PROVENANCE", swapped)
+    assert sorted(p.split(":")[0] for p in add8_ext.check()) == sorted(names)

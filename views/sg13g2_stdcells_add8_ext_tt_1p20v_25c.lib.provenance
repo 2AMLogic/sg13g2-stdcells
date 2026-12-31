@@ -7,8 +7,8 @@
       "gds_sha256": "e5380068ac9c3892e1771d563a3162cfa4e7903f7ea0840804182a5c8bf6f133",
       "layout_config": "layout/folded/config.json",
       "netlist": "sim/characterize/add8_ext/sg13g2_a21oi_1.spice",
-      "netlist_sha256": "abf441b5d2bfd2d49cae3e1f4a92822cea12ceb7733c4efdc9995131c9418b92",
-      "tables_from": "20261229-053510-676139b"
+      "netlist_sha256": "d79b4c9904e0cb4402df8fe761dde0559878103207bef04b701694a253321e97",
+      "tables_from": "20261231-015024-bd7db86"
     },
     "sg13g2_inv_1": {
       "gds": "layout/gds/sg13g2_inv_1.gds",
@@ -43,16 +43,16 @@
       "gds_sha256": "c9b4e8b1fc877913e93daf233c59b86a3afe383ef2ad774c2c810bd912f72ecf",
       "layout_config": "layout/folded/config.json",
       "netlist": "sim/characterize/add8_ext/sg13g2_nor2_1.spice",
-      "netlist_sha256": "67e315c41ff615074e31ebf0231aec17bf8f1d35aa9271965ee72e0ff238435e",
-      "tables_from": "20261229-053510-676139b"
+      "netlist_sha256": "44becf6d12c8cafd08624b3d0824145f94b67a3783df327064e99127fe4fd36a",
+      "tables_from": "20261231-015024-bd7db86"
     },
     "sg13g2_o21ai_1": {
       "gds": "layout/folded/gds/sg13g2_o21ai_1.gds",
       "gds_sha256": "7d36638faa2f637a2adbf993589581b865f8a47044ff0c7a9527b29b7477c788",
       "layout_config": "layout/folded/config.json",
       "netlist": "sim/characterize/add8_ext/sg13g2_o21ai_1.spice",
-      "netlist_sha256": "ed6f342394656dd412e0cf9ddc471eec68f4fa0ee83ffcdeba85544285907089",
-      "tables_from": "20261229-053510-676139b"
+      "netlist_sha256": "36f83d48ffdbd42a3c65af2f0ed7170e5ed1e73165f7739995b7b38bc76dfec1",
+      "tables_from": "20261231-015024-bd7db86"
     }
   },
   "characterization": {
@@ -69,21 +69,21 @@
       "supply_v": 1.2,
       "temperature_c": 25.0
     },
-    "evidence_record": "20261229-053510-676139b",
+    "evidence_record": "20261231-015024-bd7db86",
     "klt_version": "klt 0.10.4.dev57+gc10ca4b5f898",
     "library": "sg13g2_stdcells_tt_1p20v_25c",
     "pdk": {
       "name": "IHP-Open-PDK",
       "revision": "5cccb161f7492697cfa52eb14dc03beb00bdca9e"
     },
-    "repo_commit": "676139b99d1528e6d468418bf3b70869b94b5728",
+    "repo_commit": "bd7db86cdeea89e47120895fa1de3c9ac453e15e",
     "simulator": "ngspice-47"
   },
   "differs_from_base": [],
   "klt_version": "klt 0.10.4.dev57+gc10ca4b5f898",
   "lef": "views/sg13g2_stdcells_add8_ext.lef",
   "lef_sha256": "ebed21b77f323740c35aa85c138f0baccae7bc718279325b3480ad63e56913ff",
-  "liberty_sha256": "6f0cb7a4c74d1651be67f84eb6d9bd2605977d23b3def1e242c50ac3566c3d48",
+  "liberty_sha256": "5e7ca69aebd1cbf73b8493aebad6a16e718dc27d532acf1d6a767428851319e4",
   "library": "sg13g2_stdcells_add8_ext_tt_1p20v_25c",
   "pdk": {
     "name": "IHP-Open-PDK",

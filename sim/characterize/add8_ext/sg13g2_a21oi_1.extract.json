@@ -11,7 +11,7 @@
     "path": "sim/characterize/add8_ext/sg13g2_a21oi_1.spice",
     "scope": "repo"
   },
-  "netlist_sha256": "abf441b5d2bfd2d49cae3e1f4a92822cea12ceb7733c4efdc9995131c9418b92",
+  "netlist_sha256": "d79b4c9904e0cb4402df8fe761dde0559878103207bef04b701694a253321e97",
   "netlist_normalized_sha256": "00f7f7fbdabbd8f2d9e0252cd8cc64306a8cd174eb9eb991fa50f9dc2d037f94",
   "status": "extracted",
   "device_count": 11,
@@ -432,7 +432,7 @@
         "sha256": "b3943b5757f106b62bf54d3477f76e4ea6deed9ff3e9772dab598e03b9f4b863",
         "version": "0.3.0",
         "via": "artifact-broker",
-        "synced": "2026-11-23T07:18:05Z"
+        "synced": "2026-12-26T06:20:24Z"
       },
       "store_layout": "flat"
     },
@@ -1496,8 +1496,8 @@
       }
     ],
     "substrate_dc_tie": {
-      "resistance_ohm": 1000000000000.0,
-      "mode": "shunt",
+      "resistance_ohm": 0.001,
+      "mode": "hard",
       "nets": [
         {
           "net": "vsubs",
@@ -1818,21 +1818,21 @@
   "timing": {
     "stages": {
       "read_layout": 0.002,
-      "l2n_extract_netlist": 0.002,
-      "region_preparation": 0.01,
-      "parasitics_compute": 0.009,
-      "netlist_postprocess": 0.011,
+      "l2n_extract_netlist": 0.001,
+      "region_preparation": 0.008,
+      "parasitics_compute": 0.006,
+      "netlist_postprocess": 0.006,
       "device_extraction": 0.0,
       "diagnostics": 0.0,
       "unsupported_devices": 0.0,
       "unmodeled_marker_diagnostic": 0.0,
-      "parasitics_inject": 0.004,
-      "netlist_spellings": 0.002,
+      "parasitics_inject": 0.002,
+      "netlist_spellings": 0.001,
       "netlist_write": 0.001,
       "netlist_hash": 0.0,
       "netlist_normalized_hash": 0.0
     },
-    "total_seconds": 0.125,
-    "unattributed_seconds": 0.083
+    "total_seconds": 0.072,
+    "unattributed_seconds": 0.045
   }
 }
