@@ -5,7 +5,8 @@
         --supersedes "<record id>: why it is replaced"
     python3 -m sim.characterize.add8_ext check
 
-``extract`` writes one parasitic-annotated netlist per folded cell (`klt extract`).
+``extract`` writes one parasitic-annotated netlist per folded cell (`klt extract`),
+with its substrate net hard-tied to ground.
 ``characterize`` measures those netlists with the same runner, table axes and
 settling window as the four-cell benchmark view, keeps klt's Liberty as
 ``add8_ext/three_cells.lib``, and ``merge`` then writes a *new* Liberty and
@@ -52,6 +53,11 @@ LEF_NOTE = ("# add8 benchmark only (issue #540): the macros of sg13g2_stdcells.l
             "# pitch) plus three of layout/folded (0.58 um). The latter are not multiples of the\n"
             "# SITE width, so this file is not evidence that the cells place in one row.\n")
 
+#: Largest substrate-to-ground resistance a characterized netlist may carry. One
+#: deck holds every test instance of a cell and they share the global substrate
+#: net, so a high-impedance tie lets them drive each other through it (issue #562).
+MAX_SUBSTRATE_TIE_OHMS = 1.0
+
 
 class ViewError(RuntimeError):
     pass
@@ -84,8 +90,32 @@ def netlist_hashes() -> dict[str, str]:
     return {c["name"]: sha256(NETLISTS / f"{c['name']}.spice") for c in folded_cells()}
 
 
+def gds_hashes() -> dict[str, str]:
+    """sha256 of each folded GDS the netlists are extracted from, by cell."""
+    return {c["name"]: sha256(GDS_DIR / f"{c['name']}.gds") for c in folded_cells()}
+
+
+def substrate_tie_problems(name: str, netlist: str) -> list[str]:
+    """Why ``netlist`` does not hold its extracted substrate at ground; empty when it does."""
+    nets = re.findall(r"^\.GLOBAL[ \t]+(\S+)", netlist, re.MULTILINE | re.IGNORECASE)
+    if not nets:
+        return [f"{name}: the netlist declares no global substrate net"]
+    problems = []
+    for net in nets:
+        ties = re.findall(rf"^R\S*[ \t]+{re.escape(net)}[ \t]+0[ \t]+(\S+)[ \t]*$", netlist, re.MULTILINE)
+        try:
+            tied = any(0 <= float(ohms) <= MAX_SUBSTRATE_TIE_OHMS for ohms in ties)
+        except ValueError:
+            tied = False
+        if not tied:
+            problems.append(f"{name}: substrate net {net} has no tie to ground of at most "
+                            f"{MAX_SUBSTRATE_TIE_OHMS:g} ohm (found: {', '.join(ties) or 'none'})")
+    return problems
+
+
 def characterization_problems() -> list[str]:
-    """Where the netlists, layout config, raw Liberty or its sidecar are not those of the cited record.
+    """Where the netlists, GDS, layout config, raw Liberty or its sidecar are not those of the cited
+    record, or a netlist leaves its substrate floating.
 
     The hashes are taken by `measure` when it runs klt and kept in the append-only record,
     so a later re-extraction or edit of the raw Liberty cannot be published under it.
@@ -98,6 +128,11 @@ def characterization_problems() -> list[str]:
     if "netlist_sha256" not in data or "raw_liberty_sha256" not in data:
         return [f"record {path.stem} does not hold the hashes of its inputs and raw Liberty"]
     problems = []
+    for cell in folded_cells():
+        name = cell["name"]
+        problems += substrate_tie_problems(name, (NETLISTS / f"{name}.spice").read_text())
+    if data.get("gds_sha256") != gds_hashes():
+        problems.append(f"the folded GDS are not the ones record {path.stem} names")
     simulated, present = data["netlist_sha256"], netlist_hashes()
     problems += [f"{name}: the netlist is not the one record {path.stem} characterized"
                  for name in sorted(set(simulated) | set(present)) if simulated.get(name) != present.get(name)]
@@ -169,6 +204,7 @@ def extract(pdk_root: str) -> None:
         pins = ",".join([*cell["inputs"], *sorted(cell["outputs"]), "VDD", "VSS"])
         proc = subprocess.run(
             ["klt", "extract", _rel(GDS_DIR / f"{name}.gds"), "--deck", "sg13g2", "--parasitics",
+             "--substrate-tie-ohms", "0",
              "--pins", pins, "--top", name, "--pdk", "sg13g2", "--pdk-root", pdk_root,
              "-o", _rel(NETLISTS / f"{name}.spice"), "--format", "json"],
             cwd=ROOT, capture_output=True, text=True, check=False)
@@ -190,6 +226,12 @@ def measure(pdk_dir: Path, backend: str = "batch", lib: Path = RAW_LIB,
     git = git_provenance(ROOT)
     cells = cells_from_config(CONFIG, NETLISTS)
     simulated = netlist_hashes()
+    floating = [p for name in simulated
+                for p in substrate_tie_problems(name, (NETLISTS / f"{name}.spice").read_text())]
+    if floating:
+        raise ViewError("; ".join(floating))  # before any paid fleet submission
+    extraction = {name: json.loads((NETLISTS / f"{name}.extract.json").read_text())["provenance"]["klt_version"]
+                  for name in simulated}
     request = build_library_request(cells, DEFAULT_CORNER, pdk_dir,
                                     library_name=library_view_name(DEFAULT_CORNER), backend=backend)
     with tempfile.TemporaryDirectory(prefix="sg13g2-add8-ext-") as tmp:
@@ -203,7 +245,8 @@ def measure(pdk_dir: Path, backend: str = "batch", lib: Path = RAW_LIB,
         lib.write_bytes((tmp / "staged.lib").read_bytes())
     if netlist_hashes() != simulated:
         raise ViewError("a netlist changed while it was being characterized; nothing recorded")
-    data.update(netlist_sha256=simulated, raw_liberty_sha256=sha256(lib))
+    data.update(netlist_sha256=simulated, raw_liberty_sha256=sha256(lib),
+                gds_sha256=gds_hashes(), extraction_klt_version=extraction)
     if supersedes:
         data["supersedes"] = supersedes
     path = record(data, records_dir=records_dir, git=git)

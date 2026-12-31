@@ -140,3 +140,19 @@ def test_check_and_merge_each_build_the_folded_abstracts_once(tmp_path, monkeypa
     add8_ext.merge()
     assert len(builds) == 2
     assert [(tmp_path / n).read_bytes() for n in ("LIB", "LEF")] == [p.read_bytes() for p in committed]
+
+
+@pytest.mark.parametrize("ohms, grounded", [("0.001", True), ("1", True), ("1e+12", False), ("1k", False)])
+def test_substrate_tie_must_be_low_impedance(ohms, grounded):
+    netlist = f".GLOBAL vsubs\n.SUBCKT c A VSS\nCA A vsubs 1e-16\nRvsubs_dctie vsubs 0 {ohms}\n.ENDS c\n"
+    assert (add8_ext.substrate_tie_problems("c", netlist) == []) is grounded
+
+
+@pytest.mark.parametrize("name", [c["name"] for c in add8_ext.folded_cells()])
+def test_characterization_inputs_hold_the_substrate_at_ground(name):
+    """Issue #562: the netlists first characterized tied the shared substrate through 1e12 ohm."""
+    netlist = (add8_ext.NETLISTS / f"{name}.spice").read_text()
+    assert add8_ext.substrate_tie_problems(name, netlist) == []
+    floating = netlist.replace("Rvsubs_dctie vsubs 0 0.001", "Rvsubs_dctie vsubs 0 1e+12")
+    assert floating != netlist
+    assert add8_ext.substrate_tie_problems(name, floating)
