@@ -9,7 +9,7 @@
 * switch and measure the static (leakage) current of one input state;
 * cp* instances drive one input pin through its own 0 V ammeter so the
 * charge it draws over each edge gives that pin's capacitance.
-.include /home/ubuntu/GitHub/sg13g2-stdcells/.loom/worktrees/pr-556/sim/characterize/add8_tie/sg13g2_a21oi_1.spice
+.include /home/ubuntu/GitHub/sg13g2-stdcells/.loom/worktrees/pr-556/sim/characterize/add8_tie/bench/sg13g2_a21oi_1.spice
 Vdd vdd 0 DC 1.2
 Va0s0l0 i_a0s0l0 0 PWL(0 0 3n 0 3.033333333n 1.2 6.666666667n 1.2 6.7n 0)
 Vpda0s0l0 vdd pd_a0s0l0 DC 0
