@@ -103,14 +103,21 @@ shipped geometry; it is not a `klt drc`/LVS signoff and not a benchmark result.
 
 `add8-route/run.py` places and routes the recorded own-leg netlist of
 [`records/20261231-b7c841a`](records/20261231-b7c841a/RECORD.md) with OpenROAD,
-on `sg13g2_tech.lef` and `views/sg13g2_stdcells_add8_tie.lef` / `.lib` (the
-grid set up as in the smoke run above), streams the routed DEF to GDS with the
+on `sg13g2_tech.lef` and the seven-cell tie-column LEF / Liberty that benchmark
+used (the grid set up as in the smoke run above), streams the routed DEF to GDS with the
 drawn tie-column cells, and runs `klt drc` with the curated and PDK maximal
 decks. From the repository root:
 
 ```
 PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/add8-route/run.py [--record <new id>]
 ```
+
+The LEF, Liberty, its sidecar and the five drawn cells are frozen copies in
+[`add8-route/inputs/`](add8-route/inputs/), so the run does not change when
+`views/` or `layout/tie/` are regenerated. The first three are checked against
+the hashes in the benchmark record, the cells against the sidecar. Record
+`20261231-7bfb3d2` lists them by their `views/` and `layout/tie/gds/` paths at
+the time; the bytes are the same.
 
 It refuses an existing record, and exits non-zero unless the routing verdict is
 `pass`; the DRC results do not enter that verdict. It needs `openroad`,

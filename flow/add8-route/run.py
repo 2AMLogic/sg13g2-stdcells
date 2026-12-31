@@ -32,8 +32,11 @@ REPO = HERE.parents[1]
 SOURCE = REPO / "flow/records/20261231-b7c841a"
 NETLIST = SOURCE / "own/add8.v"
 BENCHMARK = SOURCE / "benchmark.json"
-CELL_LEF = REPO / "views/sg13g2_stdcells_add8_tie.lef"
-LIBERTY = REPO / "views/sg13g2_stdcells_add8_tie_tt_1p20v_25c.lib"
+# Frozen copies of the benchmarked view revision and its five drawn cells:
+# `views/` and `layout/` move on as the library grows.
+INPUTS = HERE / "inputs"
+CELL_LEF = INPUTS / "sg13g2_stdcells_add8_tie.lef"
+LIBERTY = INPUTS / "sg13g2_stdcells_add8_tie_tt_1p20v_25c.lib"
 PROVENANCE = Path(str(LIBERTY) + ".provenance")
 MAXIMAL_TEMPLATE = REPO / "layout/tie/drc/sg13g2_a21oi_1.maximal.request.json"
 MAXIMAL_CATEGORIES = REPO / "layout/pilot/drc/sg13g2_maximal.categories.txt"
@@ -440,9 +443,9 @@ def main(argv=None) -> int:
     masters = {}
     for name in census:
         entry = provenance["cells"][name]
-        masters[name] = REPO / entry["gds"]
+        masters[name] = INPUTS / Path(entry["gds"]).name
         if sha256(masters[name]) != entry["gds_sha256"]:
-            raise SystemExit(f"{entry['gds']} is not the drawing the Liberty sidecar names")
+            raise SystemExit(f"{masters[name].name} is not the drawing the Liberty sidecar names")
 
     head = first_line(["git", "rev-parse", "--short", "HEAD"])
     tools = {"openroad": first_line(["openroad", "-version"]),

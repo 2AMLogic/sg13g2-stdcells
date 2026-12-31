@@ -217,3 +217,18 @@ def test_missing_klt_blocks_each_deck(tmp_path, monkeypatch):
 def test_missing_optional_input_is_hashed_as_unavailable(tmp_path):
     hashes = route.input_hashes(tmp_path / "v", {})
     assert hashes["$PDK_ROOT/v/libs.tech/klayout/tech/sg13g2.map"] == route.UNAVAILABLE
+
+
+def test_runner_inputs_are_frozen_copies_of_what_the_record_used():
+    """Regenerating `views/` or `layout/` must not change what is routed."""
+    sidecar = json.loads(route.PROVENANCE.read_text())
+    frozen = [route.CELL_LEF, route.LIBERTY, route.PROVENANCE,
+              *sorted(route.INPUTS.glob("*.gds"))]
+    assert all(path.parent == route.INPUTS for path in frozen)
+    for path in frozen[3:]:
+        assert route.sha256(path) == sidecar["cells"][path.stem]["gds_sha256"]
+    recorded = json.loads((REPO / "flow/records/20261231-7bfb3d2/route.json").read_text())["inputs"]
+    used = {Path(key).name: value for key, value in recorded.items()}
+    assert len(frozen) == 8
+    for path in frozen:
+        assert route.sha256(path) == used[path.name]
