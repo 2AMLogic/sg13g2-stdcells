@@ -135,6 +135,9 @@ tables came from, the layout config and the GDS hash that give its area.
 - **Mixed netlists.** The four shipped cells were characterized from schematic
   SPICE; the three added ones from `klt extract --parasitics` netlists of their
   layouts (`sim/characterize/add8_ext/`).
+- **Floating substrate (#562).** Those three were measured with all test
+  instances of a cell sharing one floating substrate node (see the all-extracted
+  view below). The effect on this view's figures has not been measured.
 - **Mixed drawing settings.** The shipped cells use a 0.42 um gate pitch, the
   folded ones 0.58 um, and the folded widths are not multiples of 0.42 um. The
   pair supports post-synthesis mapping and timing. It does not show the cells
@@ -159,6 +162,59 @@ failed) and `20261229-035242-3733dd9`. All three hold identical measured cell
 values, but the earlier two lack the input and raw-Liberty hashes, so `check`
 would refuse a view citing them. `flow/records/20261229-f7a180f` names
 `3733dd9` as its `tables_from` and is itself superseded (`flow/README.md`).
+
+## All-extracted add8 view
+
+[`sg13g2_stdcells_add8_tie_tt_1p20v_25c.lib`](sg13g2_stdcells_add8_tie_tt_1p20v_25c.lib)
+and `sg13g2_stdcells_add8_tie.lef` are a benchmark-only pair (issue #546): the
+seven tie-column cells, `inv_1`, `inv_2`, `inv_4`, `nor2_1`, `a21oi_1` and
+`o21ai_1` from `layout/tie/` and `nand2_1` from `layout/pilot/abuttable/`.
+Every table comes from a `klt extract --parasitics` netlist
+(`sim/characterize/add8_tie/`) of a layout drawn at a 580 nm gate pitch. One
+`klt characterize` request measures all seven, and no other view is merged in.
+The sidecar names, per cell, the netlist, the layout config, the GDS hash and
+the gate pitch; the record it cites holds the same, with the sha256 of the raw
+Liberty. The Liberty is that output plus one `area` line per cell.
+
+- **Not a spec verdict.** The baseline view is from schematic netlists, so a
+  ratio of this view to it does not pass or fail spec 0001 rows 10-12.
+- **Not a placement claim.** The LEF's SITE is the cells' 0.42 um width step,
+  not their 580 nm gate pitch, and the pair supports post-synthesis mapping and
+  timing only.
+- **Extraction** is lumped RC at the nominal parasitic corner, for each cell
+  alone: no neighbours and no routing between cells.
+
+```
+PDK_ROOT=<root> python3 -m sim.characterize.add8_tie extract
+python3 -m sim.characterize.add8_tie characterize --pdk-dir <IHP-Open-PDK>/ihp-sg13g2  # batch fleet
+python3 -m sim.characterize.add8_tie check   # tool-free
+```
+
+klt puts every grid point, leakage state and pin probe of a cell in one deck.
+The extractions declare a global substrate node with only 1 TOhm to ground, so
+those instances would couple through it. The simulated netlists
+(`sim/characterize/add8_tie/bench/`) are the extractions plus one 0 V source on
+that node, an ideal substrate tie. Replaying the `nand2_1` deck with ngspice-47
+at TT gives, for A=B=0 leakage current, 467.944 pA floating, 29.972 pA grounded
+and 29.9715 pA grounded with that state simulated alone; the first rise delay is
+the same grounded or alone (27.4659 ps).
+
+The view cites
+[`20261231-013907-cfcfe2e`](../sim/characterize/records/20261231-013907-cfcfe2e.md).
+Its benchmark record is `flow/records/20261231-b7c841a` (`flow/README.md`).
+It supersedes `20261231-003029-b3b61ce` and `20261229-155841-e972adf`, which were
+measured with the substrate floating. For each cell,
+`sim/characterize/add8_tie/jobs/<cell>/` holds the simulated testbench, the
+worker's report (with the hash of the included cell netlist) and the batch
+receipt. The record holds their hashes; `check` refuses files that do not match
+them or the committed bench netlist, a batch receipt for another job or netlist, and
+record tables that are not the Liberty's. `characterize` runs on the batch fleet
+only, and publishes nothing unless this attempt's output holds all three files
+for all seven cells.
+
+`characterize` needs the klt revision and PDK commit of the baseline view. It
+refuses cells at more than one gate pitch, and netlists that are not the
+parasitic extraction of the committed GDS.
 
 ## Matched add8 baseline
 

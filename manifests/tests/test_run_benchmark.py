@@ -1588,3 +1588,39 @@ def test_every_committed_record_with_a_previous_block_renders(record):
 def test_own_view_is_refused_with_check(tmp_path):
     with pytest.raises(SystemExit):
         run_benchmark.main(["--record", str(tmp_path), "--check", "--own-view", "ext"])
+
+
+def test_a_view_that_is_not_its_sidecars_stops_before_mapping(tmp_path, monkeypatch):
+    """The earlier mixed Liberty beside the tie sidecar (PR #556 review)."""
+    _fake_tools(monkeypatch)
+    view = dict(run_benchmark.OWN_VIEWS["tie"])
+    lib = tmp_path / view["lib"].name
+    lib.write_bytes(run_benchmark.OWN_VIEWS["ext"]["lib"].read_bytes())
+    Path(str(lib) + ".provenance").write_bytes(Path(str(view["lib"]) + ".provenance").read_bytes())
+    monkeypatch.setitem(run_benchmark.OWN_VIEWS, "tie", {**view, "lib": lib})
+    monkeypatch.setattr(run_benchmark, "synthesize", lambda *a: pytest.fail("mapped with a stale sidecar"))
+    with pytest.raises(SystemExit, match="liberty_sha256"):
+        run_benchmark.main(["--scratch", str(tmp_path / "s"), "--record", str(tmp_path / "r"), "--own-view", "tie"])
+    assert not (tmp_path / "r").exists()
+
+
+def test_another_views_complete_bundle_stops_before_mapping(tmp_path, monkeypatch):
+    """The ext Liberty, LEF and matching sidecar under the tie names (PR #556 review)."""
+    _fake_tools(monkeypatch)
+    view, other = run_benchmark.OWN_VIEWS["tie"], run_benchmark.OWN_VIEWS["ext"]
+    lib, lef = tmp_path / view["lib"].name, tmp_path / view["lef"][0].name
+    lib.write_bytes(other["lib"].read_bytes())
+    lef.write_bytes(other["lef"][0].read_bytes())
+    Path(str(lib) + ".provenance").write_bytes(Path(str(other["lib"]) + ".provenance").read_bytes())
+    monkeypatch.setitem(run_benchmark.OWN_VIEWS, "tie", {**view, "lib": lib, "lef": [lef]})
+    monkeypatch.setattr(run_benchmark, "synthesize", lambda *a: pytest.fail("mapped with another view"))
+    with pytest.raises(SystemExit, match="names library sg13g2_stdcells_add8_ext"):
+        run_benchmark.main(["--scratch", str(tmp_path / "s"), "--record", str(tmp_path / "r"), "--own-view", "tie"])
+    assert not (tmp_path / "r").exists()
+
+
+def test_extracted_against_schematic_is_not_reported_as_a_spec_verdict():
+    data = json.loads((run_benchmark.ROOT / "flow" / "records" / "20261231-9529e7c" / "benchmark.json").read_text())
+    text = run_benchmark.render_record(data)
+    assert "not a spec verdict" in text and "within limit" in text
+    assert "| met |" not in text and "| miss |" not in text
