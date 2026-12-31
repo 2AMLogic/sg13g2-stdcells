@@ -110,17 +110,23 @@ def log_metrics(log: str, report: str | None) -> dict:
         match = re.search(pattern, log, re.M)
         return match.group(1) if match else None
 
+    stages = re.findall(r"^ROUTE stage = (\S+)", log, re.M)
+
+    def check(stage, passed):
+        """True/False once the stage was entered, else `unavailable`."""
+        return passed if passed or stage in stages else UNAVAILABLE
+
     wires = re.findall(r"^Total wire length = (\d+(?:\.\d+)?) um", log, re.M)
     return {
         "last_stage": log_figure(log, "stage") or UNAVAILABLE,
-        "placement_legal": log_figure(log, "placement_legal") == "1",
+        "placement_legal": check("check_placement", log_figure(log, "placement_legal") == "1"),
         "instances": number(log_figure(log, "instances")),
         "core_area_um2": number(log_figure(log, "core_area_um2"), float),
         "die_area_um2": number(log_figure(log, "die_area_um2"), float),
         "instance_area_um2": number(log_figure(log, "instance_area_um2"), float),
         "std_cell_pins": number(first(r"^#stdCellPinCnt\s*=\s*(\d+)")),
         "std_cell_pins_without_access_point": number(first(r"^#stdCellPinNoAp\s*=\s*(\d+)")),
-        "detail_route_complete": "DRT-0198] Complete detail routing" in log,
+        "detail_route_complete": check("detailed_route", "DRT-0198] Complete detail routing" in log),
         "design_is_routed": number(log_figure(log, "design_is_routed")),
         "signal_nets": number(log_figure(log, "signal_nets")),
         "unrouted_signal_nets": number(log_figure(log, "unrouted_signal_nets")),
@@ -132,8 +138,8 @@ def log_metrics(log: str, report: str | None) -> dict:
 
 
 def route_verdict(metrics: dict, exit_status: int, placement_matches: bool) -> str:
-    passed = (exit_status == 0 and placement_matches and metrics["detail_route_complete"]
-              and metrics["placement_legal"] and metrics["design_is_routed"] == 1
+    passed = (exit_status == 0 and placement_matches is True and metrics["detail_route_complete"] is True
+              and metrics["placement_legal"] is True and metrics["design_is_routed"] == 1
               and metrics["std_cell_pins_without_access_point"] == 0
               and metrics["unrouted_signal_nets"] == 0 and metrics["drt_violations"] == 0
               and metrics["drc_report_violations"] == 0)
@@ -324,8 +330,8 @@ neighbours, in 0.42 um sites (gap: pairs): {p.get('neighbour_gaps_sites', UNAVAI
 ## Scope
 
 - **No power grid.** No PDN, tapcells, fillers, endcaps or `global_connect`: the
-  cells' VDD and VSS rails join only where cells touch or overlap a rail, gaps
-  are left empty, and no supply is delivered or checked.
+  cells' VDD and VSS rails join only where placed cells abut them, gaps are
+  left empty, and no supply is delivered or checked.
 - One netlist, one floorplan, one placement seed. It
   covers the cell pairs and offsets this placement exercises and no others.
 - No LVS, parasitic extraction, post-route timing or power; no comparison with
@@ -394,7 +400,7 @@ def main(argv=None) -> int:
     report = record / "route.drc.rpt"
     metrics = log_metrics(log, report.read_text() if report.is_file() else None)
 
-    placement, matches, row_ys = {}, False, []
+    placement, matches, row_ys = {}, UNAVAILABLE, []
     placed_def = record / "add8.placed.def"
     if placed_def.is_file():
         placed = parse_def(placed_def.read_text())

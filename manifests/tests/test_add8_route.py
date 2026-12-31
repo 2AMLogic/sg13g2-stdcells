@@ -55,6 +55,7 @@ def test_stopped_run_marks_figures_unavailable():
     for key in ("instances", "wirelength_um", "drt_violations", "unrouted_signal_nets",
                 "drc_report_violations", "std_cell_pins_without_access_point"):
         assert metrics[key] == route.UNAVAILABLE
+    assert metrics["placement_legal"] == metrics["detail_route_complete"] == route.UNAVAILABLE
     assert route.route_verdict(metrics, 1, False) == "fail"
 
 
