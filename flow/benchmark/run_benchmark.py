@@ -2405,8 +2405,10 @@ def main(argv=None) -> int:
 def verify_view(view: str) -> dict:
     """The hashes of an own view's Liberty and LEF, checked against its sidecar before use.
 
-    Only views whose sidecar records them (`HASHED_VIEWS`) are checked; a missing
-    or different hash stops the run, so a sidecar never describes other files.
+    Only views whose sidecar records them (`HASHED_VIEWS`) are checked. The sidecar
+    and the Liberty must both name the selected library (another view's complete
+    bundle agrees with itself), and a missing or different hash stops the run, so
+    a sidecar never describes other files.
     """
     if view not in HASHED_VIEWS:
         return {}
@@ -2419,6 +2421,11 @@ def verify_view(view: str) -> dict:
         found[key] = sha256(path)
         if prov.get(key) != found[key]:
             raise SystemExit(f"{path}: sha256 {found[key]} is not the {key} of {sidecar} ({prov.get(key)})")
+    library = leg["lib"].stem
+    named = re.search(r"^library \((\w+)\)", leg["lib"].read_text(), re.MULTILINE)
+    for path, name in ((sidecar, prov.get("library")), (leg["lib"], named and named[1])):
+        if name != library:
+            raise SystemExit(f"{path}: names library {name}, not the selected {library}")
     return {**found, "lef": _relative(lef, ROOT), "provenance_sha256": sha256(sidecar),
             "cells": prov["cells"]}
 

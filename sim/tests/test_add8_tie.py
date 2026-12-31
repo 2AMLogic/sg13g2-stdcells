@@ -64,3 +64,43 @@ def test_job_evidence_for_another_netlist_is_refused(tmp_path):
         entry["sha256"] = "0" * 64
     (cell / "sim-report.json").write_text(json.dumps(report))
     assert add8_tie.job_evidence(cell, name)[1] == [f"{name}: the job did not include the committed netlist"]
+
+
+@pytest.mark.parametrize("edit, problem", [
+    (lambda r: r.update(job_id="klt-sim-000000000000"), "the batch receipt is not the report's job"),
+    (lambda r: r.update(netlist_closure=[{"sha256": "0" * 64}]),
+     "the batch receipt's included netlist is not the committed one"),
+])
+def test_a_receipt_that_disagrees_with_its_report_is_refused(tmp_path, edit, problem):
+    name = "sg13g2_inv_1"
+    cell = shutil.copytree(add8_tie.JOBS / name, tmp_path / name)
+    receipt = json.loads((cell / "batch-receipt.json").read_text())
+    edit(receipt)
+    (cell / "batch-receipt.json").write_text(json.dumps(receipt))
+    assert add8_tie.job_evidence(cell, name)[1] == [f"{name}: {problem}"]
+
+
+def test_a_resumed_run_missing_a_current_receipt_publishes_nothing(tmp_path, monkeypatch):
+    workdir = tmp_path / "work"
+    for name in SEVEN:
+        out = workdir / "out" / "cells" / name
+        for kept, source in add8_tie.EVIDENCE.items():
+            (out / source).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(add8_tie.JOBS / name / kept, out / source)
+    (workdir / "out" / "cells" / "sg13g2_inv_1" / add8_tie.EVIDENCE["batch-receipt.json"]).unlink()
+    shutil.copytree(add8_tie.JOBS, workdir / "evidence")  # what an earlier attempt could leave
+
+    def fake_run_klt(request, *, lib_path, **_):
+        lib_path.write_text("library (x) {}\n")
+        return {}
+
+    for attr, fake in {"run_klt": fake_run_klt, "pdk_provenance": lambda *_: {},
+                       "expected_worker_version": lambda *_: None, "verify_worker_pdk": lambda *_: None,
+                       "git_provenance": lambda *_: {}, "build_library_request": lambda *a, **k: {},
+                       "build_run_data": lambda *_: {}, "build_cell_data": lambda *_: {},
+                       "record": lambda *a, **k: pytest.fail("recorded without complete evidence")}.items():
+        monkeypatch.setattr(add8_tie, attr, fake)
+    lib, lef, jobs = tmp_path / "view.lib", tmp_path / "view.lef", tmp_path / "jobs"
+    with pytest.raises(add8_tie.ViewError, match="sg13g2_inv_1: a job evidence file is missing"):
+        add8_tie.characterize(tmp_path, lib=lib, lef=lef, workdir=workdir, jobs_dir=jobs)
+    assert not (lib.exists() or lef.exists() or jobs.exists())

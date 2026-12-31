@@ -105,7 +105,8 @@ def job_evidence(cell_dir: Path, name: str) -> tuple[dict, list[str]]:
     """What one cell's job files show, and where they do not tie it to the committed netlist.
 
     ``cell_dir`` holds the files named in ``EVIDENCE``. The worker's report gives
-    the hashes of the testbench and of every file it included, as staged.
+    the hashes of the testbench and of every file it included, as staged. The
+    batch receipt must name the same job and the same included netlist.
     """
     paths = {k: cell_dir / k for k in EVIDENCE}
     if not all(p.is_file() for p in paths.values()):
@@ -119,6 +120,11 @@ def job_evidence(cell_dir: Path, name: str) -> tuple[dict, list[str]]:
         problems.append(f"{name}: the job did not simulate the kept testbench")
     if [c["sha256"] for c in closure if c["path"] == _rel(netlist)] != [sha256(netlist)]:
         problems.append(f"{name}: the job did not include the committed netlist")
+    job_id = (report["environment"].get("remote") or {}).get("job_id")
+    if not job_id or receipt.get("job_id") != job_id:
+        problems.append(f"{name}: the batch receipt is not the report's job")
+    if [c["sha256"] for c in receipt.get("netlist_closure") or []] != [sha256(netlist)]:
+        problems.append(f"{name}: the batch receipt's included netlist is not the committed one")
     if report.get("status") != "pass":
         problems.append(f"{name}: the job did not pass")
     return ({"job_id": receipt.get("job_id"), "netlist_sha256": sha256(netlist),
@@ -166,13 +172,30 @@ def layout_views() -> tuple[str, dict[str, str]]:
     return header + LEF_NOTE + text, areas
 
 
-def characterize(pdk_dir: Path, backend: str = "batch", lib: Path = LIB, lef: Path = LEF,
+def current_evidence(cell_out: Path, staged: Path, name: str) -> tuple[dict, dict[str, bytes]]:
+    """One cell's evidence from this attempt's output only, and the bytes that were checked.
+
+    ``staged`` is an empty directory. Every file of ``EVIDENCE`` must be there:
+    nothing left by an earlier attempt stands in for a missing one.
+    """
+    kept = {k: (cell_out / source).read_bytes() for k, source in EVIDENCE.items()
+            if (cell_out / source).is_file()}
+    for k, content in kept.items():
+        (staged / k).write_bytes(content)
+    evidence, problems = job_evidence(staged, name)
+    if problems:
+        raise ViewError("; ".join(problems))
+    return evidence, kept
+
+
+def characterize(pdk_dir: Path, lib: Path = LIB, lef: Path = LEF,
                  records_dir: Path = RECORDS_DIR, workdir: Path | None = None,
                  jobs_dir: Path = JOBS) -> Path:
     """One `klt characterize` request over the seven extracted netlists; publishes the view.
 
-    Composed here, like `add8_ext.measure`, because the item 9 attestation pins
-    the runner's bytes. A ``workdir`` is kept, and a rerun with it resumes klt's
+    Batch fleet only: `check` requires each cell's job evidence, which only a
+    fleet job writes. Composed here, like `add8_ext.measure`, because the item 9
+    attestation pins the runner's bytes. A ``workdir`` is kept, and a rerun with it resumes klt's
     submitted jobs.
     """
     gate_pitch()  # refuse a mixed set before anything else
@@ -180,38 +203,29 @@ def characterize(pdk_dir: Path, backend: str = "batch", lib: Path = LIB, lef: Pa
     if stale:
         raise ViewError("; ".join(stale))
     pdk = pdk_provenance(pdk_dir)
-    if backend == "batch":
-        expected_worker_version(pdk)  # refuse before any paid fleet submission
+    expected_worker_version(pdk)  # refuse before any paid fleet submission
     git = git_provenance(ROOT)
     sources = view_sources()
     cells = [spec for config, _ in SOURCES for spec in cells_from_config(config, NETLISTS)]
-    request = build_library_request(cells, DEFAULT_CORNER, pdk_dir, library_name=NAME, backend=backend)
+    request = build_library_request(cells, DEFAULT_CORNER, pdk_dir, library_name=NAME, backend="batch")
     lef_text, areas = layout_views()
     with (nullcontext(workdir) if workdir else
           tempfile.TemporaryDirectory(prefix="sg13g2-add8-tie-")) as tmp:
         tmp = Path(tmp)
-        response = run_klt(request, backend=backend, workdir=tmp, lib_path=tmp / "staged.lib",
+        response = run_klt(request, backend="batch", workdir=tmp, lib_path=tmp / "staged.lib",
                            resume=bool(workdir))
-        if backend == "batch":
-            verify_worker_pdk(response, pdk, tmp)
-        data = {**build_run_data(response, backend), "pdk": pdk, "library": NAME,
+        verify_worker_pdk(response, pdk, tmp)
+        data = {**build_run_data(response, "batch"), "pdk": pdk, "library": NAME,
                 "netlist_provenance": (f"`klt extract --parasitics` netlists in {_rel(NETLISTS)}, every "
                                        f"layout at a {gate_pitch()} nm gate pitch"),
                 "cells": [build_cell_data(response, c) for c in cells]}
         raw = (tmp / "staged.lib").read_bytes()
         kept, evidence = {}, {}
-        if backend == "batch":
-            for cell in cells:
-                out = tmp / "out" / "cells" / cell.name
-                staged = tmp / "evidence" / cell.name
-                staged.mkdir(parents=True, exist_ok=True)
-                for name, source in EVIDENCE.items():
-                    if (out / source).is_file():
-                        kept[cell.name, name] = (out / source).read_bytes()
-                        (staged / name).write_bytes(kept[cell.name, name])
-                evidence[cell.name], problems = job_evidence(staged, cell.name)
-                if problems:
-                    raise ViewError("; ".join(problems))
+        for cell in cells:
+            with tempfile.TemporaryDirectory(prefix="sg13g2-add8-tie-evidence-") as staged:
+                evidence[cell.name], found = current_evidence(
+                    tmp / "out" / "cells" / cell.name, Path(staged), cell.name)
+            kept.update({(cell.name, name): content for name, content in found.items()})
     if view_sources() != sources:
         raise ViewError("a netlist or layout changed while it was being characterized; nothing recorded")
     data.update(cell_evidence=evidence, view_sources=sources, raw_liberty_sha256=hashlib.sha256(raw).hexdigest())
@@ -312,8 +326,6 @@ def main(argv=None) -> int:
     ap.add_argument("step", choices=["extract", "characterize", "check"])
     ap.add_argument("--pdk-root", default=os.environ.get("PDK_ROOT", ""), help="for extract")
     ap.add_argument("--pdk-dir", type=Path, help="for characterize: a clean IHP-Open-PDK ihp-sg13g2 checkout")
-    ap.add_argument("--backend", choices=["local", "batch"], default="batch",
-                    help="for characterize (default: %(default)s)")
     ap.add_argument("--workdir", type=Path, help="for characterize: keep klt's work here and resume from it")
     args = ap.parse_args(argv)
     if args.step == "extract":
@@ -322,7 +334,7 @@ def main(argv=None) -> int:
         if not args.pdk_dir:
             ap.error("characterize needs --pdk-dir")
         workdir = args.workdir.resolve() if args.workdir else None
-        print(characterize(args.pdk_dir.resolve(), args.backend, workdir=workdir))
+        print(characterize(args.pdk_dir.resolve(), workdir=workdir))
         print("differs from the baseline view:", baseline_differences())
     else:
         problems = check()

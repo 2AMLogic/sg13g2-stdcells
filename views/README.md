@@ -195,7 +195,10 @@ kept a klt input hash for `inv_1` only. For each cell,
 `sim/characterize/add8_tie/jobs/<cell>/` holds the simulated testbench, the
 worker's report (with the hash of the included cell netlist) and the batch
 receipt. The record holds their hashes; `check` refuses files that do not match
-them or the committed netlist, and record tables that are not the Liberty's.
+them or the committed netlist, a batch receipt for another job or netlist, and
+record tables that are not the Liberty's. `characterize` runs on the batch fleet
+only, and publishes nothing unless this attempt's output holds all three files
+for all seven cells.
 
 `characterize` needs the klt revision and PDK commit of the baseline view. It
 refuses cells at more than one gate pitch, and netlists that are not the
