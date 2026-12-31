@@ -7,7 +7,9 @@ Writes a new `flow/records/<ID>/` (default `<UTC date>-<short HEAD>`): the
 OpenROAD log, placed and routed DEF, router violation report, the streamed GDS,
 both `klt drc` reports, `route.json` and `RECORD.md`. An existing record is
 never written into. A run that fails after the directory is claimed leaves its
-diagnostics there with a `fail` verdict.
+diagnostics there with a `fail` verdict. The views and netlist must be the ones
+the synthesis benchmark recorded. A missing or hung streamout or DRC dependency
+blocks the stages that use it, never the routing verdict.
 
 Needs `openroad` (the Docker wrapper, so the record lies under the repository),
 `klayout` and `klt` on PATH. It draws no power grid and is not a spec verdict.
@@ -29,6 +31,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 SOURCE = REPO / "flow/records/20261231-b7c841a"
 NETLIST = SOURCE / "own/add8.v"
+BENCHMARK = SOURCE / "benchmark.json"
 CELL_LEF = REPO / "views/sg13g2_stdcells_add8_tie.lef"
 LIBERTY = REPO / "views/sg13g2_stdcells_add8_tie_tt_1p20v_25c.lib"
 PROVENANCE = Path(str(LIBERTY) + ".provenance")
@@ -106,9 +109,13 @@ def log_metrics(log: str, report: str | None) -> dict:
     def number(value, kind=int):
         return UNAVAILABLE if value is None else kind(value)
 
-    def first(pattern):
-        match = re.search(pattern, log, re.M)
-        return match.group(1) if match else None
+    # pin access reports twice: in the explicit stage and again in the router.
+    parts = re.split(r"^ROUTE stage = (\S+)[^\n]*$", log, flags=re.M)
+    sections = dict(zip(parts[1::2], parts[2::2]))
+
+    def in_stage(stage, pattern):
+        found = re.findall(pattern, sections.get(stage, ""), re.M)
+        return found[-1] if found else None
 
     stages = re.findall(r"^ROUTE stage = (\S+)", log, re.M)
 
@@ -124,8 +131,11 @@ def log_metrics(log: str, report: str | None) -> dict:
         "core_area_um2": number(log_figure(log, "core_area_um2"), float),
         "die_area_um2": number(log_figure(log, "die_area_um2"), float),
         "instance_area_um2": number(log_figure(log, "instance_area_um2"), float),
-        "std_cell_pins": number(first(r"^#stdCellPinCnt\s*=\s*(\d+)")),
-        "std_cell_pins_without_access_point": number(first(r"^#stdCellPinNoAp\s*=\s*(\d+)")),
+        "std_cell_pins": number(in_stage("detailed_route", r"^#stdCellPinCnt\s*=\s*(\d+)")),
+        "std_cell_pins_without_access_point":
+            number(in_stage("detailed_route", r"^#stdCellPinNoAp\s*=\s*(\d+)")),
+        "pin_access_stage_pins_without_access_point":
+            number(in_stage("pin_access", r"^#stdCellPinNoAp\s*=\s*(\d+)")),
         "detail_route_complete": check("detailed_route", "DRT-0198] Complete detail routing" in log),
         "design_is_routed": number(log_figure(log, "design_is_routed")),
         "signal_nets": number(log_figure(log, "signal_nets")),
@@ -141,6 +151,7 @@ def route_verdict(metrics: dict, exit_status: int, placement_matches: bool) -> s
     passed = (exit_status == 0 and placement_matches is True and metrics["detail_route_complete"] is True
               and metrics["placement_legal"] is True and metrics["design_is_routed"] == 1
               and metrics["std_cell_pins_without_access_point"] == 0
+              and metrics["pin_access_stage_pins_without_access_point"] == 0
               and metrics["unrouted_signal_nets"] == 0 and metrics["drt_violations"] == 0
               and metrics["drc_report_violations"] == 0)
     return "pass" if passed else "fail"
@@ -166,6 +177,37 @@ def first_line(argv: list[str]) -> str:
     return command(argv, 600).stdout.strip().splitlines()[0].strip()
 
 
+def tool_version(argv: list[str]) -> str:
+    """The tool's version line, `unavailable` if it is missing, hung or silent."""
+    try:
+        return first_line(argv)
+    except (OSError, subprocess.SubprocessError, IndexError):
+        return UNAVAILABLE
+
+
+def check_recorded_inputs(benchmark: dict) -> None:
+    """Refuse views or a netlist other than the ones the benchmark recorded."""
+    views = benchmark["own_view_inputs"]
+    for path, expected in ((CELL_LEF, views["lef_sha256"]), (LIBERTY, views["liberty_sha256"]),
+                           (PROVENANCE, views["provenance_sha256"]),
+                           (NETLIST, benchmark["legs"]["own"]["netlist_sha256"])):
+        if sha256(path) != expected:
+            raise SystemExit(f"{path.name} differs from the one recorded in "
+                             f"{BENCHMARK.relative_to(REPO)}")
+
+
+def blocked(blocker: str) -> dict:
+    return {"status": "blocked", "blocker": blocker}
+
+
+def guarded(stage) -> dict:
+    """Run one post-route stage; a missing or hung dependency only blocks it."""
+    try:
+        return stage()
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError) as error:
+        return blocked(f"{type(error).__name__}: {error}")
+
+
 def drc_summary(report: Path, run: subprocess.CompletedProcess, row_ys: list[int]) -> dict:
     try:
         data = json.loads(report.read_text())
@@ -181,19 +223,25 @@ def drc_summary(report: Path, run: subprocess.CompletedProcess, row_ys: list[int
                 "blocker": (run.stderr or run.stdout).strip()[-2000:]}
 
 
-def stream_and_check(record: Path, variant: Path, masters: dict[str, Path], census: dict[str, int],
-                     scratch: Path, row_ys: list[int]) -> tuple[dict, dict]:
-    """Stream the routed DEF to GDS, then run both decks on it."""
+def maximal_deck(variant: Path) -> Path:
+    return variant / "libs.tech/klayout/tech/drc/rule_decks/sg13g2_maximal.drc"
+
+
+def stream_out(record: Path, variant: Path, masters: dict[str, Path], census: dict[str, int],
+               scratch: Path) -> dict:
+    """Stream the routed DEF to GDS."""
     routed = record / "add8.routed.def"
-    blocked = {"status": "blocked", "blocker": "no routed DEF"}
     if not routed.is_file():
-        return blocked, {"curated": blocked, "maximal": blocked}
+        return blocked("no routed DEF")
+    layer_map = variant / "libs.tech/klayout/tech/sg13g2.map"
+    if not layer_map.is_file():
+        return blocked(f"no stream layer map at {layer_map}")
     gds = record / "add8.gds"
     job = scratch / "stream.json"
     job.write_text(json.dumps({
         "def": str(routed), "out": str(gds), "report": str(scratch / "stream-report.json"),
         "tech_lef": str(variant / "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef"),
-        "cell_lef": str(CELL_LEF), "map": str(variant / "libs.tech/klayout/tech/sg13g2.map"),
+        "cell_lef": str(CELL_LEF), "map": str(layer_map),
         "masters": {name: str(path) for name, path in masters.items()},
     }))
     run = command(["klayout", "-b", "-r", str(HERE / "stream.py"), "-rd", f"job={job}"])
@@ -201,28 +249,35 @@ def stream_and_check(record: Path, variant: Path, masters: dict[str, Path], cens
         (record / "stream.log").write_text(run.stdout + run.stderr)
     done = scratch / "stream-report.json"
     if run.returncode != 0 or not gds.is_file() or not done.is_file():
-        blocked = {"status": "blocked", "blocker": (run.stderr or run.stdout).strip()[-2000:]}
-        return blocked, {"curated": blocked, "maximal": blocked}
+        return blocked((run.stderr or run.stdout).strip()[-2000:])
     stream = json.loads(done.read_text())
     if stream["placed_masters"] != census:
-        blocked = {"status": "blocked", "blocker": f"streamed masters differ: {stream['placed_masters']}"}
-        return blocked, {"curated": blocked, "maximal": blocked}
+        return blocked(f"streamed masters differ: {stream['placed_masters']}")
     stream.update(status="ok", gds=gds.name, gds_sha256=sha256(gds))
+    return stream
 
+
+def curated_drc(record: Path, row_ys: list[int]) -> dict:
     rel = record.relative_to(REPO)
-    curated = record / "drc-curated.json"
     run = command(["klt", "drc", str(rel / "add8.gds"), "--deck", "sg13g2", "--top", "add8",
                    "--portable-paths", "-o", str(rel / "drc-curated.json")])
-    results = {"curated": drc_summary(curated, run, row_ys)}
+    return drc_summary(record / "drc-curated.json", run, row_ys)
 
-    # The maximal deck, with the pinned deck hash and category list of the
-    # committed per-cell requests, and their failing cell as negative control
-    # (its top renamed: the klayout engine shares the run's top cell name).
+
+def maximal_drc(record: Path, variant: Path, scratch: Path, row_ys: list[int]) -> dict:
+    """The maximal deck, with the pinned deck hash and category list of the
+    committed per-cell requests, and their failing cell as negative control
+    (its top renamed: the klayout engine shares the run's top cell name)."""
+    deck = maximal_deck(variant)
+    if not deck.is_file():
+        return blocked(f"no maximal deck at {deck}")
     template = json.loads(MAXIMAL_TEMPLATE.read_text())
     control = record / "drc-control.gds"
     rename = scratch / "rename.py"
     rename.write_text("import pya\nl = pya.Layout()\nl.read(src)\nl.top_cell().name = 'add8'\nl.write(dst)\n")
-    command(["klayout", "-b", "-r", str(rename), "-rd", f"src={CONTROL_GDS}", "-rd", f"dst={control}"])
+    run = command(["klayout", "-b", "-r", str(rename), "-rd", f"src={CONTROL_GDS}", "-rd", f"dst={control}"])
+    if run.returncode != 0 or not control.is_file():
+        return blocked(f"negative control not written: {(run.stderr or run.stdout).strip()[-2000:]}")
     request = {key: template[key] for key in
                ("schema", "engine", "deck_file", "min_klayout_version", "expect_deck_hash",
                 "negative_control_categories")}
@@ -231,20 +286,36 @@ def stream_and_check(record: Path, variant: Path, masters: dict[str, Path], cens
                    expect_rule_categories_file=os.path.relpath(MAXIMAL_CATEGORIES, record),
                    output="drc-maximal.json", portable_paths=True)
     (record / "drc-maximal.request.json").write_text(json.dumps(request, indent=2) + "\n")
-    run = command(["klt", "drc", str(rel / "drc-maximal.request.json")])
-    results["maximal"] = drc_summary(record / "drc-maximal.json", run, row_ys)
-    return stream, results
+    run = command(["klt", "drc", str(record.relative_to(REPO) / "drc-maximal.request.json")])
+    return drc_summary(record / "drc-maximal.json", run, row_ys)
+
+
+def stream_and_check(record: Path, variant: Path, masters: dict[str, Path], census: dict[str, int],
+                     scratch: Path, row_ys: list[int]) -> tuple[dict, dict]:
+    """Stream the routed DEF to GDS, then run each deck on it independently."""
+    stream = guarded(lambda: stream_out(record, variant, masters, census, scratch))
+    if stream["status"] != "ok":
+        no_gds = blocked(f"no streamed GDS: {stream['blocker']}")
+        return stream, {"curated": no_gds, "maximal": no_gds}
+    return stream, {"curated": guarded(lambda: curated_drc(record, row_ys)),
+                    "maximal": guarded(lambda: maximal_drc(record, variant, scratch, row_ys))}
 
 
 def input_hashes(variant: Path, masters: dict[str, Path]) -> dict:
-    deck = variant / "libs.tech/klayout/tech/drc/rule_decks/sg13g2_maximal.drc"
-    paths = [NETLIST, CELL_LEF, LIBERTY, PROVENANCE, *[masters[m] for m in sorted(masters)],
+    """sha256 of every input; `unavailable` for a file that cannot be read."""
+    def digest(path):
+        try:
+            return sha256(path)
+        except OSError:
+            return UNAVAILABLE
+
+    paths = [NETLIST, BENCHMARK, CELL_LEF, LIBERTY, PROVENANCE, *[masters[m] for m in sorted(masters)],
              HERE / "run.py", HERE / "route.tcl", HERE / "stream.py",
              MAXIMAL_TEMPLATE, MAXIMAL_CATEGORIES, CONTROL_GDS]
-    hashes = {str(p.relative_to(REPO)): sha256(p) for p in paths}
+    hashes = {str(p.relative_to(REPO)): digest(p) for p in paths}
     for path in (variant / "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef",
-                 variant / "libs.tech/klayout/tech/sg13g2.map", deck):
-        hashes[f"$PDK_ROOT/{path.relative_to(variant.parent)}"] = sha256(path)
+                 variant / "libs.tech/klayout/tech/sg13g2.map", maximal_deck(variant)):
+        hashes[f"$PDK_ROOT/{path.relative_to(variant.parent)}"] = digest(path)
     return dict(sorted(hashes.items()))
 
 
@@ -275,7 +346,9 @@ def render(data: dict) -> str:
         ("Instance / core area", data["utilization"], "the two rows above"),
         ("Standard-cell pins / without access point",
          f"{m['std_cell_pins']} / {m['std_cell_pins_without_access_point']}",
-         "`pin_access`: `#stdCellPinCnt`, `#stdCellPinNoAp`"),
+         "the detailed router's pin access: `#stdCellPinCnt`, `#stdCellPinNoAp`"),
+        ("Without access point in the explicit `pin_access` stage",
+         m["pin_access_stage_pins_without_access_point"], "`#stdCellPinNoAp`"),
         ("Signal nets / unrouted", f"{m['signal_nets']} / {m['unrouted_signal_nets']}",
          "non-supply nets with two or more terminals; those without a wire (`route.tcl`)"),
         ("Detail routing completed", m["detail_route_complete"], "`DRT-0198`"),
@@ -357,6 +430,8 @@ def main(argv=None) -> int:
     if not tech_lef.is_file():
         raise SystemExit(f"no technology LEF at {tech_lef}")
 
+    check_recorded_inputs(json.loads(BENCHMARK.read_text()))
+
     netlist = netlist_masters(NETLIST.read_text())
     census: dict[str, int] = {}
     for master in netlist.values():
@@ -368,13 +443,10 @@ def main(argv=None) -> int:
         masters[name] = REPO / entry["gds"]
         if sha256(masters[name]) != entry["gds_sha256"]:
             raise SystemExit(f"{entry['gds']} is not the drawing the Liberty sidecar names")
-    for path, key in ((CELL_LEF, "lef_sha256"), (LIBERTY, "liberty_sha256")):
-        if sha256(path) != provenance[key]:
-            raise SystemExit(f"{path.name} differs from the sidecar's {key}")
 
     head = first_line(["git", "rev-parse", "--short", "HEAD"])
     tools = {"openroad": first_line(["openroad", "-version"]),
-             "klayout": first_line(["klayout", "-v"]), "klt": first_line(["klt", "--version"])}
+             "klayout": tool_version(["klayout", "-v"]), "klt": tool_version(["klt", "--version"])}
     hashes = input_hashes(variant, masters)
     record_id = args.record or f"{datetime.datetime.now(datetime.timezone.utc):%Y%m%d}-{head}"
     record = claim_record(REPO / "flow/records", record_id)

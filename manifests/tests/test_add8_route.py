@@ -17,8 +17,11 @@ ROUTE die_area_um2 = 140.0
 ROUTE instance_area_um2 = 70.0
 ROUTE instances = 2
 ROUTE stage = pin_access
-#stdCellPinCnt     = 5
 #stdCellPinNoAp    = 0
+#stdCellPinCnt     = 5
+ROUTE stage = detailed_route
+#stdCellPinNoAp    = 0
+#stdCellPinCnt     = 5
 [INFO DRT-0198] Complete detail routing.
 Total wire length = 12 um.
 ROUTE design_is_routed = 1
@@ -38,7 +41,6 @@ def test_passing_log():
 
 
 @pytest.mark.parametrize("old,new", [
-    ("#stdCellPinNoAp    = 0", "#stdCellPinNoAp    = 1"),
     ("unrouted_signal_nets = 0", "unrouted_signal_nets = 2"),
     ("drt_violations = 0", "drt_violations = 4"),
     ("DRT-0198", "DRT-0000"),
@@ -46,6 +48,25 @@ def test_passing_log():
 ])
 def test_failing_figures(old, new):
     assert route.route_verdict(route.log_metrics(LOG.replace(old, new), ""), 0, True) == "fail"
+
+
+@pytest.mark.parametrize("stage,key", [
+    ("pin_access", "pin_access_stage_pins_without_access_point"),
+    ("detailed_route", "std_cell_pins_without_access_point"),
+])
+def test_either_pin_access_block_fails_the_route(stage, key):
+    old = f"ROUTE stage = {stage}\n#stdCellPinNoAp    = 0"
+    assert LOG.count(old) == 1
+    metrics = route.log_metrics(LOG.replace(old, old[:-1] + "1"), "")
+    assert metrics[key] == 1
+    assert route.route_verdict(metrics, 0, True) == "fail"
+
+
+def test_router_without_a_pin_access_block_is_not_a_pass():
+    old = "ROUTE stage = detailed_route\n#stdCellPinNoAp    = 0\n"
+    metrics = route.log_metrics(LOG.replace(old, "ROUTE stage = detailed_route\n"), "")
+    assert metrics["std_cell_pins_without_access_point"] == route.UNAVAILABLE
+    assert route.route_verdict(metrics, 0, True) == "fail"
 
 
 def test_stopped_run_marks_figures_unavailable():
@@ -82,14 +103,117 @@ def test_placement_figures():
     assert route.straddling_rows(boxes, list(placed["rows"])) == 1
 
 
+def check_record(record: Path, netlist: dict) -> None:
+    """A passing record carries the full census; a failed one, what it reached."""
+    data = json.loads((record / "route.json").read_text())
+    key = str(route.NETLIST.relative_to(REPO))
+    assert data["inputs"][key] == route.sha256(route.NETLIST)
+    placed_def = record / "add8.placed.def"
+    passed = data["route_verdict"] == "pass"
+    if not placed_def.is_file():
+        assert not passed
+        assert data["openroad_metrics"]["instances"] == route.UNAVAILABLE
+        assert data["placement_matches_netlist"] == route.UNAVAILABLE
+        return
+    placed = route.parse_def(placed_def.read_text())
+    matches = {n: c["master"] for n, c in placed["components"].items()} == netlist
+    assert data["placement_matches_netlist"] is matches
+    if passed:
+        assert matches
+        assert data["openroad_metrics"]["instances"] == len(netlist)
+
+
 def test_committed_records_match_the_recorded_netlist():
     records = sorted(REPO.glob("flow/records/*/route.json"))
     assert records
     netlist = route.netlist_masters(route.NETLIST.read_text())
     for path in records:
-        data = json.loads(path.read_text())
-        key = str(route.NETLIST.relative_to(REPO))
-        assert data["inputs"][key] == route.sha256(route.NETLIST)
-        placed = route.parse_def((path.parent / "add8.placed.def").read_text())
-        assert {n: c["master"] for n, c in placed["components"].items()} == netlist
-        assert data["openroad_metrics"]["instances"] == len(netlist)
+        check_record(path.parent, netlist)
+
+
+def test_retained_early_failure_is_a_valid_record(tmp_path):
+    data = {"route_verdict": "fail", "placement_matches_netlist": route.UNAVAILABLE,
+            "openroad_metrics": {"instances": route.UNAVAILABLE},
+            "inputs": {str(route.NETLIST.relative_to(REPO)): route.sha256(route.NETLIST)}}
+    (tmp_path / "route.json").write_text(json.dumps(data))
+    check_record(tmp_path, {"a": "inv"})
+    (tmp_path / "route.json").write_text(json.dumps(data | {"route_verdict": "pass"}))
+    with pytest.raises(AssertionError):
+        check_record(tmp_path, {"a": "inv"})
+
+
+def test_recorded_inputs_are_pinned_to_the_benchmark(tmp_path, monkeypatch):
+    benchmark = json.loads(route.BENCHMARK.read_text())
+    route.check_recorded_inputs(benchmark)
+    # A regenerated view, even with a matching sidecar, is not the benchmarked one.
+    for name in ("CELL_LEF", "LIBERTY", "PROVENANCE", "NETLIST"):
+        changed = tmp_path / name
+        changed.write_bytes(getattr(route, name).read_bytes() + b"\n")
+        with monkeypatch.context() as patch:
+            patch.setattr(route, name, changed)
+            with pytest.raises(SystemExit, match="differs from the one recorded"):
+                route.check_recorded_inputs(benchmark)
+
+
+def fake_post_route(tmp_path, monkeypatch, fail):
+    """Run stream_and_check on fake tools; `fail(argv)` raises for one of them."""
+    record, variant, scratch = tmp_path / "record", tmp_path / "pdk/v", tmp_path / "scratch"
+    layer_map = variant / "libs.tech/klayout/tech/sg13g2.map"
+    for directory in (record, scratch, route.maximal_deck(variant).parent):
+        directory.mkdir(parents=True)
+    for path in (record / "add8.routed.def", layer_map, route.maximal_deck(variant)):
+        path.write_text("x")
+
+    def command(argv, timeout=0):
+        fail(argv)
+        if any(a.endswith("stream.py") for a in argv):
+            (record / "add8.gds").write_text("gds")
+            (scratch / "stream-report.json").write_text('{"placed_masters": {}}')
+        elif any(a.startswith("dst=") for a in argv):
+            (record / "drc-control.gds").write_text("gds")
+        else:
+            name = "drc-curated.json" if "--deck" in argv else "drc-maximal.json"
+            (record / name).write_text(json.dumps(
+                {"status": "clean", "violation_count": 0, "rule_counts": {}, "violations": []}))
+        return route.subprocess.CompletedProcess(argv, 0, "", "")
+
+    monkeypatch.setattr(route, "REPO", tmp_path)
+    monkeypatch.setattr(route, "MAXIMAL_TEMPLATE", REPO / route.MAXIMAL_TEMPLATE)
+    monkeypatch.setattr(route, "command", command)
+    return lambda: route.stream_and_check(record, variant, {}, {}, scratch, []), variant
+
+
+def test_streamout_timeout_is_a_blocker(tmp_path, monkeypatch):
+    def fail(argv):
+        raise route.subprocess.TimeoutExpired(argv, 1)
+
+    run, _ = fake_post_route(tmp_path, monkeypatch, fail)
+    stream, drc = run()
+    assert stream["status"] == "blocked" and "TimeoutExpired" in stream["blocker"]
+    assert drc["curated"]["status"] == drc["maximal"]["status"] == "blocked"
+
+
+def test_missing_maximal_deck_leaves_the_curated_deck(tmp_path, monkeypatch):
+    run, variant = fake_post_route(tmp_path, monkeypatch, lambda argv: None)
+    route.maximal_deck(variant).unlink()
+    stream, drc = run()
+    assert stream["status"] == "ok" and drc["curated"]["status"] == "clean"
+    assert drc["maximal"]["status"] == "blocked" and "maximal deck" in drc["maximal"]["blocker"]
+
+
+def test_missing_klt_blocks_each_deck(tmp_path, monkeypatch):
+    def fail(argv):
+        if argv[0] == "klt":
+            raise FileNotFoundError("klt")
+
+    run, _ = fake_post_route(tmp_path, monkeypatch, fail)
+    stream, drc = run()
+    assert stream["status"] == "ok"
+    for deck in drc.values():
+        assert deck["status"] == "blocked" and "klt" in deck["blocker"]
+    assert route.tool_version(["no-such-tool-565"]) == route.UNAVAILABLE
+
+
+def test_missing_optional_input_is_hashed_as_unavailable(tmp_path):
+    hashes = route.input_hashes(tmp_path / "v", {})
+    assert hashes["$PDK_ROOT/v/libs.tech/klayout/tech/sg13g2.map"] == route.UNAVAILABLE
