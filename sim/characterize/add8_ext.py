@@ -279,20 +279,11 @@ def characterize(pdk_dir: Path, backend: str = "batch", supersedes: str | None =
     merge()
 
 
-def merge() -> None:
-    """Write the view, the LEF and the sidecar from the committed raw Liberty.
-
-    Refuses, before writing, inputs that are not the ones the cited record measured.
+def cell_sources(base: dict, run: dict) -> dict[str, dict]:
+    """What the sidecar states about each cell: the files named after it, their hashes on
+    disk and the record its tables come from. ``base`` and ``run`` are the sidecars of the
+    four-cell view and of the raw Liberty.
     """
-    stale = characterization_problems()
-    if stale:
-        raise ViewError("; ".join(stale))
-    run = json.loads(Path(str(RAW_LIB) + ".provenance").read_text())
-    base = json.loads(Path(str(BASE_LIB) + ".provenance").read_text())
-    differences = [k for k in ("klt_version", "simulator", "pdk", "corner") if run[k] != base[k]]
-    folded_lef, areas = folded_abstracts()
-    LIB.write_text(merged_liberty(areas))
-    LEF.write_text(merged_lef(folded_lef))
     cells = {}
     for name in base["cells"]:
         cells[name] = {"netlist": "schematic (design/gen_netlists.py)",
@@ -308,6 +299,24 @@ def merge() -> None:
                        "layout_config": _rel(CONFIG),
                        "gds": _rel(GDS_DIR / f"{name}.gds"),
                        "gds_sha256": sha256(GDS_DIR / f"{name}.gds")}
+    return cells
+
+
+def merge() -> None:
+    """Write the view, the LEF and the sidecar from the committed raw Liberty.
+
+    Refuses, before writing, inputs that are not the ones the cited record measured.
+    """
+    stale = characterization_problems()
+    if stale:
+        raise ViewError("; ".join(stale))
+    run = json.loads(Path(str(RAW_LIB) + ".provenance").read_text())
+    base = json.loads(Path(str(BASE_LIB) + ".provenance").read_text())
+    differences = [k for k in ("klt_version", "simulator", "pdk", "corner") if run[k] != base[k]]
+    folded_lef, areas = folded_abstracts()
+    LIB.write_text(merged_liberty(areas))
+    LEF.write_text(merged_lef(folded_lef))
+    cells = cell_sources(base, run)
     provenance = {"library": NAME, "pdk": run["pdk"], "klt_version": run["klt_version"], "liberty_sha256": sha256(LIB), "lef": _rel(LEF), "lef_sha256": sha256(LEF),
                   "base_liberty": _rel(BASE_LIB), "base_liberty_sha256": sha256(BASE_LIB),
                   "characterization": run, "differs_from_base": differences, "cells": cells}
@@ -338,10 +347,12 @@ def check() -> list[str]:
         width, height = sizes[name]["size"]
         if areas.get(name) != [gen_abstracts.area_string(width, height)]:
             problems.append(f"{name}: Liberty area {areas.get(name)} is not its LEF macro's")
-        for key in ("gds", "netlist"):
-            if f"{key}_sha256" in cell and sha256(ROOT / cell[key]) != cell[f"{key}_sha256"]:
-                problems.append(f"{name}: {cell[key]} does not match its recorded sha256")
-    if prov["characterization"] != json.loads(Path(str(RAW_LIB) + ".provenance").read_text()):
+    run = json.loads(Path(str(RAW_LIB) + ".provenance").read_text())
+    sources = cell_sources(json.loads(Path(str(BASE_LIB) + ".provenance").read_text()), run)
+    problems += [f"{name}: the sidecar's sources are not this cell's files, hashes and record"
+                 for name in sorted(set(sources) | set(prov["cells"]))
+                 if sources.get(name) != prov["cells"].get(name)]
+    if prov["characterization"] != run:
         problems.append("the view cites another characterization than the raw Liberty's sidecar")
     return problems + characterization_problems()
 

@@ -191,3 +191,23 @@ def test_a_gds_its_extraction_did_not_read_is_not_characterized(tmp_path, monkey
         add8_ext.measure(tmp_path, "local", lib=tmp_path / "three.lib", records_dir=tmp_path / "records")
     assert len(submitted) == (when == "during")
     assert not list(tmp_path.glob("three.lib*")) and not (tmp_path / "records").exists()
+
+
+@pytest.mark.parametrize("keys", [("gds", "gds_sha256", "netlist", "netlist_sha256"),
+                                  ("gds", "gds_sha256"), ("netlist", "netlist_sha256"),
+                                  ("tables_from",), ("layout_config",)])
+def test_check_refuses_a_cell_described_by_another_cells_sources(tmp_path, monkeypatch, keys):
+    """A path and its hash that agree with each other must also be the named cell's own."""
+    prov = json.loads(add8_ext.PROVENANCE.read_text())
+    cells = prov["cells"]
+    names = ["sg13g2_nor2_1", "sg13g2_a21oi_1"]
+    if keys[0] in ("tables_from", "layout_config"):
+        names = ["sg13g2_nor2_1", "sg13g2_inv_1"]  # a folded and a four-cell-view cell
+    first, second = (cells[n] for n in names)
+    for key in keys:
+        assert first[key] != second[key]
+        first[key], second[key] = second[key], first[key]
+    swapped = tmp_path / "swapped.provenance"
+    swapped.write_text(json.dumps(prov))
+    monkeypatch.setattr(add8_ext, "PROVENANCE", swapped)
+    assert sorted(p.split(":")[0] for p in add8_ext.check()) == sorted(names)
