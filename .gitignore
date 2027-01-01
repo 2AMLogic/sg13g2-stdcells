@@ -19,6 +19,7 @@ layout/**/.klt/
 .venv/
 # offset-abutment sheets (issue #571): a function of the configs, hashed by each report
 layout/row-setback/sweep/*.gds
+layout/row-setback/all/*.gds
 # >>> loom-managed (do not edit) >>>
 # Loom runtime state (don't commit these)
 .loom-in-use

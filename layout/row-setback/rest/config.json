@@ -1,0 +1,278 @@
+{
+  "_source": "issue #573: eleven of the remaining twelve tie-column cells at the settings of layout/row-setback/config.json (row edge setback); inv_2 and inv_4 take the maze plan (stage_order), and nand3_1 and nand4_1 draw their series stacks split (split_stacks). ../RECORD-all.md.",
+  "schema_version": 1,
+  "library": "sg13g2_stdcells",
+  "scope": "combinational",
+  "process": {
+    "supply_v": 1.2,
+    "l_nm": 130,
+    "unit_n_nm": 500,
+    "unit_p_nm": 800,
+    "finger_max_n": 1000,
+    "finger_max_p": 1200,
+    "nmos_model": "sg13_lv_nmos",
+    "pmos_model": "sg13_lv_pmos",
+    "nmos_prefix": "XMN",
+    "pmos_prefix": "XMP",
+    "vdd_net": "VDD",
+    "vss_net": "VSS",
+    "device_params": "w={w} l={l} ng={ng} m=1"
+  },
+  "layout": {
+    "row_height_nm": 3360,
+    "gate_pitch_nm": 580,
+    "routing_grid_nm": 420,
+    "channel_tracks": 1,
+    "n_diff_y0_nm": 280,
+    "p_diff_top_margin_nm": 620,
+    "nwell_to_edges": true,
+    "layers": {
+      "nwell": [
+        31,
+        0
+      ],
+      "activ": [
+        1,
+        0
+      ],
+      "gatpoly": [
+        5,
+        0
+      ],
+      "psd": [
+        14,
+        0
+      ],
+      "nsd": [
+        7,
+        0
+      ],
+      "cont": [
+        6,
+        0
+      ],
+      "metal1": [
+        8,
+        0
+      ],
+      "metal1_label": [
+        8,
+        25
+      ]
+    },
+    "rules": {
+      "poly_width_nm": 130,
+      "poly_space_nm": 180,
+      "poly_endcap_nm": 180,
+      "poly_to_activ_nm": 70,
+      "cont_nm": 160,
+      "cont_space_nm": 180,
+      "activ_enc_cont_nm": 70,
+      "poly_enc_cont_nm": 70,
+      "m1_width_nm": 160,
+      "m1_space_nm": 180,
+      "rail_width_nm": 160,
+      "nwell_enc_pactiv_nm": 310,
+      "nwell_enc_nactiv_nm": 240,
+      "activ_space_nm": 210,
+      "sd_enc_activ_nm": 300,
+      "psd_space_nm": 310,
+      "nwell_space_nm": 620,
+      "cont_to_poly_nm": 110,
+      "m1_enc_cont_nm": 50,
+      "m1_min_area_nm2": 90000,
+      "tap_implant_enc_nm": 40,
+      "psd_min_area_nm2": 250000,
+      "well_tie_min_height_nm": 800,
+      "nwell_edge_strip_nm": 800,
+      "row_edge_setback_nm": 310
+    },
+    "tap_column_nm": 320,
+    "cell_width_step_nm": 420
+  },
+  "cells": [
+    {
+      "name": "sg13g2_inv_2",
+      "family": "inv",
+      "drive": 2,
+      "inputs": [
+        "A"
+      ],
+      "outputs": {
+        "Y": "!A"
+      },
+      "stage_order": [
+        "Y:A,A"
+      ],
+      "endcap_landing": true
+    },
+    {
+      "name": "sg13g2_inv_4",
+      "family": "inv",
+      "drive": 4,
+      "inputs": [
+        "A"
+      ],
+      "outputs": {
+        "Y": "!A"
+      },
+      "stage_order": [
+        "Y:A,A,A,A"
+      ],
+      "endcap_landing": true
+    },
+    {
+      "name": "sg13g2_nand2_2",
+      "family": "nand2",
+      "drive": 2,
+      "inputs": [
+        "A",
+        "B"
+      ],
+      "outputs": {
+        "Y": "!(A*B)"
+      },
+      "stage_order": [
+        "Y!:B,A,A,B"
+      ],
+      "endcap_landing": true
+    },
+    {
+      "name": "sg13g2_nand3_1",
+      "family": "nand3",
+      "drive": 1,
+      "inputs": [
+        "A",
+        "B",
+        "C"
+      ],
+      "outputs": {
+        "Y": "!(A*B*C)"
+      },
+      "stage_order": [
+        "Y!:B,A,A,B,C,C"
+      ],
+      "endcap_landing": true,
+      "split_stacks": true
+    },
+    {
+      "name": "sg13g2_nand4_1",
+      "family": "nand4",
+      "drive": 1,
+      "inputs": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "outputs": {
+        "Y": "!(A*B*C*D)"
+      },
+      "stage_order": [
+        "Y:B,A,A,B,C,D,D,C"
+      ],
+      "endcap_landing": true,
+      "split_stacks": true
+    },
+    {
+      "name": "sg13g2_nor2_2",
+      "family": "nor2",
+      "drive": 2,
+      "inputs": [
+        "A",
+        "B"
+      ],
+      "outputs": {
+        "Y": "!(A+B)"
+      },
+      "stage_order": [
+        "Y!:B,A,A,A,A,B,B,B"
+      ],
+      "endcap_landing": true
+    },
+    {
+      "name": "sg13g2_nor3_1",
+      "family": "nor3",
+      "drive": 1,
+      "inputs": [
+        "A",
+        "B",
+        "C"
+      ],
+      "outputs": {
+        "Y": "!(A+B+C)"
+      },
+      "stage_order": [
+        "Y:C,B,A,A,B,C"
+      ],
+      "endcap_landing": true
+    },
+    {
+      "name": "sg13g2_and2_1",
+      "family": "and2",
+      "drive": 1,
+      "inputs": [
+        "A",
+        "B"
+      ],
+      "outputs": {
+        "X": "(A*B)"
+      },
+      "stage_order": [
+        "X_i!:A,B",
+        "X:X_i"
+      ],
+      "endcap_landing": true
+    },
+    {
+      "name": "sg13g2_or2_1",
+      "family": "or2",
+      "drive": 1,
+      "inputs": [
+        "A",
+        "B"
+      ],
+      "outputs": {
+        "X": "(A+B)"
+      },
+      "stage_order": [
+        "X_i:B,A,A,B",
+        "X!:X_i"
+      ],
+      "endcap_landing": true
+    },
+    {
+      "name": "sg13g2_or2_2",
+      "family": "or2",
+      "drive": 2,
+      "inputs": [
+        "A",
+        "B"
+      ],
+      "outputs": {
+        "X": "(A+B)"
+      },
+      "stage_order": [
+        "X:X_i,X_i",
+        "X_i:B,A,A,B"
+      ],
+      "endcap_landing": true
+    },
+    {
+      "name": "sg13g2_buf_1",
+      "family": "buf",
+      "drive": 1,
+      "inputs": [
+        "A"
+      ],
+      "outputs": {
+        "X": "A"
+      },
+      "stage_order": [
+        "X_i!:A",
+        "X:X_i"
+      ],
+      "endcap_landing": true
+    }
+  ]
+}

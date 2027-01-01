@@ -9429,5 +9429,95 @@ class RowSetbackAbutment(unittest.TestCase):
             layout_of(without, cfg)
 
 
+# issue #573: cell -> (committed config set that drew it before, its width there)
+ROW_REST = {"inv_2": ("tie", 2940), "inv_4": ("tie", 4200), "nand2_2": ("tie_maze", 4200),
+            "nand3_1": ("tie_maze", 5040), "nand4_1": ("tie_maze", 6300), "nor2_2": ("tie_maze", 6300),
+            "nor3_1": ("tie_closure", 5460), "a22oi_1": ("tie_maze", 6300), "and2_1": ("tie_maze", 4200),
+            "or2_1": ("tie_maze", 5040), "or2_2": ("tie_maze", 5880), "buf_1": ("tie_maze", 3360)}
+
+
+class RowSetbackAll(unittest.TestCase):
+    """Issue #573: the other twelve tie-column masters with the row edge
+    setback, and all 17 abutted across rows and within a row. Tool-free, like
+    RowSetbackAbutment, whose report checks it reuses."""
+
+    report = RowSetbackAbutment.report
+    clean = RowSetbackAbutment.clean
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(ROW_ROOT))
+        cls.addClassCleanup(sys.path.remove, str(ROW_ROOT))
+        import sweep
+
+        cls.sweep = sweep
+        sys.path.insert(0, str(LAYOUT / "pilot"))
+        cls.addClassCleanup(sys.path.remove, str(LAYOUT / "pilot"))
+        cls.cells = sweep.drawings(sweep.ALL)
+        cls.coverage = json.loads((ROW_ROOT / "all" / "coverage.json").read_text())
+
+    def test_the_seventeen_masters_are_the_tie_column_set(self):
+        import abut_sheets
+
+        self.assertEqual(sorted(f"sg13g2_{n}" for n in self.cells), sorted(abut_sheets.CELLS))
+        self.assertEqual(set(self.cells), set(self.sweep.NEW) | set(ROW_REST))
+
+    def test_the_masters_are_fresh_and_keep_their_interfaces(self):
+        for config, count in (("rest/config.json", 11), ("a22oi/config.json", 1)):
+            r = run("--config", str(ROW_ROOT / config), "--check")
+            self.assertEqual((r.returncode, r.stdout), (0, f"gen_layouts: {count} GDS fresh\n"), r.stderr)
+        import abut
+
+        abut.ALL_CONFIGS["tie_closure"] = LAYOUT / "tie-closure" / "config.json"
+        for name, (source, old_width) in ROW_REST.items():
+            with self.subTest(cell=name):
+                old_shapes, width, _, _ = abut.placed(source, f"sg13g2_{name}")
+                shapes, new_width, _ = self.cells[name]
+                self.assertEqual((width, new_width), (old_width, old_width))
+                self.assertEqual(sorted(t for *_, t in shapes.labels), sorted(t for *_, t in old_shapes.labels))
+                self.assertEqual(off_grid_labels(shapes, 420), [])
+                top = {layer: max(b[4] for b in shapes.boxes if b[0] == layer) for layer in ("nwell", "psd")}
+                self.assertEqual(top["nwell"], 3360 - 310)
+                self.assertLessEqual(top["psd"], 3360 - 310 // 2 - 10)
+
+    def test_each_master_is_clean_and_matches(self):
+        for name in ROW_REST:
+            base, cell = self.sweep.ALL[name].parent, f"sg13g2_{name}"
+            with self.subTest(cell=cell):
+                gds = (base / "gds" / f"{cell}.gds").read_bytes()
+                shipped = name in ("inv_2", "inv_4")
+                self.clean(base / "drc" / cell, gds,
+                           ["Cnt.f", "M1.c1", "M1.d", "pSD.i", "pSD.j"] if shipped else ["pSD.i"])
+                lvs = json.loads((base / "lvs" / f"{cell}.json").read_text())
+                netlist = (base / "lvs" / "netlists" / f"{cell}.spice").read_bytes()
+                self.assertEqual((lvs["status"], lvs["error_count"], lvs["body_verification"]["status"]),
+                                 ("match", 0, "verified"))
+                self.assertEqual(lvs["environment"]["layout_sha256"], hashlib.sha256(gds).hexdigest())
+                self.assertEqual(lvs["environment"]["reference_sha256"], hashlib.sha256(netlist).hexdigest())
+
+    def test_the_sheets_are_of_all_ordered_pairs_clean_and_counted(self):
+        names = set(self.cells)
+        files = {sheet: self.sweep.gds(sheet, self.sweep.ALL) for sheet in self.sweep.SHEETS}
+        self.assertEqual(self.sweep.coverage(files, self.sweep.ALL), self.coverage)
+        self.assertEqual(self.coverage["cross_row_total"], {"expected": 38284, "measured": 38284})
+        self.assertEqual(self.coverage["by_rail"], {"vdd": 19142, "vss": 19142})
+        self.assertEqual(self.coverage["by_orient_b"], {"FS": 19142, "S": 19142})
+        _, _, clear = self.sweep.bound(self.cells)
+        for sheet, data in files.items():
+            with self.subTest(sheet=sheet):
+                found = list(self.sweep.cases(sheet, self.cells))
+                by_pair = defaultdict(list)
+                for c in found:
+                    by_pair[c["a"], c["b"]].append(c["offset_sites"])
+                    self.assertEqual([v % 420 for v in (*c["origin_a"], *c["origin_b"])], [0] * 4)
+                self.assertEqual(set(by_pair), {(a, b) for a in names for b in names})
+                self.assertEqual(len(by_pair), 289)
+                if sheet not in self.sweep.SIDE:
+                    for (a, b), offsets in by_pair.items():
+                        wa, wb = self.cells[a][1] // 420, self.cells[b][1] // 420
+                        self.assertEqual(offsets, list(range(-(wb + clear), wa + clear + 1)))
+                self.clean(ROW_ROOT / "all" / "drc" / sheet, data, ["NW.a", "pSD.b"])
+
+
 if __name__ == "__main__":
     unittest.main()

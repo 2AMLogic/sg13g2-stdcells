@@ -123,6 +123,14 @@ inverter per select. Each stage is `!((!s*a) + (s*b))` as one gate. Every device
 is one unit wide times its stage scale (the pin's stage takes `drive` and any
 `output_stage` override), **without** the series-path stack compensation above.
 
+**Split series stacks (optional cell key `"split_stacks": true`, issue #573).**
+A series stack whose devices have F > 1 fingers is written as F one-finger
+stacks side by side, each device `w / F` wide with `ng=1`, each stack with its
+own internal nodes. Pins, function and total width per gate are unchanged;
+internal-node parasitics are not those of the strapped stack. A layout then
+needs no wire joining the fingers' internal nodes. A cell with no folded series
+stack, or a node whose devices differ in finger count, is refused.
+
 **Netlist shape.** `.subckt <name> <inputs> <sorted outputs> <vdd> <vss>`; one
 device line per transistor: `<prefix><i> d g s bulk model <device_params>`.
 
