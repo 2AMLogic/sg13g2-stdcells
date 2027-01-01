@@ -128,7 +128,6 @@ import bisect
 import heapq
 import itertools
 import json
-import math
 import pathlib
 import struct
 import sys

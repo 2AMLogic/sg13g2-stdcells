@@ -250,13 +250,6 @@ class RunnerCli(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertIn("layout/lvs/current-record is missing", err.getvalue())
 
-    def preflight(self, **behaviour):
-        err = io.StringIO()
-        with mock.patch.object(run_lvs.toolchain_pin, "check_commands", **behaviour), \
-                contextlib.redirect_stderr(err):
-            rc = run_lvs.main(["--config", str(CONFIG), "--check"])
-        return rc, err.getvalue()
-
     def test_help_lists_the_flags(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as stop:
