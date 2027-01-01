@@ -6,8 +6,11 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ### 2027-01-01
 
+- **PR #579**: flow: reroute the frozen add8 netlist on the row-setback masters, DRC clean (#572)
 - **PR #576**: layout: extend staggered-row abutment closure to all 17 tie-column masters (#573)
 - **PR #575**: layout: close offset abutment for the five add8 masters
+- **Issue #572** (closed): flow: reroute the frozen add8 netlist on the DRC-closed tie-column masters
+- **Issue #570** (closed): layout/tie-closure: close row-to-row x-offset nwell and pSD DRC violations on the 17 tie-column cells and re-verify routed add8
 - **Issue #573** (closed): layout: extend staggered-row abutment closure to all 17 tie-column masters
 - **Issue #571** (closed): layout: close offset abutment for the five routed add8 masters
 
