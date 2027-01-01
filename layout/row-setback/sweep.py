@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""Offset row abutment of the five `add8` masters, on DRC sheets (issue #571).
+"""Offset row abutment of the tie-column masters, on DRC sheets (issues #571, #573).
 
     python3 layout/row-setback/sweep.py                  # write sweep/*.gds, control/*.gds, sweep/coverage.json
     python3 layout/row-setback/sweep.py --run            # the same, then `klt drc` on both decks
     python3 layout/row-setback/sweep.py --tiles REPORT   # the placement each violation of a sheet or control lies in
+
+Those are the five `add8` masters. With `--all` the sheets are of all 17
+tie-column masters instead (issue #573): all/*.gds, all/coverage.json, reports
+under all/drc/. The controls are the same two and are not run again.
 
 A sheet is one flat GDS with one placement of an ordered pair (A, B) per tile.
 
@@ -30,7 +34,7 @@ flow/records/20261231-7bfb3d2: `_155_` (`a21oi_1`, N) at (5880, 23520) nm
 below `_117_` (`inv_1`, FS) at (10500, 26880) nm. `seam_old` draws the masters
 that record routed and must fail; `seam_new` draws these and must be clean.
 
-The sheet GDS under sweep/ are not committed: they are a function of the
+The sheet GDS under sweep/ and all/ are not committed: they are a function of the
 configs, and each report records the hash of the sheet it read. Pin labels are
 dropped.
 """
@@ -62,6 +66,12 @@ NEW["o21ai_1"] = HERE / "o21ai" / "config.json"
 OLD = {n: ROOT / "layout" / "tie" / "config.json" for n in ("inv_1", "nor2_1", "a21oi_1", "o21ai_1")}
 OLD["nand2_1"] = ROOT / "layout" / "pilot" / "abuttable" / "config.json"
 CELLS = list(NEW)
+# all 17 tie-column masters (issue #573)
+ALL = {**NEW, **{n: HERE / "rest" / "config.json" for n in (
+    "inv_2", "inv_4", "nand2_2", "nand3_1", "nand4_1", "nor2_2", "nor3_1", "and2_1", "or2_1", "or2_2", "buf_1")},
+    "a22oi_1": HERE / "a22oi" / "config.json"}
+# the folder of a set's sheets -> its cells
+SETS = {"sweep": NEW, "all": ALL}
 
 CROSS = {f"{rail}_{o.lower()}": (rail, o) for rail in ("vdd", "vss") for o in ("FS", "S")}
 SIDE = {"side": ("N", "N"), "side_rm": ("N", "FN"), "side_ml": ("FN", "N")}
@@ -154,8 +164,8 @@ def compose(sheet, cells):
     return out
 
 
-def gds(sheet):
-    cells = drawings()
+def gds(sheet, configs=NEW):
+    cells = drawings(configs)
     return gl.gds_bytes(TOP, compose(sheet, cells), cells[CELLS[0]][2])
 
 
@@ -173,9 +183,9 @@ def tile_case(sheet, cells, box):
     return next(c for c in cases(sheet, cells) if c["tile"] == tile)
 
 
-def coverage(files):
+def coverage(files, configs=NEW):
     """The bounds, and each sheet's expected and measured placements."""
-    cells = drawings()
+    cells = drawings(configs)
     left, right, k = bound(cells)
     sheets = {}
     for sheet in SHEETS:
@@ -196,11 +206,11 @@ def coverage(files):
             "sheets": sheets}
 
 
-def request(name, gds_rel):
+def request(name, gds_rel, issue=571):
     """The maximal-deck request of one sheet, written beside its report."""
     return {
         "schema": "klt.drc.request/1",
-        "_comment": "issue #571, layout/row-setback/sweep.py (regenerate the GDS before running). The negative "
+        "_comment": f"issue #{issue}, layout/row-setback/sweep.py (regenerate the GDS before running). The negative "
                     "control is the baseline seam with the pre-fix masters, which must fail NW.a and pSD.b.",
         "file": gds_rel, "engine": "klayout",
         "deck_file": "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_maximal.drc",
@@ -212,20 +222,25 @@ def request(name, gds_rel):
     }
 
 
-def write():
-    files = {s: gds(s) for s in SHEETS}
-    for folder in ("sweep/drc", "control/drc"):
-        (HERE / folder).mkdir(parents=True, exist_ok=True)
+def write(folder="sweep"):
+    """The sheets, requests and coverage of the set in `folder`; with the
+    five masters', the controls too."""
+    configs = SETS[folder]
+    files = {sheet: gds(sheet, configs) for sheet in SHEETS}
+    groups = [(folder, SHEETS)] + ([("control", SEAMS)] if folder == "sweep" else [])
+    for where, names in groups:
+        (HERE / where / "drc").mkdir(parents=True, exist_ok=True)
     for name, data in files.items():
-        (HERE / "sweep" / f"{name}.gds").write_bytes(data)
-    for name in SEAMS:
-        (HERE / "control" / f"{name}.gds").write_bytes(seam_gds(name))
-    for folder, names in (("sweep", SHEETS), ("control", SEAMS)):
+        (HERE / folder / f"{name}.gds").write_bytes(data)
+    if folder == "sweep":
+        for name in SEAMS:
+            (HERE / "control" / f"{name}.gds").write_bytes(seam_gds(name))
+    for where, names in groups:
         for name in names:
-            (HERE / folder / "drc" / f"{name}.maximal.request.json").write_text(
-                json.dumps(request(name, f"../{name}.gds"), indent=1) + "\n")
-    cov = coverage(files)
-    (HERE / "sweep" / "coverage.json").write_text(json.dumps(cov, indent=1) + "\n")
+            (HERE / where / "drc" / f"{name}.maximal.request.json").write_text(
+                json.dumps(request(name, f"../{name}.gds", 571 if folder == "sweep" else 573), indent=1) + "\n")
+    cov = coverage(files, configs)
+    (HERE / folder / "coverage.json").write_text(json.dumps(cov, indent=1) + "\n")
     return cov
 
 
@@ -256,11 +271,12 @@ def drc(argv, cwd, report, gds_path, expected_exit):
             report.write_bytes(earlier)
 
 
-def run():
-    """Both decks on every sheet; the controls first. Stops at the first
+def run(sheets="sweep"):
+    """Both decks on every sheet of the set; the five masters' controls first. Stops at the first
     invocation that does not end as expected (`klt drc` exits 0 when clean and
     3 on violations)."""
-    for folder, names in (("control", list(SEAMS)), ("sweep", SHEETS)):
+    groups = ([("control", list(SEAMS))] if sheets == "sweep" else []) + [(sheets, SHEETS)]
+    for folder, names in groups:
         for name in names:
             where = HERE / folder
             gds_path = where / f"{name}.gds"
@@ -290,19 +306,22 @@ def seam_case():
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--run", action="store_true")
+    ap.add_argument("--all", action="store_true", help="the sheets of all 17 masters")
     ap.add_argument("--tiles", metavar="REPORT")
     args = ap.parse_args()
     if args.tiles:
         report = pathlib.Path(args.tiles)
         sheet = report.name.split(".")[0]
+        configs = SETS.get(report.resolve().parent.parent.name, NEW)
         for v in json.loads(report.read_text())["violations"]:
-            c = seam_case() if sheet in SEAMS else tile_case(sheet, drawings(), v["bbox"])
+            c = seam_case() if sheet in SEAMS else tile_case(sheet, drawings(configs), v["bbox"])
             print(v["rule"], c["a"], c["orient_a"], c["b"], c["orient_b"], c["rail"], c["offset_sites"])
         return 0
-    cov = write()
+    folder = "all" if args.all else "sweep"
+    cov = write(folder)
     print(f"sweep: {cov['cross_row_total']['measured']} cross-row placements "
           f"(expected {cov['cross_row_total']['expected']})")
-    return run() if args.run else 0
+    return run(folder) if args.run else 0
 
 
 if __name__ == "__main__":

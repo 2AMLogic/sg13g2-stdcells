@@ -150,6 +150,48 @@ class TopologyTest(unittest.TestCase):
         self.assertNotIn("demo_nmos", text)
 
 
+class SplitStacksTest(unittest.TestCase):
+    """The cell key `split_stacks` (issue #573): each folded series stack is
+    drawn as that many one-finger stacks side by side."""
+
+    def netlist(self, inputs, fn, **cell):
+        cfg = one_cell_cfg(inputs, {"Y": fn}, finger_max_n=1000, unit_n_nm=500)
+        cfg["cells"][0].update(cell)
+        return parse_netlist(gn.generate(cfg)["t.spice"])[1]
+
+    def test_stacks_keep_function_and_widths_and_share_no_internal_node(self):
+        pins, fn = ["A", "B", "C", "D"], "!(A*B*C*D)"
+        plain = self.netlist(pins, fn)
+        split = self.netlist(pins, fn, split_stacks=True)
+        for bits in itertools.product((0, 1), repeat=4):
+            vec = dict(zip(pins, bits))
+            self.assertEqual(switch_level(split, vec).get("Y"), gn.evaluate(gn.parse(fn), vec), vec)
+
+        def widths(devs):
+            total = {}
+            for model, _, g, _, p in devs:
+                total[model, g] = total.get((model, g), 0) + int(p["w"][:-1])
+            return total
+
+        self.assertEqual(widths(split), widths(plain))
+        stack = [d for d in split if d[0] == PROC["nmos_model"]]
+        self.assertEqual([(p["w"], p["ng"]) for *_, p in stack], [("1000n", "1")] * 8)
+        internal = [net for _, d, _, s, _ in stack for net in (d, s) if net.startswith("n")]
+        # two stacks of three nodes, each joining exactly the two devices of one stack
+        self.assertEqual(sorted(internal.count(n) for n in set(internal)), [2] * 6)
+        self.assertEqual([d for d in split if d[0] == PROC["pmos_model"]],
+                         [d for d in plain if d[0] == PROC["pmos_model"]])
+
+    def test_a_cell_with_no_folded_stack_is_refused(self):
+        for pins, fn in ((["A"], "!A"), (["A", "B"], "!(A*B)")):  # neither folds a series stack
+            with self.subTest(fn=fn), self.assertRaisesRegex(ValueError, "no folded series stack"):
+                self.netlist(pins, fn, split_stacks=True)
+
+    def test_the_key_is_a_boolean(self):
+        with self.assertRaisesRegex(ValueError, "split_stacks must be true or false"):
+            self.netlist(["A", "B"], "!(A*B)", split_stacks=1)
+
+
 class ParserTest(unittest.TestCase):
     def test_rejects_mixed_operators(self):
         for bad in ("A^B*C", "A+B^C", "A*B+C", "!(A*B+C)"):

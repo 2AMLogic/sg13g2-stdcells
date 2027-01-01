@@ -1,0 +1,99 @@
+{
+ "site_nm": 420,
+ "row_height_nm": 3360,
+ "reach_nm": 1800,
+ "overhang_nm": {
+  "left": 130,
+  "right": 0
+ },
+ "clear_sites": 5,
+ "width_nm": {
+  "inv_1": 2100,
+  "nand2_1": 2940,
+  "nor2_1": 4200,
+  "a21oi_1": 5040,
+  "o21ai_1": 5460,
+  "inv_2": 2940,
+  "inv_4": 4200,
+  "nand2_2": 4200,
+  "nand3_1": 5040,
+  "nand4_1": 6300,
+  "nor2_2": 6300,
+  "nor3_1": 5460,
+  "and2_1": 4200,
+  "or2_1": 5040,
+  "or2_2": 5880,
+  "buf_1": 3360,
+  "a22oi_1": 6300
+ },
+ "cross_row_total": {
+  "expected": 38284,
+  "measured": 38284
+ },
+ "by_rail": {
+  "vdd": 19142,
+  "vss": 19142
+ },
+ "by_orient_b": {
+  "FS": 19142,
+  "S": 19142
+ },
+ "sheets": {
+  "vdd_fs": {
+   "rail": "vdd",
+   "orient_a": "N",
+   "orient_b": "FS",
+   "expected": 9571,
+   "measured": 9571,
+   "sha256": "817b6d4f5085260411624a08c1bb382eff4bbb216e0ff20d3f6c4a7a5b9a927a"
+  },
+  "vdd_s": {
+   "rail": "vdd",
+   "orient_a": "N",
+   "orient_b": "S",
+   "expected": 9571,
+   "measured": 9571,
+   "sha256": "d9941a2ec10341b09f5d3376ebacdf3487e2161a7476c1488216198058e42c75"
+  },
+  "vss_fs": {
+   "rail": "vss",
+   "orient_a": "N",
+   "orient_b": "FS",
+   "expected": 9571,
+   "measured": 9571,
+   "sha256": "a2ced1cffb7059ed07d50f7ab0d8e93747afa75fb215d38051b1189289b0d007"
+  },
+  "vss_s": {
+   "rail": "vss",
+   "orient_a": "N",
+   "orient_b": "S",
+   "expected": 9571,
+   "measured": 9571,
+   "sha256": "c3b6c32cd425b44e3c3b11ee7649c7f38a8c3edbea32bffba0a7f749c26acf59"
+  },
+  "side": {
+   "rail": null,
+   "orient_a": "N",
+   "orient_b": "N",
+   "expected": 289,
+   "measured": 289,
+   "sha256": "ade7d6a48d84b1006514e30c3e836b3c8fe31e9fc73f475f56280ed3b1faf6df"
+  },
+  "side_rm": {
+   "rail": null,
+   "orient_a": "N",
+   "orient_b": "FN",
+   "expected": 289,
+   "measured": 289,
+   "sha256": "67dd5ecdb554242f0a4547d04ec0c26b52600aafe2d6f7364c503671984913e9"
+  },
+  "side_ml": {
+   "rail": null,
+   "orient_a": "FN",
+   "orient_b": "N",
+   "expected": 289,
+   "measured": 289,
+   "sha256": "71895dfbe9e1e5e11a79b941af3db4fb852008238df6de43634e0f56c2a0eb6f"
+  }
+ }
+}

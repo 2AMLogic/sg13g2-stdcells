@@ -253,6 +253,41 @@ class Cell:
                          else top[gate])
                         for i, (kind, drn, gate, src, w_nm, ng) in enumerate(self.devices)]
 
+    def split_stacks(self):
+        """Redraw each folded series stack of F fingers as F one-finger stacks
+        side by side (cell key `split_stacks`, issue #573): the same pins,
+        function and total widths, but no finger shares an internal node with
+        another, so no layout has to strap those nodes together. The first
+        stack keeps the node names. A series node whose devices differ in
+        finger count, or that a gate reads, has no such split and is refused."""
+        internal = re.compile(r"n\d+")
+        at = {}  # internal node -> the devices on its diffusion
+        for i, (_, d, _, s, _, _) in enumerate(self.devices):
+            for net in (d, s):
+                if internal.fullmatch(net):
+                    at.setdefault(net, []).append(i)
+        stacks = {}  # device index -> the fingers of the stack it is in
+        for net, on in sorted(at.items()):
+            counts = {self.devices[i][5] for i in on}
+            if len(counts) != 1 or any(gate == net for _, _, gate, _, _, _ in self.devices):
+                raise ValueError(f"cell {self.name!r}: split_stacks cannot split the series node {net}")
+            stacks.update(dict.fromkeys(on, counts.pop()))
+        if not any(f > 1 for f in stacks.values()):
+            raise ValueError(f"cell {self.name!r}: split_stacks finds no folded series stack to split")
+        copies = {}  # (internal node, copy) -> its name
+
+        def node(net, k):
+            if k == 0 or not internal.fullmatch(net):
+                return net
+            if (net, k) not in copies:
+                copies[net, k] = self.node()
+            return copies[net, k]
+
+        split = [(kind, node(d, k), g, node(s, k), w // stacks[i], 1)
+                 for k in range(max(stacks.values()))
+                 for i, (kind, d, g, s, w, _) in enumerate(self.devices) if k < stacks.get(i, 0)]
+        self.devices = [d for i, d in enumerate(self.devices) if i not in stacks] + split
+
     def network(self, tree, kind, top, bot, signal, unit, scale, outside=0, kept=None):
         """Emit tree between top and bot. `kind` n: AND=series; p: AND=parallel."""
         if tree[0] == "lit":
@@ -363,6 +398,8 @@ def build(cell, proc, min_finger_nm=0, out_units=None):
             c.stage(g, mid, signal, max(1, drive // 2))
             c.inverter(mid, pin, drive, out_units)
     c.reconcile_gate_fingers()
+    if cell.get("split_stacks"):
+        c.split_stacks()
     return c
 
 
@@ -515,6 +552,8 @@ def validate(config):
         if not c["outputs"]:
             raise ValueError(f"cell {c['name']!r}: no outputs")
         _check_pins(c, proc)
+        if not isinstance(c.get("split_stacks", False), bool):
+            raise ValueError(f"cell {c['name']!r}: split_stacks must be true or false")
         if "topology" in c:
             _check_mux_tree(c)
         for pin, fn in c["outputs"].items():
