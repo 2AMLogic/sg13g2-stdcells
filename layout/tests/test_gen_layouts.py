@@ -9230,5 +9230,204 @@ class TieColumnClosure(unittest.TestCase):
                 self.assertEqual(sorted(r for a, b, r in found[suffix] if (a, b) == pair), TIE_MAZE_OPEN[name])
 
 
+ROW_ROOT = LAYOUT / "row-setback"
+ROW_CURATED_DECK = "sha256:ab07a18805eeeba05be85895e1f7f657cf6e1a67bb6850dd9d7f435c39c7756f"
+
+
+class RowSetbackAbutment(unittest.TestCase):
+    """Issue #571: the five `add8` masters with their well and PMOS implant set
+    back from the top row edge, abutted across rows at every x offset.
+    Tool-free: the sheets are regenerated and hashed against the reports."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(ROW_ROOT))
+        cls.addClassCleanup(sys.path.remove, str(ROW_ROOT))
+        import sweep
+
+        cls.sweep = sweep
+        cls.cells = sweep.drawings()
+        cls.coverage = json.loads((ROW_ROOT / "sweep" / "coverage.json").read_text())
+
+    def report(self, path, gds, suffix):
+        d = json.loads(path.with_name(path.name + suffix).read_text())
+        self.assertEqual(d["provenance"]["input"]["content_hash"], "sha256:" + hashlib.sha256(gds).hexdigest())
+        if suffix == ".maximal.json":
+            self.assertEqual(d["provenance"]["deck"]["content_hash"], self.sweep.MAXIMAL_DECK)
+            self.assertIs(d["coverage_assertion"]["satisfied"], True)
+        else:
+            self.assertEqual(d["provenance"]["deck"]["content_hash"], ROW_CURATED_DECK)
+        return d
+
+    def clean(self, path, gds, control):
+        """Both reports clean, and the maximal one's negative control passed
+        with exactly the rule categories in `control`."""
+        for suffix in (".json", ".maximal.json"):
+            d = self.report(path, gds, suffix)
+            self.assertEqual((d["status"], d["violation_count"]), ("clean", 0), path.name + suffix)
+        nc = d.get("negative_control")
+        self.assertIsNotNone(nc, path.name)
+        self.assertEqual((nc["status"], nc["rules_found"]), ("passed", control), path.name)
+
+    def test_the_masters_are_fresh_and_keep_their_pins(self):
+        for config, count in (("config.json", 4), ("o21ai/config.json", 1)):
+            r = run("--config", str(ROW_ROOT / config), "--check")
+            self.assertEqual((r.returncode, r.stdout), (0, f"gen_layouts: {count} GDS fresh\n"), r.stderr)
+        old = self.sweep.drawings(self.sweep.OLD)
+        for name, (shapes, width, _) in self.cells.items():
+            with self.subTest(cell=name):
+                self.assertEqual(sorted(t for *_, t in shapes.labels), sorted(t for *_, t in old[name][0].labels))
+                self.assertEqual(off_grid_labels(shapes, 420), [])
+        self.assertEqual({n: (old[n][1], self.cells[n][1]) for n in self.cells},
+                         {"inv_1": (2100, 2100), "nand2_1": (2940, 2940), "nor2_1": (4200, 4200),
+                          "a21oi_1": (5040, 5040), "o21ai_1": (4620, 5460)})
+
+    def test_the_well_and_implant_stand_back_from_the_top_edge(self):
+        for name, (shapes, _, _) in self.cells.items():
+            with self.subTest(cell=name):
+                top = {layer: max(b[4] for b in shapes.boxes if b[0] == layer) for layer in ("nwell", "psd")}
+                self.assertEqual(top["nwell"], 3360 - 310)
+                self.assertLessEqual(top["psd"], 3360 - 310 // 2 - 10)
+                self.assertLess(max(b[4] for b in shapes.boxes if b[0] in ("activ", "gatpoly")), 3360)
+
+    def test_each_master_is_clean_and_matches(self):
+        for name, config in self.sweep.NEW.items():
+            base, cell = config.parent, f"sg13g2_{name}"
+            with self.subTest(cell=cell):
+                gds = (base / "gds" / f"{cell}.gds").read_bytes()
+                shipped = name in ("inv_1", "nand2_1")  # the others are controlled by `tie/control/`
+                self.clean(base / "drc" / cell, gds,
+                           ["Cnt.f", "M1.c1", "M1.d", "pSD.i", "pSD.j"] if shipped else ["pSD.i"])
+                lvs = json.loads((base / "lvs" / f"{cell}.json").read_text())
+                netlist = (base / "lvs" / "netlists" / f"{cell}.spice").read_bytes()
+                self.assertEqual((lvs["status"], lvs["error_count"], lvs["body_verification"]["status"]),
+                                 ("match", 0, "verified"))
+                self.assertEqual(lvs["environment"]["layout_sha256"], hashlib.sha256(gds).hexdigest())
+                self.assertEqual(lvs["environment"]["reference_sha256"], hashlib.sha256(netlist).hexdigest())
+
+    def test_the_baseline_seam_fails_before_and_is_clean_after(self):
+        where = ROW_ROOT / "control"
+        for name in self.sweep.SEAMS:
+            self.assertEqual((where / f"{name}.gds").read_bytes(), self.sweep.seam_gds(name), name)
+        boxes = [{"left": 10370, "bottom": 26594, "right": 10920, "top": 27166},
+                 {"left": 10920, "bottom": 26571, "right": 10950, "top": 27189}]
+        for suffix, rules in ((".json", ("nwell.width.1", "psd.space.1")), (".maximal.json", ("NW.a", "pSD.b"))):
+            d = self.report(where / "drc" / "seam_old", (where / "seam_old.gds").read_bytes(), suffix)
+            self.assertEqual([(v["rule"], v["bbox"]) for v in d["violations"]], list(zip(rules, boxes)))
+        self.clean(where / "drc" / "seam_new", (where / "seam_new.gds").read_bytes(), ["NW.a", "pSD.b"])
+
+    def test_the_sheets_hold_every_ordered_pair_at_every_offset(self):
+        names = {"inv_1", "nand2_1", "nor2_1", "a21oi_1", "o21ai_1"}
+        self.assertEqual(set(self.cells), names)
+        _, _, clear = self.sweep.bound(self.cells)
+        reached = self.sweep.REACH_NM
+        combos = set()
+        for sheet in self.sweep.SHEETS:
+            with self.subTest(sheet=sheet):
+                found = list(self.sweep.cases(sheet, self.cells))
+                self.assertEqual([c["tile"] for c in found], list(range(self.sweep.expected_count(self.cells, sheet))))
+                by_pair = defaultdict(list)
+                for c in found:
+                    by_pair[c["a"], c["b"]].append(c["offset_sites"])
+                self.assertEqual(set(by_pair), {(a, b) for a in names for b in names})
+                if sheet in self.sweep.SIDE:
+                    continue
+                combos.add((found[0]["rail"], found[0]["orient_a"], found[0]["orient_b"]))
+                for (a, b), offsets in by_pair.items():
+                    wa, wb = self.cells[a][1], self.cells[b][1]
+                    self.assertEqual(offsets, list(range(offsets[0], offsets[-1] + 1)))
+                    # past touching on both sides by more than any rule reaches, drawn overhang included
+                    drawn = lambda n: (min(s[1] for s in self.cells[n][0].boxes), max(s[3] for s in self.cells[n][0].boxes))
+                    orient_b = found[0]["orient_b"]
+                    b0, b1 = drawn(b) if orient_b == "FS" else (wb - drawn(b)[1], wb - drawn(b)[0])
+                    self.assertGreaterEqual(offsets[-1] * 420 + b0 - drawn(a)[1], reached, (a, b))
+                    self.assertGreaterEqual(drawn(a)[0] - (offsets[0] * 420 + b1), reached, (a, b))
+                    self.assertTrue({-wb // 420, 0, wa // 420} <= set(offsets))
+        self.assertEqual(combos, {(r, "N", o) for r in ("vdd", "vss") for o in ("FS", "S")})
+        self.assertEqual(clear, self.coverage["clear_sites"])
+
+    def test_the_sheets_are_clean_and_the_counts_are_recorded(self):
+        files = {sheet: self.sweep.gds(sheet) for sheet in self.sweep.SHEETS}
+        self.assertEqual(self.sweep.coverage(files), self.coverage)
+        self.assertEqual(self.coverage["cross_row_total"], {"expected": 2980, "measured": 2980})
+        self.assertEqual(self.coverage["by_rail"], {"vdd": 1490, "vss": 1490})
+        self.assertEqual(self.coverage["by_orient_b"], {"FS": 1490, "S": 1490})
+        for sheet, data in files.items():
+            with self.subTest(sheet=sheet):
+                self.assertEqual(self.coverage["sheets"][sheet]["expected"], self.coverage["sheets"][sheet]["measured"])
+                self.clean(ROW_ROOT / "sweep" / "drc" / sheet, data, ["NW.a", "pSD.b"])
+                # nothing dropped: every box of every placed cell is on the sheet
+                boxes = sum(len(self.cells[c["a"]][0].boxes) + len(self.cells[c["b"]][0].boxes)
+                            for c in self.sweep.cases(sheet, self.cells))
+                self.assertEqual(len(self.sweep.compose(sheet, self.cells).boxes), boxes)
+
+    def test_a_marker_names_its_placement(self):
+        for case in list(self.sweep.cases("vdd_s", self.cells))[::97]:
+            x, y = case["origin_a"]
+            box = {"left": x - 100, "bottom": y + 3000}
+            self.assertEqual(self.sweep.tile_case("vdd_s", self.cells, box), case)
+
+    def test_a_marker_of_a_control_names_the_seam(self):
+        for name in self.sweep.SEAMS:
+            report = ROW_ROOT / "control" / "drc" / f"{name}.maximal.json"
+            if name == "seam_new":
+                report = report.with_name("seam_old.maximal.json")
+            out = io.StringIO()
+            with patch.object(sys, "argv", ["sweep.py", "--tiles", str(report)]), \
+                    contextlib.redirect_stdout(out):
+                self.assertEqual(self.sweep.main(), 0)
+            self.assertEqual(out.getvalue().splitlines(),
+                             [f"{rule} a21oi_1 N inv_1 FS vdd 11" for rule in ("NW.a", "pSD.b")])
+
+    def test_a_run_rejects_a_failed_or_stale_drc(self):
+        '''A checkout already holds reports, so a failing `klt` must not be
+        able to leave them to be read as this run's verdict.'''
+        gds = ROW_ROOT / "control" / "seam_new.gds"
+        current = "sha256:" + hashlib.sha256(gds.read_bytes()).hexdigest()
+        earlier = json.dumps({"status": "clean", "provenance": {"input": {"content_hash": current}}})
+        stale = json.dumps({"provenance": {"input": {"content_hash": "sha256:0"}}})
+        with tempfile.TemporaryDirectory() as tmp:
+            report = pathlib.Path(tmp) / "report.json"
+
+            def drc(code, writes):
+                script = "import pathlib, sys\n"
+                if writes is not None:
+                    script += f"pathlib.Path({str(report)!r}).write_text({writes!r})\n"
+                script += f"print('tool diagnostic', file=sys.stderr)\nsys.exit({code})"
+                report.write_text(earlier)
+                return self.sweep.drc([sys.executable, "-c", script], tmp, report, gds, 0)
+
+            for code, writes, message in ((1, None, "exit 1, expected 0\ntool diagnostic"),
+                                          (3, earlier, "exit 3, expected 0"),
+                                          (0, None, "wrote no report"),
+                                          (0, stale, "not of the current seam_new.gds")):
+                with self.subTest(message=message):
+                    with self.assertRaisesRegex(RuntimeError, message):
+                        drc(code, writes)
+                    self.assertEqual(report.read_text(), earlier)
+            self.assertEqual(drc(0, earlier), json.loads(earlier))
+
+    def test_the_setback_rule_is_checked(self):
+        cfg = json.loads((ROW_ROOT / "config.json").read_text())
+        cell = cfg["cells"][0]
+        for value, exc, message in ((305, ValueError, "multiple of the 10 nm grid"),
+                                    (320, gl.PlaceError, "under its enclosure")):
+            with self.subTest(value=value):
+                bad = copy.deepcopy(cfg)
+                bad["layout"]["rules"]["row_edge_setback_nm"] = value
+                with self.assertRaisesRegex(exc, message):
+                    layout_of(cell, bad) if exc is gl.PlaceError else gl.validate(bad)
+        bad = copy.deepcopy(cfg)
+        del bad["layout"]["tap_column_nm"]
+        for key in ("psd_min_area_nm2", "well_tie_min_height_nm", "nwell_edge_strip_nm", "tap_implant_enc_nm"):
+            del bad["layout"]["rules"][key]
+        with self.assertRaisesRegex(ValueError, "row_edge_setback_nm needs"):
+            gl.validate(bad)
+        with self.assertRaisesRegex(gl.PlaceError, "maze plan"):
+            without = copy.deepcopy(cell)
+            del without["stage_order"]
+            layout_of(without, cfg)
+
+
 if __name__ == "__main__":
     unittest.main()

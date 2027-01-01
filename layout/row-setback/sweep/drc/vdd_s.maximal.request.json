@@ -1,0 +1,19 @@
+{
+ "schema": "klt.drc.request/1",
+ "_comment": "issue #571, layout/row-setback/sweep.py (regenerate the GDS before running). The negative control is the baseline seam with the pre-fix masters, which must fail NW.a and pSD.b.",
+ "file": "../vdd_s.gds",
+ "engine": "klayout",
+ "deck_file": "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_maximal.drc",
+ "top": "sheet",
+ "deck_vars": {
+  "topcell": "sheet"
+ },
+ "min_klayout_version": "0.30.12",
+ "timeout_s": 3600,
+ "negative_control": "../../control/seam_old.gds",
+ "negative_control_categories": "NW.a,pSD.b",
+ "expect_rule_categories_file": "../../../pilot/drc/sg13g2_maximal.categories.txt",
+ "expect_deck_hash": "sha256:9516612355c2d96aaffd15281727816b52cda43beffbcc54df42488aaac812db",
+ "output": "vdd_s.maximal.json",
+ "portable_paths": true
+}

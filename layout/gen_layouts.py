@@ -154,7 +154,7 @@ LAYOUT_INT_KEYS = ("row_height_nm", "gate_pitch_nm", "channel_tracks", "n_diff_y
 OPTIONAL_LAYOUT_KEYS = ("routing_grid_nm", "tap_column_nm", "cell_width_step_nm")
 OPTIONAL_RULE_KEYS = ("cont_to_poly_nm", "m1_enc_cont_nm", "m1_min_area_nm2", "tap_implant_enc_nm",
                       "psd_min_area_nm2", "well_tie_min_height_nm",
-                      "nwell_edge_strip_nm")
+                      "nwell_edge_strip_nm", "row_edge_setback_nm")
 # Issue #529: `tap_column_nm` moves both body ties off the rails into a column
 # that much wider at the cell's left edge, so nothing but Metal1 and the PMOS
 # implant and n-well (both drawn to the row edge) meets a mirrored row. Poly
@@ -174,6 +174,10 @@ OPTIONAL_RULE_KEYS = ("cont_to_poly_nm", "m1_enc_cont_nm", "m1_min_area_nm2", "t
 # both stands back from the side edges around the strip itself (maze plan
 # only), widening the cell until it stands half a well space in from the right
 # edge, as it must beside a mirrored copy (NW.b).
+# `row_edge_setback_nm` (issue #571; maze plan with `tap_column_nm` only) ends
+# the n-well that far under the top row edge and stops the PMOS implant at its
+# enclosure of the strip, so neither layer meets the mirrored row's at any x
+# offset: at half a well space, the two rows' wells stand a whole space apart.
 
 
 def routing_grid_nm(lay):
@@ -242,12 +246,15 @@ def validate_layout(config):
             raise ValueError("layout.rules.nwell_edge_strip_nm needs layout.tap_column_nm")
         if rules.get("well_tie_min_height_nm", 0) > rules["nwell_edge_strip_nm"]:
             raise ValueError("layout.rules.well_tie_min_height_nm may not exceed nwell_edge_strip_nm")
+    if "row_edge_setback_nm" in rules and "tap_column_nm" not in lay:
+        raise ValueError("layout.rules.row_edge_setback_nm needs layout.tap_column_nm")
     # These move drawn edges across the whole cell, contacts included.
     grid = gn.grid_nm(config.get("process") or {})
     for where, obj, k in (("layout", lay, "tap_column_nm"), ("layout", lay, "cell_width_step_nm"),
                           ("layout.rules", rules, "tap_implant_enc_nm"),
                           ("layout.rules", rules, "well_tie_min_height_nm"),
-                          ("layout.rules", rules, "nwell_edge_strip_nm")):
+                          ("layout.rules", rules, "nwell_edge_strip_nm"),
+                          ("layout.rules", rules, "row_edge_setback_nm")):
         if k in obj and obj[k] % grid:
             raise ValueError(f"{where}.{k} must be a multiple of the {grid} nm grid")
     if "nwell_to_edges" in lay and not isinstance(lay["nwell_to_edges"], bool):
@@ -1967,6 +1974,8 @@ def _layout_pairing(cell, proc, lay, ndevs, pdevs, pairing, *, allow_shared=Fals
     sub_y0 = sub_y1 - tap_h
     well_y1 = well_y0 + tap_h
     # The tap column (issue #529): `_tie_column` places it or refuses.
+    if "row_edge_setback_nm" in R:
+        raise PlaceError("row_edge_setback_nm is drawn by the maze plan (stage_order) only")
     if tap_col:
         if p_y1 - p_y0 > R.get("nwell_edge_strip_nm", H):
             raise PlaceError(f"nwell_edge_strip_nm={R['nwell_edge_strip_nm']} nm is under the {p_y1 - p_y0} nm PMOS "
@@ -2933,19 +2942,26 @@ def _layout_routed(cell, proc, lay, devices):
             heights_of.append(tall)
         profiles.append(heights_of)
     S.box("nsd", ax0 - sd, n_y0 - sd, ax1 + sd, n_y1 + sd)
+    # The top of the n-well, and of the PMOS implant that runs to the cell edges.
+    setback = R.get("row_edge_setback_nm", 0)
+    well_top = H - setback
+    imp_top = p_y1 + sd if setback else max(p_y1 + sd, H)
+    if setback and well_top - p_y1 < max(R["nwell_enc_pactiv_nm"], R["nwell_enc_nactiv_nm"]):
+        raise PlaceError(f"row_edge_setback_nm={setback} nm leaves the n-well {well_top - p_y1} nm over the PMOS "
+                         "strip, under its enclosure (nwell_enc_pactiv_nm, nwell_enc_nactiv_nm)")
     # The line down to which the n-well and PMOS implant run to the cell edges,
     # when the PMOS strip is deeper than `nwell_edge_strip_nm`.
     edge_y0 = p_y1 - R["nwell_edge_strip_nm"] if deep else None
     if edge_y0 is not None:
         # Above the line as without it; under it, only the strip's own
         # enclosure, short of both side edges.
-        S.box("psd", ax0 - sd, edge_y0 - sd, max(ax1 + sd, W), max(p_y1 + sd, H))
+        S.box("psd", ax0 - sd, edge_y0 - sd, max(ax1 + sd, W), imp_top)
         S.box("psd", ax0 - sd, p_y0 - sd, ax1 + sd, p_y1)
     elif tap_col:
         # To the top and right cell edges, where the mirrored or next cell's
         # implant merges with it, and past them where its enclosure of the
         # PMOS strip needs more.
-        S.box("psd", ax0 - sd, p_y0 - sd, max(ax1 + sd, W), max(p_y1 + sd, H))
+        S.box("psd", ax0 - sd, p_y0 - sd, max(ax1 + sd, W), imp_top)
     else:
         S.box("psd", ax0 - sd, p_y0 - sd, ax1 + sd, p_y1 + sd)
     for gx, _, on_n, on_p in gates:
@@ -2969,7 +2985,7 @@ def _layout_routed(cell, proc, lay, devices):
         left, right = min(min(ax0 - nwe, 0), tap_x0 - R["nwell_enc_nactiv_nm"]), max(ax1 + nwe, W)
         # As under a PMOS strip that reaches down to the well tie's bottom.
         bottom = min(wt_y0 - nwe, wt_y0 - R["nwell_enc_nactiv_nm"])
-        S.box("nwell", left, bottom, right, H)
+        S.box("nwell", left, bottom, right, well_top)
         if edge_y0 is not None:
             # The deeper well: the strip's own enclosure, clear of the next
             # cell's substrate tie (NW.f) and of a like well beside it (NW.b).

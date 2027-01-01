@@ -1,0 +1,19 @@
+{
+  "schema": "klt.drc.request/1",
+  "_comment": "issue #571: the pinned maximal deck on this cell alone; the negative control is the shipped cell of the same name, which must fail the five rules the curated deck does not model.",
+  "file": "../gds/sg13g2_nand2_1.gds",
+  "engine": "klayout",
+  "deck_file": "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_maximal.drc",
+  "top": "sg13g2_nand2_1",
+  "deck_vars": {
+    "topcell": "sg13g2_nand2_1"
+  },
+  "min_klayout_version": "0.30.12",
+  "timeout_s": 300,
+  "negative_control": "../../../layout/gds/sg13g2_nand2_1.gds",
+  "negative_control_categories": "Cnt.f,M1.c1,M1.d,pSD.i,pSD.j",
+  "expect_rule_categories_file": "../../../layout/pilot/drc/sg13g2_maximal.categories.txt",
+  "expect_deck_hash": "sha256:9516612355c2d96aaffd15281727816b52cda43beffbcc54df42488aaac812db",
+  "output": "sg13g2_nand2_1.maximal.json",
+  "portable_paths": true
+}

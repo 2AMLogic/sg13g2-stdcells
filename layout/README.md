@@ -208,8 +208,17 @@ is widened until that part ends half `nwell_space_nm` inside the right edge, so
 a mirrored copy does not notch the well. Maze plan (`stage_order`) only; the
 pattern plans refuse such a strip.
 
+A seventh, `row_edge_setback_nm` (under `rules`, issue #571), lets rows offset
+in x abut. The n-well otherwise ends on the top row edge, so two rows' wells and
+PMOS implants meet across VDD in a sliver or a slot whenever their cells do not
+line up (`NW.a`, `pSD.b`). With the key the n-well ends that far under the edge
+and the implant stops at its enclosure of the PMOS strip; at half
+`nwell_space_nm` the two rows' wells stand a whole space apart. It is refused
+where it would leave the well under its enclosure of the strip. Maze plan with
+`tap_column_nm` only.
+
 `tap_column_nm`, `tap_implant_enc_nm`, `well_tie_min_height_nm`,
-`nwell_edge_strip_nm` and `cell_width_step_nm` must be
+`nwell_edge_strip_nm`, `row_edge_setback_nm` and `cell_width_step_nm` must be
 multiples of the process grid, so that no contact leaves it. With
 `tap_column_nm` the finished cell is also measured against a copy of itself,
 moved along the row and mirrored about each of its four edges. It is refused
@@ -3862,6 +3871,15 @@ row of them. Under `layout/erc-spec.json` unchanged all fail on the substrate
 strip above the n-well; with the enclosing substrate asserted (`well_boxes`)
 all are clean. The assumption, the negative controls and the klt build (not the
 pinned one) are in [`tie-erc/RECORD.md`](tie-erc/RECORD.md).
+
+### Offset row abutment of the `add8` masters (issue #571)
+
+`layout/row-setback/` redraws `inv_1`, `nand2_1`, `nor2_1`, `a21oi_1` and
+`o21ai_1` with `row_edge_setback_nm` and holds the DRC sweep of all their
+ordered pairs at every x offset across both rails
+(`layout/row-setback/sweep.py`). `o21ai_1` is 840 nm wider than in `layout/tie/`.
+The other twelve column cells are not redrawn. See
+[`row-setback/RECORD.md`](row-setback/RECORD.md).
 
 ### Recorded notch and break controls (issues #86, #169)
 
