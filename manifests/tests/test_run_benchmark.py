@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -1681,3 +1682,45 @@ def test_check_rejects_an_altered_tie_pair_record(tmp_path, capsys, edit, messag
     edit(record)
     assert _check_pair(record) == 1
     assert message in capsys.readouterr().err
+
+
+def test_check_of_a_pair_record_needs_no_scratch_file(monkeypatch, capsys):
+    """The vectors are held to bytes generated in memory, so the check reads a record on a host
+    that cannot create a temporary file (issue #555)."""
+    def refuse(*args, **kwargs):
+        raise OSError("no scratch space")
+
+    for name in ("TemporaryDirectory", "TemporaryFile", "NamedTemporaryFile", "mkdtemp", "mkstemp"):
+        monkeypatch.setattr(tempfile, name, refuse)
+    assert _check_pair(TIE_RECORD) == 0, capsys.readouterr().err
+
+
+# --- the add8 pair's seeded stimulus ---------------------------------------------------------
+
+
+def test_writer_writes_the_seeded_bytes_and_returns_the_words(tmp_path):
+    """`write_vectors` writes `seeded_vectors`' bytes unchanged and returns its words. Each
+    LF-ended line decodes to its word, so the file a simulation reads and the first and last
+    vector a summary names are one sequence (issue #555)."""
+    vectors, encoded = run_benchmark.seeded_vectors()
+    assert run_benchmark.write_vectors(tmp_path / "vectors.txt") == vectors
+    assert (tmp_path / "vectors.txt").read_bytes() == encoded
+    rng = random.Random(run_benchmark.SEED)
+    assert vectors == [rng.getrandbits(17) for _ in range(run_benchmark.VECTOR_COUNT)]
+    assert b"\r" not in encoded and encoded.endswith(b"\n")
+    lines = encoded.decode("ascii").split("\n")[:-1]
+    assert [len(line) for line in lines] == [len("aa bb c")] * len(vectors)
+    fields = [[int(field, 16) for field in line.split(" ")] for line in lines]
+    assert [a << 9 | b << 1 | cin for a, b, cin in fields] == vectors
+
+
+def test_committed_add8_records_hold_the_seeded_bytes():
+    """Every committed add8 record's `vectors.txt` is byte for byte what the writer generates,
+    and its summary names that sequence's first and last word (issue #555)."""
+    vectors, encoded = run_benchmark.seeded_vectors()
+    recorded = sorted((run_benchmark.ROOT / "flow/records").glob("*/vectors.txt"))
+    assert recorded
+    for path in recorded:
+        assert path.read_bytes() == encoded, path
+        stimulus = json.loads((path.parent / "benchmark.json").read_text())["stimulus"]
+        assert (stimulus["first_vector"], stimulus["last_vector"]) == (vectors[0], vectors[-1]), path
