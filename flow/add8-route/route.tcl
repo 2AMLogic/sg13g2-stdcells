@@ -57,7 +57,12 @@ puts "ROUTE instances = [llength [$block getInsts]]"
 puts "ROUTE stage = global_route"
 global_route -guide_file $::env(ROUTE_OUT)/route.guide
 puts "ROUTE stage = pin_access"
-pin_access -verbose 1 -min_access_points 1
+# One access point per pin (the tie-column run) leaves no valid access pattern
+# for the row-setback `nand2_1` (DRT-0085, issue #572): that run sets
+# ROUTE_DEFAULT_ACCESS_POINTS and takes the router's default.
+set access {-min_access_points 1}
+if { [info exists ::env(ROUTE_DEFAULT_ACCESS_POINTS)] } { set access {} }
+pin_access -verbose 1 {*}$access
 puts "ROUTE stage = detailed_route"
 detailed_route -output_drc $::env(ROUTE_OUT)/route.drc.rpt -verbose 1
 puts "ROUTE stage = report"

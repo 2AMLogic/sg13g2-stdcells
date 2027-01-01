@@ -341,3 +341,48 @@ def test_pdk_path_is_literal_and_no_startup_file_is_read(tmp_path, monkeypatch):
         path, content = seen["stream"][key]
         assert content == text
         assert "$" not in path
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, REPO / f"flow/add8-route/{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_setback_inputs_are_what_the_generator_writes():
+    """The LEF and Liberty follow from the frozen masters; the tables are retained."""
+    views = load("setback_views")
+    files = views.build()
+    assert {p.name: p.read_bytes() for p in views.OUT.iterdir()} == files
+    sidecar = json.loads(files[views.LIBERTY_NAME + ".provenance"])
+    assert {n: c["gds_sha256"] for n, c in sidecar["cells"].items()} == route.SETBACK_GDS
+    old = views.cell_blocks(views.BASE_LIBERTY.read_text())
+    new = views.cell_blocks(files[views.LIBERTY_NAME].decode())
+    assert sorted(new) == sorted(route.SETBACK_GDS)
+    strip = views.gen_abstracts.strip_areas
+    for name, block in new.items():
+        assert strip(f"library (x) {{\n{block}}}\n") == strip(f"library (x) {{\n{old[name]}}}\n")
+        assert sidecar["cells"][name]["area_um2"] in block
+
+
+def test_setback_inputs_are_checked(tmp_path, monkeypatch):
+    copy = load("run")
+    assert copy.INPUTS == route.INPUTS and copy.ISSUE == 565
+    copy.select_views("row-setback")
+    benchmark = json.loads(copy.BENCHMARK.read_text())
+    copy.check_setback_inputs(benchmark)
+    for name in ("CELL_LEF", "LIBERTY", "NETLIST"):
+        changed = tmp_path / name
+        changed.write_bytes(getattr(copy, name).read_bytes() + b"\n")
+        with monkeypatch.context() as patch:
+            patch.setattr(copy, name, changed)
+            with pytest.raises(SystemExit, match="differs from the one"):
+                copy.check_setback_inputs(benchmark)
+    sidecar = json.loads(copy.PROVENANCE.read_text())
+    sidecar["cells"]["sg13g2_inv_1"]["gds_sha256"] = "0" * 64
+    changed = tmp_path / "provenance"
+    changed.write_text(json.dumps(sidecar))
+    monkeypatch.setattr(copy, "PROVENANCE", changed)
+    with pytest.raises(SystemExit, match="five masters"):
+        copy.check_setback_inputs(benchmark)

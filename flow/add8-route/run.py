@@ -2,6 +2,11 @@
 """Place and route the recorded add8 own leg on the tie-column LEF (issue #565).
 
     PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/add8-route/run.py [--record ID]
+        [--views {tie,row-setback}]
+
+`--views` picks the frozen LEF, Liberty and drawings: `tie` (default, issue #565)
+or `row-setback`, the masters of issue #571 (issue #572), built by
+`setback_views.py`. The netlist is the same for both.
 
 Writes a new `flow/records/<ID>/` (default `<UTC date>-<short HEAD>`): the
 OpenROAD log, placed and routed DEF, router violation report, the streamed GDS,
@@ -42,6 +47,26 @@ MAXIMAL_TEMPLATE = REPO / "layout/tie/drc/sg13g2_a21oi_1.maximal.request.json"
 MAXIMAL_CATEGORIES = REPO / "layout/pilot/drc/sg13g2_maximal.categories.txt"
 CONTROL_GDS = REPO / "layout/tie/control/gds/sg13g2_a21oi_1.gds"
 UNAVAILABLE = "unavailable"
+ISSUE, VIEWS = 565, "tie"
+# The masters of issue #571 as its record verified them (layout/row-setback/RECORD.md).
+SETBACK_GDS = {
+    "sg13g2_a21oi_1": "fec523967d6f4a5c9566a8708fa6ee490e4f0a86750f9ccf0365aa64db218cd6",
+    "sg13g2_inv_1": "4ec84ff20cb63f2c9b9c0aaccd86a07e7b7729f6d63a8a3dd3247c02acc62722",
+    "sg13g2_nand2_1": "77fc4491d3f12960f36233202c9c8f803757fb7f52e244dfb8c8fdfc8d9aa6fd",
+    "sg13g2_nor2_1": "0d40b209a4714b21428dff4dd7103d5b06a30512eb0ae5c94d18786bddd74ebd",
+    "sg13g2_o21ai_1": "f8b7ca242c631d76a19751a24c71213a46ef54990e48521772f79bbf480c7435",
+}
+
+
+def select_views(name: str) -> None:
+    """Point the run at one frozen input set."""
+    global INPUTS, CELL_LEF, LIBERTY, PROVENANCE, ISSUE, VIEWS
+    if name == "row-setback":
+        INPUTS = HERE / "inputs/row-setback"
+        CELL_LEF = INPUTS / "sg13g2_stdcells_add8_setback.lef"
+        LIBERTY = INPUTS / "sg13g2_stdcells_add8_setback_tt_1p20v_25c.lib"
+        PROVENANCE = Path(str(LIBERTY) + ".provenance")
+        ISSUE, VIEWS = 572, name
 
 
 def sha256(path: Path) -> str:
@@ -199,6 +224,18 @@ def check_recorded_inputs(benchmark: dict) -> None:
                              f"{BENCHMARK.relative_to(REPO)}")
 
 
+def check_setback_inputs(benchmark: dict) -> None:
+    """The benchmarked netlist, the #571 masters, and views matching their sidecar."""
+    sidecar = json.loads(PROVENANCE.read_text())
+    if sha256(NETLIST) != benchmark["legs"]["own"]["netlist_sha256"]:
+        raise SystemExit(f"{NETLIST.name} differs from the one recorded in {BENCHMARK.relative_to(REPO)}")
+    if {name: cell["gds_sha256"] for name, cell in sidecar["cells"].items()} != SETBACK_GDS:
+        raise SystemExit(f"{PROVENANCE.name} does not name the five masters of issue #571")
+    for path, key in ((CELL_LEF, "lef_sha256"), (LIBERTY, "liberty_sha256")):
+        if sha256(path) != sidecar[key]:
+            raise SystemExit(f"{path.name} differs from the one its sidecar records")
+
+
 def blocked(blocker: str) -> dict:
     return {"status": "blocked", "blocker": blocker}
 
@@ -350,6 +387,8 @@ def input_hashes(variant: Path, masters: dict[str, Path]) -> dict:
     paths = [NETLIST, BENCHMARK, CELL_LEF, LIBERTY, PROVENANCE, *[masters[m] for m in sorted(masters)],
              HERE / "run.py", HERE / "route.tcl", HERE / "stream.py",
              MAXIMAL_TEMPLATE, MAXIMAL_CATEGORIES, CONTROL_GDS]
+    if VIEWS == "row-setback":
+        paths.append(HERE / "setback_views.py")
     hashes = {str(p.relative_to(REPO)): digest(p) for p in paths}
     for path in (variant / "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef",
                  variant / "libs.tech/klayout/tech/sg13g2.map", maximal_deck(variant)):
@@ -402,25 +441,44 @@ def render(data: dict) -> str:
         errors = "\n".join(m["errors"]) or "(no error line; see the figures above)"
         failure = (f"\nFailure: OpenROAD exit status {data['openroad_exit_status']}, "
                    f"last stage `{m['last_stage']}`.\n\n```\n{errors}\n```\n")
+    setback = data["issue"] == 572
+    title = "row-setback" if setback else "tie-column"
+    option = " --views row-setback" if setback else ""
+    note = ""
+    if setback:
+        note = f"""
+## Masters and views
+
+The masters are the five verified by [issue #571](../../../layout/row-setback/RECORD.md),
+frozen in `flow/add8-route/inputs/row-setback/` with their LEF. The floorplan of
+`route.tcl` is unchanged from record `20261231-7bfb3d2`: die 40.74 x 41.16 um,
+core 36.54 x 33.60 um; `o21ai_1` is 0.84 um wider, so utilisation rises.
+One router setting differs: `pin_access` takes OpenROAD's default number of
+access points instead of `-min_access_points 1`, which finds no valid access
+pattern for `nand2_1` on these masters (`DRT-0085`).
+**Timing data is retained, not measured:** the Liberty's tables are those of the
+tie-column view (characterized on the earlier drawings); only cell `area` is
+new. The placer and router read it, but no timing figure here follows from it.
+"""
     stream = (f"`add8.gds` (sha256 `{s['gds_sha256']}`): routed DEF with each LEF macro replaced by "
-              "its drawn tie-column cell; every LEF pin rectangle lies on that cell's Metal1."
+              f"its drawn {title} cell; every LEF pin rectangle lies on that cell's Metal1."
               if s["status"] == "ok" else f"Streamout blocked: {s['blocker']}")
     pdk_notes = "".join(f"\nPDK provenance diagnostic: {d}.\n" for d in data["pdk"]["diagnostics"])
-    return f"""# add8 routed on the tie-column LEF (issue #565)
+    return f"""# add8 routed on the {title} LEF (issue #{data['issue']})
 
 **Routing verdict: `{data['route_verdict']}`.** DRC is reported separately below.
 Produced by `flow/add8-route/run.py` on `{data['repo_commit']}`; the figures are
 in `route.json`. Append-only: a later run gets a new `records/<id>/`.
 
 ```
-PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/add8-route/run.py --record <new id>
+PDK_ROOT=<dir containing ihp-sg13g2> python3 flow/add8-route/run.py{option} --record <new id>
 ```
 
 Input netlist: the own leg of [`../20261231-b7c841a`](../20261231-b7c841a/RECORD.md),
 {sum(data['netlist_masters'].values())} instances: {masters}.
 OpenROAD `{data['tools']['openroad']}`, {data['tools']['klayout']}, `{data['tools']['klt']}`,
 IHP-Open-PDK `ihp-sg13g2` `{data['pdk']['version']}` (store `{data['pdk']['store_sha256']}`).
-{pdk_notes}
+{pdk_notes}{note}
 ## Place and route
 
 | Quantity | Value | Source |
@@ -460,7 +518,10 @@ neighbours, in 0.42 um sites (gap: pairs): {p.get('neighbour_gaps_sites', UNAVAI
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--record", help="record id (default: <UTC date>-<short HEAD>)")
+    parser.add_argument("--views", choices=("tie", "row-setback"), default="tie",
+                        help="frozen input set (default: tie)")
     args = parser.parse_args(argv)
+    select_views(args.views)
     pdk_root = os.environ.get("PDK_ROOT")
     if not pdk_root:
         raise SystemExit("set PDK_ROOT to the directory holding ihp-sg13g2")
@@ -469,7 +530,8 @@ def main(argv=None) -> int:
     if not tech_lef.is_file():
         raise SystemExit(f"no technology LEF at {tech_lef}")
 
-    check_recorded_inputs(json.loads(BENCHMARK.read_text()))
+    check = check_setback_inputs if VIEWS == "row-setback" else check_recorded_inputs
+    check(json.loads(BENCHMARK.read_text()))
 
     netlist = netlist_masters(NETLIST.read_text())
     census: dict[str, int] = {}
@@ -498,6 +560,7 @@ def main(argv=None) -> int:
         ("ROUTE_NETLIST", NETLIST), ("ROUTE_OUT", record))}
     prelude = scratch / "env.tcl"
     prelude.write_text("".join(f'set ::env({k}) "{v}"\n' for k, v in env.items())
+                       + ("set ::env(ROUTE_DEFAULT_ACCESS_POINTS) 1\n" if VIEWS == "row-setback" else "")
                        + f'source "{(HERE / "route.tcl").relative_to(REPO)}"\n')
     os.environ["PDK_ROOT"] = str(variant.parent)
     with (record / "openroad.log").open("w") as log_file:
@@ -524,7 +587,7 @@ def main(argv=None) -> int:
     stream, drc = stream_and_check(record, variant, masters, drawings, census, scratch, row_ys)
 
     data = {
-        "issue": 565,
+        "issue": ISSUE,
         "route_verdict": route_verdict(metrics, status, matches),
         "repo_commit": head,
         "tools": tools,
