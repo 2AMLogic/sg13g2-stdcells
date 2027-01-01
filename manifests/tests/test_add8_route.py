@@ -239,7 +239,7 @@ def test_runner_inputs_are_frozen_copies_of_what_the_record_used():
 
 
 def run_main(tmp_path, monkeypatch, damage=lambda inputs, variant: None, pdk_root="pdk",
-             on_openroad=lambda argv, repo: None, on_tool=lambda argv: None):
+             on_openroad=lambda argv, repo: None, on_tool=lambda argv: None, views=(None,)):
     """main() on a copy of its inputs, with a passing fake OpenROAD and fake tools."""
     repo, variant = tmp_path / "repo", tmp_path / pdk_root / "ihp-sg13g2"
     for name in ("flow/add8-route", "flow/records/20261231-b7c841a"):
@@ -258,13 +258,14 @@ def run_main(tmp_path, monkeypatch, damage=lambda inputs, variant: None, pdk_roo
     def openroad(argv, stdout, **kwargs):
         on_openroad(argv, repo)
         stdout.write(LOG)
-        (repo / "flow/records/r1/route.drc.rpt").write_text("")
+        record = Path(stdout.name).parent
+        (record / "route.drc.rpt").write_text("")
         components = copy.netlist_masters(copy.NETLIST.read_text())
-        (repo / "flow/records/r1/add8.placed.def").write_text(
+        (record / "add8.placed.def").write_text(
             f"ROW R0 CoreSite 0 0 N DO 1 BY 1 ;\nCOMPONENTS {len(components)} ;\n" + "".join(
                 f" - {n} {m} + PLACED ( 0 0 ) N ;\n" for n, m in components.items())
             + "END COMPONENTS\n")
-        (repo / "flow/records/r1/add8.routed.def").write_text("x")
+        (record / "add8.routed.def").write_text("x")
         return SimpleNamespace(returncode=0)
 
     monkeypatch.setenv("PDK_ROOT", str(variant.parent))
@@ -280,8 +281,10 @@ def run_main(tmp_path, monkeypatch, damage=lambda inputs, variant: None, pdk_roo
         return route.subprocess.CompletedProcess(argv, 1, "", "no tool")
 
     monkeypatch.setattr(copy, "command", command)
-    assert copy.main(["--record", "r1"]) == 0
-    record = repo / "flow/records/r1"
+    # one record per entry of `views` (None: no --views), all in one interpreter
+    for number, name in enumerate(views, 1):
+        assert copy.main(["--record", f"r{number}", *(["--views", name] if name else [])]) == 0
+    record = repo / f"flow/records/r{len(views)}"
     data = json.loads((record / "route.json").read_text())
     assert data["route_verdict"] == "pass"
     return data, (record / "RECORD.md").read_text()
@@ -341,6 +344,31 @@ def test_pdk_path_is_literal_and_no_startup_file_is_read(tmp_path, monkeypatch):
         path, content = seen["stream"][key]
         assert content == text
         assert "$" not in path
+
+
+@pytest.mark.parametrize("views,flag,issue", [
+    ((None,), 0, 565),
+    (("tie",), 0, 565),
+    (("row-setback",), 1, 572),
+    (("row-setback", "tie"), 0, 565),
+    (("row-setback", None), 0, 565),
+    (("tie", "row-setback"), 1, 572),
+])
+def test_views_alone_pick_the_inputs_and_pin_access(tmp_path, monkeypatch, views, flag, issue):
+    """Neither an inherited variable nor an earlier call changes what a view routes."""
+    monkeypatch.setenv("ROUTE_DEFAULT_ACCESS_POINTS", str(1 - flag))
+    preludes = []
+    data, _ = run_main(tmp_path, monkeypatch, views=views,
+                       on_openroad=lambda argv, repo: preludes.append((repo / argv[-1]).read_text()))
+    last = preludes[-1]
+    assert last.count(f"set ::env(ROUTE_DEFAULT_ACCESS_POINTS) {flag}\n") == 1
+    assert last.index("ROUTE_DEFAULT_ACCESS_POINTS") < last.index("source ")
+    stem = "row-setback/sg13g2_stdcells_add8_setback" if issue == 572 else "inputs/sg13g2_stdcells_add8_tie"
+    assert f"{stem}.lef" in last and f"{stem}_tt_1p20v_25c.lib" in last
+    assert data["issue"] == issue
+    assert any(k.endswith("setback_views.py") for k in data["inputs"]) is (issue == 572)
+    assert all(("row-setback/" in k) is (issue == 572)
+               for k in data["inputs"] if k.startswith("flow/add8-route/inputs/"))
 
 
 def load(name):

@@ -39,15 +39,13 @@ NETLIST = SOURCE / "own/add8.v"
 BENCHMARK = SOURCE / "benchmark.json"
 # Frozen copies of the benchmarked view revision and its five drawn cells:
 # `views/` and `layout/` move on as the library grows.
-INPUTS = HERE / "inputs"
-CELL_LEF = INPUTS / "sg13g2_stdcells_add8_tie.lef"
-LIBERTY = INPUTS / "sg13g2_stdcells_add8_tie_tt_1p20v_25c.lib"
-PROVENANCE = Path(str(LIBERTY) + ".provenance")
 MAXIMAL_TEMPLATE = REPO / "layout/tie/drc/sg13g2_a21oi_1.maximal.request.json"
 MAXIMAL_CATEGORIES = REPO / "layout/pilot/drc/sg13g2_maximal.categories.txt"
 CONTROL_GDS = REPO / "layout/tie/control/gds/sg13g2_a21oi_1.gds"
 UNAVAILABLE = "unavailable"
-ISSUE, VIEWS = 565, "tie"
+# --views name -> (frozen input directory, LEF/Liberty file stem, issue)
+VIEW_SETS = {"tie": (HERE / "inputs", "sg13g2_stdcells_add8_tie", 565),
+             "row-setback": (HERE / "inputs/row-setback", "sg13g2_stdcells_add8_setback", 572)}
 # The masters of issue #571 as its record verified them (layout/row-setback/RECORD.md).
 SETBACK_GDS = {
     "sg13g2_a21oi_1": "fec523967d6f4a5c9566a8708fa6ee490e4f0a86750f9ccf0365aa64db218cd6",
@@ -59,14 +57,16 @@ SETBACK_GDS = {
 
 
 def select_views(name: str) -> None:
-    """Point the run at one frozen input set."""
+    """Point the run at one frozen input set; every path follows from `name`."""
     global INPUTS, CELL_LEF, LIBERTY, PROVENANCE, ISSUE, VIEWS
-    if name == "row-setback":
-        INPUTS = HERE / "inputs/row-setback"
-        CELL_LEF = INPUTS / "sg13g2_stdcells_add8_setback.lef"
-        LIBERTY = INPUTS / "sg13g2_stdcells_add8_setback_tt_1p20v_25c.lib"
-        PROVENANCE = Path(str(LIBERTY) + ".provenance")
-        ISSUE, VIEWS = 572, name
+    INPUTS, stem, ISSUE = VIEW_SETS[name]
+    CELL_LEF = INPUTS / f"{stem}.lef"
+    LIBERTY = INPUTS / f"{stem}_tt_1p20v_25c.lib"
+    PROVENANCE = Path(str(LIBERTY) + ".provenance")
+    VIEWS = name
+
+
+select_views("tie")
 
 
 def sha256(path: Path) -> str:
@@ -518,7 +518,7 @@ neighbours, in 0.42 um sites (gap: pairs): {p.get('neighbour_gaps_sites', UNAVAI
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--record", help="record id (default: <UTC date>-<short HEAD>)")
-    parser.add_argument("--views", choices=("tie", "row-setback"), default="tie",
+    parser.add_argument("--views", choices=tuple(VIEW_SETS), default="tie",
                         help="frozen input set (default: tie)")
     args = parser.parse_args(argv)
     select_views(args.views)
@@ -560,7 +560,8 @@ def main(argv=None) -> int:
         ("ROUTE_NETLIST", NETLIST), ("ROUTE_OUT", record))}
     prelude = scratch / "env.tcl"
     prelude.write_text("".join(f'set ::env({k}) "{v}"\n' for k, v in env.items())
-                       + ("set ::env(ROUTE_DEFAULT_ACCESS_POINTS) 1\n" if VIEWS == "row-setback" else "")
+                       # set for both views: a native openroad would inherit the caller's value
+                       + f"set ::env(ROUTE_DEFAULT_ACCESS_POINTS) {int(VIEWS == 'row-setback')}\n"
                        + f'source "{(HERE / "route.tcl").relative_to(REPO)}"\n')
     os.environ["PDK_ROOT"] = str(variant.parent)
     with (record / "openroad.log").open("w") as log_file:
