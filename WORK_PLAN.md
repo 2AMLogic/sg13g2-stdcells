@@ -3,7 +3,7 @@
 This backlog snapshot comes from GitHub labels. The [project roadmap](ROADMAP.md) describes the milestones and their rationale.
 
 <!-- guide:plan-body:start -->
-_Generated: 2027-01-01T03:19:31Z (snapshot; compare against live labels)_
+_Generated: 2027-01-01T17:15:56Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -20,7 +20,7 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
-- **#572**: flow: reroute the frozen add8 netlist on the DRC-closed tie-column masters
+- **#580**: Cut a tagged release with layout renders and signoff files (Bronze requirement) *(held)*
 
 ## Ready
 
@@ -38,7 +38,7 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#572**: flow: reroute the frozen add8 netlist on the DRC-closed tie-column masters
+_None._
 
 ## PRs Awaiting Review
 
@@ -79,8 +79,8 @@ _None._
 | Very important | 0 |
 | Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
-| Held, no other bucket | 3 |
+| In Progress (`loom:building`) | 0 |
+| Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
 | Curated | 1 |
