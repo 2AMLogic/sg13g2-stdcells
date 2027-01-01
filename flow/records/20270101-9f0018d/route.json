@@ -1,0 +1,182 @@
+{
+  "issue": 572,
+  "route_verdict": "pass",
+  "repo_commit": "9f0018d",
+  "tools": {
+    "openroad": "26Q3-1510-g6cb3f2b704",
+    "klayout": "KLayout 0.30.12",
+    "klt": "klt 0.10.18.dev58+ge5b93e124d5d"
+  },
+  "pdk": {
+    "name": "IHP-Open-PDK",
+    "variant": "ihp-sg13g2",
+    "version": "0.3.0",
+    "store_sha256": "b3943b5757f106b62bf54d3477f76e4ea6deed9ff3e9772dab598e03b9f4b863",
+    "diagnostics": []
+  },
+  "inputs": {
+    "$PDK_ROOT/ihp-sg13g2/libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef": "a12fecdead5721dc3bd14fb75bd0915c61afba064e38af8c7b69d59d9da05080",
+    "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_maximal.drc": "9516612355c2d96aaffd15281727816b52cda43beffbcc54df42488aaac812db",
+    "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/sg13g2.map": "7a359ddacd8f4517b5986e6cc46c436ba2232aaf6951f7d0f2849c920f338207",
+    "flow/add8-route/inputs/row-setback/sg13g2_a21oi_1.gds": "fec523967d6f4a5c9566a8708fa6ee490e4f0a86750f9ccf0365aa64db218cd6",
+    "flow/add8-route/inputs/row-setback/sg13g2_inv_1.gds": "4ec84ff20cb63f2c9b9c0aaccd86a07e7b7729f6d63a8a3dd3247c02acc62722",
+    "flow/add8-route/inputs/row-setback/sg13g2_nand2_1.gds": "77fc4491d3f12960f36233202c9c8f803757fb7f52e244dfb8c8fdfc8d9aa6fd",
+    "flow/add8-route/inputs/row-setback/sg13g2_nor2_1.gds": "0d40b209a4714b21428dff4dd7103d5b06a30512eb0ae5c94d18786bddd74ebd",
+    "flow/add8-route/inputs/row-setback/sg13g2_o21ai_1.gds": "f8b7ca242c631d76a19751a24c71213a46ef54990e48521772f79bbf480c7435",
+    "flow/add8-route/inputs/row-setback/sg13g2_stdcells_add8_setback.lef": "7b4b2299c7c1fcc6edf6c81d5e82747fb3b32b24308d367b25528a76cebebef1",
+    "flow/add8-route/inputs/row-setback/sg13g2_stdcells_add8_setback_tt_1p20v_25c.lib": "2bba98c852a1d74e1899ff35efc0c5a0173eb52e20a5955deb12113ca297a14a",
+    "flow/add8-route/inputs/row-setback/sg13g2_stdcells_add8_setback_tt_1p20v_25c.lib.provenance": "ab21cbded4efaf3cbcdcf9a0c1e3fd03a21e9ee8d46bba274e664e0cff858b06",
+    "flow/add8-route/route.tcl": "06798729e21f19cba055040f5917420a90d73b367959f6512ba432e4805d148b",
+    "flow/add8-route/run.py": "e7ed29a66609e8b55a306c174d519b3f9087f7ecbbe5546fb6f957e931a421ac",
+    "flow/add8-route/setback_views.py": "53757f2dfe6e31ac42b4e9cb8fbf1265e744c483c56dfe05f8f87e6967ce7dbf",
+    "flow/add8-route/stream.py": "8c603f4a4d304f6b71e2e13a0a2d03e1d7f403f0b828bdef6f26fee415a99fb3",
+    "flow/records/20261231-b7c841a/benchmark.json": "915eafa58478b9ee7876f4190959aef6980a6c36a78020fdc44082b5489d505f",
+    "flow/records/20261231-b7c841a/own/add8.v": "a2e21073400fdfab0ed35b1df57f5f6f84e49c28189a672bfe9cdad922ead45c",
+    "layout/pilot/drc/sg13g2_maximal.categories.txt": "39d118cb6cca7dd57859a46c59c9d1fb9ca759d3ba3a72b3c25e136018769915",
+    "layout/tie/control/gds/sg13g2_a21oi_1.gds": "bd10983d25cd36ba8e8eac0d90cb70e2e8c6f32972a13df5fbbee034fb02b464",
+    "layout/tie/drc/sg13g2_a21oi_1.maximal.request.json": "ca946c83dbc5683970b89c30e6364f82cdf82567b61eadf5e0b49af29777969a"
+  },
+  "netlist_masters": {
+    "sg13g2_inv_1": 24,
+    "sg13g2_nand2_1": 30,
+    "sg13g2_nor2_1": 19,
+    "sg13g2_o21ai_1": 4,
+    "sg13g2_a21oi_1": 8
+  },
+  "openroad_exit_status": 0,
+  "openroad_metrics": {
+    "last_stage": "done",
+    "placement_legal": true,
+    "instances": 85,
+    "core_area_um2": 1227.744,
+    "die_area_um2": 1676.8584,
+    "instance_area_um2": 942.6816,
+    "std_cell_pins": 243,
+    "std_cell_pins_without_access_point": 0,
+    "pin_access_stage_pins_without_access_point": 0,
+    "detail_route_complete": true,
+    "design_is_routed": 1,
+    "signal_nets": 102,
+    "unrouted_signal_nets": 0,
+    "drt_violations": 0,
+    "drc_report_violations": 0,
+    "wirelength_um": 1545.0,
+    "errors": []
+  },
+  "placement_matches_netlist": true,
+  "placement": {
+    "rows_in_floorplan": 10,
+    "rows_occupied": 10,
+    "occupied_rows": [
+      {
+        "y_um": 3.36,
+        "row": "ROW_0",
+        "orient": "N",
+        "instances": 9
+      },
+      {
+        "y_um": 6.72,
+        "row": "ROW_1",
+        "orient": "FS",
+        "instances": 9
+      },
+      {
+        "y_um": 10.08,
+        "row": "ROW_2",
+        "orient": "N",
+        "instances": 6
+      },
+      {
+        "y_um": 13.44,
+        "row": "ROW_3",
+        "orient": "FS",
+        "instances": 10
+      },
+      {
+        "y_um": 16.8,
+        "row": "ROW_4",
+        "orient": "N",
+        "instances": 8
+      },
+      {
+        "y_um": 20.16,
+        "row": "ROW_5",
+        "orient": "FS",
+        "instances": 8
+      },
+      {
+        "y_um": 23.52,
+        "row": "ROW_6",
+        "orient": "N",
+        "instances": 9
+      },
+      {
+        "y_um": 26.88,
+        "row": "ROW_7",
+        "orient": "FS",
+        "instances": 9
+      },
+      {
+        "y_um": 30.24,
+        "row": "ROW_8",
+        "orient": "N",
+        "instances": 10
+      },
+      {
+        "y_um": 33.6,
+        "row": "ROW_9",
+        "orient": "FS",
+        "instances": 7
+      }
+    ],
+    "orientations": {
+      "FS": 43,
+      "N": 42
+    },
+    "neighbour_gaps_sites": {
+      "0": 45,
+      "2": 6,
+      "3": 5,
+      "4": 6,
+      "5": 3,
+      "6": 6,
+      "7": 2,
+      "8": 1,
+      "9": 1
+    }
+  },
+  "utilization": 0.7678,
+  "power_grid": false,
+  "streamout": {
+    "lef_pin_rects_on_metal1": true,
+    "placed_masters": {
+      "sg13g2_a21oi_1": 8,
+      "sg13g2_inv_1": 24,
+      "sg13g2_nand2_1": 30,
+      "sg13g2_nor2_1": 19,
+      "sg13g2_o21ai_1": 4
+    },
+    "status": "ok",
+    "gds": "add8.gds",
+    "gds_sha256": "3946f05579ab2b470e7688c43439af9065c9eb6afe04f64ab65327a43edba891"
+  },
+  "klt_drc": {
+    "curated": {
+      "status": "clean",
+      "violation_count": 0,
+      "rule_counts": {},
+      "exit_status": 0,
+      "straddling_a_row_boundary": 0,
+      "report": "drc-curated.json"
+    },
+    "maximal": {
+      "status": "clean",
+      "violation_count": 0,
+      "rule_counts": {},
+      "exit_status": 0,
+      "straddling_a_row_boundary": 0,
+      "report": "drc-maximal.json",
+      "negative_control": "passed"
+    }
+  }
+}

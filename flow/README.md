@@ -157,6 +157,13 @@ number of access points, because `-min_access_points 1` finds no valid access
 pattern for `nand2_1` (`DRT-0085`). Without `--views`, the run above is
 unchanged.
 
+Record: [`records/20270101-9f0018d`](records/20270101-9f0018d/RECORD.md).
+Measured on this block: routing `pass` (85 instances in 10 rows, legal; 243
+standard-cell pins, none without an access point; 102 signal nets, none
+unrouted; 0 router violations; 1227.744 um2 core, 942.682 um2 instances,
+1545 um of wire). DRC on the streamed layout: clean on both decks. It has no
+power grid, and is not LVS, timing, power or a spec verdict.
+
 ## Post-route verification (T1 item 7, issue #176)
 
 `request-par.json` sets `post_route_spef` and `post_route_sdf`, so
