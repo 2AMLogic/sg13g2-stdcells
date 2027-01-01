@@ -1,0 +1,18 @@
+{
+  "schema": "klt.drc.request/1",
+  "engine": "klayout",
+  "deck_file": "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_maximal.drc",
+  "min_klayout_version": "0.30.12",
+  "expect_deck_hash": "sha256:9516612355c2d96aaffd15281727816b52cda43beffbcc54df42488aaac812db",
+  "negative_control_categories": "pSD.i",
+  "file": "add8.gds",
+  "top": "add8",
+  "deck_vars": {
+    "topcell": "add8"
+  },
+  "timeout_s": 900,
+  "negative_control": "drc-control.gds",
+  "expect_rule_categories_file": "../../../layout/pilot/drc/sg13g2_maximal.categories.txt",
+  "output": "drc-maximal.json",
+  "portable_paths": true
+}

@@ -1,0 +1,74 @@
+{
+  "cells": {
+    "sg13g2_a21oi_1": {
+      "area_um2": "16.9344",
+      "gds": "layout/row-setback/gds/sg13g2_a21oi_1.gds",
+      "gds_sha256": "fec523967d6f4a5c9566a8708fa6ee490e4f0a86750f9ccf0365aa64db218cd6",
+      "layout_config": "layout/row-setback/config.json",
+      "layout_config_sha256": "2c680fae13b25bd79831ce72e4dc5d911674cf493cd0a1bbe82477c28f7c5405",
+      "tables_from": "20261231-013907-cfcfe2e",
+      "tables_measured_on_gds": "layout/tie/gds/sg13g2_a21oi_1.gds",
+      "tables_measured_on_gds_sha256": "c2cf826daa0b4e9928258d1508bce596d43c0e1ca34ec8b428d6b3a9c46cead7"
+    },
+    "sg13g2_inv_1": {
+      "area_um2": "7.056",
+      "gds": "layout/row-setback/gds/sg13g2_inv_1.gds",
+      "gds_sha256": "4ec84ff20cb63f2c9b9c0aaccd86a07e7b7729f6d63a8a3dd3247c02acc62722",
+      "layout_config": "layout/row-setback/config.json",
+      "layout_config_sha256": "2c680fae13b25bd79831ce72e4dc5d911674cf493cd0a1bbe82477c28f7c5405",
+      "tables_from": "20261231-013907-cfcfe2e",
+      "tables_measured_on_gds": "layout/tie/gds/sg13g2_inv_1.gds",
+      "tables_measured_on_gds_sha256": "0ceae59f8f160fb996cffe2e5479004f5ca074fa5faec4bf18d3b00bcbd3ed97"
+    },
+    "sg13g2_nand2_1": {
+      "area_um2": "9.8784",
+      "gds": "layout/row-setback/gds/sg13g2_nand2_1.gds",
+      "gds_sha256": "77fc4491d3f12960f36233202c9c8f803757fb7f52e244dfb8c8fdfc8d9aa6fd",
+      "layout_config": "layout/row-setback/config.json",
+      "layout_config_sha256": "2c680fae13b25bd79831ce72e4dc5d911674cf493cd0a1bbe82477c28f7c5405",
+      "tables_from": "20261231-013907-cfcfe2e",
+      "tables_measured_on_gds": "layout/pilot/abuttable/gds/sg13g2_nand2_1.gds",
+      "tables_measured_on_gds_sha256": "12f5c03f36eda8245819d88932b902fb7cb243a664ecc76ecb41a589a55b09ba"
+    },
+    "sg13g2_nor2_1": {
+      "area_um2": "14.112",
+      "gds": "layout/row-setback/gds/sg13g2_nor2_1.gds",
+      "gds_sha256": "0d40b209a4714b21428dff4dd7103d5b06a30512eb0ae5c94d18786bddd74ebd",
+      "layout_config": "layout/row-setback/config.json",
+      "layout_config_sha256": "2c680fae13b25bd79831ce72e4dc5d911674cf493cd0a1bbe82477c28f7c5405",
+      "tables_from": "20261231-013907-cfcfe2e",
+      "tables_measured_on_gds": "layout/tie/gds/sg13g2_nor2_1.gds",
+      "tables_measured_on_gds_sha256": "592120c8c6212209bb201af323b6c7043e6fc3a845d49e4b5181162201a456c2"
+    },
+    "sg13g2_o21ai_1": {
+      "area_um2": "18.3456",
+      "gds": "layout/row-setback/o21ai/gds/sg13g2_o21ai_1.gds",
+      "gds_sha256": "f8b7ca242c631d76a19751a24c71213a46ef54990e48521772f79bbf480c7435",
+      "layout_config": "layout/row-setback/o21ai/config.json",
+      "layout_config_sha256": "650081c633e44015158ed662472a30cfb329c610b43aec61052630d98d4dfd02",
+      "tables_from": "20261231-013907-cfcfe2e",
+      "tables_measured_on_gds": "layout/tie/gds/sg13g2_o21ai_1.gds",
+      "tables_measured_on_gds_sha256": "8cdef0111794192e8d631f9b22a5e82767d2af64bc60e5559edebb106eabe960"
+    }
+  },
+  "lef_sha256": "7b4b2299c7c1fcc6edf6c81d5e82747fb3b32b24308d367b25528a76cebebef1",
+  "liberty_sha256": "2bba98c852a1d74e1899ff35efc0c5a0173eb52e20a5955deb12113ca297a14a",
+  "library": "sg13g2_stdcells_add8_tie_tt_1p20v_25c",
+  "tables_source": {
+    "corner": {
+      "name": "tt",
+      "process": "mos_tt",
+      "supply_v": 1.2,
+      "temperature_c": 25.0
+    },
+    "evidence_record": "20261231-013907-cfcfe2e",
+    "klt_version": "klt 0.10.4.dev57+gc10ca4b5f898",
+    "liberty": "flow/add8-route/inputs/sg13g2_stdcells_add8_tie_tt_1p20v_25c.lib",
+    "liberty_sha256": "570b88cd16f260bbee6d72d5fa0e14f6f57dbe92b39e3ebf0080adf56d429fe1",
+    "pdk": {
+      "name": "IHP-Open-PDK",
+      "revision": "5cccb161f7492697cfa52eb14dc03beb00bdca9e"
+    }
+  },
+  "timing_basis": "Timing, power, leakage and pin capacitance are retained from the tie-column view (characterized on the earlier drawings named per cell). They were NOT measured on these masters. Only `area` is from these masters. Not evidence of their timing."
+}
