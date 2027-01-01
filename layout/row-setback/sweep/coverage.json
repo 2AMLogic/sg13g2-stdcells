@@ -1,0 +1,87 @@
+{
+ "site_nm": 420,
+ "row_height_nm": 3360,
+ "reach_nm": 1800,
+ "overhang_nm": {
+  "left": 130,
+  "right": 0
+ },
+ "clear_sites": 5,
+ "width_nm": {
+  "inv_1": 2100,
+  "nand2_1": 2940,
+  "nor2_1": 4200,
+  "a21oi_1": 5040,
+  "o21ai_1": 5460
+ },
+ "cross_row_total": {
+  "expected": 2980,
+  "measured": 2980
+ },
+ "by_rail": {
+  "vdd": 1490,
+  "vss": 1490
+ },
+ "by_orient_b": {
+  "FS": 1490,
+  "S": 1490
+ },
+ "sheets": {
+  "vdd_fs": {
+   "rail": "vdd",
+   "orient_a": "N",
+   "orient_b": "FS",
+   "expected": 745,
+   "measured": 745,
+   "sha256": "3338e397175a6d1d78ef5518e2c5c70a88b44273efba3598a4cdb83415c50202"
+  },
+  "vdd_s": {
+   "rail": "vdd",
+   "orient_a": "N",
+   "orient_b": "S",
+   "expected": 745,
+   "measured": 745,
+   "sha256": "ddf77fce807aa66c97cd410dd0193366b010cac84bc4732c0925fe94cf22a609"
+  },
+  "vss_fs": {
+   "rail": "vss",
+   "orient_a": "N",
+   "orient_b": "FS",
+   "expected": 745,
+   "measured": 745,
+   "sha256": "3e675ac8688cccc18949b3d0feb1f518e437e81238a0a8c8874a03a3fc3b0d0b"
+  },
+  "vss_s": {
+   "rail": "vss",
+   "orient_a": "N",
+   "orient_b": "S",
+   "expected": 745,
+   "measured": 745,
+   "sha256": "7a189f3e207cbae42e01ffb705daa0c967a7851689b133b510437438e69f2395"
+  },
+  "side": {
+   "rail": null,
+   "orient_a": "N",
+   "orient_b": "N",
+   "expected": 25,
+   "measured": 25,
+   "sha256": "6ffcb5f592b3f19200d78380f29e7511035f4fe3d4e955e7a6969e67dfd6df70"
+  },
+  "side_rm": {
+   "rail": null,
+   "orient_a": "N",
+   "orient_b": "FN",
+   "expected": 25,
+   "measured": 25,
+   "sha256": "b6f3367fe0a98d15c5ca257e3c4495d3b9ce0341288cdbb210ba4cdce5e1033d"
+  },
+  "side_ml": {
+   "rail": null,
+   "orient_a": "FN",
+   "orient_b": "N",
+   "expected": 25,
+   "measured": 25,
+   "sha256": "b9464243ae40754cd63a5a46aaecd138c27989426ba193bd8eab57e0110a5e73"
+  }
+ }
+}
