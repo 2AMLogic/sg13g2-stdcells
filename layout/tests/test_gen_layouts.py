@@ -9495,6 +9495,14 @@ class RowSetbackAll(unittest.TestCase):
                 self.assertEqual(lvs["environment"]["layout_sha256"], hashlib.sha256(gds).hexdigest())
                 self.assertEqual(lvs["environment"]["reference_sha256"], hashlib.sha256(netlist).hexdigest())
 
+    def test_the_record_tabulates_the_counts_of_each_sheet(self):
+        record = (ROW_ROOT / "RECORD-all.md").read_text()
+        rows = re.findall(r"(?m)^\| `((?:vdd|vss|side)\w*)` \|.*\| (\d+) \| (\d+) \| clean \| clean \|$", record)
+        self.assertEqual({name: (int(e), int(m)) for name, e, m in rows},
+                         {name: (s["expected"], s["measured"]) for name, s in self.coverage["sheets"].items()})
+        cross = self.coverage["sheets"]["vdd_fs"]["expected"]
+        self.assertIn(f"= {cross} placements per sheet", record)
+
     def test_the_sheets_are_of_all_ordered_pairs_clean_and_counted(self):
         names = set(self.cells)
         files = {sheet: self.sweep.gds(sheet, self.sweep.ALL) for sheet in self.sweep.SHEETS}

@@ -3878,8 +3878,7 @@ pinned one) are in [`tie-erc/RECORD.md`](tie-erc/RECORD.md).
 `o21ai_1` with `row_edge_setback_nm` and holds the DRC sweep of all their
 ordered pairs at every x offset across both rails
 (`layout/row-setback/sweep.py`). `o21ai_1` is 840 nm wider than in `layout/tie/`.
-See
-[`row-setback/RECORD.md`](row-setback/RECORD.md).
+See [`row-setback/RECORD.md`](row-setback/RECORD.md).
 
 Issue #573 redraws the other twelve column cells (`row-setback/rest/`,
 `row-setback/a22oi/`), all at their earlier widths, with split series stacks in

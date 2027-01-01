@@ -82,9 +82,9 @@ shapes overhang a footprint by 130 nm on the left and 0 on the right, the reach
 is 1800 nm, so 5 clear sites (2100 nm) are swept past touching on each side.
 
 * Cross-row: every offset of B from -(wb + 5) to wa + 5 sites of 420 nm; the sum
-  over the pairs of (wa + wb) / 420 + 11 = 38284 placements per sheet. A is
-  upright and B is `FS` or `S`; the placements with A mirrored are reflections of
-  these.
+  over the pairs of (wa + wb) / 420 + 11 = 9571 placements per sheet,
+  38284 over the four cross-row sheets. A is upright and B is `FS` or `S`; the
+  placements with A mirrored are reflections of these.
 * Same row: `side`, `side_rm` (B mirrored), `side_ml` (A mirrored), 289 each.
   Both mirrored is the reflection of the upright (B, A).
 * Every origin is a multiple of 420 nm and every cell width and the row height
@@ -93,15 +93,15 @@ is 1800 nm, so 5 clear sites (2100 nm) are swept past touching on each side.
 `all/coverage.json` holds expected and measured counts per sheet and each
 sheet's GDS hash.
 
-| Sheet | Rail | B | Placements | Curated | Maximal |
-|---|---|---|---:|---|---|
-| `vdd_fs` | VDD | FS | 38284 | clean | clean |
-| `vdd_s` | VDD | S | 38284 | clean | clean |
-| `vss_fs` | VSS | FS | 38284 | clean | clean |
-| `vss_s` | VSS | S | 38284 | clean | clean |
-| `side` | same row | N \| N | 289 | clean | clean |
-| `side_rm` | same row | N \| FN | 289 | clean | clean |
-| `side_ml` | same row | FN \| N | 289 | clean | clean |
+| Sheet | Rail | B | Expected | Measured | Curated | Maximal |
+|---|---|---|---:|---:|---|---|
+| `vdd_fs` | VDD | FS | 9571 | 9571 | clean | clean |
+| `vdd_s` | VDD | S | 9571 | 9571 | clean | clean |
+| `vss_fs` | VSS | FS | 9571 | 9571 | clean | clean |
+| `vss_s` | VSS | S | 9571 | 9571 | clean | clean |
+| `side` | same row | N \| N | 289 | 289 | clean | clean |
+| `side_rm` | same row | N \| FN | 289 | 289 | clean | clean |
+| `side_ml` | same row | FN \| N | 289 | 289 | clean | clean |
 
 The offset negative control is `control/seam_old.gds` of `RECORD.md`: every
 maximal sheet request takes it, expecting `NW.a` and `pSD.b`, and all seven

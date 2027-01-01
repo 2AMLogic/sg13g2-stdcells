@@ -129,7 +129,8 @@ stacks side by side, each device `w / F` wide with `ng=1`, each stack with its
 own internal nodes. Pins, function and total width per gate are unchanged;
 internal-node parasitics are not those of the strapped stack. A layout then
 needs no wire joining the fingers' internal nodes. A cell with no folded series
-stack, or a node whose devices differ in finger count, is refused.
+stack, a series node whose devices differ in finger count, or a series node that
+a gate reads (as between the stages of a multi-stage cell), is refused.
 
 **Netlist shape.** `.subckt <name> <inputs> <sorted outputs> <vdd> <vss>`; one
 device line per transistor: `<prefix><i> d g s bulk model <device_params>`.
