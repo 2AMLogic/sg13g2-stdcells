@@ -9259,13 +9259,15 @@ class RowSetbackAbutment(unittest.TestCase):
             self.assertEqual(d["provenance"]["deck"]["content_hash"], ROW_CURATED_DECK)
         return d
 
-    def clean(self, path, gds, control=None):
+    def clean(self, path, gds, control):
+        """Both reports clean, and the maximal one's negative control passed
+        with exactly the rule categories in `control`."""
         for suffix in (".json", ".maximal.json"):
             d = self.report(path, gds, suffix)
             self.assertEqual((d["status"], d["violation_count"]), ("clean", 0), path.name + suffix)
-        if control:
-            nc = d["negative_control"]
-            self.assertEqual((nc["status"], nc["rules_found"]), ("passed", control), path.name)
+        nc = d.get("negative_control")
+        self.assertIsNotNone(nc, path.name)
+        self.assertEqual((nc["status"], nc["rules_found"]), ("passed", control), path.name)
 
     def test_the_masters_are_fresh_and_keep_their_pins(self):
         for config, count in (("config.json", 4), ("o21ai/config.json", 1)):
@@ -9293,7 +9295,9 @@ class RowSetbackAbutment(unittest.TestCase):
             base, cell = config.parent, f"sg13g2_{name}"
             with self.subTest(cell=cell):
                 gds = (base / "gds" / f"{cell}.gds").read_bytes()
-                self.clean(base / "drc" / cell, gds)
+                shipped = name in ("inv_1", "nand2_1")  # the others are controlled by `tie/control/`
+                self.clean(base / "drc" / cell, gds,
+                           ["Cnt.f", "M1.c1", "M1.d", "pSD.i", "pSD.j"] if shipped else ["pSD.i"])
                 lvs = json.loads((base / "lvs" / f"{cell}.json").read_text())
                 netlist = (base / "lvs" / "netlists" / f"{cell}.spice").read_bytes()
                 self.assertEqual((lvs["status"], lvs["error_count"], lvs["body_verification"]["status"]),
@@ -9362,6 +9366,46 @@ class RowSetbackAbutment(unittest.TestCase):
             x, y = case["origin_a"]
             box = {"left": x - 100, "bottom": y + 3000}
             self.assertEqual(self.sweep.tile_case("vdd_s", self.cells, box), case)
+
+    def test_a_marker_of_a_control_names_the_seam(self):
+        for name in self.sweep.SEAMS:
+            report = ROW_ROOT / "control" / "drc" / f"{name}.maximal.json"
+            if name == "seam_new":
+                report = report.with_name("seam_old.maximal.json")
+            out = io.StringIO()
+            with patch.object(sys, "argv", ["sweep.py", "--tiles", str(report)]), \
+                    contextlib.redirect_stdout(out):
+                self.assertEqual(self.sweep.main(), 0)
+            self.assertEqual(out.getvalue().splitlines(),
+                             [f"{rule} a21oi_1 N inv_1 FS vdd 11" for rule in ("NW.a", "pSD.b")])
+
+    def test_a_run_rejects_a_failed_or_stale_drc(self):
+        '''A checkout already holds reports, so a failing `klt` must not be
+        able to leave them to be read as this run's verdict.'''
+        gds = ROW_ROOT / "control" / "seam_new.gds"
+        current = "sha256:" + hashlib.sha256(gds.read_bytes()).hexdigest()
+        earlier = json.dumps({"status": "clean", "provenance": {"input": {"content_hash": current}}})
+        stale = json.dumps({"provenance": {"input": {"content_hash": "sha256:0"}}})
+        with tempfile.TemporaryDirectory() as tmp:
+            report = pathlib.Path(tmp) / "report.json"
+
+            def drc(code, writes):
+                script = "import pathlib, sys\n"
+                if writes is not None:
+                    script += f"pathlib.Path({str(report)!r}).write_text({writes!r})\n"
+                script += f"print('tool diagnostic', file=sys.stderr)\nsys.exit({code})"
+                report.write_text(earlier)
+                return self.sweep.drc([sys.executable, "-c", script], tmp, report, gds, 0)
+
+            for code, writes, message in ((1, None, "exit 1, expected 0\ntool diagnostic"),
+                                          (3, earlier, "exit 3, expected 0"),
+                                          (0, None, "wrote no report"),
+                                          (0, stale, "not of the current seam_new.gds")):
+                with self.subTest(message=message):
+                    with self.assertRaisesRegex(RuntimeError, message):
+                        drc(code, writes)
+                    self.assertEqual(report.read_text(), earlier)
+            self.assertEqual(drc(0, earlier), json.loads(earlier))
 
     def test_the_setback_rule_is_checked(self):
         cfg = json.loads((ROW_ROOT / "config.json").read_text())

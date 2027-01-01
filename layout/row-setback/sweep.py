@@ -3,7 +3,7 @@
 
     python3 layout/row-setback/sweep.py                  # write sweep/*.gds, control/*.gds, sweep/coverage.json
     python3 layout/row-setback/sweep.py --run            # the same, then `klt drc` on both decks
-    python3 layout/row-setback/sweep.py --tiles REPORT   # the placement each violation of a sheet lies in
+    python3 layout/row-setback/sweep.py --tiles REPORT   # the placement each violation of a sheet or control lies in
 
 A sheet is one flat GDS with one placement of an ordered pair (A, B) per tile.
 
@@ -229,26 +229,62 @@ def write():
     return cov
 
 
+def drc(argv, cwd, report, gds_path, expected_exit):
+    """Run one `klt drc` and return the report it wrote, or raise RuntimeError.
+
+    The report of an earlier run is already at `report` in a checkout, so it is
+    moved out of the way first: only a file this invocation wrote is read. It is
+    put back if the invocation fails."""
+    earlier = report.read_bytes() if report.exists() else None
+    report.unlink(missing_ok=True)
+    accepted = False
+    try:
+        r = subprocess.run(argv, cwd=cwd, capture_output=True, text=True)
+        said = f"{r.stderr}\n{r.stdout}".strip()[-2000:]
+        if r.returncode != expected_exit:
+            raise RuntimeError(f"exit {r.returncode}, expected {expected_exit}\n{said}")
+        if not report.exists():
+            raise RuntimeError(f"wrote no report\n{said}")
+        d = json.loads(report.read_text())
+        current = "sha256:" + hashlib.sha256(gds_path.read_bytes()).hexdigest()
+        if d["provenance"]["input"]["content_hash"] != current:
+            raise RuntimeError(f"the report is not of the current {gds_path.name}")
+        accepted = True
+        return d
+    finally:
+        if not accepted and earlier is not None:
+            report.write_bytes(earlier)
+
+
 def run():
-    """Both decks on every sheet; the controls first."""
-    wrong = []
+    """Both decks on every sheet; the controls first. Stops at the first
+    invocation that does not end as expected (`klt drc` exits 0 when clean and
+    3 on violations)."""
     for folder, names in (("control", list(SEAMS)), ("sweep", SHEETS)):
         for name in names:
             where = HERE / folder
-            subprocess.run(["klt", "drc", str((where / f"{name}.gds").relative_to(ROOT)), "--deck", "sg13g2",
-                            "--top", TOP, "--format", "json", "-o",
-                            str((where / "drc" / f"{name}.json").relative_to(ROOT))],
-                           cwd=ROOT, stdout=subprocess.DEVNULL)
-            subprocess.run(["klt", "drc", f"{name}.maximal.request.json", "--format", "json"],
-                           cwd=where / "drc", stdout=subprocess.DEVNULL)
-            for suffix in (".json", ".maximal.json"):
-                d = json.loads((where / "drc" / (name + suffix)).read_text())
-                print(name + suffix, d.get("status"), d.get("violation_count"), flush=True)
-                if d.get("status") != ("violations" if name == "seam_old" else "clean"):
-                    wrong.append(name + suffix)
-    if wrong:
-        print(f"sweep: unexpected verdicts: {wrong}", file=sys.stderr)
-    return 1 if wrong else 0
+            gds_path = where / f"{name}.gds"
+            curated = where / "drc" / f"{name}.json"
+            invocations = (
+                (["klt", "drc", str(gds_path.relative_to(ROOT)), "--deck", "sg13g2", "--top", TOP,
+                  "--format", "json", "-o", str(curated.relative_to(ROOT))], ROOT, curated),
+                (["klt", "drc", f"{name}.maximal.request.json", "--format", "json"],
+                 where / "drc", where / "drc" / f"{name}.maximal.json"),
+            )
+            for argv, cwd, report in invocations:
+                try:
+                    d = drc(argv, cwd, report, gds_path, 3 if name == "seam_old" else 0)
+                except RuntimeError as e:
+                    print(f"sweep: {report.name}: {e}", file=sys.stderr)
+                    return 1
+                print(report.name, d["status"], d["violation_count"], flush=True)
+    return 0
+
+
+def seam_case():
+    """The one placement of a control sheet, in the terms of `cases`."""
+    return {"a": SEAM_A[0], "orient_a": "N", "b": SEAM_B[0], "orient_b": "FS", "rail": "vdd",
+            "offset_sites": (SEAM_B[1][0] - SEAM_A[1][0]) // SITE}
 
 
 def main():
@@ -260,7 +296,7 @@ def main():
         report = pathlib.Path(args.tiles)
         sheet = report.name.split(".")[0]
         for v in json.loads(report.read_text())["violations"]:
-            c = tile_case(sheet, drawings(), v["bbox"])
+            c = seam_case() if sheet in SEAMS else tile_case(sheet, drawings(), v["bbox"])
             print(v["rule"], c["a"], c["orient_a"], c["b"], c["orient_b"], c["rail"], c["offset_sites"])
         return 0
     cov = write()
