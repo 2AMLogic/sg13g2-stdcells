@@ -13,7 +13,6 @@ import hashlib
 import json
 import re
 import sys
-import tempfile
 from collections import Counter
 from pathlib import Path
 
@@ -37,7 +36,7 @@ from run_benchmark import (  # noqa: E402
     TARGETS,
     VECTOR_COUNT,
     liberty_cells,
-    write_vectors,
+    seeded_vectors,
 )
 
 AREA_QUANTITY = "Post-synthesis cell area (row 10)"
@@ -298,10 +297,8 @@ def energy_of_leg(bench, record, name):
         {"pins": [pin], "activity": round(a["activity"], 6), "duty": round(a["duty"], 6)}
         for pin, a in sorted(activity.items())
     ]
-    with tempfile.TemporaryDirectory() as scratch:
-        expected = Path(scratch) / "vectors.txt"
-        write_vectors(expected)
-        same_vectors = expected.read_bytes() == (record / "vectors.txt").read_bytes()
+    _, expected = seeded_vectors()
+    same_vectors = expected == (record / "vectors.txt").read_bytes()
     energy = sta["power_breakdown_mw"]["total"] * stimulus["vector_count"] * constraints["clock_period_ns"]
     if (
         not same_vectors

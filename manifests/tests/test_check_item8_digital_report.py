@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -441,6 +442,48 @@ def test_energy_stimulus_and_annotations_are_checked(tmp_path, monkeypatch, file
         pins[0]["duty"] += 0.01
         path.write_text(json.dumps(data))
     assert checker.main() == 1
+
+
+ROW_11_FAILS = "spec-row-11-benchmark-energy: the own leg is incomplete or does not recompute."
+
+
+@pytest.mark.parametrize(
+    "rewrite",
+    [
+        lambda data: data.replace(b"\n", b"\r\n"),
+        lambda data: data.removesuffix(b"\n"),
+        lambda data: data + b"\n",
+    ],
+    ids=["crlf", "no-final-newline", "extra-newline"],
+)
+def test_energy_vectors_are_compared_byte_for_byte(tmp_path, monkeypatch, capsys, rewrite):
+    """A `vectors.txt` holding every seeded vector still fails row 11 when only its line
+    endings differ from what the benchmark writes (issue #555)."""
+    root = _rewire(tmp_path, monkeypatch)
+    path = root / BENCH_RECORD / "vectors.txt"
+    original = path.read_bytes()
+    path.write_bytes(rewrite(original))
+    assert path.read_bytes().split() == original.split() and path.read_bytes() != original
+    assert checker.main() == 1
+    assert ROW_11_FAILS in capsys.readouterr().out
+
+
+def _refuse_scratch(monkeypatch):
+    def refuse(*args, **kwargs):
+        raise OSError("no scratch space")
+
+    for name in ("TemporaryDirectory", "TemporaryFile", "NamedTemporaryFile", "mkdtemp", "mkstemp"):
+        monkeypatch.setattr(tempfile, name, refuse)
+
+
+def test_energy_check_needs_no_scratch_file(monkeypatch, capsys):
+    """Row 11 holds the recorded vectors to bytes it generates in memory, so a host that
+    cannot create a temporary file still verifies the committed record (issue #555)."""
+    _refuse_scratch(monkeypatch)
+    assert checker.main() == 0, capsys.readouterr().out
+    bench = json.loads((checker.ROOT / BENCH_RECORD / "benchmark.json").read_text())
+    for name in ("own", "baseline"):
+        assert checker.energy_of_leg(bench, checker.ROOT / BENCH_RECORD, name) == bench["legs"][name]["energy_pj"]
 
 
 def test_netlist_with_unmapped_logic_has_no_census(tmp_path):

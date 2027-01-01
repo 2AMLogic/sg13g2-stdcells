@@ -1918,10 +1918,8 @@ def check_pair_record(record: Path, record_local: bool = False) -> list[str]:
         need(b["status"] == "pass", "the record's status is not pass")
         need(b["constraints"] == CONSTRAINTS and b["targets"] == TARGETS,
              "the recorded constraints or targets are not the benchmark's")
-        with tempfile.TemporaryDirectory() as scratch:
-            vectors = write_vectors(Path(scratch) / "vectors.txt")
-            need((Path(scratch) / "vectors.txt").read_bytes() == (record / "vectors.txt").read_bytes(),
-                 "vectors.txt is not the seeded vector sequence")
+        vectors, encoded = seeded_vectors()
+        need(encoded == (record / "vectors.txt").read_bytes(), "vectors.txt is not the seeded vector sequence")
         stimulus = b["stimulus"]
         need((stimulus["seed"], stimulus["vector_count"], stimulus["first_vector"], stimulus["last_vector"])
              == (SEED, VECTOR_COUNT, vectors[0], vectors[-1]), "the recorded stimulus is not the benchmark's")
@@ -2229,10 +2227,20 @@ def overlay_root(leg: dict, work: Path, installed: Path) -> Path:
 # --- activity ------------------------------------------------------------------------------
 
 
-def write_vectors(path: Path) -> list[int]:
+def seeded_vectors() -> tuple[list[int], bytes]:
+    """The add8 stimulus: the seeded words and the bytes of the `vectors.txt` that holds them.
+
+    One `a b cin` line per word, each ended by one LF. A check compares these bytes with a
+    record's file directly, so it needs no scratch file to know what the run wrote."""
     rng = random.Random(SEED)
     vectors = [rng.getrandbits(17) for _ in range(VECTOR_COUNT)]
-    path.write_text("".join(f"{v >> 9:02x} {(v >> 1) & 0xff:02x} {v & 1:x}\n" for v in vectors))
+    text = "".join(f"{v >> 9:02x} {(v >> 1) & 0xff:02x} {v & 1:x}\n" for v in vectors)
+    return vectors, text.encode("ascii")
+
+
+def write_vectors(path: Path) -> list[int]:
+    vectors, encoded = seeded_vectors()
+    path.write_bytes(encoded)
     return vectors
 
 
