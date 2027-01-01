@@ -33,14 +33,9 @@ OUT = ROOT / "layout" / "tie-closure" / "abut"
 TOP = "sheet"
 # whole multiples of the 420 nm pin grid
 TILE_X, TILE_Y = 21000, 15120
-abut.ALL_CONFIGS["tie_closure"] = ROOT / "layout" / "tie-closure" / "config.json"
 
-# cell -> the config set whose drawing of it is placed
-SOURCES = {"sg13g2_nand2_1": "abuttable",
-           **{f"sg13g2_{n}": "tie" for n in ("inv_1", "inv_2", "inv_4", "nor2_1", "a21oi_1", "o21ai_1")},
-           **{f"sg13g2_{n}": "tie_maze" for n in ("nand2_2", "nand3_1", "nand4_1", "nor2_2", "nor3_1",
-                                                  "a22oi_1", "and2_1", "or2_1", "or2_2", "buf_1")}}
-SOURCES["sg13g2_nor3_1"] = "tie_closure"
+# cell -> the config set whose drawing of it is placed; the tiles are in its order
+SOURCES = abut.TIE_CLOSURE_CELLS
 CELLS = list(SOURCES)
 
 

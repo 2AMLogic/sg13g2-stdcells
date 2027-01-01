@@ -22,6 +22,11 @@ are run; the mirrored and stacked cases are defined for like cells.
 layout/tie-maze/config.json, writing layout/tie-maze/abut/, with every cell of
 layout/tie/config.json as a further neighbour on both sides.
 
+`TIE_CLOSURE_CELLS` (issue #550) is not a `--set`: it is the 17 cells of
+layout/tie-closure/RECORD.md, each with the config set whose drawing of it that
+record selects. layout/pilot/abut_sheets.py and layout/tie-erc/make_inputs.py
+place those drawings through `placed()`.
+
 Each GDS is two copies of `sg13g2_nand2_1`, flattened:
 
   row      side by side, both upright
@@ -38,6 +43,7 @@ import argparse
 import json
 import pathlib
 import sys
+import types
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "layout"))
@@ -72,7 +78,35 @@ NEIGHBOUR = ("abuttable", CELL)
 TIE_MAZE = ROOT / "layout" / "tie-maze"
 TIE_MAZE_CONFIGS = {"tie_maze": TIE_MAZE / "config.json"}
 TIE_MAZE_OUT = TIE_MAZE / "abut"
-ALL_CONFIGS = {**CONFIGS, **ABUTTABLE_CONFIGS, **TIE_CONFIGS, **TIE_MAZE_CONFIGS}
+
+# issue #550's config: the corrected nor3_1 alone. Not a `--set`; it is looked
+# up by `placed()` for the cells below.
+TIE_CLOSURE_CONFIGS = {"tie_closure": ROOT / "layout" / "tie-closure" / "config.json"}
+ALL_CONFIGS = {**CONFIGS, **ABUTTABLE_CONFIGS, **TIE_CONFIGS, **TIE_MAZE_CONFIGS, **TIE_CLOSURE_CONFIGS}
+
+# The 17 cells of layout/tie-closure/RECORD.md: cell -> the config set whose
+# drawing of it that record selects, in the order of its pair sheets (tile row
+# and column). Written out and read-only, not read from the configs: a cell
+# added to one of them later joins neither that record nor layout/tie-erc/'s.
+TIE_CLOSURE_CELLS = types.MappingProxyType({
+    "sg13g2_nand2_1": "abuttable",
+    "sg13g2_inv_1": "tie",
+    "sg13g2_inv_2": "tie",
+    "sg13g2_inv_4": "tie",
+    "sg13g2_nor2_1": "tie",
+    "sg13g2_a21oi_1": "tie",
+    "sg13g2_o21ai_1": "tie",
+    "sg13g2_nand2_2": "tie_maze",
+    "sg13g2_nand3_1": "tie_maze",
+    "sg13g2_nand4_1": "tie_maze",
+    "sg13g2_nor2_2": "tie_maze",
+    "sg13g2_nor3_1": "tie_closure",
+    "sg13g2_a22oi_1": "tie_maze",
+    "sg13g2_and2_1": "tie_maze",
+    "sg13g2_or2_1": "tie_maze",
+    "sg13g2_or2_2": "tie_maze",
+    "sg13g2_buf_1": "tie_maze",
+})
 # the sets that place every cell of their config, and each one's neighbours
 # (config set, cell; None for every cell of that set)
 NEIGHBOURS = {"tie": [NEIGHBOUR], "tie_maze": [NEIGHBOUR, ("tie", None)]}
