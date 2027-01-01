@@ -4,6 +4,13 @@ Chronological record of merged PRs and closed issues. Maintained by the Guide ro
 
 ## Entries
 
+### 2027-01-01
+
+- **PR #576**: layout: extend staggered-row abutment closure to all 17 tie-column masters (#573)
+- **PR #575**: layout: close offset abutment for the five add8 masters
+- **Issue #573** (closed): layout: extend staggered-row abutment closure to all 17 tie-column masters
+- **Issue #571** (closed): layout: close offset abutment for the five routed add8 masters
+
 ### 2026-12-31
 
 - **PR #568**: Place and route add8 on the tie-column LEF and record the routed own-library result (#565)

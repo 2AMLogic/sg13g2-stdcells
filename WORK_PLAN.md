@@ -3,7 +3,7 @@
 This backlog snapshot comes from GitHub labels. The [project roadmap](ROADMAP.md) describes the milestones and their rationale.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-31T17:45:27Z (snapshot; compare against live labels)_
+_Generated: 2027-01-01T03:19:31Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -20,7 +20,7 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
-_None._
+- **#572**: flow: reroute the frozen add8 netlist on the DRC-closed tie-column masters
 
 ## Ready
 
@@ -38,7 +38,7 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-_None._
+- **#572**: flow: reroute the frozen add8 netlist on the DRC-closed tie-column masters
 
 ## PRs Awaiting Review
 
@@ -64,6 +64,8 @@ Issues carrying `loom:curated`.
 - **#555**: Check item 8 add8 vectors in memory instead of writing a temporary file per leg *(hermit)*
 - **#561**: Share the 17-cell drawing catalog between the DRC and ERC reproduction harnesses *(hermit)*
 - **#567**: Consolidate klt extract invocation and digest validation in the add8 workflows *(hermit)*
+- **#574**: Delete an unused import, a duplicated test helper and a repeated import *(hermit)*
+- **#577**: Compute offset sweep clearance once per cross-row sheet *(hermit)*
 
 ## Epics
 
@@ -75,13 +77,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 0 |
-| Important | 0 |
+| Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 0 |
-| Held, no other bucket | 2 |
+| In Progress (`loom:building`) | 1 |
+| Held, no other bucket | 3 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
 | Curated | 1 |
-| Architect / Hermit proposals | 4 |
+| Architect / Hermit proposals | 6 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
