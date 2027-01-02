@@ -3,6 +3,8 @@
 # The job names def, tech_lef, cell_lef, map, masters {cell: gds}, out, report.
 # Every LEF macro's geometry is replaced by its drawn GDS cell, after checking
 # that each pin rectangle of the LEF lies on that cell's Metal1.
+# With `well_regions` in the job, the report also counts the merged n-wells of the
+# stream and the pieces of its bounding box left outside them (the substrate).
 import json
 import re
 
@@ -65,7 +67,13 @@ for instance in layout.cell("add8").each_inst():
     name = instance.cell.name
     if name in used:
         placed[name] = placed.get(name, 0) + instance.size()
+report = {"placed_masters": placed, "lef_pin_rects_on_metal1": True}
+if spec.get("well_regions"):
+    top = layout.cell("add8")
+    wells = pya.Region(top.begin_shapes_rec(layout.layer(31, 0))).merged()
+    substrate = (pya.Region(top.bbox()) - wells).merged()
+    report.update(nwell_regions=wells.count(), substrate_regions=substrate.count())
 layout.write(spec["out"])
 with open(spec["report"], "w") as handle:
-    json.dump({"placed_masters": placed, "lef_pin_rects_on_metal1": True}, handle, indent=2, sort_keys=True)
+    json.dump(report, handle, indent=2, sort_keys=True)
     handle.write("\n")

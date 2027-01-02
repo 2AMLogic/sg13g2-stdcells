@@ -6,7 +6,9 @@
 
 `--views` picks the frozen LEF, Liberty and drawings: `tie` (default, issue #565)
 or `row-setback`, the masters of issue #571 (issue #572), built by
-`setback_views.py`. The netlist is the same for both.
+`setback_views.py`. The netlist is the same for both. The `row-setback` path also
+draws a power grid and runs gate-level `klt lvs` and supply `klt erc` on the
+streamed layout (issue #588); the `tie` path draws none.
 
 Writes a new `flow/records/<ID>/` (default `<UTC date>-<short HEAD>`): the
 OpenROAD log, placed and routed DEF, router violation report, the streamed GDS,
@@ -14,10 +16,11 @@ both `klt drc` reports, `route.json` and `RECORD.md`. An existing record is
 never written into. A run that fails after the directory is claimed leaves its
 diagnostics there with a `fail` verdict. The views and netlist must be the ones
 the synthesis benchmark recorded. A missing, mismatched or hung streamout or DRC
-dependency blocks the stages that use it, never the routing verdict.
+dependency blocks the stages that use it, never the routing verdict. DRC, LVS and
+ERC results are recorded as they are and do not enter that verdict either.
 
 Needs `openroad` (the Docker wrapper, so the record lies under the repository),
-`klayout` and `klt` on PATH. It draws no power grid and is not a spec verdict.
+`klayout` and `klt` on PATH. It is not a spec verdict.
 """
 from __future__ import annotations
 
@@ -45,7 +48,12 @@ CONTROL_GDS = REPO / "layout/tie/control/gds/sg13g2_a21oi_1.gds"
 UNAVAILABLE = "unavailable"
 # --views name -> (frozen input directory, LEF/Liberty file stem, issue)
 VIEW_SETS = {"tie": (HERE / "inputs", "sg13g2_stdcells_add8_tie", 565),
-             "row-setback": (HERE / "inputs/row-setback", "sg13g2_stdcells_add8_setback", 572)}
+             "row-setback": (HERE / "inputs/row-setback", "sg13g2_stdcells_add8_setback", 588)}
+# The supply checks of the row-setback path (issue #588): the ERC spec, the
+# netlists whose `.subckt` lines give `klt lvs` each master's pins, and the same
+# route without a grid, which both checks must fail.
+ERC_SPEC = HERE / "erc-spec.json"
+NO_GRID_GDS = REPO / "flow/records/20270101-9f0018d/add8.gds"
 # The masters of issue #571 as its record verified them (layout/row-setback/RECORD.md).
 SETBACK_GDS = {
     "sg13g2_a21oi_1": "fec523967d6f4a5c9566a8708fa6ee490e4f0a86750f9ccf0365aa64db218cd6",
@@ -54,6 +62,8 @@ SETBACK_GDS = {
     "sg13g2_nor2_1": "0d40b209a4714b21428dff4dd7103d5b06a30512eb0ae5c94d18786bddd74ebd",
     "sg13g2_o21ai_1": "f8b7ca242c631d76a19751a24c71213a46ef54990e48521772f79bbf480c7435",
 }
+PIN_ORDER = {name: REPO / "layout/row-setback" / ("o21ai" if "o21ai" in name else "")
+             / f"lvs/netlists/{name}.spice" for name in SETBACK_GDS}
 
 
 def select_views(name: str) -> None:
@@ -114,6 +124,60 @@ def placement_figures(placed: dict, widths: dict[str, int], site: int) -> dict:
                          for o in sorted({c["orient"] for c in placed["components"].values()})},
         "neighbour_gaps_sites": {str(k): gaps[k] for k in sorted(gaps)},
     }
+
+
+def special_nets(text: str) -> dict[str, dict]:
+    """Use, shapes per layer and Metal1 row rails of each net in a DEF's SPECIALNETS."""
+    section = re.search(r"^SPECIALNETS\s+\d+\s*;(.*?)^END SPECIALNETS", text, re.M | re.S)
+    nets = {}
+    for name, body in re.findall(r"^\s*-\s+(\S+)(.*?);", section.group(1) if section else "", re.M | re.S):
+        layers: dict[str, int] = {}
+        for layer in re.findall(r"(?:ROUTED|NEW)\s+(\S+)\s+[1-9]\d*\s", body):
+            layers[layer] = layers.get(layer, 0) + 1
+        use = re.search(r"\+ USE (\S+)", body)
+        nets[name] = {"use": use.group(1) if use else None, "shapes_by_layer": layers, "rails": [
+            {"y": int(y), "x": [int(x1), int(x2)], "width": int(width)} for width, x1, y, x2, y2 in re.findall(
+                r"Metal1 (\d+) \+ SHAPE FOLLOWPIN \( (-?\d+) (-?\d+) \) \( (-?\d+) (-?\d+) \)", body) if y == y2]}
+    return nets
+
+
+def rows_without_rail(text: str, nets: dict[str, dict], height: int = 3360) -> list[str]:
+    """`ROW/NET` for each row edge not covered over its whole width by one rail of
+    that net: VSS at the bottom of an N row and the top of an FS one, VDD opposite."""
+    missing = []
+    for name, x, y, orient, count, step in re.findall(
+            r"^ROW\s+(\S+)\s+\S+\s+(-?\d+)\s+(-?\d+)\s+(\S+)\s+DO\s+(\d+)\s+BY\s+1\s+STEP\s+(\d+)", text, re.M):
+        left, right, bottom = int(x), int(x) + int(count) * int(step), int(y)
+        edges = {"VSS": bottom, "VDD": bottom + height}
+        if orient == "FS":
+            edges = {"VDD": bottom, "VSS": bottom + height}
+        for net, edge in sorted(edges.items()):
+            if not any(rail["y"] == edge and rail["x"][0] <= left and rail["x"][1] >= right
+                       for rail in nets.get(net, {}).get("rails", [])):
+                missing.append(f"{name}/{net}")
+    return missing
+
+
+def support_masters(lef: str) -> dict[str, list[str]]:
+    """The LEF's filler, tap and endcap macros, by their CLASS."""
+    classes = re.findall(r"^MACRO\s+(\S+)\s+CLASS\s+([^;]+?)\s*;", lef, re.M)
+    return {kind: [name for name, text in classes if text.startswith(prefix)] for kind, prefix in
+            (("filler", "CORE SPACER"), ("tap", "CORE WELLTAP"), ("endcap", "ENDCAP"))}
+
+
+def power_grid(log: str, routed: str | None, lef: str) -> dict:
+    """The supply network of the routed DEF; `unavailable` where the run did not reach it."""
+    off = log_figure(log, "supply_pins_off_net")
+    grid = {"masters": support_masters(lef),
+            "supply_pins_off_net": UNAVAILABLE if off is None else int(off),
+            "connected": log_figure(log, "power_grid_connected") == "1",
+            "special_nets": UNAVAILABLE, "rows_without_rail": UNAVAILABLE,
+            "rail_via_pads_extended": {net: int(log_figure(log, f"rail_via_pads_extended_{net}") or 0)
+                                       for net in ("VDD", "VSS")}}
+    if routed is not None:
+        grid["special_nets"] = special_nets(routed)
+        grid["rows_without_rail"] = rows_without_rail(routed, grid["special_nets"])
+    return grid
 
 
 def straddling_rows(violations: list[dict], row_ys: list[int]) -> int:
@@ -318,6 +382,7 @@ def stream_out(record: Path, variant: Path, masters: dict[str, Path], drawings: 
         "tech_lef": str(tech_lef),
         "cell_lef": str(CELL_LEF), "map": str(layer_map),
         "masters": {name: str(path) for name, path in masters.items()},
+        "well_regions": VIEWS == "row-setback",
     }))
     run = command(["klayout", "-b", "-r", str(HERE / "stream.py"), "-rd", f"job={job}"])
     if run.stdout or run.stderr:
@@ -376,6 +441,77 @@ def stream_and_check(record: Path, variant: Path, masters: dict[str, Path], draw
                     "maximal": guarded(lambda: maximal_drc(record, variant, scratch, row_ys))}
 
 
+def report_of(path: Path, run: subprocess.CompletedProcess) -> dict:
+    """Keep a klt report printed on stdout; klt exits non-zero on a finding."""
+    data = json.loads(run.stdout) if run.stdout.strip() else {}
+    if "status" not in data:
+        raise ValueError((run.stderr or run.stdout).strip()[-2000:] or "no report")
+    path.write_text(run.stdout)
+    return data
+
+
+def gate_lvs(record: Path, gds: Path, prefix: str = "") -> dict:
+    """Gate-level LVS of `gds` against the frozen netlist, supplies included."""
+    spice = record / f"{prefix}add8.gate.spice"
+    run = command(["klt", "extract", str(gds.relative_to(REPO)), "--deck", "sg13g2", "--top", "add8",
+                   "--abstract-cells", "sg13g2_*", "--def-net-names", "-o", str(spice.relative_to(REPO)),
+                   "--format", "json"])
+    if run.returncode != 0 or not spice.is_file():
+        return blocked(f"klt extract: {(run.stderr or run.stdout).strip()[-2000:]}")
+    (record / f"{prefix}extract.json").write_text(run.stdout)
+    request = record / f"{prefix}lvs.request.json"
+    request.write_text(json.dumps({
+        "layout": {"netlist": spice.name, "top": "add8"},
+        "reference": {"netlist": os.path.relpath(NETLIST, record), "top": "add8", "form": "gate-level-verilog",
+                      "pin_order_files": [os.path.relpath(PIN_ORDER[n], record) for n in sorted(PIN_ORDER)]},
+        # by name, so that exchanged supplies fail too, not only inconsistent ones
+        "options": {"power_connectivity": {"expected_nets": {"VDD": "VDD", "VSS": "VSS"}}},
+    }, indent=2) + "\n")
+    run = command(["klt", "lvs", str(request.relative_to(REPO)), "--format", "json"])
+    data = report_of(record / f"{prefix}lvs.json", run)
+    power = data["power_connectivity"]
+    errors = [m for m in data["mismatches"] if m.get("severity") == "error"]
+    return {"status": data["status"], "power_connectivity": power["status"], "power_pins": power["power_pins"],
+            "instances": power["instance_count"], "first_mismatch": (errors + power["findings"] + [None])[0],
+            "exit_status": run.returncode, "report": f"{prefix}lvs.json"}
+
+
+def supply_erc(record: Path, gds: Path, top: str, name: str) -> dict:
+    """`klt erc` with the spec copied beside the report, antenna rules from the PDK."""
+    run = command(["klt", "erc", str(gds.relative_to(REPO)), str((record / "erc-spec.json").relative_to(REPO)),
+                   "--top", top, "--deck", "sg13g2", "--pdk", "ihp-sg13g2", "--omit-antenna-tables", "--format", "json"])
+    data = report_of(record / name, run)
+    coverage = data["erc_coverage"]
+    ties = [t["name"] for t in json.loads(ERC_SPEC.read_text())["ties"]]
+
+    def graded(tie):
+        entry = f'erc.missing_tie:["{tie}"]'
+        return next((key for key in ("checked", "skipped", "inapplicable", "unknown")
+                     if any(entry in str(item) for item in coverage[key])), "absent")
+
+    counts: dict[str, int] = {}
+    for finding in data["erc_findings"]:
+        counts[finding["rule"]] = counts.get(finding["rule"], 0) + 1
+    return {"status": data["erc_status"], "antenna_status": data["status"], "findings": counts,
+            "islands": {net["name"]: net["matched_islands"] for net in data["nets"]},
+            "ties": {tie: graded(tie) for tie in ties}, "exit_status": run.returncode, "report": name}
+
+
+def supply_checks(record: Path, stream: dict, masters: dict[str, Path]) -> dict:
+    """LVS and ERC of the new stream; the no-grid stream and each master alone as controls."""
+    shutil.copyfile(ERC_SPEC, record / "erc-spec.json")
+    gds = record / "add8.gds"
+    no_gds = blocked(f"no streamed GDS: {stream.get('blocker')}") if stream["status"] != "ok" else None
+    return {
+        "lvs": no_gds or guarded(lambda: gate_lvs(record, gds)),
+        "erc": no_gds or guarded(lambda: supply_erc(record, gds, "add8", "erc.json")),
+        "no_grid_lvs": guarded(lambda: gate_lvs(record, NO_GRID_GDS, "no-grid-")),
+        "no_grid_erc": guarded(lambda: supply_erc(record, NO_GRID_GDS, "add8", "no-grid-erc.json")),
+        "cells_erc": {name: guarded(lambda: supply_erc(record, masters[name], name, f"{name}.erc.json"))
+                      for name in sorted(masters)},
+    }
+
+
 def input_hashes(variant: Path, masters: dict[str, Path]) -> dict:
     """sha256 of every input; `unavailable` for a file that cannot be read."""
     def digest(path):
@@ -388,12 +524,120 @@ def input_hashes(variant: Path, masters: dict[str, Path]) -> dict:
              HERE / "run.py", HERE / "route.tcl", HERE / "stream.py",
              MAXIMAL_TEMPLATE, MAXIMAL_CATEGORIES, CONTROL_GDS]
     if VIEWS == "row-setback":
-        paths.append(HERE / "setback_views.py")
+        paths += [HERE / "setback_views.py", ERC_SPEC, NO_GRID_GDS, *PIN_ORDER.values()]
     hashes = {str(p.relative_to(REPO)): digest(p) for p in paths}
     for path in (variant / "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef",
                  variant / "libs.tech/klayout/tech/sg13g2.map", maximal_deck(variant)):
         hashes[f"$PDK_ROOT/{path.relative_to(variant.parent)}"] = digest(path)
     return dict(sorted(hashes.items()))
+
+
+def render_supply(data: dict) -> str:
+    """The power grid, LVS and ERC sections of a row-setback record (issue #588)."""
+    grid, checks, stream = data["power_grid"], data["supply_checks"], data["streamout"]
+    nets = grid["special_nets"] if isinstance(grid["special_nets"], dict) else {}
+
+    def net_row(name):
+        net = nets.get(name)
+        if net is None:
+            return f"| {name} | not in `SPECIALNETS` | | |"
+        layers = ", ".join(f"{k} x{v}" for k, v in sorted(net["shapes_by_layer"].items()))
+        widths = ", ".join(str(w / 1000) for w in sorted({rail["width"] for rail in net["rails"]}))
+        return f"| {name} | {net['use']} | {len(net['rails'])} x {widths or '-'} um | {layers} |"
+
+    gaps = grid["rows_without_rail"]
+    if gaps == UNAVAILABLE:
+        rails = "Rails: unavailable (no routed DEF)."
+    elif gaps:
+        rails = f"**Row edges without a full-width rail:** {', '.join(gaps)}."
+    else:
+        rails = ("Every row has one unbroken Metal1 VDD rail and one VSS rail over its whole width, "
+                 "so both cross every gap between cells.")
+    masters = ", ".join(f"{kind}: {', '.join(names) or 'none'}" for kind, names in grid["masters"].items())
+
+    def lvs(result):
+        if result["status"] == "blocked":
+            return f"could not run: {result['blocker']} | "
+        first = result["first_mismatch"]
+        text = "" if first is None else str(first.get("description", first)).replace("|", "/").split(" -- ")[0]
+        return f"`{result['status']}` | `{result['power_connectivity']}`{f' ({text})' if text else ''}"
+
+    def erc(result):
+        if result["status"] == "blocked":
+            return f"could not run: {result['blocker']} | | | "
+        found = ", ".join(f"{k} x{v}" for k, v in sorted(result["findings"].items())) or "none"
+        ties = ", ".join(f"{k} {v}" for k, v in result["ties"].items())
+        return f"`{result['status']}` | {found} | {result['islands']['VDD']} / {result['islands']['VSS']} | {ties}"
+
+    def tie_findings(result):
+        return None if result["status"] == "blocked" else result["findings"].get("erc.missing_tie", 0)
+
+    routed, no_grid = tie_findings(checks["erc"]), tie_findings(checks["no_grid_erc"])
+    alone = [tie_findings(result) for result in checks["cells_erc"].values()]
+    checked = checks["erc"]["status"] != "blocked" and set(checks["erc"]["ties"].values()) == {"checked"}
+    if routed == 0 and checked and alone and all(alone):
+        disposition = (
+            "**`erc.missing_tie` clears in this parent.** Each of the five masters alone reports it on VSS: its\n"
+            "n-well spans the cell, which cuts the strip above it off from the tapped substrate. In the routed\n"
+            "block both ties are checked and there is no finding.")
+        if no_grid == 0:
+            disposition += (" It is also absent from the same placement without\na grid: "
+                            "the placement clears it, where substrate continues around the n-wells, not the grid.")
+    else:
+        disposition = (f"`erc.missing_tie` findings: routed block {routed}, no-grid block {no_grid}, "
+                       f"masters alone {alone} (None: not run). **It is not shown to clear.**")
+    cells = "\n".join(f"| `{name}` alone | {erc(result)} |" for name, result in checks["cells_erc"].items())
+    wells = ""
+    if "nwell_regions" in stream:
+        wells = (f"\nThe stream has {stream['nwell_regions']} separate n-well regions and "
+                 f"{stream['substrate_regions']} substrate region(s). ERC asks for one connected tap per\n"
+                 "region, so it does not show that every cell's own substrate tap is connected.")
+    return f"""## Power grid
+
+`global_connect`, then `pdngen`, after placement, so the placement does not depend
+on the grid. Strap widths, spacings, pitches and offsets are those of IHP's LibreLane
+config; the rail is this library's drawn 0.16 um, with 0.22 um pads under the via
+stacks (`route.tcl` says why). Pads drawn on to a neighbouring finger of their own
+net, to leave no notch: VDD {grid['rail_via_pads_extended']['VDD']}, VSS {grid['rail_via_pads_extended']['VSS']}.
+
+| Net | `USE` in `SPECIALNETS` | Row rails | Shapes (vias not counted) |
+|---|---|---|---|
+{net_row('VDD')}
+{net_row('VSS')}
+
+- {rails}
+- Instance supply pins not on the net of their name: {grid['supply_pins_off_net']}. OpenROAD
+  `check_power_grid` passed on both nets: {grid['connected']}.
+- **Support masters in the LEF: {masters}.** The library has none, so none was placed and
+  none was drawn by hand. The cells carry their own well and substrate ties.
+
+## Gate-level LVS
+
+`klt lvs` of the streamed layout against the frozen `add8.v`, each cell a black box
+and each VDD / VSS pin expected on the net of its name.
+
+| Layout | `status` | `power_connectivity.status` |
+|---|---|---|
+| `add8.gds` (`lvs.json`) | {lvs(checks['lvs'])} |
+| control: the no-grid stream of `20270101-9f0018d` (`no-grid-lvs.json`) | {lvs(checks['no_grid_lvs'])} |
+
+## Supply ERC
+
+`klt erc` with `erc-spec.json` (copied from `flow/add8-route/`). The spec has no
+`well_boxes`: the substrate is the layout's own bounding box minus the n-wells drawn in it.
+klt lists the substrate tie under `checked_by_well_assertion` for that subtraction.
+
+| Layout | `erc_status` | Findings | Islands VDD / VSS | Ties |
+|---|---|---|---|---|
+| `add8.gds` (`erc.json`) | {erc(checks['erc'])} |
+| control: no grid (`no-grid-erc.json`) | {erc(checks['no_grid_erc'])} |
+{cells}
+
+{disposition}{wells}
+This is about these five row-setback masters, not the 17 streams of `layout/tie-erc/`.
+Report `status` with the PDK antenna rules, `add8.gds`: `{checks['erc'].get('antenna_status', UNAVAILABLE)}`.
+
+"""
 
 
 def render(data: dict) -> str:
@@ -441,8 +685,9 @@ def render(data: dict) -> str:
         errors = "\n".join(m["errors"]) or "(no error line; see the figures above)"
         failure = (f"\nFailure: OpenROAD exit status {data['openroad_exit_status']}, "
                    f"last stage `{m['last_stage']}`.\n\n```\n{errors}\n```\n")
-    setback = data["issue"] == 572
+    setback = bool(data["power_grid"])
     title = "row-setback" if setback else "tie-column"
+    heading = ", with a power grid" if setback else ""
     option = " --views row-setback" if setback else ""
     note = ""
     if setback:
@@ -463,10 +708,30 @@ new. The placer and router read it, but no timing figure here follows from it.
     stream = (f"`add8.gds` (sha256 `{s['gds_sha256']}`): routed DEF with each LEF macro replaced by "
               f"its drawn {title} cell; every LEF pin rectangle lies on that cell's Metal1."
               if s["status"] == "ok" else f"Streamout blocked: {s['blocker']}")
+    supply, power_scope, not_run = "", """- **No power grid.** No PDN, tapcells, fillers, endcaps or `global_connect`: the
+  cells' VDD and VSS rails join only where placed cells abut them, gaps are
+  left empty, and no supply is delivered or checked.
+""", """- No LVS, parasitic extraction, post-route timing or power; no comparison with
+  a baseline library. This is not a verdict on any row of spec 0001.
+"""
+    if setback:
+        supply = render_supply(data)
+        power_scope = """- **No filler, tap, endcap or decap cell**: the gaps between cells hold the Metal1
+  rails and nothing else. Metal density was not checked (the maximal deck's category
+  list has no density rule); latch-up was checked only by that deck's `LU.*` rules.
+- **Connectivity only.** No IR drop, electromigration or current limit was computed;
+  one strap pair per direction is what fits this core, not a sized grid.
+- The LVS treats each cell as a black box, so it does not see a route touching
+  metal inside a cell. Each master has its own transistor-level LVS (issue #571).
+- ERC joins a tap to its rail by overlap with Metal1, not through the contact.
+"""
+        not_run = """- No parasitic extraction, post-route timing or power; no comparison with a
+  baseline library. This is not a verdict on any row of spec 0001.
+"""
     pdk_notes = "".join(f"\nPDK provenance diagnostic: {d}.\n" for d in data["pdk"]["diagnostics"])
-    return f"""# add8 routed on the {title} LEF (issue #{data['issue']})
+    return f"""# add8 routed on the {title} LEF{heading} (issue #{data['issue']})
 
-**Routing verdict: `{data['route_verdict']}`.** DRC is reported separately below.
+**Routing verdict: `{data['route_verdict']}`.** {'DRC, LVS and ERC are' if setback else 'DRC is'} reported separately below.
 Produced by `flow/add8-route/run.py` on `{data['repo_commit']}`; the figures are
 in `route.json`. Append-only: a later run gets a new `records/<id>/`.
 
@@ -497,16 +762,11 @@ neighbours, in 0.42 um sites (gap: pairs): {p.get('neighbour_gaps_sites', UNAVAI
 | curated `sg13g2` (`drc-curated.json`) | {cell(drc['curated'])} |
 | PDK maximal (`drc-maximal.json`) | {cell(drc['maximal'])} |
 
-## Scope
+{supply}## Scope
 
-- **No power grid.** No PDN, tapcells, fillers, endcaps or `global_connect`: the
-  cells' VDD and VSS rails join only where placed cells abut them, gaps are
-  left empty, and no supply is delivered or checked.
-- One netlist, one floorplan, one placement seed. It
+{power_scope}- One netlist, one floorplan, one placement seed. It
   covers the cell pairs and offsets this placement exercises and no others.
-- No LVS, parasitic extraction, post-route timing or power; no comparison with
-  a baseline library. This is not a verdict on any row of spec 0001.
-
+{not_run}
 ## Inputs (sha256)
 
 | File | sha256 |
@@ -562,6 +822,7 @@ def main(argv=None) -> int:
     prelude.write_text("".join(f'set ::env({k}) "{v}"\n' for k, v in env.items())
                        # set for both views: a native openroad would inherit the caller's value
                        + f"set ::env(ROUTE_DEFAULT_ACCESS_POINTS) {int(VIEWS == 'row-setback')}\n"
+                       + f"set ::env(ROUTE_POWER_GRID) {int(VIEWS == 'row-setback')}\n"
                        + f'source "{(HERE / "route.tcl").relative_to(REPO)}"\n')
     os.environ["PDK_ROOT"] = str(variant.parent)
     with (record / "openroad.log").open("w") as log_file:
@@ -587,6 +848,12 @@ def main(argv=None) -> int:
                    else UNAVAILABLE)
     stream, drc = stream_and_check(record, variant, masters, drawings, census, scratch, row_ys)
 
+    grid, checks = False, {}
+    if VIEWS == "row-setback":
+        routed_def = record / "add8.routed.def"
+        grid = power_grid(log, routed_def.read_text() if routed_def.is_file() else None, CELL_LEF.read_text())
+        checks = {"supply_checks": supply_checks(record, stream, masters)}
+
     data = {
         "issue": ISSUE,
         "route_verdict": route_verdict(metrics, status, matches),
@@ -600,9 +867,10 @@ def main(argv=None) -> int:
         "placement_matches_netlist": matches,
         "placement": placement,
         "utilization": utilization,
-        "power_grid": False,
+        "power_grid": grid,
         "streamout": stream,
         "klt_drc": drc,
+        **checks,
     }
     (record / "route.json").write_text(json.dumps(data, indent=2) + "\n")
     (record / "RECORD.md").write_text(render(data))

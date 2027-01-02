@@ -1,0 +1,1570 @@
+{
+  "schema_version": 2,
+  "file": {
+    "path": "flow/records/20270101-9f0018d/add8.gds",
+    "scope": "repo"
+  },
+  "top": "add8",
+  "spec": "flow/records/20270102-285e9d1/erc-spec.json",
+  "pdk": "ihp-sg13g2",
+  "findings_only": false,
+  "gate_role": "GatPoly",
+  "gate_count": 93,
+  "gate_population": {
+    "unit": "extracted_net",
+    "membership": "positive_gate_active_overlap_area",
+    "gate_layer": "5/0",
+    "active_layer": "1/0"
+  },
+  "antenna_tables_omitted": true,
+  "gates": [],
+  "antenna_rules_not_evaluated": [
+    {
+      "pdk": "ihp-sg13g2",
+      "layer": "GatPoly",
+      "rule": "Ant.a",
+      "source": "https://github.com/IHP-GmbH/IHP-Open-PDK/blob/v0.3.0/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/antenna.drc",
+      "reason": "not_built_in"
+    }
+  ],
+  "antenna_summary": {
+    "gates": {
+      "pass": 93,
+      "pass_partial": 0,
+      "violate": 0,
+      "unchecked": 0,
+      "exempt": 0
+    },
+    "levels": [
+      {
+        "layer": "Metal1",
+        "pass": 93,
+        "violate": 0,
+        "unchecked": 0,
+        "gates_with_conductor": 93,
+        "worst": {
+          "antenna_ratio": 9.407143,
+          "gate_id": "gate25"
+        }
+      },
+      {
+        "layer": "Metal2",
+        "pass": 93,
+        "violate": 0,
+        "unchecked": 0,
+        "gates_with_conductor": 93,
+        "worst": {
+          "antenna_ratio": 20.020788,
+          "gate_id": "gate29"
+        }
+      },
+      {
+        "layer": "Metal3",
+        "pass": 93,
+        "violate": 0,
+        "unchecked": 0,
+        "gates_with_conductor": 61,
+        "worst": {
+          "antenna_ratio": 25.824504,
+          "gate_id": "gate10"
+        }
+      },
+      {
+        "layer": "Metal4",
+        "pass": 93,
+        "violate": 0,
+        "unchecked": 0,
+        "gates_with_conductor": 6,
+        "worst": {
+          "antenna_ratio": 25.824504,
+          "gate_id": "gate10"
+        }
+      },
+      {
+        "layer": "Metal5",
+        "pass": 93,
+        "violate": 0,
+        "unchecked": 0,
+        "gates_with_conductor": 0,
+        "worst": {
+          "antenna_ratio": 25.824504,
+          "gate_id": "gate10"
+        }
+      },
+      {
+        "layer": "TopMetal1",
+        "pass": 93,
+        "violate": 0,
+        "unchecked": 0,
+        "gates_with_conductor": 0,
+        "worst": {
+          "antenna_ratio": 25.824504,
+          "gate_id": "gate10"
+        }
+      },
+      {
+        "layer": "TopMetal2",
+        "pass": 93,
+        "violate": 0,
+        "unchecked": 0,
+        "gates_with_conductor": 0,
+        "worst": {
+          "antenna_ratio": 25.824504,
+          "gate_id": "gate10"
+        }
+      }
+    ]
+  },
+  "nets": [
+    {
+      "name": "VDD",
+      "matched_islands": 11,
+      "expected_islands": 1,
+      "roles": [],
+      "unlabelled_islands": null,
+      "unlabelled_area_um2": null,
+      "unlabelled_bbox": null,
+      "unlabelled_allowed_islands": null
+    },
+    {
+      "name": "VSS",
+      "matched_islands": 14,
+      "expected_islands": 1,
+      "roles": [],
+      "unlabelled_islands": null,
+      "unlabelled_area_um2": null,
+      "unlabelled_bbox": null,
+      "unlabelled_allowed_islands": null
+    }
+  ],
+  "same_net_groups": [],
+  "erc_findings": [
+    {
+      "rule": "erc.unconnected_net",
+      "description": "declared net 'VDD' resolves to 11 disconnected electrical islands (expected exactly one)",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": null,
+      "bbox": {
+        "left": 2100,
+        "bottom": 5450,
+        "right": 38640,
+        "top": 34870
+      },
+      "islands": [
+        {
+          "bbox": {
+            "left": 2100,
+            "bottom": 5450,
+            "right": 37380,
+            "top": 7990
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 20580,
+            "bottom": 12170,
+            "right": 38640,
+            "top": 14710
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 2940,
+            "bottom": 12170,
+            "right": 10920,
+            "top": 14710
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 11760,
+            "bottom": 12170,
+            "right": 18900,
+            "top": 14710
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 2940,
+            "bottom": 18890,
+            "right": 28140,
+            "top": 21430
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 29820,
+            "bottom": 18890,
+            "right": 37380,
+            "top": 21430
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 2100,
+            "bottom": 25610,
+            "right": 11340,
+            "top": 28150
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 12600,
+            "bottom": 25610,
+            "right": 37800,
+            "top": 28150
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 3780,
+            "bottom": 32330,
+            "right": 18900,
+            "top": 34870
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 21420,
+            "bottom": 32330,
+            "right": 28560,
+            "top": 34870
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 28980,
+            "bottom": 32330,
+            "right": 37380,
+            "top": 34870
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        }
+      ]
+    },
+    {
+      "rule": "erc.unconnected_net",
+      "description": "declared net 'VSS' resolves to 14 disconnected electrical islands (expected exactly one)",
+      "net": "VSS",
+      "other_net": null,
+      "gate_id": null,
+      "layer": null,
+      "bbox": {
+        "left": 2100,
+        "bottom": 3280,
+        "right": 38640,
+        "top": 37040
+      },
+      "islands": [
+        {
+          "bbox": {
+            "left": 3780,
+            "bottom": 3280,
+            "right": 17220,
+            "top": 3980
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 19320,
+            "bottom": 3280,
+            "right": 24780,
+            "top": 4050
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 26040,
+            "bottom": 3280,
+            "right": 36120,
+            "top": 4560
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 2100,
+            "bottom": 8880,
+            "right": 20160,
+            "top": 11280
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 21000,
+            "bottom": 8880,
+            "right": 37380,
+            "top": 10700
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 2940,
+            "bottom": 15600,
+            "right": 38640,
+            "top": 18000
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 11760,
+            "bottom": 22320,
+            "right": 37380,
+            "top": 24720
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 2100,
+            "bottom": 22830,
+            "right": 10500,
+            "top": 24140
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 3780,
+            "bottom": 29040,
+            "right": 19740,
+            "top": 30860
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 21420,
+            "bottom": 29620,
+            "right": 37800,
+            "top": 31440
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 15540,
+            "bottom": 35760,
+            "right": 18480,
+            "top": 37040
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 21840,
+            "bottom": 36270,
+            "right": 27300,
+            "top": 37040
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 3780,
+            "bottom": 35760,
+            "right": 13860,
+            "top": 37040
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        },
+        {
+          "bbox": {
+            "left": 28980,
+            "bottom": 36340,
+            "right": 36120,
+            "top": 37040
+          },
+          "layer": "Metal1",
+          "shape_count": 1
+        }
+      ]
+    }
+  ],
+  "erc_finding_count": 2,
+  "erc_status": "violations",
+  "status": "violations",
+  "coverage": {
+    "scope": "antenna",
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "antenna:[\"gate0\",\"Metal1\"]",
+      "antenna:[\"gate0\",\"Metal2\"]",
+      "antenna:[\"gate0\",\"Metal3\"]",
+      "antenna:[\"gate0\",\"Metal4\"]",
+      "antenna:[\"gate0\",\"Metal5\"]",
+      "antenna:[\"gate0\",\"TopMetal1\"]",
+      "antenna:[\"gate0\",\"TopMetal2\"]",
+      "antenna:[\"gate1\",\"Metal1\"]",
+      "antenna:[\"gate1\",\"Metal2\"]",
+      "antenna:[\"gate1\",\"Metal3\"]",
+      "antenna:[\"gate1\",\"Metal4\"]",
+      "antenna:[\"gate1\",\"Metal5\"]",
+      "antenna:[\"gate1\",\"TopMetal1\"]",
+      "antenna:[\"gate1\",\"TopMetal2\"]",
+      "antenna:[\"gate10\",\"Metal1\"]",
+      "antenna:[\"gate10\",\"Metal2\"]",
+      "antenna:[\"gate10\",\"Metal3\"]",
+      "antenna:[\"gate10\",\"Metal4\"]",
+      "antenna:[\"gate10\",\"Metal5\"]",
+      "antenna:[\"gate10\",\"TopMetal1\"]",
+      "antenna:[\"gate10\",\"TopMetal2\"]",
+      "antenna:[\"gate11\",\"Metal1\"]",
+      "antenna:[\"gate11\",\"Metal2\"]",
+      "antenna:[\"gate11\",\"Metal3\"]",
+      "antenna:[\"gate11\",\"Metal4\"]",
+      "antenna:[\"gate11\",\"Metal5\"]",
+      "antenna:[\"gate11\",\"TopMetal1\"]",
+      "antenna:[\"gate11\",\"TopMetal2\"]",
+      "antenna:[\"gate12\",\"Metal1\"]",
+      "antenna:[\"gate12\",\"Metal2\"]",
+      "antenna:[\"gate12\",\"Metal3\"]",
+      "antenna:[\"gate12\",\"Metal4\"]",
+      "antenna:[\"gate12\",\"Metal5\"]",
+      "antenna:[\"gate12\",\"TopMetal1\"]",
+      "antenna:[\"gate12\",\"TopMetal2\"]",
+      "antenna:[\"gate13\",\"Metal1\"]",
+      "antenna:[\"gate13\",\"Metal2\"]",
+      "antenna:[\"gate13\",\"Metal3\"]",
+      "antenna:[\"gate13\",\"Metal4\"]",
+      "antenna:[\"gate13\",\"Metal5\"]",
+      "antenna:[\"gate13\",\"TopMetal1\"]",
+      "antenna:[\"gate13\",\"TopMetal2\"]",
+      "antenna:[\"gate14\",\"Metal1\"]",
+      "antenna:[\"gate14\",\"Metal2\"]",
+      "antenna:[\"gate14\",\"Metal3\"]",
+      "antenna:[\"gate14\",\"Metal4\"]",
+      "antenna:[\"gate14\",\"Metal5\"]",
+      "antenna:[\"gate14\",\"TopMetal1\"]",
+      "antenna:[\"gate14\",\"TopMetal2\"]",
+      "antenna:[\"gate15\",\"Metal1\"]",
+      "antenna:[\"gate15\",\"Metal2\"]",
+      "antenna:[\"gate15\",\"Metal3\"]",
+      "antenna:[\"gate15\",\"Metal4\"]",
+      "antenna:[\"gate15\",\"Metal5\"]",
+      "antenna:[\"gate15\",\"TopMetal1\"]",
+      "antenna:[\"gate15\",\"TopMetal2\"]",
+      "antenna:[\"gate16\",\"Metal1\"]",
+      "antenna:[\"gate16\",\"Metal2\"]",
+      "antenna:[\"gate16\",\"Metal3\"]",
+      "antenna:[\"gate16\",\"Metal4\"]",
+      "antenna:[\"gate16\",\"Metal5\"]",
+      "antenna:[\"gate16\",\"TopMetal1\"]",
+      "antenna:[\"gate16\",\"TopMetal2\"]",
+      "antenna:[\"gate17\",\"Metal1\"]",
+      "antenna:[\"gate17\",\"Metal2\"]",
+      "antenna:[\"gate17\",\"Metal3\"]",
+      "antenna:[\"gate17\",\"Metal4\"]",
+      "antenna:[\"gate17\",\"Metal5\"]",
+      "antenna:[\"gate17\",\"TopMetal1\"]",
+      "antenna:[\"gate17\",\"TopMetal2\"]",
+      "antenna:[\"gate18\",\"Metal1\"]",
+      "antenna:[\"gate18\",\"Metal2\"]",
+      "antenna:[\"gate18\",\"Metal3\"]",
+      "antenna:[\"gate18\",\"Metal4\"]",
+      "antenna:[\"gate18\",\"Metal5\"]",
+      "antenna:[\"gate18\",\"TopMetal1\"]",
+      "antenna:[\"gate18\",\"TopMetal2\"]",
+      "antenna:[\"gate19\",\"Metal1\"]",
+      "antenna:[\"gate19\",\"Metal2\"]",
+      "antenna:[\"gate19\",\"Metal3\"]",
+      "antenna:[\"gate19\",\"Metal4\"]",
+      "antenna:[\"gate19\",\"Metal5\"]",
+      "antenna:[\"gate19\",\"TopMetal1\"]",
+      "antenna:[\"gate19\",\"TopMetal2\"]",
+      "antenna:[\"gate2\",\"Metal1\"]",
+      "antenna:[\"gate2\",\"Metal2\"]",
+      "antenna:[\"gate2\",\"Metal3\"]",
+      "antenna:[\"gate2\",\"Metal4\"]",
+      "antenna:[\"gate2\",\"Metal5\"]",
+      "antenna:[\"gate2\",\"TopMetal1\"]",
+      "antenna:[\"gate2\",\"TopMetal2\"]",
+      "antenna:[\"gate20\",\"Metal1\"]",
+      "antenna:[\"gate20\",\"Metal2\"]",
+      "antenna:[\"gate20\",\"Metal3\"]",
+      "antenna:[\"gate20\",\"Metal4\"]",
+      "antenna:[\"gate20\",\"Metal5\"]",
+      "antenna:[\"gate20\",\"TopMetal1\"]",
+      "antenna:[\"gate20\",\"TopMetal2\"]",
+      "antenna:[\"gate21\",\"Metal1\"]",
+      "antenna:[\"gate21\",\"Metal2\"]",
+      "antenna:[\"gate21\",\"Metal3\"]",
+      "antenna:[\"gate21\",\"Metal4\"]",
+      "antenna:[\"gate21\",\"Metal5\"]",
+      "antenna:[\"gate21\",\"TopMetal1\"]",
+      "antenna:[\"gate21\",\"TopMetal2\"]",
+      "antenna:[\"gate22\",\"Metal1\"]",
+      "antenna:[\"gate22\",\"Metal2\"]",
+      "antenna:[\"gate22\",\"Metal3\"]",
+      "antenna:[\"gate22\",\"Metal4\"]",
+      "antenna:[\"gate22\",\"Metal5\"]",
+      "antenna:[\"gate22\",\"TopMetal1\"]",
+      "antenna:[\"gate22\",\"TopMetal2\"]",
+      "antenna:[\"gate23\",\"Metal1\"]",
+      "antenna:[\"gate23\",\"Metal2\"]",
+      "antenna:[\"gate23\",\"Metal3\"]",
+      "antenna:[\"gate23\",\"Metal4\"]",
+      "antenna:[\"gate23\",\"Metal5\"]",
+      "antenna:[\"gate23\",\"TopMetal1\"]",
+      "antenna:[\"gate23\",\"TopMetal2\"]",
+      "antenna:[\"gate24\",\"Metal1\"]",
+      "antenna:[\"gate24\",\"Metal2\"]",
+      "antenna:[\"gate24\",\"Metal3\"]",
+      "antenna:[\"gate24\",\"Metal4\"]",
+      "antenna:[\"gate24\",\"Metal5\"]",
+      "antenna:[\"gate24\",\"TopMetal1\"]",
+      "antenna:[\"gate24\",\"TopMetal2\"]",
+      "antenna:[\"gate25\",\"Metal1\"]",
+      "antenna:[\"gate25\",\"Metal2\"]",
+      "antenna:[\"gate25\",\"Metal3\"]",
+      "antenna:[\"gate25\",\"Metal4\"]",
+      "antenna:[\"gate25\",\"Metal5\"]",
+      "antenna:[\"gate25\",\"TopMetal1\"]",
+      "antenna:[\"gate25\",\"TopMetal2\"]",
+      "antenna:[\"gate26\",\"Metal1\"]",
+      "antenna:[\"gate26\",\"Metal2\"]",
+      "antenna:[\"gate26\",\"Metal3\"]",
+      "antenna:[\"gate26\",\"Metal4\"]",
+      "antenna:[\"gate26\",\"Metal5\"]",
+      "antenna:[\"gate26\",\"TopMetal1\"]",
+      "antenna:[\"gate26\",\"TopMetal2\"]",
+      "antenna:[\"gate27\",\"Metal1\"]",
+      "antenna:[\"gate27\",\"Metal2\"]",
+      "antenna:[\"gate27\",\"Metal3\"]",
+      "antenna:[\"gate27\",\"Metal4\"]",
+      "antenna:[\"gate27\",\"Metal5\"]",
+      "antenna:[\"gate27\",\"TopMetal1\"]",
+      "antenna:[\"gate27\",\"TopMetal2\"]",
+      "antenna:[\"gate28\",\"Metal1\"]",
+      "antenna:[\"gate28\",\"Metal2\"]",
+      "antenna:[\"gate28\",\"Metal3\"]",
+      "antenna:[\"gate28\",\"Metal4\"]",
+      "antenna:[\"gate28\",\"Metal5\"]",
+      "antenna:[\"gate28\",\"TopMetal1\"]",
+      "antenna:[\"gate28\",\"TopMetal2\"]",
+      "antenna:[\"gate29\",\"Metal1\"]",
+      "antenna:[\"gate29\",\"Metal2\"]",
+      "antenna:[\"gate29\",\"Metal3\"]",
+      "antenna:[\"gate29\",\"Metal4\"]",
+      "antenna:[\"gate29\",\"Metal5\"]",
+      "antenna:[\"gate29\",\"TopMetal1\"]",
+      "antenna:[\"gate29\",\"TopMetal2\"]",
+      "antenna:[\"gate3\",\"Metal1\"]",
+      "antenna:[\"gate3\",\"Metal2\"]",
+      "antenna:[\"gate3\",\"Metal3\"]",
+      "antenna:[\"gate3\",\"Metal4\"]",
+      "antenna:[\"gate3\",\"Metal5\"]",
+      "antenna:[\"gate3\",\"TopMetal1\"]",
+      "antenna:[\"gate3\",\"TopMetal2\"]",
+      "antenna:[\"gate30\",\"Metal1\"]",
+      "antenna:[\"gate30\",\"Metal2\"]",
+      "antenna:[\"gate30\",\"Metal3\"]",
+      "antenna:[\"gate30\",\"Metal4\"]",
+      "antenna:[\"gate30\",\"Metal5\"]",
+      "antenna:[\"gate30\",\"TopMetal1\"]",
+      "antenna:[\"gate30\",\"TopMetal2\"]",
+      "antenna:[\"gate31\",\"Metal1\"]",
+      "antenna:[\"gate31\",\"Metal2\"]",
+      "antenna:[\"gate31\",\"Metal3\"]",
+      "antenna:[\"gate31\",\"Metal4\"]",
+      "antenna:[\"gate31\",\"Metal5\"]",
+      "antenna:[\"gate31\",\"TopMetal1\"]",
+      "antenna:[\"gate31\",\"TopMetal2\"]",
+      "antenna:[\"gate32\",\"Metal1\"]",
+      "antenna:[\"gate32\",\"Metal2\"]",
+      "antenna:[\"gate32\",\"Metal3\"]",
+      "antenna:[\"gate32\",\"Metal4\"]",
+      "antenna:[\"gate32\",\"Metal5\"]",
+      "antenna:[\"gate32\",\"TopMetal1\"]",
+      "antenna:[\"gate32\",\"TopMetal2\"]",
+      "antenna:[\"gate33\",\"Metal1\"]",
+      "antenna:[\"gate33\",\"Metal2\"]",
+      "antenna:[\"gate33\",\"Metal3\"]",
+      "antenna:[\"gate33\",\"Metal4\"]",
+      "antenna:[\"gate33\",\"Metal5\"]",
+      "antenna:[\"gate33\",\"TopMetal1\"]",
+      "antenna:[\"gate33\",\"TopMetal2\"]",
+      "antenna:[\"gate34\",\"Metal1\"]",
+      "antenna:[\"gate34\",\"Metal2\"]",
+      "antenna:[\"gate34\",\"Metal3\"]",
+      "antenna:[\"gate34\",\"Metal4\"]",
+      "antenna:[\"gate34\",\"Metal5\"]",
+      "antenna:[\"gate34\",\"TopMetal1\"]",
+      "antenna:[\"gate34\",\"TopMetal2\"]",
+      "antenna:[\"gate35\",\"Metal1\"]",
+      "antenna:[\"gate35\",\"Metal2\"]",
+      "antenna:[\"gate35\",\"Metal3\"]",
+      "antenna:[\"gate35\",\"Metal4\"]",
+      "antenna:[\"gate35\",\"Metal5\"]",
+      "antenna:[\"gate35\",\"TopMetal1\"]",
+      "antenna:[\"gate35\",\"TopMetal2\"]",
+      "antenna:[\"gate36\",\"Metal1\"]",
+      "antenna:[\"gate36\",\"Metal2\"]",
+      "antenna:[\"gate36\",\"Metal3\"]",
+      "antenna:[\"gate36\",\"Metal4\"]",
+      "antenna:[\"gate36\",\"Metal5\"]",
+      "antenna:[\"gate36\",\"TopMetal1\"]",
+      "antenna:[\"gate36\",\"TopMetal2\"]",
+      "antenna:[\"gate37\",\"Metal1\"]",
+      "antenna:[\"gate37\",\"Metal2\"]",
+      "antenna:[\"gate37\",\"Metal3\"]",
+      "antenna:[\"gate37\",\"Metal4\"]",
+      "antenna:[\"gate37\",\"Metal5\"]",
+      "antenna:[\"gate37\",\"TopMetal1\"]",
+      "antenna:[\"gate37\",\"TopMetal2\"]",
+      "antenna:[\"gate38\",\"Metal1\"]",
+      "antenna:[\"gate38\",\"Metal2\"]",
+      "antenna:[\"gate38\",\"Metal3\"]",
+      "antenna:[\"gate38\",\"Metal4\"]",
+      "antenna:[\"gate38\",\"Metal5\"]",
+      "antenna:[\"gate38\",\"TopMetal1\"]",
+      "antenna:[\"gate38\",\"TopMetal2\"]",
+      "antenna:[\"gate39\",\"Metal1\"]",
+      "antenna:[\"gate39\",\"Metal2\"]",
+      "antenna:[\"gate39\",\"Metal3\"]",
+      "antenna:[\"gate39\",\"Metal4\"]",
+      "antenna:[\"gate39\",\"Metal5\"]",
+      "antenna:[\"gate39\",\"TopMetal1\"]",
+      "antenna:[\"gate39\",\"TopMetal2\"]",
+      "antenna:[\"gate4\",\"Metal1\"]",
+      "antenna:[\"gate4\",\"Metal2\"]",
+      "antenna:[\"gate4\",\"Metal3\"]",
+      "antenna:[\"gate4\",\"Metal4\"]",
+      "antenna:[\"gate4\",\"Metal5\"]",
+      "antenna:[\"gate4\",\"TopMetal1\"]",
+      "antenna:[\"gate4\",\"TopMetal2\"]",
+      "antenna:[\"gate40\",\"Metal1\"]",
+      "antenna:[\"gate40\",\"Metal2\"]",
+      "antenna:[\"gate40\",\"Metal3\"]",
+      "antenna:[\"gate40\",\"Metal4\"]",
+      "antenna:[\"gate40\",\"Metal5\"]",
+      "antenna:[\"gate40\",\"TopMetal1\"]",
+      "antenna:[\"gate40\",\"TopMetal2\"]",
+      "antenna:[\"gate41\",\"Metal1\"]",
+      "antenna:[\"gate41\",\"Metal2\"]",
+      "antenna:[\"gate41\",\"Metal3\"]",
+      "antenna:[\"gate41\",\"Metal4\"]",
+      "antenna:[\"gate41\",\"Metal5\"]",
+      "antenna:[\"gate41\",\"TopMetal1\"]",
+      "antenna:[\"gate41\",\"TopMetal2\"]",
+      "antenna:[\"gate42\",\"Metal1\"]",
+      "antenna:[\"gate42\",\"Metal2\"]",
+      "antenna:[\"gate42\",\"Metal3\"]",
+      "antenna:[\"gate42\",\"Metal4\"]",
+      "antenna:[\"gate42\",\"Metal5\"]",
+      "antenna:[\"gate42\",\"TopMetal1\"]",
+      "antenna:[\"gate42\",\"TopMetal2\"]",
+      "antenna:[\"gate43\",\"Metal1\"]",
+      "antenna:[\"gate43\",\"Metal2\"]",
+      "antenna:[\"gate43\",\"Metal3\"]",
+      "antenna:[\"gate43\",\"Metal4\"]",
+      "antenna:[\"gate43\",\"Metal5\"]",
+      "antenna:[\"gate43\",\"TopMetal1\"]",
+      "antenna:[\"gate43\",\"TopMetal2\"]",
+      "antenna:[\"gate44\",\"Metal1\"]",
+      "antenna:[\"gate44\",\"Metal2\"]",
+      "antenna:[\"gate44\",\"Metal3\"]",
+      "antenna:[\"gate44\",\"Metal4\"]",
+      "antenna:[\"gate44\",\"Metal5\"]",
+      "antenna:[\"gate44\",\"TopMetal1\"]",
+      "antenna:[\"gate44\",\"TopMetal2\"]",
+      "antenna:[\"gate45\",\"Metal1\"]",
+      "antenna:[\"gate45\",\"Metal2\"]",
+      "antenna:[\"gate45\",\"Metal3\"]",
+      "antenna:[\"gate45\",\"Metal4\"]",
+      "antenna:[\"gate45\",\"Metal5\"]",
+      "antenna:[\"gate45\",\"TopMetal1\"]",
+      "antenna:[\"gate45\",\"TopMetal2\"]",
+      "antenna:[\"gate46\",\"Metal1\"]",
+      "antenna:[\"gate46\",\"Metal2\"]",
+      "antenna:[\"gate46\",\"Metal3\"]",
+      "antenna:[\"gate46\",\"Metal4\"]",
+      "antenna:[\"gate46\",\"Metal5\"]",
+      "antenna:[\"gate46\",\"TopMetal1\"]",
+      "antenna:[\"gate46\",\"TopMetal2\"]",
+      "antenna:[\"gate47\",\"Metal1\"]",
+      "antenna:[\"gate47\",\"Metal2\"]",
+      "antenna:[\"gate47\",\"Metal3\"]",
+      "antenna:[\"gate47\",\"Metal4\"]",
+      "antenna:[\"gate47\",\"Metal5\"]",
+      "antenna:[\"gate47\",\"TopMetal1\"]",
+      "antenna:[\"gate47\",\"TopMetal2\"]",
+      "antenna:[\"gate48\",\"Metal1\"]",
+      "antenna:[\"gate48\",\"Metal2\"]",
+      "antenna:[\"gate48\",\"Metal3\"]",
+      "antenna:[\"gate48\",\"Metal4\"]",
+      "antenna:[\"gate48\",\"Metal5\"]",
+      "antenna:[\"gate48\",\"TopMetal1\"]",
+      "antenna:[\"gate48\",\"TopMetal2\"]",
+      "antenna:[\"gate49\",\"Metal1\"]",
+      "antenna:[\"gate49\",\"Metal2\"]",
+      "antenna:[\"gate49\",\"Metal3\"]",
+      "antenna:[\"gate49\",\"Metal4\"]",
+      "antenna:[\"gate49\",\"Metal5\"]",
+      "antenna:[\"gate49\",\"TopMetal1\"]",
+      "antenna:[\"gate49\",\"TopMetal2\"]",
+      "antenna:[\"gate5\",\"Metal1\"]",
+      "antenna:[\"gate5\",\"Metal2\"]",
+      "antenna:[\"gate5\",\"Metal3\"]",
+      "antenna:[\"gate5\",\"Metal4\"]",
+      "antenna:[\"gate5\",\"Metal5\"]",
+      "antenna:[\"gate5\",\"TopMetal1\"]",
+      "antenna:[\"gate5\",\"TopMetal2\"]",
+      "antenna:[\"gate50\",\"Metal1\"]",
+      "antenna:[\"gate50\",\"Metal2\"]",
+      "antenna:[\"gate50\",\"Metal3\"]",
+      "antenna:[\"gate50\",\"Metal4\"]",
+      "antenna:[\"gate50\",\"Metal5\"]",
+      "antenna:[\"gate50\",\"TopMetal1\"]",
+      "antenna:[\"gate50\",\"TopMetal2\"]",
+      "antenna:[\"gate51\",\"Metal1\"]",
+      "antenna:[\"gate51\",\"Metal2\"]",
+      "antenna:[\"gate51\",\"Metal3\"]",
+      "antenna:[\"gate51\",\"Metal4\"]",
+      "antenna:[\"gate51\",\"Metal5\"]",
+      "antenna:[\"gate51\",\"TopMetal1\"]",
+      "antenna:[\"gate51\",\"TopMetal2\"]",
+      "antenna:[\"gate52\",\"Metal1\"]",
+      "antenna:[\"gate52\",\"Metal2\"]",
+      "antenna:[\"gate52\",\"Metal3\"]",
+      "antenna:[\"gate52\",\"Metal4\"]",
+      "antenna:[\"gate52\",\"Metal5\"]",
+      "antenna:[\"gate52\",\"TopMetal1\"]",
+      "antenna:[\"gate52\",\"TopMetal2\"]",
+      "antenna:[\"gate53\",\"Metal1\"]",
+      "antenna:[\"gate53\",\"Metal2\"]",
+      "antenna:[\"gate53\",\"Metal3\"]",
+      "antenna:[\"gate53\",\"Metal4\"]",
+      "antenna:[\"gate53\",\"Metal5\"]",
+      "antenna:[\"gate53\",\"TopMetal1\"]",
+      "antenna:[\"gate53\",\"TopMetal2\"]",
+      "antenna:[\"gate54\",\"Metal1\"]",
+      "antenna:[\"gate54\",\"Metal2\"]",
+      "antenna:[\"gate54\",\"Metal3\"]",
+      "antenna:[\"gate54\",\"Metal4\"]",
+      "antenna:[\"gate54\",\"Metal5\"]",
+      "antenna:[\"gate54\",\"TopMetal1\"]",
+      "antenna:[\"gate54\",\"TopMetal2\"]",
+      "antenna:[\"gate55\",\"Metal1\"]",
+      "antenna:[\"gate55\",\"Metal2\"]",
+      "antenna:[\"gate55\",\"Metal3\"]",
+      "antenna:[\"gate55\",\"Metal4\"]",
+      "antenna:[\"gate55\",\"Metal5\"]",
+      "antenna:[\"gate55\",\"TopMetal1\"]",
+      "antenna:[\"gate55\",\"TopMetal2\"]",
+      "antenna:[\"gate56\",\"Metal1\"]",
+      "antenna:[\"gate56\",\"Metal2\"]",
+      "antenna:[\"gate56\",\"Metal3\"]",
+      "antenna:[\"gate56\",\"Metal4\"]",
+      "antenna:[\"gate56\",\"Metal5\"]",
+      "antenna:[\"gate56\",\"TopMetal1\"]",
+      "antenna:[\"gate56\",\"TopMetal2\"]",
+      "antenna:[\"gate57\",\"Metal1\"]",
+      "antenna:[\"gate57\",\"Metal2\"]",
+      "antenna:[\"gate57\",\"Metal3\"]",
+      "antenna:[\"gate57\",\"Metal4\"]",
+      "antenna:[\"gate57\",\"Metal5\"]",
+      "antenna:[\"gate57\",\"TopMetal1\"]",
+      "antenna:[\"gate57\",\"TopMetal2\"]",
+      "antenna:[\"gate58\",\"Metal1\"]",
+      "antenna:[\"gate58\",\"Metal2\"]",
+      "antenna:[\"gate58\",\"Metal3\"]",
+      "antenna:[\"gate58\",\"Metal4\"]",
+      "antenna:[\"gate58\",\"Metal5\"]",
+      "antenna:[\"gate58\",\"TopMetal1\"]",
+      "antenna:[\"gate58\",\"TopMetal2\"]",
+      "antenna:[\"gate59\",\"Metal1\"]",
+      "antenna:[\"gate59\",\"Metal2\"]",
+      "antenna:[\"gate59\",\"Metal3\"]",
+      "antenna:[\"gate59\",\"Metal4\"]",
+      "antenna:[\"gate59\",\"Metal5\"]",
+      "antenna:[\"gate59\",\"TopMetal1\"]",
+      "antenna:[\"gate59\",\"TopMetal2\"]",
+      "antenna:[\"gate6\",\"Metal1\"]",
+      "antenna:[\"gate6\",\"Metal2\"]",
+      "antenna:[\"gate6\",\"Metal3\"]",
+      "antenna:[\"gate6\",\"Metal4\"]",
+      "antenna:[\"gate6\",\"Metal5\"]",
+      "antenna:[\"gate6\",\"TopMetal1\"]",
+      "antenna:[\"gate6\",\"TopMetal2\"]",
+      "antenna:[\"gate60\",\"Metal1\"]",
+      "antenna:[\"gate60\",\"Metal2\"]",
+      "antenna:[\"gate60\",\"Metal3\"]",
+      "antenna:[\"gate60\",\"Metal4\"]",
+      "antenna:[\"gate60\",\"Metal5\"]",
+      "antenna:[\"gate60\",\"TopMetal1\"]",
+      "antenna:[\"gate60\",\"TopMetal2\"]",
+      "antenna:[\"gate61\",\"Metal1\"]",
+      "antenna:[\"gate61\",\"Metal2\"]",
+      "antenna:[\"gate61\",\"Metal3\"]",
+      "antenna:[\"gate61\",\"Metal4\"]",
+      "antenna:[\"gate61\",\"Metal5\"]",
+      "antenna:[\"gate61\",\"TopMetal1\"]",
+      "antenna:[\"gate61\",\"TopMetal2\"]",
+      "antenna:[\"gate62\",\"Metal1\"]",
+      "antenna:[\"gate62\",\"Metal2\"]",
+      "antenna:[\"gate62\",\"Metal3\"]",
+      "antenna:[\"gate62\",\"Metal4\"]",
+      "antenna:[\"gate62\",\"Metal5\"]",
+      "antenna:[\"gate62\",\"TopMetal1\"]",
+      "antenna:[\"gate62\",\"TopMetal2\"]",
+      "antenna:[\"gate63\",\"Metal1\"]",
+      "antenna:[\"gate63\",\"Metal2\"]",
+      "antenna:[\"gate63\",\"Metal3\"]",
+      "antenna:[\"gate63\",\"Metal4\"]",
+      "antenna:[\"gate63\",\"Metal5\"]",
+      "antenna:[\"gate63\",\"TopMetal1\"]",
+      "antenna:[\"gate63\",\"TopMetal2\"]",
+      "antenna:[\"gate64\",\"Metal1\"]",
+      "antenna:[\"gate64\",\"Metal2\"]",
+      "antenna:[\"gate64\",\"Metal3\"]",
+      "antenna:[\"gate64\",\"Metal4\"]",
+      "antenna:[\"gate64\",\"Metal5\"]",
+      "antenna:[\"gate64\",\"TopMetal1\"]",
+      "antenna:[\"gate64\",\"TopMetal2\"]",
+      "antenna:[\"gate65\",\"Metal1\"]",
+      "antenna:[\"gate65\",\"Metal2\"]",
+      "antenna:[\"gate65\",\"Metal3\"]",
+      "antenna:[\"gate65\",\"Metal4\"]",
+      "antenna:[\"gate65\",\"Metal5\"]",
+      "antenna:[\"gate65\",\"TopMetal1\"]",
+      "antenna:[\"gate65\",\"TopMetal2\"]",
+      "antenna:[\"gate66\",\"Metal1\"]",
+      "antenna:[\"gate66\",\"Metal2\"]",
+      "antenna:[\"gate66\",\"Metal3\"]",
+      "antenna:[\"gate66\",\"Metal4\"]",
+      "antenna:[\"gate66\",\"Metal5\"]",
+      "antenna:[\"gate66\",\"TopMetal1\"]",
+      "antenna:[\"gate66\",\"TopMetal2\"]",
+      "antenna:[\"gate67\",\"Metal1\"]",
+      "antenna:[\"gate67\",\"Metal2\"]",
+      "antenna:[\"gate67\",\"Metal3\"]",
+      "antenna:[\"gate67\",\"Metal4\"]",
+      "antenna:[\"gate67\",\"Metal5\"]",
+      "antenna:[\"gate67\",\"TopMetal1\"]",
+      "antenna:[\"gate67\",\"TopMetal2\"]",
+      "antenna:[\"gate68\",\"Metal1\"]",
+      "antenna:[\"gate68\",\"Metal2\"]",
+      "antenna:[\"gate68\",\"Metal3\"]",
+      "antenna:[\"gate68\",\"Metal4\"]",
+      "antenna:[\"gate68\",\"Metal5\"]",
+      "antenna:[\"gate68\",\"TopMetal1\"]",
+      "antenna:[\"gate68\",\"TopMetal2\"]",
+      "antenna:[\"gate69\",\"Metal1\"]",
+      "antenna:[\"gate69\",\"Metal2\"]",
+      "antenna:[\"gate69\",\"Metal3\"]",
+      "antenna:[\"gate69\",\"Metal4\"]",
+      "antenna:[\"gate69\",\"Metal5\"]",
+      "antenna:[\"gate69\",\"TopMetal1\"]",
+      "antenna:[\"gate69\",\"TopMetal2\"]",
+      "antenna:[\"gate7\",\"Metal1\"]",
+      "antenna:[\"gate7\",\"Metal2\"]",
+      "antenna:[\"gate7\",\"Metal3\"]",
+      "antenna:[\"gate7\",\"Metal4\"]",
+      "antenna:[\"gate7\",\"Metal5\"]",
+      "antenna:[\"gate7\",\"TopMetal1\"]",
+      "antenna:[\"gate7\",\"TopMetal2\"]",
+      "antenna:[\"gate70\",\"Metal1\"]",
+      "antenna:[\"gate70\",\"Metal2\"]",
+      "antenna:[\"gate70\",\"Metal3\"]",
+      "antenna:[\"gate70\",\"Metal4\"]",
+      "antenna:[\"gate70\",\"Metal5\"]",
+      "antenna:[\"gate70\",\"TopMetal1\"]",
+      "antenna:[\"gate70\",\"TopMetal2\"]",
+      "antenna:[\"gate71\",\"Metal1\"]",
+      "antenna:[\"gate71\",\"Metal2\"]",
+      "antenna:[\"gate71\",\"Metal3\"]",
+      "antenna:[\"gate71\",\"Metal4\"]",
+      "antenna:[\"gate71\",\"Metal5\"]",
+      "antenna:[\"gate71\",\"TopMetal1\"]",
+      "antenna:[\"gate71\",\"TopMetal2\"]",
+      "antenna:[\"gate72\",\"Metal1\"]",
+      "antenna:[\"gate72\",\"Metal2\"]",
+      "antenna:[\"gate72\",\"Metal3\"]",
+      "antenna:[\"gate72\",\"Metal4\"]",
+      "antenna:[\"gate72\",\"Metal5\"]",
+      "antenna:[\"gate72\",\"TopMetal1\"]",
+      "antenna:[\"gate72\",\"TopMetal2\"]",
+      "antenna:[\"gate73\",\"Metal1\"]",
+      "antenna:[\"gate73\",\"Metal2\"]",
+      "antenna:[\"gate73\",\"Metal3\"]",
+      "antenna:[\"gate73\",\"Metal4\"]",
+      "antenna:[\"gate73\",\"Metal5\"]",
+      "antenna:[\"gate73\",\"TopMetal1\"]",
+      "antenna:[\"gate73\",\"TopMetal2\"]",
+      "antenna:[\"gate74\",\"Metal1\"]",
+      "antenna:[\"gate74\",\"Metal2\"]",
+      "antenna:[\"gate74\",\"Metal3\"]",
+      "antenna:[\"gate74\",\"Metal4\"]",
+      "antenna:[\"gate74\",\"Metal5\"]",
+      "antenna:[\"gate74\",\"TopMetal1\"]",
+      "antenna:[\"gate74\",\"TopMetal2\"]",
+      "antenna:[\"gate75\",\"Metal1\"]",
+      "antenna:[\"gate75\",\"Metal2\"]",
+      "antenna:[\"gate75\",\"Metal3\"]",
+      "antenna:[\"gate75\",\"Metal4\"]",
+      "antenna:[\"gate75\",\"Metal5\"]",
+      "antenna:[\"gate75\",\"TopMetal1\"]",
+      "antenna:[\"gate75\",\"TopMetal2\"]",
+      "antenna:[\"gate76\",\"Metal1\"]",
+      "antenna:[\"gate76\",\"Metal2\"]",
+      "antenna:[\"gate76\",\"Metal3\"]",
+      "antenna:[\"gate76\",\"Metal4\"]",
+      "antenna:[\"gate76\",\"Metal5\"]",
+      "antenna:[\"gate76\",\"TopMetal1\"]",
+      "antenna:[\"gate76\",\"TopMetal2\"]",
+      "antenna:[\"gate77\",\"Metal1\"]",
+      "antenna:[\"gate77\",\"Metal2\"]",
+      "antenna:[\"gate77\",\"Metal3\"]",
+      "antenna:[\"gate77\",\"Metal4\"]",
+      "antenna:[\"gate77\",\"Metal5\"]",
+      "antenna:[\"gate77\",\"TopMetal1\"]",
+      "antenna:[\"gate77\",\"TopMetal2\"]",
+      "antenna:[\"gate78\",\"Metal1\"]",
+      "antenna:[\"gate78\",\"Metal2\"]",
+      "antenna:[\"gate78\",\"Metal3\"]",
+      "antenna:[\"gate78\",\"Metal4\"]",
+      "antenna:[\"gate78\",\"Metal5\"]",
+      "antenna:[\"gate78\",\"TopMetal1\"]",
+      "antenna:[\"gate78\",\"TopMetal2\"]",
+      "antenna:[\"gate79\",\"Metal1\"]",
+      "antenna:[\"gate79\",\"Metal2\"]",
+      "antenna:[\"gate79\",\"Metal3\"]",
+      "antenna:[\"gate79\",\"Metal4\"]",
+      "antenna:[\"gate79\",\"Metal5\"]",
+      "antenna:[\"gate79\",\"TopMetal1\"]",
+      "antenna:[\"gate79\",\"TopMetal2\"]",
+      "antenna:[\"gate8\",\"Metal1\"]",
+      "antenna:[\"gate8\",\"Metal2\"]",
+      "antenna:[\"gate8\",\"Metal3\"]",
+      "antenna:[\"gate8\",\"Metal4\"]",
+      "antenna:[\"gate8\",\"Metal5\"]",
+      "antenna:[\"gate8\",\"TopMetal1\"]",
+      "antenna:[\"gate8\",\"TopMetal2\"]",
+      "antenna:[\"gate80\",\"Metal1\"]",
+      "antenna:[\"gate80\",\"Metal2\"]",
+      "antenna:[\"gate80\",\"Metal3\"]",
+      "antenna:[\"gate80\",\"Metal4\"]",
+      "antenna:[\"gate80\",\"Metal5\"]",
+      "antenna:[\"gate80\",\"TopMetal1\"]",
+      "antenna:[\"gate80\",\"TopMetal2\"]",
+      "antenna:[\"gate81\",\"Metal1\"]",
+      "antenna:[\"gate81\",\"Metal2\"]",
+      "antenna:[\"gate81\",\"Metal3\"]",
+      "antenna:[\"gate81\",\"Metal4\"]",
+      "antenna:[\"gate81\",\"Metal5\"]",
+      "antenna:[\"gate81\",\"TopMetal1\"]",
+      "antenna:[\"gate81\",\"TopMetal2\"]",
+      "antenna:[\"gate82\",\"Metal1\"]",
+      "antenna:[\"gate82\",\"Metal2\"]",
+      "antenna:[\"gate82\",\"Metal3\"]",
+      "antenna:[\"gate82\",\"Metal4\"]",
+      "antenna:[\"gate82\",\"Metal5\"]",
+      "antenna:[\"gate82\",\"TopMetal1\"]",
+      "antenna:[\"gate82\",\"TopMetal2\"]",
+      "antenna:[\"gate83\",\"Metal1\"]",
+      "antenna:[\"gate83\",\"Metal2\"]",
+      "antenna:[\"gate83\",\"Metal3\"]",
+      "antenna:[\"gate83\",\"Metal4\"]",
+      "antenna:[\"gate83\",\"Metal5\"]",
+      "antenna:[\"gate83\",\"TopMetal1\"]",
+      "antenna:[\"gate83\",\"TopMetal2\"]",
+      "antenna:[\"gate84\",\"Metal1\"]",
+      "antenna:[\"gate84\",\"Metal2\"]",
+      "antenna:[\"gate84\",\"Metal3\"]",
+      "antenna:[\"gate84\",\"Metal4\"]",
+      "antenna:[\"gate84\",\"Metal5\"]",
+      "antenna:[\"gate84\",\"TopMetal1\"]",
+      "antenna:[\"gate84\",\"TopMetal2\"]",
+      "antenna:[\"gate85\",\"Metal1\"]",
+      "antenna:[\"gate85\",\"Metal2\"]",
+      "antenna:[\"gate85\",\"Metal3\"]",
+      "antenna:[\"gate85\",\"Metal4\"]",
+      "antenna:[\"gate85\",\"Metal5\"]",
+      "antenna:[\"gate85\",\"TopMetal1\"]",
+      "antenna:[\"gate85\",\"TopMetal2\"]",
+      "antenna:[\"gate86\",\"Metal1\"]",
+      "antenna:[\"gate86\",\"Metal2\"]",
+      "antenna:[\"gate86\",\"Metal3\"]",
+      "antenna:[\"gate86\",\"Metal4\"]",
+      "antenna:[\"gate86\",\"Metal5\"]",
+      "antenna:[\"gate86\",\"TopMetal1\"]",
+      "antenna:[\"gate86\",\"TopMetal2\"]",
+      "antenna:[\"gate87\",\"Metal1\"]",
+      "antenna:[\"gate87\",\"Metal2\"]",
+      "antenna:[\"gate87\",\"Metal3\"]",
+      "antenna:[\"gate87\",\"Metal4\"]",
+      "antenna:[\"gate87\",\"Metal5\"]",
+      "antenna:[\"gate87\",\"TopMetal1\"]",
+      "antenna:[\"gate87\",\"TopMetal2\"]",
+      "antenna:[\"gate88\",\"Metal1\"]",
+      "antenna:[\"gate88\",\"Metal2\"]",
+      "antenna:[\"gate88\",\"Metal3\"]",
+      "antenna:[\"gate88\",\"Metal4\"]",
+      "antenna:[\"gate88\",\"Metal5\"]",
+      "antenna:[\"gate88\",\"TopMetal1\"]",
+      "antenna:[\"gate88\",\"TopMetal2\"]",
+      "antenna:[\"gate89\",\"Metal1\"]",
+      "antenna:[\"gate89\",\"Metal2\"]",
+      "antenna:[\"gate89\",\"Metal3\"]",
+      "antenna:[\"gate89\",\"Metal4\"]",
+      "antenna:[\"gate89\",\"Metal5\"]",
+      "antenna:[\"gate89\",\"TopMetal1\"]",
+      "antenna:[\"gate89\",\"TopMetal2\"]",
+      "antenna:[\"gate9\",\"Metal1\"]",
+      "antenna:[\"gate9\",\"Metal2\"]",
+      "antenna:[\"gate9\",\"Metal3\"]",
+      "antenna:[\"gate9\",\"Metal4\"]",
+      "antenna:[\"gate9\",\"Metal5\"]",
+      "antenna:[\"gate9\",\"TopMetal1\"]",
+      "antenna:[\"gate9\",\"TopMetal2\"]",
+      "antenna:[\"gate90\",\"Metal1\"]",
+      "antenna:[\"gate90\",\"Metal2\"]",
+      "antenna:[\"gate90\",\"Metal3\"]",
+      "antenna:[\"gate90\",\"Metal4\"]",
+      "antenna:[\"gate90\",\"Metal5\"]",
+      "antenna:[\"gate90\",\"TopMetal1\"]",
+      "antenna:[\"gate90\",\"TopMetal2\"]",
+      "antenna:[\"gate91\",\"Metal1\"]",
+      "antenna:[\"gate91\",\"Metal2\"]",
+      "antenna:[\"gate91\",\"Metal3\"]",
+      "antenna:[\"gate91\",\"Metal4\"]",
+      "antenna:[\"gate91\",\"Metal5\"]",
+      "antenna:[\"gate91\",\"TopMetal1\"]",
+      "antenna:[\"gate91\",\"TopMetal2\"]",
+      "antenna:[\"gate92\",\"Metal1\"]",
+      "antenna:[\"gate92\",\"Metal2\"]",
+      "antenna:[\"gate92\",\"Metal3\"]",
+      "antenna:[\"gate92\",\"Metal4\"]",
+      "antenna:[\"gate92\",\"Metal5\"]",
+      "antenna:[\"gate92\",\"TopMetal1\"]",
+      "antenna:[\"gate92\",\"TopMetal2\"]"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "antenna:[\"gate_reference_levels\"]",
+        "reason": "gate_reference_level",
+        "count": 93
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "erc_coverage": {
+    "scope": "connectivity",
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "erc.floating_gate:[\"gate0\"]",
+      "erc.floating_gate:[\"gate1\"]",
+      "erc.floating_gate:[\"gate10\"]",
+      "erc.floating_gate:[\"gate11\"]",
+      "erc.floating_gate:[\"gate12\"]",
+      "erc.floating_gate:[\"gate13\"]",
+      "erc.floating_gate:[\"gate14\"]",
+      "erc.floating_gate:[\"gate15\"]",
+      "erc.floating_gate:[\"gate16\"]",
+      "erc.floating_gate:[\"gate17\"]",
+      "erc.floating_gate:[\"gate18\"]",
+      "erc.floating_gate:[\"gate19\"]",
+      "erc.floating_gate:[\"gate2\"]",
+      "erc.floating_gate:[\"gate20\"]",
+      "erc.floating_gate:[\"gate21\"]",
+      "erc.floating_gate:[\"gate22\"]",
+      "erc.floating_gate:[\"gate23\"]",
+      "erc.floating_gate:[\"gate24\"]",
+      "erc.floating_gate:[\"gate25\"]",
+      "erc.floating_gate:[\"gate26\"]",
+      "erc.floating_gate:[\"gate27\"]",
+      "erc.floating_gate:[\"gate28\"]",
+      "erc.floating_gate:[\"gate29\"]",
+      "erc.floating_gate:[\"gate3\"]",
+      "erc.floating_gate:[\"gate30\"]",
+      "erc.floating_gate:[\"gate31\"]",
+      "erc.floating_gate:[\"gate32\"]",
+      "erc.floating_gate:[\"gate33\"]",
+      "erc.floating_gate:[\"gate34\"]",
+      "erc.floating_gate:[\"gate35\"]",
+      "erc.floating_gate:[\"gate36\"]",
+      "erc.floating_gate:[\"gate37\"]",
+      "erc.floating_gate:[\"gate38\"]",
+      "erc.floating_gate:[\"gate39\"]",
+      "erc.floating_gate:[\"gate4\"]",
+      "erc.floating_gate:[\"gate40\"]",
+      "erc.floating_gate:[\"gate41\"]",
+      "erc.floating_gate:[\"gate42\"]",
+      "erc.floating_gate:[\"gate43\"]",
+      "erc.floating_gate:[\"gate44\"]",
+      "erc.floating_gate:[\"gate45\"]",
+      "erc.floating_gate:[\"gate46\"]",
+      "erc.floating_gate:[\"gate47\"]",
+      "erc.floating_gate:[\"gate48\"]",
+      "erc.floating_gate:[\"gate49\"]",
+      "erc.floating_gate:[\"gate5\"]",
+      "erc.floating_gate:[\"gate50\"]",
+      "erc.floating_gate:[\"gate51\"]",
+      "erc.floating_gate:[\"gate52\"]",
+      "erc.floating_gate:[\"gate53\"]",
+      "erc.floating_gate:[\"gate54\"]",
+      "erc.floating_gate:[\"gate55\"]",
+      "erc.floating_gate:[\"gate56\"]",
+      "erc.floating_gate:[\"gate57\"]",
+      "erc.floating_gate:[\"gate58\"]",
+      "erc.floating_gate:[\"gate59\"]",
+      "erc.floating_gate:[\"gate6\"]",
+      "erc.floating_gate:[\"gate60\"]",
+      "erc.floating_gate:[\"gate61\"]",
+      "erc.floating_gate:[\"gate62\"]",
+      "erc.floating_gate:[\"gate63\"]",
+      "erc.floating_gate:[\"gate64\"]",
+      "erc.floating_gate:[\"gate65\"]",
+      "erc.floating_gate:[\"gate66\"]",
+      "erc.floating_gate:[\"gate67\"]",
+      "erc.floating_gate:[\"gate68\"]",
+      "erc.floating_gate:[\"gate69\"]",
+      "erc.floating_gate:[\"gate7\"]",
+      "erc.floating_gate:[\"gate70\"]",
+      "erc.floating_gate:[\"gate71\"]",
+      "erc.floating_gate:[\"gate72\"]",
+      "erc.floating_gate:[\"gate73\"]",
+      "erc.floating_gate:[\"gate74\"]",
+      "erc.floating_gate:[\"gate75\"]",
+      "erc.floating_gate:[\"gate76\"]",
+      "erc.floating_gate:[\"gate77\"]",
+      "erc.floating_gate:[\"gate78\"]",
+      "erc.floating_gate:[\"gate79\"]",
+      "erc.floating_gate:[\"gate8\"]",
+      "erc.floating_gate:[\"gate80\"]",
+      "erc.floating_gate:[\"gate81\"]",
+      "erc.floating_gate:[\"gate82\"]",
+      "erc.floating_gate:[\"gate83\"]",
+      "erc.floating_gate:[\"gate84\"]",
+      "erc.floating_gate:[\"gate85\"]",
+      "erc.floating_gate:[\"gate86\"]",
+      "erc.floating_gate:[\"gate87\"]",
+      "erc.floating_gate:[\"gate88\"]",
+      "erc.floating_gate:[\"gate89\"]",
+      "erc.floating_gate:[\"gate9\"]",
+      "erc.floating_gate:[\"gate90\"]",
+      "erc.floating_gate:[\"gate91\"]",
+      "erc.floating_gate:[\"gate92\"]",
+      "erc.missing_tie:[\"nwell_tap\"]",
+      "erc.missing_tie:[\"substrate_tap\"]",
+      "erc.net_connectivity:[\"VDD\"]",
+      "erc.net_connectivity:[\"VSS\"]",
+      "erc.supply_short",
+      "erc.supply_short.substrate"
+    ],
+    "skipped": [],
+    "inapplicable": [],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": [],
+    "missing_tie_checked": true,
+    "checked_by_assertion": [],
+    "checked_by_well_assertion": [
+      "erc.missing_tie:[\"substrate_tap\"]"
+    ],
+    "layers_in_stream_without_declaration": [],
+    "well_assertion_coverage": [],
+    "well_selection_coverage": [],
+    "tap_class_coverage": []
+  },
+  "ties_disclosure": null,
+  "provenance": {
+    "klt_version": "0.10.19.dev249+g47697c8a266a",
+    "klt_git_commit": "47697c8a266a80e955d893494f629a2b68adeef7",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@47697c8a266a80e955d893494f629a2b68adeef7",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "ihp-sg13g2",
+      "source": "built-in",
+      "version": null
+    },
+    "deck": {
+      "name": "sg13g2",
+      "content_hash": "sha256:ab07a18805eeeba05be85895e1f7f657cf6e1a67bb6850dd9d7f435c39c7756f",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:3946f05579ab2b470e7688c43439af9065c9eb6afe04f64ab65327a43edba891",
+      "role": "layout"
+    },
+    "spec": {
+      "content_hash": "sha256:03328feafa23198e17030cb0638cd408ff493fa59905ee57c0243c746f16e8e6",
+      "canonical_content_hash": "sha256:ba6cd6f34d0b2b8a72ced759661a1a97d0c14e96dd6caf398d0cef61d6f76c0e"
+    },
+    "devices": [],
+    "net_exclusions": [],
+    "label_layers": [
+      {
+        "name": "Metal1",
+        "label_layer": "8/25",
+        "label_text_count": 413
+      },
+      {
+        "name": "Metal2",
+        "label_layer": "10/25",
+        "label_text_count": 1
+      },
+      {
+        "name": "Metal3",
+        "label_layer": "30/25",
+        "label_text_count": 26
+      },
+      {
+        "name": "Metal4",
+        "label_layer": "50/25",
+        "label_text_count": 0
+      },
+      {
+        "name": "Metal5",
+        "label_layer": "67/25",
+        "label_text_count": 0
+      },
+      {
+        "name": "TopMetal1",
+        "label_layer": "126/25",
+        "label_text_count": 0
+      },
+      {
+        "name": "TopMetal2",
+        "label_layer": "134/25",
+        "label_text_count": 0
+      }
+    ],
+    "substrate_bodies": [
+      {
+        "kind": "substrate",
+        "id": "vsubs",
+        "ties": [
+          "substrate_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "10370,31870,18900,33290",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "11630,13750,18900,15170",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "11630,20470,19740,21890",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "12470,11710,17640,13130",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "12470,27190,19740,28610",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "12890,25150,17220,26570",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "14150,18430,17220,19850",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "15410,33910,18480,35330",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "18350,18430,28140,19850",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "19190,25150,32340,26570",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "19190,4990,24780,6410",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "1970,25150,10500,26570",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "1970,7030,5040,8450",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "20450,13750,38640,15170",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "20870,7030,26040,8450",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "21290,11710,30660,13130",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "21290,31870,28560,33290",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "21710,33910,27300,35330",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "22130,27190,26460,28610",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "22550,20470,27720,21890",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "25910,4990,36120,6410",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "27170,27190,37800,28610",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "28010,7030,32340,8450",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "2810,13750,10920,15170",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "2810,18430,13020,19850",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "28850,33910,36120,35330",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "29690,18430,36960,19850",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "30110,20470,37380,21890",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "30950,31870,37380,33290",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "32210,11710,37380,13130",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "33050,7030,37380,8450",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "33470,25150,36540,26570",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "3650,20470,9240,21890",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "3650,31870,5880,33290",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "3650,33910,13860,35330",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "3650,4990,17220,6410",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "4490,11710,9660,13130",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "5330,27190,11340,28610",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "5750,7030,20160,8450",
+        "ties": [
+          "nwell_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "6590,31870,8820,33290",
+        "ties": [
+          "nwell_tap"
+        ]
+      }
+    ]
+  }
+}

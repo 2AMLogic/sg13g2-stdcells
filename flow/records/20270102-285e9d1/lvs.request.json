@@ -1,0 +1,26 @@
+{
+  "layout": {
+    "netlist": "add8.gate.spice",
+    "top": "add8"
+  },
+  "reference": {
+    "netlist": "../20261231-b7c841a/own/add8.v",
+    "top": "add8",
+    "form": "gate-level-verilog",
+    "pin_order_files": [
+      "../../../layout/row-setback/lvs/netlists/sg13g2_a21oi_1.spice",
+      "../../../layout/row-setback/lvs/netlists/sg13g2_inv_1.spice",
+      "../../../layout/row-setback/lvs/netlists/sg13g2_nand2_1.spice",
+      "../../../layout/row-setback/lvs/netlists/sg13g2_nor2_1.spice",
+      "../../../layout/row-setback/o21ai/lvs/netlists/sg13g2_o21ai_1.spice"
+    ]
+  },
+  "options": {
+    "power_connectivity": {
+      "expected_nets": {
+        "VDD": "VDD",
+        "VSS": "VSS"
+      }
+    }
+  }
+}
