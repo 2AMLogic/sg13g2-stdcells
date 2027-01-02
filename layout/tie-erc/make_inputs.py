@@ -25,18 +25,15 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 LAYOUT = HERE.parent
-sys.path.insert(0, str(LAYOUT))
-import gen_layouts as gl  # noqa: E402
+sys.path.insert(0, str(LAYOUT / "pilot"))
+import abut  # noqa: E402
+from abut import gl  # noqa: E402
 
-# the 17 cells of ../tie-closure/RECORD.md, each with the drawing it names
-SOURCES = {
-    "pilot/abuttable": ["nand2_1"],
-    "tie": ["inv_1", "inv_2", "inv_4", "nor2_1", "a21oi_1", "o21ai_1"],
-    "tie-maze": ["nand2_2", "nand3_1", "nand4_1", "nor2_2", "a22oi_1", "and2_1", "or2_1",
-                 "or2_2", "buf_1"],
-    "tie-closure": ["nor3_1"],
-}
-CELLS = {f"sg13g2_{c}": d for d, cells in SOURCES.items() for c in cells}
+# The 17 cells of ../tie-closure/RECORD.md, each with the config set whose
+# drawing that record names, in the row's order: that record's table, which is
+# abut.TIE_CLOSURE_CELLS with nor3_1 moved to the end.
+CELLS = dict(abut.TIE_CLOSURE_CELLS)
+CELLS["sg13g2_nor3_1"] = CELLS.pop("sg13g2_nor3_1")
 ROW = "row17"
 CONTROL_CELL = "sg13g2_inv_1"
 # control stem -> the tap implant of the removed tie
@@ -45,15 +42,13 @@ BASE_SPEC = LAYOUT / "erc-spec.json"
 
 
 def cell_gds(cell):
-    return LAYOUT / CELLS[cell] / "gds" / f"{cell}.gds"
+    """The committed GDS of `cell`, beside the config that draws it."""
+    return abut.ALL_CONFIGS[CELLS[cell]].parent / "gds" / f"{cell}.gds"
 
 
 def drawn(cell):
     """(shapes, width, config) of `cell`, checked against its committed GDS."""
-    cfg = json.loads((LAYOUT / CELLS[cell] / "config.json").read_text())
-    one = next(c for c in cfg["cells"] if c["name"] == cell)
-    shapes, width, _ = gl.layout_cell(one, cfg["process"], cfg["layout"],
-                                      gl.gn.output_stage_units(cfg, one))
+    shapes, width, _, cfg = abut.placed(CELLS[cell], cell)
     if gl.gds_bytes(cell, shapes, layers(cfg)) != cell_gds(cell).read_bytes():
         raise SystemExit(f"make_inputs: {cell_gds(cell)} is not what its config draws")
     return shapes, width, cfg

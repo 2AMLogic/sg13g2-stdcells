@@ -9182,6 +9182,51 @@ class TieColumnClosure(unittest.TestCase):
         self.assertEqual(lvs["environment"]["layout_sha256"], hashlib.sha256(gds).hexdigest())
         self.assertEqual(lvs["environment"]["reference_sha256"], hashlib.sha256(netlist).hexdigest())
 
+    # layout/tie-closure/RECORD.md "The 17 cells", in the order of its sheets' tiles
+    CATALOG = [("nand2_1", "abuttable"), ("inv_1", "tie"), ("inv_2", "tie"), ("inv_4", "tie"),
+               ("nor2_1", "tie"), ("a21oi_1", "tie"), ("o21ai_1", "tie"), ("nand2_2", "tie_maze"),
+               ("nand3_1", "tie_maze"), ("nand4_1", "tie_maze"), ("nor2_2", "tie_maze"),
+               ("nor3_1", "tie_closure"), ("a22oi_1", "tie_maze"), ("and2_1", "tie_maze"),
+               ("or2_1", "tie_maze"), ("or2_2", "tie_maze"), ("buf_1", "tie_maze")]
+
+    def test_the_catalog_is_the_record_s_17_cells_in_sheet_order(self):
+        import abut
+
+        self.assertEqual(list(abut.TIE_CLOSURE_CELLS.items()), [(f"sg13g2_{n}", s) for n, s in self.CATALOG])
+        self.assertEqual(self.sheets.CELLS, [f"sg13g2_{n}" for n, _ in self.CATALOG])
+        self.assertEqual(self.sheets.tile_pair({"left": 11 * 21000, "bottom": 12 * 15120}),
+                         ("sg13g2_a22oi_1", self.NOR3))
+        # fixed: neither a later cell of a config nor an importer can add to it
+        with self.assertRaises(TypeError):
+            abut.TIE_CLOSURE_CELLS["sg13g2_nor4_1"] = "tie_maze"
+        for cell, source in abut.TIE_CLOSURE_CELLS.items():
+            with self.subTest(cell=cell):
+                names = [c["name"] for c in json.loads(abut.ALL_CONFIGS[source].read_text())["cells"]]
+                self.assertIn(cell, names)
+        # every sheet places the catalog's drawings; the control alone swaps in
+        # issue #545's nor3_1
+        configs = {source: json.loads(path.read_text()) for source, path in abut.ALL_CONFIGS.items()}
+        for sheet in self.sheets.SHEETS:
+            with self.subTest(sheet=sheet):
+                sources = dict(abut.TIE_CLOSURE_CELLS)
+                if sheet == self.sheets.CONTROL:
+                    sources[self.NOR3] = "tie_maze"
+                drawn = self.sheets.drawings(sheet)
+                self.assertEqual(list(drawn), self.sheets.CELLS)
+                self.assertEqual({c: d[3] for c, d in drawn.items()}, {c: configs[n] for c, n in sources.items()})
+
+    def test_the_helper_alone_knows_the_closure_config(self):
+        """The sheets used to add `tie_closure` to abut's lookup table on import."""
+        code = ("import json, sys; sys.path.insert(0, sys.argv[1]); import abut; "
+                "before = dict(abut.ALL_CONFIGS); w = abut.placed('tie_closure', 'sg13g2_nor3_1')[1]; "
+                "import abut_sheets; "
+                "print(json.dumps([sorted(before), w, before == abut.ALL_CONFIGS, sorted(abut.SETS)]))")
+        r = subprocess.run([sys.executable, "-c", code, str(PILOT_ROOT)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout),
+                         [["abuttable", "pilot", "shipped", "tie", "tie_closure", "tie_maze"], 5460, True,
+                          ["abuttable", "pilot", "tie", "tie_maze"]])
+
     def test_the_sheets_hold_every_ordered_pair_of_the_17_cells(self):
         configs = (PILOT_ROOT / "abuttable" / "config.json", TIE_ROOT / "config.json",
                    TIE_MAZE_ROOT / "config.json")
@@ -9483,7 +9528,6 @@ class RowSetbackAll(unittest.TestCase):
             self.assertEqual((r.returncode, r.stdout), (0, f"gen_layouts: {count} GDS fresh\n"), r.stderr)
         import abut
 
-        abut.ALL_CONFIGS["tie_closure"] = LAYOUT / "tie-closure" / "config.json"
         for name, (source, old_width) in ROW_REST.items():
             with self.subTest(cell=name):
                 old_shapes, width, _, _ = abut.placed(source, f"sg13g2_{name}")
