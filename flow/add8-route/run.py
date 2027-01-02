@@ -456,9 +456,9 @@ core 36.54 x 33.60 um; `o21ai_1` is 0.84 um wider, so utilisation rises.
 One router setting differs: `pin_access` takes OpenROAD's default number of
 access points instead of `-min_access_points 1`, which finds no valid access
 pattern for `nand2_1` on these masters (`DRT-0085`).
-**Timing data is retained, not measured:** the Liberty's tables are those of the
-tie-column view (characterized on the earlier drawings); only cell `area` is
-new. The placer and router read it, but no timing figure here follows from it.
+The Liberty is characterized from the lumped parasitic extraction of these masters
+(issue #589; its sidecar names the record). The placer and router read it, but no
+timing figure here follows from it.
 """
     stream = (f"`add8.gds` (sha256 `{s['gds_sha256']}`): routed DEF with each LEF macro replaced by "
               f"its drawn {title} cell; every LEF pin rectangle lies on that cell's Metal1."

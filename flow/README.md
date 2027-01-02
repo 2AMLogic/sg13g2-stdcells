@@ -149,9 +149,10 @@ The same netlist and floorplan, on the five masters of
 [`layout/row-setback/`](../layout/row-setback/RECORD.md) (issue #571), frozen
 with their LEF and a five-cell Liberty in
 [`add8-route/inputs/row-setback/`](add8-route/inputs/row-setback/).
-`add8-route/setback_views.py [--check]` builds that directory. **The Liberty's
-timing and power tables are retained from the tie-column view, not measured on
-these masters**; only `area` is new, and its sidecar says so. One router
+`add8-route/setback_views.py [--check]` builds that directory. The Liberty is
+characterized from the parasitic extraction of these masters (issue #589,
+[`sim/characterize/add8_setback/`](../sim/characterize/add8_setback/RECORD.md));
+its sidecar links each GDS by SHA-256 to the record and the tables. One router
 setting differs from the default path: `pin_access` takes OpenROAD's default
 number of access points, because `-min_access_points 1` finds no valid access
 pattern for `nand2_1` (`DRT-0085`). Without `--views`, the run above is
@@ -162,7 +163,9 @@ Measured on this block: routing `pass` (85 instances in 10 rows, legal; 243
 standard-cell pins, none without an access point; 102 signal nets, none
 unrouted; 0 router violations; 1227.744 um2 core, 942.682 um2 instances,
 1545 um of wire). DRC on the streamed layout: clean on both decks. It has no
-power grid, and is not LVS, timing, power or a spec verdict.
+power grid, and is not LVS, timing, power or a spec verdict. That run read the
+earlier Liberty of this directory (in git at `4566616`), whose tables were the
+tie-column view's; the route has not been repeated with the characterized one.
 
 ## Post-route verification (T1 item 7, issue #176)
 

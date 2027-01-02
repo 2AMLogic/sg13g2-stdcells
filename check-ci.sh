@@ -20,8 +20,9 @@
 #   layouts          generated layouts are fresh
 #   views            the LEF abstract and the Liberty placement areas under
 #                    views/ are fresh (derived from the config and the GDS),
-#                    and the FF and SS views agree with their sidecars and the
-#                    committed three-corner delay comparison
+#                    the FF and SS views agree with their sidecars and the
+#                    committed three-corner delay comparison, and the routed
+#                    row-setback view follows from its drawings' measurements
 #   evidence-accept  the evidence check accepts the committed flow record
 #   evidence-reject  the evidence check rejects the negative control
 #   evidence-sta-fv-accept  the six-argument evidence check (gates 4 STA and 5
@@ -123,6 +124,10 @@ stage_views() {
     python3 layout/gen_abstracts.py --config layout/example_config.json --lib "$view" --check
   done
   python3 -m sim.characterize.compare_corners --check
+  # The routed row-setback view (issue #589): every sha256 link from the five
+  # drawings through the extracted and simulated netlists, the job evidence and
+  # the record to the Liberty, and the LEF, areas and comparison built from them.
+  python3 flow/add8-route/setback_views.py --check
 }
 
 stage_evidence_accept() {
