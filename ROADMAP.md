@@ -144,10 +144,11 @@ The ratified target is `spec/0001-target-specification.md` (rows 1-12). Against 
   - *Paired post-synthesis `add8`* (rows 10-12): this library against the same
     restricted, re-characterized TT PDK view
     ([baseline](views/README.md#matched-add8-baseline)). Not routed.
-  - *Own-library routed `add8`* (`flow/records/20261231-7bfb3d2/RECORD.md`): the
-    tie-column own leg routed with no router violation; 9 DRC violations per
-    deck and no power grid (Now, item 3). It is not a routed
-    comparison.
+  - *Own-library routed `add8`* (`flow/records/20270102-285e9d1/RECORD.md`): the
+    same netlist on the five row-setback masters, with a power grid: no router
+    violation, clean on both DRC decks, gate-level LVS and supply ERC pass (Now,
+    item 3). It is not a routed comparison. The first route, on the tie-column
+    masters (`flow/records/20261231-7bfb3d2`), had 9 DRC violations per deck.
 - **Benchmark (rows 10-12): measured post-synthesis; rows 10 and 11 miss, row
   12 meets.**
 
@@ -349,8 +350,9 @@ above. What their evidence does not yet cover:
    default spec, each of the 17 cells and an abutted row of them reports one
    `erc.missing_tie` on VSS; with a spec that asserts an enclosing substrate,
    all 18 are `clean`. That second result depends on the parent layout
-   providing substrate at one end of the row, and no parent layout was
-   checked. Antenna ratios were not graded.
+   providing substrate at one end of the row, and no parent layout of these
+   17 was checked (item 3 has one for the five row-setback masters). Antenna
+   ratios were not graded.
    All 17 have since been extracted (lumped RC, each cell alone) and
    characterized at TT / 1.20 V / 25 C, and `add8` re-measured with that view
    (#546, #564; `flow/records/20261231-dea9f30`). Other corners and the other
@@ -369,11 +371,19 @@ above. What their evidence does not yet cover:
    instances in a 1227.744 um2 core, 1644 um of wire). The streamed layout is
    **not DRC clean**: 9 violations on each of the curated and PDK maximal decks
    (n-well width and pSD space), all across a boundary between two rows, where
-   the pair record above tested only left-aligned cells. The design has **no
-   power grid**, tapcells or fillers. This is one netlist, floorplan and seed,
-   with no LVS, extraction, post-route timing or power and no routed baseline,
-   so the paired `add8` comparison remains post-synthesis. Still to do: close
-   the row-to-row offset violations, and measure a routed comparison.
+   the pair record above tested only left-aligned cells. The same netlist and
+   floorplan on the five `layout/row-setback/` masters (#571, #572) is clean on
+   both decks. It now has a **power grid**
+   ([`flow/records/20270102-285e9d1`](flow/records/20270102-285e9d1/RECORD.md), #588): unbroken VDD and VSS
+   rails on every row under one strap pair per direction, routing `pass`, both
+   decks clean, gate-level `klt lvs` `match` with `power_connectivity` `match`,
+   and `klt erc` `clean` with one island per supply. Each of the five masters
+   alone reports `erc.missing_tie` on VSS; in the routed block it clears, with no
+   asserted substrate. The library has **no filler, tap, endcap or decap
+   master**, so none is placed. This is one netlist, floorplan and seed, with no
+   IR drop, extraction, post-route timing or power and no routed baseline, so the
+   paired `add8` comparison remains post-synthesis. Still to do: draw the missing
+   support masters if they are wanted, and measure a routed comparison.
 4. **Rows 10 and 11.** The four-cell paired record misses them, and the
    17-cell extracted one, not a spec verdict, is over both limits (2.0661x area,
    1.5072x energy, 0.9337x delay; `flow/records/20261231-dea9f30`). The own leg is

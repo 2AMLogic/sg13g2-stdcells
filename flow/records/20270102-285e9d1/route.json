@@ -1,0 +1,902 @@
+{
+  "issue": 588,
+  "route_verdict": "pass",
+  "repo_commit": "285e9d1",
+  "tools": {
+    "openroad": "26Q3-1510-g6cb3f2b704",
+    "klayout": "KLayout 0.30.12",
+    "klt": "klt 0.10.19.dev249+g47697c8a266a"
+  },
+  "pdk": {
+    "name": "IHP-Open-PDK",
+    "variant": "ihp-sg13g2",
+    "version": "0.3.0",
+    "store_sha256": "b3943b5757f106b62bf54d3477f76e4ea6deed9ff3e9772dab598e03b9f4b863",
+    "diagnostics": []
+  },
+  "inputs": {
+    "$PDK_ROOT/ihp-sg13g2/libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef": "a12fecdead5721dc3bd14fb75bd0915c61afba064e38af8c7b69d59d9da05080",
+    "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_maximal.drc": "9516612355c2d96aaffd15281727816b52cda43beffbcc54df42488aaac812db",
+    "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/sg13g2.map": "7a359ddacd8f4517b5986e6cc46c436ba2232aaf6951f7d0f2849c920f338207",
+    "flow/add8-route/erc-spec.json": "03328feafa23198e17030cb0638cd408ff493fa59905ee57c0243c746f16e8e6",
+    "flow/add8-route/inputs/row-setback/sg13g2_a21oi_1.gds": "fec523967d6f4a5c9566a8708fa6ee490e4f0a86750f9ccf0365aa64db218cd6",
+    "flow/add8-route/inputs/row-setback/sg13g2_inv_1.gds": "4ec84ff20cb63f2c9b9c0aaccd86a07e7b7729f6d63a8a3dd3247c02acc62722",
+    "flow/add8-route/inputs/row-setback/sg13g2_nand2_1.gds": "77fc4491d3f12960f36233202c9c8f803757fb7f52e244dfb8c8fdfc8d9aa6fd",
+    "flow/add8-route/inputs/row-setback/sg13g2_nor2_1.gds": "0d40b209a4714b21428dff4dd7103d5b06a30512eb0ae5c94d18786bddd74ebd",
+    "flow/add8-route/inputs/row-setback/sg13g2_o21ai_1.gds": "f8b7ca242c631d76a19751a24c71213a46ef54990e48521772f79bbf480c7435",
+    "flow/add8-route/inputs/row-setback/sg13g2_stdcells_add8_setback.lef": "7b4b2299c7c1fcc6edf6c81d5e82747fb3b32b24308d367b25528a76cebebef1",
+    "flow/add8-route/inputs/row-setback/sg13g2_stdcells_add8_setback_tt_1p20v_25c.lib": "2bba98c852a1d74e1899ff35efc0c5a0173eb52e20a5955deb12113ca297a14a",
+    "flow/add8-route/inputs/row-setback/sg13g2_stdcells_add8_setback_tt_1p20v_25c.lib.provenance": "ab21cbded4efaf3cbcdcf9a0c1e3fd03a21e9ee8d46bba274e664e0cff858b06",
+    "flow/add8-route/route.tcl": "79adef63e247e0468c8b9a1d95ed9492cd363d458b221826261fa87afabc061e",
+    "flow/add8-route/run.py": "c94da3329226a8a22b7cc9f949de7402d66dc6abc82a0cb62eb415ce9b37b687",
+    "flow/add8-route/setback_views.py": "53757f2dfe6e31ac42b4e9cb8fbf1265e744c483c56dfe05f8f87e6967ce7dbf",
+    "flow/add8-route/stream.py": "40b2f79b371ad567c8f3bd178b8574ed080e3c6eaab6a37274614a7bafdc81e2",
+    "flow/records/20261231-b7c841a/benchmark.json": "915eafa58478b9ee7876f4190959aef6980a6c36a78020fdc44082b5489d505f",
+    "flow/records/20261231-b7c841a/own/add8.v": "a2e21073400fdfab0ed35b1df57f5f6f84e49c28189a672bfe9cdad922ead45c",
+    "flow/records/20270101-9f0018d/add8.gds": "3946f05579ab2b470e7688c43439af9065c9eb6afe04f64ab65327a43edba891",
+    "layout/pilot/drc/sg13g2_maximal.categories.txt": "39d118cb6cca7dd57859a46c59c9d1fb9ca759d3ba3a72b3c25e136018769915",
+    "layout/row-setback/lvs/netlists/sg13g2_a21oi_1.spice": "a495027b44a79a47f4a7b26905f1c6b1ed0e9635e863a5886a54699600910f4c",
+    "layout/row-setback/lvs/netlists/sg13g2_inv_1.spice": "48b0c644a252f1159138327b96144649221c17f85a577ed9c6ed9b5ecd8da9b2",
+    "layout/row-setback/lvs/netlists/sg13g2_nand2_1.spice": "ee86c3e268b5c7ce22e6b7284193233238962ecfd766327bf7af4eed5d96f23b",
+    "layout/row-setback/lvs/netlists/sg13g2_nor2_1.spice": "0111e4a5f111fdef146a5752fcb1feabf1bcebe19dc9967eff99a70da7c13a5f",
+    "layout/row-setback/o21ai/lvs/netlists/sg13g2_o21ai_1.spice": "5c64ee99c994c1b3ad96d04f52308d9debc18a1055fffb84c5ec6c250199d753",
+    "layout/tie/control/gds/sg13g2_a21oi_1.gds": "bd10983d25cd36ba8e8eac0d90cb70e2e8c6f32972a13df5fbbee034fb02b464",
+    "layout/tie/drc/sg13g2_a21oi_1.maximal.request.json": "ca946c83dbc5683970b89c30e6364f82cdf82567b61eadf5e0b49af29777969a"
+  },
+  "netlist_masters": {
+    "sg13g2_inv_1": 24,
+    "sg13g2_nand2_1": 30,
+    "sg13g2_nor2_1": 19,
+    "sg13g2_o21ai_1": 4,
+    "sg13g2_a21oi_1": 8
+  },
+  "openroad_exit_status": 0,
+  "openroad_metrics": {
+    "last_stage": "done",
+    "placement_legal": true,
+    "instances": 85,
+    "core_area_um2": 1227.744,
+    "die_area_um2": 1676.8584,
+    "instance_area_um2": 942.6816,
+    "std_cell_pins": 243,
+    "std_cell_pins_without_access_point": 0,
+    "pin_access_stage_pins_without_access_point": 0,
+    "detail_route_complete": true,
+    "design_is_routed": 1,
+    "signal_nets": 102,
+    "unrouted_signal_nets": 0,
+    "drt_violations": 0,
+    "drc_report_violations": 0,
+    "wirelength_um": 1563.0,
+    "errors": []
+  },
+  "placement_matches_netlist": true,
+  "placement": {
+    "rows_in_floorplan": 10,
+    "rows_occupied": 10,
+    "occupied_rows": [
+      {
+        "y_um": 3.36,
+        "row": "ROW_0",
+        "orient": "N",
+        "instances": 9
+      },
+      {
+        "y_um": 6.72,
+        "row": "ROW_1",
+        "orient": "FS",
+        "instances": 9
+      },
+      {
+        "y_um": 10.08,
+        "row": "ROW_2",
+        "orient": "N",
+        "instances": 6
+      },
+      {
+        "y_um": 13.44,
+        "row": "ROW_3",
+        "orient": "FS",
+        "instances": 10
+      },
+      {
+        "y_um": 16.8,
+        "row": "ROW_4",
+        "orient": "N",
+        "instances": 8
+      },
+      {
+        "y_um": 20.16,
+        "row": "ROW_5",
+        "orient": "FS",
+        "instances": 8
+      },
+      {
+        "y_um": 23.52,
+        "row": "ROW_6",
+        "orient": "N",
+        "instances": 9
+      },
+      {
+        "y_um": 26.88,
+        "row": "ROW_7",
+        "orient": "FS",
+        "instances": 9
+      },
+      {
+        "y_um": 30.24,
+        "row": "ROW_8",
+        "orient": "N",
+        "instances": 10
+      },
+      {
+        "y_um": 33.6,
+        "row": "ROW_9",
+        "orient": "FS",
+        "instances": 7
+      }
+    ],
+    "orientations": {
+      "FS": 43,
+      "N": 42
+    },
+    "neighbour_gaps_sites": {
+      "0": 45,
+      "2": 6,
+      "3": 5,
+      "4": 6,
+      "5": 3,
+      "6": 6,
+      "7": 2,
+      "8": 1,
+      "9": 1
+    }
+  },
+  "utilization": 0.7678,
+  "power_grid": {
+    "masters": {
+      "filler": [],
+      "tap": [],
+      "endcap": []
+    },
+    "supply_pins_off_net": 0,
+    "connected": true,
+    "special_nets": {
+      "VDD": {
+        "use": "POWER",
+        "shapes_by_layer": {
+          "Metal1": 7,
+          "TopMetal2": 1,
+          "TopMetal1": 1,
+          "Metal5": 5
+        },
+        "rails": [
+          {
+            "y": 6720,
+            "x": [
+              2100,
+              38640
+            ],
+            "width": 160
+          },
+          {
+            "y": 13440,
+            "x": [
+              2100,
+              38640
+            ],
+            "width": 160
+          },
+          {
+            "y": 20160,
+            "x": [
+              2100,
+              38640
+            ],
+            "width": 160
+          },
+          {
+            "y": 26880,
+            "x": [
+              2100,
+              38640
+            ],
+            "width": 160
+          },
+          {
+            "y": 33600,
+            "x": [
+              2100,
+              38640
+            ],
+            "width": 160
+          }
+        ]
+      },
+      "VSS": {
+        "use": "GROUND",
+        "shapes_by_layer": {
+          "Metal1": 7,
+          "TopMetal2": 1,
+          "TopMetal1": 1,
+          "Metal5": 6
+        },
+        "rails": [
+          {
+            "y": 3360,
+            "x": [
+              2100,
+              38640
+            ],
+            "width": 160
+          },
+          {
+            "y": 10080,
+            "x": [
+              2100,
+              38640
+            ],
+            "width": 160
+          },
+          {
+            "y": 16800,
+            "x": [
+              2100,
+              38640
+            ],
+            "width": 160
+          },
+          {
+            "y": 23520,
+            "x": [
+              2100,
+              38640
+            ],
+            "width": 160
+          },
+          {
+            "y": 30240,
+            "x": [
+              2100,
+              38640
+            ],
+            "width": 160
+          },
+          {
+            "y": 36960,
+            "x": [
+              2100,
+              38640
+            ],
+            "width": 160
+          }
+        ]
+      }
+    },
+    "rows_without_rail": [],
+    "rail_via_pads_extended": {
+      "VDD": 2,
+      "VSS": 1
+    }
+  },
+  "streamout": {
+    "lef_pin_rects_on_metal1": true,
+    "nwell_regions": 40,
+    "placed_masters": {
+      "sg13g2_a21oi_1": 8,
+      "sg13g2_inv_1": 24,
+      "sg13g2_nand2_1": 30,
+      "sg13g2_nor2_1": 19,
+      "sg13g2_o21ai_1": 4
+    },
+    "substrate_regions": 1,
+    "status": "ok",
+    "gds": "add8.gds",
+    "gds_sha256": "f819ef172fe131dedbce3dad15d1eb397953cc6b0ef2e0382fd82030623e679b"
+  },
+  "klt_drc": {
+    "curated": {
+      "status": "clean",
+      "violation_count": 0,
+      "rule_counts": {},
+      "exit_status": 0,
+      "straddling_a_row_boundary": 0,
+      "report": "drc-curated.json"
+    },
+    "maximal": {
+      "status": "clean",
+      "violation_count": 0,
+      "rule_counts": {},
+      "exit_status": 0,
+      "straddling_a_row_boundary": 0,
+      "report": "drc-maximal.json",
+      "negative_control": "passed"
+    }
+  },
+  "supply_checks": {
+    "lvs": {
+      "status": "match",
+      "power_connectivity": "match",
+      "power_pins": [
+        "VDD",
+        "VSS"
+      ],
+      "instances": 85,
+      "first_mismatch": null,
+      "exit_status": 0,
+      "report": "lvs.json"
+    },
+    "erc": {
+      "status": "clean",
+      "antenna_status": "clean",
+      "findings": {},
+      "islands": {
+        "VDD": 1,
+        "VSS": 1
+      },
+      "ties": {
+        "nwell_tap": "checked",
+        "substrate_tap": "checked"
+      },
+      "exit_status": 0,
+      "report": "erc.json"
+    },
+    "no_grid_lvs": {
+      "status": "match",
+      "power_connectivity": "mismatch",
+      "power_pins": [
+        "VDD",
+        "VSS"
+      ],
+      "instances": 85,
+      "first_mismatch": {
+        "rule": "power.unexpected_pin_net",
+        "severity": "error",
+        "pin": "VDD",
+        "expected_net": "VDD",
+        "description": "standard-cell power/ground pin 'VDD' must reach net 'VDD' (options.power_connectivity.expected_nets) but 85 instance(s) reach a different net -- '$102' (4 instance(s), e.g. SG13G2_NAND2_1_24); '$129' (4 instance(s), e.g. SG13G2_NAND2_1_3); '$130' (14 instance(s), e.g. SG13G2_INV_1_11); '$154' (9 instance(s), e.g. SG13G2_A21OI_1_0); '$155' (4 instance(s), e.g. SG13G2_INV_1_13); '$157' (4 instance(s), e.g. SG13G2_A21OI_1_6); '$22' (18 instance(s), e.g. SG13G2_A21OI_1_2); '$59' (5 instance(s), e.g. SG13G2_INV_1_2); '$61' (3 instance(s), e.g. SG13G2_A21OI_1_3); '$63' (8 instance(s), e.g. SG13G2_A21OI_1_4); '$98' (12 instance(s), e.g. SG13G2_A21OI_1_1). Confirm expected_nets still names the net this design's power domain actually uses; if this design has no power distribution network routed at all, the more likely fix is request.power in klt place-and-route rather than this option",
+        "instance_count": 85,
+        "nets": [
+          {
+            "net": "$102",
+            "instance_count": 4,
+            "instances": [
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_24",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_28",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NOR2_1_14",
+                "cell": "SG13G2_NOR2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NOR2_1_17",
+                "cell": "SG13G2_NOR2_1"
+              }
+            ],
+            "instances_truncated": false
+          },
+          {
+            "net": "$129",
+            "instance_count": 4,
+            "instances": [
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_3",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_6",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NOR2_1_0",
+                "cell": "SG13G2_NOR2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NOR2_1_3",
+                "cell": "SG13G2_NOR2_1"
+              }
+            ],
+            "instances_truncated": false
+          },
+          {
+            "net": "$130",
+            "instance_count": 14,
+            "instances": [
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_11",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_18",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_20",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_23",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_7",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_15",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_16",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_20",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_22",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_27",
+                "cell": "SG13G2_NAND2_1"
+              }
+            ],
+            "instances_truncated": true
+          },
+          {
+            "net": "$154",
+            "instance_count": 9,
+            "instances": [
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_A21OI_1_0",
+                "cell": "SG13G2_A21OI_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_1",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_12",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_4",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_6",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_9",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_13",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_7",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NOR2_1_4",
+                "cell": "SG13G2_NOR2_1"
+              }
+            ],
+            "instances_truncated": false
+          },
+          {
+            "net": "$155",
+            "instance_count": 4,
+            "instances": [
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_13",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_15",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_19",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_O21AI_1_2",
+                "cell": "SG13G2_O21AI_1"
+              }
+            ],
+            "instances_truncated": false
+          },
+          {
+            "net": "$157",
+            "instance_count": 4,
+            "instances": [
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_A21OI_1_6",
+                "cell": "SG13G2_A21OI_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_19",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_22",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NOR2_1_18",
+                "cell": "SG13G2_NOR2_1"
+              }
+            ],
+            "instances_truncated": false
+          },
+          {
+            "net": "$22",
+            "instance_count": 18,
+            "instances": [
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_A21OI_1_2",
+                "cell": "SG13G2_A21OI_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_10",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_16",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_17",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_21",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_5",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_0",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_11",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_17",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_21",
+                "cell": "SG13G2_NAND2_1"
+              }
+            ],
+            "instances_truncated": true
+          },
+          {
+            "net": "$59",
+            "instance_count": 5,
+            "instances": [
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_2",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_3",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_1",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_4",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_5",
+                "cell": "SG13G2_NAND2_1"
+              }
+            ],
+            "instances_truncated": false
+          },
+          {
+            "net": "$61",
+            "instance_count": 3,
+            "instances": [
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_A21OI_1_3",
+                "cell": "SG13G2_A21OI_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_9",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NOR2_1_6",
+                "cell": "SG13G2_NOR2_1"
+              }
+            ],
+            "instances_truncated": false
+          },
+          {
+            "net": "$63",
+            "instance_count": 8,
+            "instances": [
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_A21OI_1_4",
+                "cell": "SG13G2_A21OI_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_A21OI_1_5",
+                "cell": "SG13G2_A21OI_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_A21OI_1_7",
+                "cell": "SG13G2_A21OI_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_23",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_25",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_29",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NOR2_1_11",
+                "cell": "SG13G2_NOR2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NOR2_1_12",
+                "cell": "SG13G2_NOR2_1"
+              }
+            ],
+            "instances_truncated": false
+          },
+          {
+            "net": "$98",
+            "instance_count": 12,
+            "instances": [
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_A21OI_1_1",
+                "cell": "SG13G2_A21OI_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_0",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_14",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_INV_1_8",
+                "cell": "SG13G2_INV_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_10",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_12",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_14",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_18",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NAND2_1_2",
+                "cell": "SG13G2_NAND2_1"
+              },
+              {
+                "circuit": "ADD8",
+                "instance": "SG13G2_NOR2_1_8",
+                "cell": "SG13G2_NOR2_1"
+              }
+            ],
+            "instances_truncated": true
+          }
+        ]
+      },
+      "exit_status": 0,
+      "report": "no-grid-lvs.json"
+    },
+    "no_grid_erc": {
+      "status": "violations",
+      "antenna_status": "violations",
+      "findings": {
+        "erc.unconnected_net": 2
+      },
+      "islands": {
+        "VDD": 11,
+        "VSS": 14
+      },
+      "ties": {
+        "nwell_tap": "checked",
+        "substrate_tap": "checked"
+      },
+      "exit_status": 3,
+      "report": "no-grid-erc.json"
+    },
+    "cells_erc": {
+      "sg13g2_a21oi_1": {
+        "status": "violations",
+        "antenna_status": "violations",
+        "findings": {
+          "erc.missing_tie": 1
+        },
+        "islands": {
+          "VDD": 1,
+          "VSS": 1
+        },
+        "ties": {
+          "nwell_tap": "checked",
+          "substrate_tap": "checked"
+        },
+        "exit_status": 3,
+        "report": "sg13g2_a21oi_1.erc.json"
+      },
+      "sg13g2_inv_1": {
+        "status": "violations",
+        "antenna_status": "violations",
+        "findings": {
+          "erc.missing_tie": 1
+        },
+        "islands": {
+          "VDD": 1,
+          "VSS": 1
+        },
+        "ties": {
+          "nwell_tap": "checked",
+          "substrate_tap": "checked"
+        },
+        "exit_status": 3,
+        "report": "sg13g2_inv_1.erc.json"
+      },
+      "sg13g2_nand2_1": {
+        "status": "violations",
+        "antenna_status": "violations",
+        "findings": {
+          "erc.missing_tie": 1
+        },
+        "islands": {
+          "VDD": 1,
+          "VSS": 1
+        },
+        "ties": {
+          "nwell_tap": "checked",
+          "substrate_tap": "checked"
+        },
+        "exit_status": 3,
+        "report": "sg13g2_nand2_1.erc.json"
+      },
+      "sg13g2_nor2_1": {
+        "status": "violations",
+        "antenna_status": "violations",
+        "findings": {
+          "erc.missing_tie": 1
+        },
+        "islands": {
+          "VDD": 1,
+          "VSS": 1
+        },
+        "ties": {
+          "nwell_tap": "checked",
+          "substrate_tap": "checked"
+        },
+        "exit_status": 3,
+        "report": "sg13g2_nor2_1.erc.json"
+      },
+      "sg13g2_o21ai_1": {
+        "status": "violations",
+        "antenna_status": "violations",
+        "findings": {
+          "erc.missing_tie": 1
+        },
+        "islands": {
+          "VDD": 1,
+          "VSS": 1
+        },
+        "ties": {
+          "nwell_tap": "checked",
+          "substrate_tap": "checked"
+        },
+        "exit_status": 3,
+        "report": "sg13g2_o21ai_1.erc.json"
+      }
+    }
+  }
+}

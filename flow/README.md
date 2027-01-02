@@ -162,10 +162,38 @@ Record: [`records/20270101-9f0018d`](records/20270101-9f0018d/RECORD.md).
 Measured on this block: routing `pass` (85 instances in 10 rows, legal; 243
 standard-cell pins, none without an access point; 102 signal nets, none
 unrouted; 0 router violations; 1227.744 um2 core, 942.682 um2 instances,
-1545 um of wire). DRC on the streamed layout: clean on both decks. It has no
-power grid, and is not LVS, timing, power or a spec verdict. That run read the
-earlier Liberty of this directory (in git at `4566616`), whose tables were the
-tie-column view's; the route has not been repeated with the characterized one.
+1545 um of wire). DRC on the streamed layout: clean on both decks. That record has
+no power grid and no LVS.
+
+#### Power grid, LVS and ERC (issue #588)
+
+The same command now also draws a power grid, after the unchanged placement, and
+runs gate-level `klt lvs` and supply `klt erc` on the streamed layout. The default
+`tie` path draws none. This is OpenROAD run directly, not `klt place-and-route`, so
+there is no `power` response block and `check-evidence.sh` does not apply. The three
+gates above are met by:
+
+1. **Grid:** `SPECIALNETS` for VDD and VSS in the routed DEF, a full-width rail of each
+   on every row, and OpenROAD `check_power_grid`. No tap master is named because the
+   LEF has none, nor a filler, endcap or decap; the cells carry their own ties.
+2. **LVS:** `status` and `power_connectivity.status`, with VDD and VSS expected by name.
+3. **ERC:** [`add8-route/erc-spec.json`](add8-route/erc-spec.json): the stackup of
+   `erc-spec.json` with the ties of `layout/erc-spec.json`, and no `well_boxes`.
+
+The straps use the dimensions of IHP's LibreLane config. The rails keep this library's
+0.16 um: `route.tcl` explains why a wider one violates Metal1 spacing at `o21ai_1`.
+
+Record: [`records/20270102-285e9d1`](records/20270102-285e9d1/RECORD.md). Routing `pass`
+(0 router violations, 102 signal nets, none unrouted); DRC clean on both decks; LVS `match` /
+`match`; ERC `clean`, one island per supply, both ties checked. `erc.missing_tie`, which
+each of the five masters reports alone, clears in the routed block. The no-grid stream
+of `20270101-9f0018d` is the control: `power_connectivity` `mismatch`, and 11 VDD and 14
+VSS islands. No IR drop, extraction, timing or power; not a spec verdict.
+
+Both records above read the earlier Liberty of this directory (in git at `4566616`),
+whose tables were the tie-column view's. The route has not been repeated with the
+characterized one. A new record quotes the timing basis from the sidecar of the
+Liberty it read (`timing_basis` in `route.json`).
 
 ## Post-route verification (T1 item 7, issue #176)
 

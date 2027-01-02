@@ -351,25 +351,28 @@ def test_pdk_path_is_literal_and_no_startup_file_is_read(tmp_path, monkeypatch):
 @pytest.mark.parametrize("views,flag,issue", [
     ((None,), 0, 565),
     (("tie",), 0, 565),
-    (("row-setback",), 1, 572),
+    (("row-setback",), 1, 588),
     (("row-setback", "tie"), 0, 565),
     (("row-setback", None), 0, 565),
-    (("tie", "row-setback"), 1, 572),
+    (("tie", "row-setback"), 1, 588),
 ])
 def test_views_alone_pick_the_inputs_and_pin_access(tmp_path, monkeypatch, views, flag, issue):
     """Neither an inherited variable nor an earlier call changes what a view routes."""
     monkeypatch.setenv("ROUTE_DEFAULT_ACCESS_POINTS", str(1 - flag))
     preludes = []
-    data, _ = run_main(tmp_path, monkeypatch, views=views,
-                       on_openroad=lambda argv, repo: preludes.append((repo / argv[-1]).read_text()))
+    data, summary = run_main(tmp_path, monkeypatch, views=views,
+                             on_openroad=lambda argv, repo: preludes.append((repo / argv[-1]).read_text()))
     last = preludes[-1]
     assert last.count(f"set ::env(ROUTE_DEFAULT_ACCESS_POINTS) {flag}\n") == 1
     assert last.index("ROUTE_DEFAULT_ACCESS_POINTS") < last.index("source ")
-    stem = "row-setback/sg13g2_stdcells_add8_setback" if issue == 572 else "inputs/sg13g2_stdcells_add8_tie"
+    assert last.count(f"set ::env(ROUTE_POWER_GRID) {flag}\n") == 1
+    assert bool(data["power_grid"]) is ("supply_checks" in data) is bool(flag)
+    assert ("**No power grid.**" in summary) is (not flag)
+    stem = "row-setback/sg13g2_stdcells_add8_setback" if issue == 588 else "inputs/sg13g2_stdcells_add8_tie"
     assert f"{stem}.lef" in last and f"{stem}_tt_1p20v_25c.lib" in last
     assert data["issue"] == issue
-    assert any(k.endswith("setback_views.py") for k in data["inputs"]) is (issue == 572)
-    assert all(("row-setback/" in k) is (issue == 572)
+    assert any(k.endswith("setback_views.py") for k in data["inputs"]) is (issue == 588)
+    assert all(("row-setback/" in k) is (issue == 588)
                for k in data["inputs"] if k.startswith("flow/add8-route/inputs/"))
 
 
@@ -397,6 +400,30 @@ def test_setback_inputs_are_what_the_generator_writes():
     assert re.search(r"^library \((\w+)\)", text, re.MULTILINE)[1] == sidecar["library"] == SETBACK_LIB[:-4]
     for comment in re.findall(r"cell\(s\): ([^.]+)\.", text):
         assert sorted(comment.split(", ")) == sorted(route.SETBACK_GDS)
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_record_takes_the_timing_basis_from_the_sidecar_it_read(tmp_path, monkeypatch, legacy):
+    """Tables kept from the tie-column view pass the input check; the record must not call them measured."""
+    current = json.loads((route.VIEW_SETS["row-setback"][0] / f"{SETBACK_LIB}.provenance").read_text())
+    kept = "Retained from the tie-column view. NOT measured on these masters."
+
+    def damage(inputs, variant):
+        if not legacy:
+            return
+        # The pair before issue #589: another Liberty, and a sidecar that hashes it correctly.
+        liberty = inputs / "row-setback" / SETBACK_LIB
+        liberty.write_bytes((inputs / "sg13g2_stdcells_add8_tie_tt_1p20v_25c.lib").read_bytes())
+        sidecar = {"cells": current["cells"], "lef_sha256": current["lef_sha256"],
+                   "liberty_sha256": route.sha256(liberty), "timing_basis": kept}
+        Path(f"{liberty}.provenance").write_text(json.dumps(sidecar))
+
+    data, summary = run_main(tmp_path, monkeypatch, damage, views=("row-setback",))
+    used, other = (kept, current["timing_basis"]) if legacy else (current["timing_basis"], kept)
+    text = " ".join(summary.split())
+    assert data["timing_basis"] == used
+    assert used in text and other not in text
+    assert ("parasitic extraction of these masters" in text) is (not legacy)
 
 
 @pytest.fixture(scope="module")
@@ -482,10 +509,95 @@ def test_setback_inputs_are_checked(tmp_path, monkeypatch):
             patch.setattr(copy, name, changed)
             with pytest.raises(SystemExit, match="differs from the one"):
                 copy.check_setback_inputs(benchmark)
-    sidecar = json.loads(copy.PROVENANCE.read_text())
-    sidecar["cells"]["sg13g2_inv_1"]["gds_sha256"] = "0" * 64
-    changed = tmp_path / "provenance"
-    changed.write_text(json.dumps(sidecar))
+    committed, changed = copy.PROVENANCE.read_text(), tmp_path / "provenance"
     monkeypatch.setattr(copy, "PROVENANCE", changed)
-    with pytest.raises(SystemExit, match="five masters"):
-        copy.check_setback_inputs(benchmark)
+    for edit, message in ((lambda s: s["cells"]["sg13g2_inv_1"].update(gds_sha256="0" * 64), "five masters"),
+                          (lambda s: s.pop("timing_basis"), "where the Liberty's tables come from")):
+        sidecar = json.loads(committed)
+        edit(sidecar)
+        changed.write_text(json.dumps(sidecar))
+        with pytest.raises(SystemExit, match=message):
+            copy.check_setback_inputs(benchmark)
+
+
+GRID_DEF = """ROW R0 CoreSite 2100 3360 N DO 10 BY 1 STEP 420 0 ;
+ROW R1 CoreSite 2100 6720 FS DO 10 BY 1 STEP 420 0 ;
+SPECIALNETS 2 ;
+    - VDD ( PIN VDD ) ( * VDD ) + USE POWER
+      + ROUTED TopMetal1 2200 + SHAPE STRIPE ( 3000 3250 ) ( 3000 7070 )
+      NEW Metal1 160 + SHAPE FOLLOWPIN ( 2100 6720 ) ( 6300 6720 )
+      NEW Metal1 0 + SHAPE STRIPE ( 3000 6720 ) via1 ;
+    - VSS ( PIN VSS ) ( * VSS ) + USE GROUND
+      + ROUTED Metal1 160 + SHAPE FOLLOWPIN ( 2100 3360 ) ( 6300 3360 )
+      NEW Metal1 160 + SHAPE FOLLOWPIN ( 2100 10080 ) ( 6300 10080 ) ;
+END SPECIALNETS
+"""
+
+
+def test_special_nets_and_rails():
+    nets = route.special_nets(GRID_DEF)
+    assert nets["VDD"]["use"] == "POWER" and nets["VSS"]["use"] == "GROUND"
+    assert nets["VDD"]["shapes_by_layer"] == {"TopMetal1": 1, "Metal1": 1}  # the via is not a shape
+    assert route.rows_without_rail(GRID_DEF, nets) == []
+    # a rail that stops short, one on the other net's edge, and no section at all
+    for old, new, missing in (
+            ("( 2100 6720 ) ( 6300 6720 )", "( 2100 6720 ) ( 5880 6720 )", ["R0/VDD", "R1/VDD"]),
+            ("( 2100 10080 ) ( 6300 10080 )", "( 2100 6720 ) ( 6300 6720 )", ["R1/VSS"]),
+            ("SPECIALNETS", "NETS", ["R0/VDD", "R0/VSS", "R1/VDD", "R1/VSS"])):
+        text = GRID_DEF.replace(old, new)
+        assert route.rows_without_rail(text, route.special_nets(text)) == missing
+
+
+def test_support_masters_come_from_the_lef_class():
+    lef = (route.VIEW_SETS["row-setback"][0] / "sg13g2_stdcells_add8_setback.lef").read_text()
+    assert route.support_masters(lef) == {"filler": [], "tap": [], "endcap": []}
+    lef += "MACRO f\n  CLASS CORE SPACER ;\nMACRO t\n  CLASS CORE WELLTAP ;\nMACRO e\n  CLASS ENDCAP PRE ;\n"
+    assert route.support_masters(lef) == {"filler": ["f"], "tap": ["t"], "endcap": ["e"]}
+
+
+def test_erc_spec_is_the_two_committed_specs_without_an_assertion():
+    """Every strap layer from the flow's spec, the generator's own taps, no `well_boxes`."""
+    spec = json.loads(route.ERC_SPEC.read_text())
+    flow = json.loads((REPO / "flow/erc-spec.json").read_text())
+    cells = json.loads((REPO / "layout/erc-spec.json").read_text())
+    assert all(spec[key] == flow[key] for key in ("stackup", "vias", "nets"))
+    assert spec["ties"] == cells["ties"]
+    assert all("well_boxes" not in tie for tie in spec["ties"])
+
+
+def test_committed_power_grid_records_hold_together():
+    """The figures of a record with a grid follow from its own DEF, stream and reports."""
+    paths = [p for p in sorted(REPO.glob("flow/records/*/route.json")) if json.loads(p.read_text())["power_grid"]]
+    assert paths
+    for path in paths:
+        record, data = path.parent, json.loads(path.read_text())
+        grid, checks = data["power_grid"], data["supply_checks"]
+        routed = (record / "add8.routed.def").read_text()
+        assert route.special_nets(routed) == grid["special_nets"]
+        assert route.rows_without_rail(routed, grid["special_nets"]) == grid["rows_without_rail"]
+        digest = route.sha256(record / "add8.gds")
+        assert data["streamout"]["gds_sha256"] == digest
+        for name in ("drc-curated.json", "drc-maximal.json", "extract.json", "erc.json"):
+            report = json.loads((record / name).read_text())
+            assert report["provenance"]["input"]["content_hash"] == f"sha256:{digest}", name
+        lvs, erc = (json.loads((record / name).read_text()) for name in ("lvs.json", "erc.json"))
+        assert checks["lvs"]["status"] == lvs["status"]
+        assert checks["lvs"]["power_connectivity"] == lvs["power_connectivity"]["status"]
+        assert checks["erc"]["status"] == erc["erc_status"]
+        assert checks["erc"]["islands"] == {n["name"]: n["matched_islands"] for n in erc["nets"]}
+
+
+def test_latest_power_grid_record_passes_and_its_controls_fail():
+    path = [p for p in sorted(REPO.glob("flow/records/*/route.json"))
+            if json.loads(p.read_text())["power_grid"]][-1]
+    data = json.loads(path.read_text())
+    grid, checks = data["power_grid"], data["supply_checks"]
+    assert data["route_verdict"] == "pass"
+    assert grid["rows_without_rail"] == [] and grid["supply_pins_off_net"] == 0 and grid["connected"]
+    assert [data["klt_drc"][deck]["status"] for deck in ("curated", "maximal")] == ["clean", "clean"]
+    assert (checks["lvs"]["status"], checks["lvs"]["power_connectivity"]) == ("match", "match")
+    assert checks["erc"]["status"] == "clean" and checks["erc"]["islands"] == {"VDD": 1, "VSS": 1}
+    assert set(checks["erc"]["ties"].values()) == {"checked"}
+    assert checks["no_grid_lvs"]["power_connectivity"] == "mismatch"
+    assert checks["no_grid_erc"]["status"] == "violations"
+    assert all(cell["findings"] == {"erc.missing_tie": 1} for cell in checks["cells_erc"].values())
