@@ -113,16 +113,27 @@ def substrate_tie_problems(name: str, netlist: str) -> list[str]:
     return problems
 
 
+def report_digest_problems(name: str, report: dict, gds_sha256: str, netlist_sha256: str) -> list[str]:
+    """Why ``report``, a loaded `klt extract` report, is not of that GDS writing that netlist.
+
+    The two digests are the bare sha256 hex of the files as they are now. The report's
+    netlist digest is accepted with or without a ``sha256:`` prefix.
+    """
+    problems = []
+    if report["provenance"]["input"]["content_hash"] != "sha256:" + gds_sha256:
+        problems.append(f"{name}: the extraction read another GDS")
+    if report["netlist_sha256"].removeprefix("sha256:") != netlist_sha256:
+        problems.append(f"{name}: the netlist is not the one the extraction wrote")
+    return problems
+
+
 def extraction_problems() -> list[str]:
     """Why the netlists are not what their extraction reports wrote from the present GDS."""
     problems = []
     gds, netlists = gds_hashes(), netlist_hashes()
     for name in netlists:
         report = json.loads((NETLISTS / f"{name}.extract.json").read_text())
-        if report["provenance"]["input"]["content_hash"] != "sha256:" + gds[name]:
-            problems.append(f"{name}: the extraction read another GDS")
-        if report["netlist_sha256"].removeprefix("sha256:") != netlists[name]:
-            problems.append(f"{name}: the netlist is not the one the extraction wrote")
+        problems += report_digest_problems(name, report, gds[name], netlists[name])
     return problems
 
 
@@ -209,21 +220,32 @@ def merged_lef(folded_lef: str) -> str:
     return header + LEF_NOTE + BASE_LEF.read_text() + "".join(f"\n{block}" for block in folded.values())
 
 
+def extract_cell(cell: dict, gds: Path, out_dir: Path, pdk_root: str, *,
+                 substrate_tie_ohms: str | None) -> None:
+    """`klt extract --parasitics` of one cell, run from the repo root so paths stay relative.
+
+    Writes ``<name>.spice`` and klt's report, verbatim, as ``<name>.extract.json`` in
+    ``out_dir``. ``substrate_tie_ohms`` is klt's ``--substrate-tie-ohms``; ``None`` omits
+    the flag and leaves the substrate as klt extracts it.
+    """
+    name = cell["name"]
+    pins = ",".join([*cell["inputs"], *sorted(cell["outputs"]), "VDD", "VSS"])
+    tie = [] if substrate_tie_ohms is None else ["--substrate-tie-ohms", substrate_tie_ohms]
+    proc = subprocess.run(
+        ["klt", "extract", _rel(gds), "--deck", "sg13g2", "--parasitics", *tie,
+         "--pins", pins, "--top", name, "--pdk", "sg13g2", "--pdk-root", pdk_root,
+         "-o", _rel(out_dir / f"{name}.spice"), "--format", "json"],
+        cwd=ROOT, capture_output=True, text=True, check=False)
+    if proc.returncode:
+        raise ViewError(f"klt extract failed on {name}: {proc.stdout}{proc.stderr}"[:4000])
+    (out_dir / f"{name}.extract.json").write_text(proc.stdout)
+
+
 def extract(pdk_root: str) -> None:
-    """`klt extract` of every folded cell, run from the repo root so paths stay relative."""
+    """`klt extract` of every folded cell, its substrate net hard-tied to ground."""
     NETLISTS.mkdir(exist_ok=True)
     for cell in folded_cells():
-        name = cell["name"]
-        pins = ",".join([*cell["inputs"], *sorted(cell["outputs"]), "VDD", "VSS"])
-        proc = subprocess.run(
-            ["klt", "extract", _rel(GDS_DIR / f"{name}.gds"), "--deck", "sg13g2", "--parasitics",
-             "--substrate-tie-ohms", "0",
-             "--pins", pins, "--top", name, "--pdk", "sg13g2", "--pdk-root", pdk_root,
-             "-o", _rel(NETLISTS / f"{name}.spice"), "--format", "json"],
-            cwd=ROOT, capture_output=True, text=True, check=False)
-        if proc.returncode:
-            raise ViewError(f"klt extract failed on {name}: {proc.stdout}{proc.stderr}"[:4000])
-        (NETLISTS / f"{name}.extract.json").write_text(proc.stdout)
+        extract_cell(cell, GDS_DIR / f"{cell['name']}.gds", NETLISTS, pdk_root, substrate_tie_ohms="0")
 
 
 def measure(pdk_dir: Path, backend: str = "batch", lib: Path = RAW_LIB,

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from sim.characterize import add8_ext
+from sim.characterize import add8_ext, add8_tie
 from sim.characterize.runner import TABLES
 
 
@@ -211,3 +211,102 @@ def test_check_refuses_a_cell_described_by_another_cells_sources(tmp_path, monke
     swapped.write_text(json.dumps(prov))
     monkeypatch.setattr(add8_ext, "PROVENANCE", swapped)
     assert sorted(p.split(":")[0] for p in add8_ext.check()) == sorted(names)
+
+
+CELL = {"name": "sg13g2_x", "inputs": ["B", "A"], "outputs": {"Z": "B", "Y": "!A"}}
+
+
+def extract_x(root: Path, **substrate) -> Path:
+    """`extract_cell` of ``CELL`` with ``root`` as the repo root; returns the output directory."""
+    out = root / "sim" / "out"
+    out.mkdir(parents=True, exist_ok=True)
+    add8_ext.extract_cell(CELL, root / "layout" / "gds" / "sg13g2_x.gds", out, "/pdk", **substrate)
+    return out
+
+
+@pytest.mark.parametrize("ohms, flag", [("0", ["--substrate-tie-ohms", "0"]), (None, [])],
+                         ids=["hard-tied", "as-extracted"])
+def test_extract_cell_runs_one_klt_command_with_the_substrate_choice_it_is_given(
+        tmp_path, monkeypatch, klt_extract, ohms, flag):
+    """Inputs in the config's order, then the outputs by name, then the supplies; paths
+    relative to the directory klt runs in; klt's stdout kept as the report, byte for byte."""
+    monkeypatch.setattr(add8_ext, "ROOT", tmp_path)
+    out = extract_x(tmp_path, substrate_tie_ohms=ohms)
+    assert klt_extract.calls == [(
+        ["klt", "extract", "layout/gds/sg13g2_x.gds", "--deck", "sg13g2", "--parasitics", *flag,
+         "--pins", "B,A,Y,Z,VDD,VSS", "--top", "sg13g2_x", "--pdk", "sg13g2", "--pdk-root", "/pdk",
+         "-o", "sim/out/sg13g2_x.spice", "--format", "json"],
+        {"cwd": tmp_path, "capture_output": True, "text": True, "check": False})]
+    assert (out / "sg13g2_x.extract.json").read_bytes() == klt_extract.stdout.encode()
+    assert sorted(p.name for p in out.iterdir()) == ["sg13g2_x.extract.json", "sg13g2_x.spice"]
+
+
+def test_extract_cell_has_no_default_substrate_choice(tmp_path, monkeypatch, klt_extract):
+    """The two views differ in it on purpose, so a caller states it."""
+    monkeypatch.setattr(add8_ext, "ROOT", tmp_path)
+    with pytest.raises(TypeError, match="substrate_tie_ohms"):
+        extract_x(tmp_path)
+    assert klt_extract.calls == []
+
+
+def test_a_failed_extraction_is_raised_with_klts_output_and_leaves_no_report(tmp_path, monkeypatch, klt_extract):
+    monkeypatch.setattr(add8_ext, "ROOT", tmp_path)
+    klt_extract.returncode, klt_extract.stdout, klt_extract.stderr = 2, "partial report\n", "deck error\n"
+    with pytest.raises(add8_ext.ViewError) as raised:
+        extract_x(tmp_path, substrate_tie_ohms="0")
+    assert str(raised.value) == "klt extract failed on sg13g2_x: partial report\ndeck error\n"
+    assert len(klt_extract.calls) == 1 and list((tmp_path / "sim" / "out").iterdir()) == []
+    klt_extract.stderr = "e" * 5000
+    with pytest.raises(add8_ext.ViewError) as raised:
+        extract_x(tmp_path, substrate_tie_ohms=None)
+    assert len(str(raised.value)) == 4000
+
+
+def test_extract_hard_ties_the_substrate_of_every_folded_cell(tmp_path, monkeypatch, klt_extract, committed_command):
+    """One command per cell: the one its committed report and netlist record, with the tie."""
+    committed = add8_ext.NETLISTS
+    gds_dir = tmp_path / add8_ext.GDS_DIR.relative_to(add8_ext.ROOT)
+    netlists = tmp_path / committed.relative_to(add8_ext.ROOT)
+    netlists.parent.mkdir(parents=True)
+    for name, value in {"ROOT": tmp_path, "GDS_DIR": gds_dir, "NETLISTS": netlists}.items():
+        monkeypatch.setattr(add8_ext, name, value)
+    add8_ext.extract("/pdk")
+    names = [c["name"] for c in add8_ext.folded_cells()]
+    assert len(names) == 3
+    assert [argv for argv, _ in klt_extract.calls] == [
+        committed_command(committed, name, ["--substrate-tie-ohms", "0"], "/pdk") for name in names]
+    assert all(kwargs["cwd"] == tmp_path for _, kwargs in klt_extract.calls)
+    assert {p.name: p.read_text() for p in netlists.iterdir()} == {
+        **{f"{name}.extract.json": klt_extract.stdout for name in names},
+        **{f"{name}.spice": klt_extract.netlist for name in names}}
+    reports = [json.loads((committed / f"{name}.extract.json").read_text()) for name in names]
+    assert {r["parasitics"]["substrate_dc_tie"]["mode"] for r in reports} == {"hard"}
+
+
+#: (cell, the directory of its report and netlist, its GDS) for each committed extraction of both add8 views.
+EXTRACTIONS = [
+    *((c["name"], add8_ext.NETLISTS, add8_ext.GDS_DIR / f"{c['name']}.gds") for c in add8_ext.folded_cells()),
+    *((cell["name"], add8_tie.NETLISTS, gds) for cell, _, gds in add8_tie.layout_cells())]
+
+
+@pytest.mark.parametrize("name, netlists, gds", EXTRACTIONS, ids=[f"{n.name}-{name}" for name, n, _ in EXTRACTIONS])
+def test_report_digests_bind_each_committed_extraction_to_its_gds_and_netlist(name, netlists, gds):
+    report = json.loads((netlists / f"{name}.extract.json").read_text())
+    gds, netlist, other = add8_ext.sha256(gds), add8_ext.sha256(netlists / f"{name}.spice"), "0" * 64
+    read, wrote = f"{name}: the extraction read another GDS", f"{name}: the netlist is not the one the extraction wrote"
+    problems = add8_ext.report_digest_problems
+    assert problems(name, report, gds, netlist) == []
+    assert problems(name, report, other, netlist) == [read]
+    assert problems(name, report, gds, other) == [wrote]
+    assert problems(name, report, other, other) == [read, wrote]
+    assert problems(name, report, netlist, gds) == [read, wrote]  # each digest is compared with its own field
+    bare = report["netlist_sha256"].removeprefix("sha256:")
+    for spelling in (bare, "sha256:" + bare):
+        respelled = {**report, "netlist_sha256": spelling}
+        assert problems(name, respelled, gds, netlist) == []
+        assert problems(name, respelled, gds, other) == [wrote]
+
+
+def test_both_views_check_all_twenty_committed_extractions():
+    assert len(EXTRACTIONS) == 20 and len({(n, name) for name, n, _ in EXTRACTIONS}) == 20
+    assert add8_ext.extraction_problems() == [] == add8_tie.extraction_problems()

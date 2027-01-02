@@ -25,14 +25,14 @@ import json
 import math
 import os
 import re
-import subprocess
 import sys
 import tempfile
 from contextlib import nullcontext
 from pathlib import Path
 
 from ..harness.report import git_provenance
-from .add8_ext import ViewError, cell_blocks, gen_abstracts, lef_macro_blocks, sha256
+from .add8_ext import (ViewError, cell_blocks, extract_cell, gen_abstracts, lef_macro_blocks,
+                       report_digest_problems, sha256)
 from .request import DEFAULT_CORNER, build_library_request, cells_from_config, library_view_name
 from .runner import (RECORDS_DIR, build_cell_data, build_run_data, expected_worker_version, pdk_provenance,
                      provenance_for, record, run_klt, verify_worker_pdk)
@@ -136,10 +136,7 @@ def extraction_problems() -> list[str]:
     for cell, _, gds in layout_cells():
         name = cell["name"]
         report = json.loads((NETLISTS / f"{name}.extract.json").read_text())
-        if report["provenance"]["input"]["content_hash"] != "sha256:" + sha256(gds):
-            problems.append(f"{name}: the extraction read another GDS")
-        if report["netlist_sha256"].removeprefix("sha256:") != sha256(NETLISTS / f"{name}.spice"):
-            problems.append(f"{name}: the netlist is not the one the extraction wrote")
+        problems += report_digest_problems(name, report, sha256(gds), sha256(NETLISTS / f"{name}.spice"))
         parasitics = report.get("parasitics") or {}
         if not (parasitics.get("r_count") and parasitics.get("c_count")):
             problems.append(f"{name}: the extraction wrote no parasitic R and C")
@@ -183,19 +180,11 @@ def job_evidence(cell_dir: Path, name: str) -> tuple[dict, list[str]]:
 
 
 def extract(pdk_root: str) -> None:
-    """`klt extract` of every cell, run from the repo root so paths stay relative."""
+    """`klt extract` of every cell, its substrate as extracted, and the grounded netlist to simulate."""
     NETLISTS.mkdir(exist_ok=True)
     for cell, _, gds in layout_cells():
         name = cell["name"]
-        pins = ",".join([*cell["inputs"], *sorted(cell["outputs"]), "VDD", "VSS"])
-        proc = subprocess.run(
-            ["klt", "extract", _rel(gds), "--deck", "sg13g2", "--parasitics", "--pins", pins,
-             "--top", name, "--pdk", "sg13g2", "--pdk-root", pdk_root,
-             "-o", _rel(NETLISTS / f"{name}.spice"), "--format", "json"],
-            cwd=ROOT, capture_output=True, text=True, check=False)
-        if proc.returncode:
-            raise ViewError(f"klt extract failed on {name}: {proc.stdout}{proc.stderr}"[:4000])
-        (NETLISTS / f"{name}.extract.json").write_text(proc.stdout)
+        extract_cell(cell, gds, NETLISTS, pdk_root, substrate_tie_ohms=None)
         BENCH.mkdir(exist_ok=True)
         (BENCH / f"{name}.spice").write_text(bench_netlist(name))
 
