@@ -1,0 +1,153 @@
+{
+  "_comment": [
+    "ERC supply spec for add8 routed on the row-setback masters",
+    "(flow/add8-route/run.py --views row-setback, issue #588).",
+    "",
+    "stackup, vias and nets are those of flow/erc-spec.json: every routing and",
+    "strap layer, Metal1 to TopMetal2, with one island expected per supply.",
+    "ties[] are those of layout/erc-spec.json: the two taps the generated cells",
+    "draw, each declared by its implant (activ with nsd 7/0 in the n-well, activ",
+    "with psd 14/0 outside it). The stock cells' spec declares the n-well tap by",
+    "exclusion instead, because they draw no 7/0.",
+    "",
+    "The substrate region is the top cell's bounding box minus the n-wells drawn",
+    "in the stream (well_complement_of). No well_boxes: nothing asserts substrate",
+    "that the stream does not show."
+  ],
+  "stackup": [
+    {
+      "name": "GatPoly",
+      "layer": "5/0",
+      "role": "gate",
+      "active_layer": "1/0"
+    },
+    {
+      "name": "Metal1",
+      "layer": "8/0",
+      "label_layer": "8/25"
+    },
+    {
+      "name": "Metal2",
+      "layer": "10/0",
+      "label_layer": "10/25"
+    },
+    {
+      "name": "Metal3",
+      "layer": "30/0",
+      "label_layer": "30/25"
+    },
+    {
+      "name": "Metal4",
+      "layer": "50/0",
+      "label_layer": "50/25"
+    },
+    {
+      "name": "Metal5",
+      "layer": "67/0",
+      "label_layer": "67/25"
+    },
+    {
+      "name": "TopMetal1",
+      "layer": "126/0",
+      "label_layer": "126/25"
+    },
+    {
+      "name": "TopMetal2",
+      "layer": "134/0",
+      "label_layer": "134/25"
+    }
+  ],
+  "vias": [
+    {
+      "name": "Cont",
+      "layer": "6/0",
+      "between": [
+        "GatPoly",
+        "Metal1"
+      ]
+    },
+    {
+      "name": "Via1",
+      "layer": "19/0",
+      "between": [
+        "Metal1",
+        "Metal2"
+      ]
+    },
+    {
+      "name": "Via2",
+      "layer": "29/0",
+      "between": [
+        "Metal2",
+        "Metal3"
+      ]
+    },
+    {
+      "name": "Via3",
+      "layer": "49/0",
+      "between": [
+        "Metal3",
+        "Metal4"
+      ]
+    },
+    {
+      "name": "Via4",
+      "layer": "66/0",
+      "between": [
+        "Metal4",
+        "Metal5"
+      ]
+    },
+    {
+      "name": "TopVia1",
+      "layer": "125/0",
+      "between": [
+        "Metal5",
+        "TopMetal1"
+      ]
+    },
+    {
+      "name": "TopVia2",
+      "layer": "133/0",
+      "between": [
+        "TopMetal1",
+        "TopMetal2"
+      ]
+    }
+  ],
+  "nets": [
+    {
+      "name": "VDD",
+      "kind": "supply"
+    },
+    {
+      "name": "VSS",
+      "kind": "supply"
+    }
+  ],
+  "ties": [
+    {
+      "name": "nwell_tap",
+      "well_layer": "31/0",
+      "tap_layer": "1/0",
+      "tap_requires": [
+        "7/0"
+      ],
+      "connect_to": "Metal1",
+      "net": "VDD"
+    },
+    {
+      "name": "substrate_tap",
+      "well_layer": null,
+      "well_complement_of": [
+        "31/0"
+      ],
+      "tap_layer": "1/0",
+      "tap_requires": [
+        "14/0"
+      ],
+      "connect_to": "Metal1",
+      "net": "VSS"
+    }
+  ]
+}

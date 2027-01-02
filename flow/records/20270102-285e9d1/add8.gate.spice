@@ -1,0 +1,335 @@
+* extracted by klt extract --deck sg13g2
+
+* cell add8
+* pin VDD
+* pin VSS
+* pin _000_
+* pin _001_
+* pin _002_
+* pin _003_
+* pin _004_
+* pin _005_
+* pin _006_
+* pin _007_
+* pin _008_
+* pin _009_
+* pin _010_
+* pin _011_
+* pin _012_
+* pin _013_
+* pin _014_
+* pin _015_
+* pin _016_
+* pin _017_
+* pin _018_
+* pin _019_
+* pin _020_
+* pin _021_
+* pin _022_
+* pin _023_
+* pin _024_
+* pin _025_
+* pin _026_
+* pin _027_
+* pin _028_
+* pin _029_
+* pin _030_
+* pin _031_
+* pin _032_
+* pin _033_
+* pin _034_
+* pin _035_
+* pin _036_
+* pin _037_
+* pin _038_
+* pin _039_
+* pin _040_
+* pin _041_
+* pin _042_
+* pin _043_
+* pin _044_
+* pin _045_
+* pin _046_
+* pin _047_
+* pin _048_
+* pin _049_
+* pin _050_
+* pin _051_
+* pin _052_
+* pin _053_
+* pin _054_
+* pin _055_
+* pin _056_
+* pin _057_
+* pin _058_
+* pin _059_
+* pin _060_
+* pin _061_
+* pin _062_
+* pin _063_
+* pin _064_
+* pin _065_
+* pin _066_
+* pin _067_
+* pin _068_
+* pin _069_
+* pin _070_
+* pin _071_
+* pin _072_
+* pin _073_
+* pin _074_
+* pin _075_
+* pin a[0]
+* pin a[1]
+* pin a[2]
+* pin a[3]
+* pin a[4]
+* pin a[5]
+* pin a[6]
+* pin a[7]
+* pin b[0]
+* pin b[1]
+* pin b[2]
+* pin b[3]
+* pin b[4]
+* pin b[5]
+* pin b[6]
+* pin b[7]
+* pin cin
+* pin cout
+* pin sum[0]
+* pin sum[1]
+* pin sum[2]
+* pin sum[3]
+* pin sum[4]
+* pin sum[5]
+* pin sum[6]
+* pin sum[7]
+* pin clk
+.SUBCKT add8 VDD VSS \_000_ \_001_ \_002_ \_003_ \_004_ \_005_ \_006_ \_007_
++ \_008_ \_009_ \_010_ \_011_ \_012_ \_013_ \_014_ \_015_ \_016_ \_017_ \_018_
++ \_019_ \_020_ \_021_ \_022_ \_023_ \_024_ \_025_ \_026_ \_027_ \_028_ \_029_
++ \_030_ \_031_ \_032_ \_033_ \_034_ \_035_ \_036_ \_037_ \_038_ \_039_ \_040_
++ \_041_ \_042_ \_043_ \_044_ \_045_ \_046_ \_047_ \_048_ \_049_ \_050_ \_051_
++ \_052_ \_053_ \_054_ \_055_ \_056_ \_057_ \_058_ \_059_ \_060_ \_061_ \_062_
++ \_063_ \_064_ \_065_ \_066_ \_067_ \_068_ \_069_ \_070_ \_071_ \_072_ \_073_
++ \_074_ \_075_ a[0] a[1] a[2] a[3] a[4] a[5] a[6] a[7] b[0] b[1] b[2] b[3]
++ b[4] b[5] b[6] b[7] cin cout sum[0] sum[1] sum[2] sum[3] sum[4] sum[5] sum[6]
++ sum[7] clk
+* cell instance sg13g2_a21oi_1_0 r0 *1 0,0
+Xsg13g2_a21oi_1_0 \_042_ \_043_ \_036_ VDD VSS \_048_ sg13g2_a21oi_1
+* cell instance sg13g2_a21oi_1_1 r0 *1 0,0
+Xsg13g2_a21oi_1_1 \_034_ \_050_ \_049_ VDD VSS \_003_ sg13g2_a21oi_1
+* cell instance sg13g2_a21oi_1_2 r0 *1 0,0
+Xsg13g2_a21oi_1_2 \_033_ \_057_ \_061_ VDD VSS \_062_ sg13g2_a21oi_1
+* cell instance sg13g2_a21oi_1_3 r0 *1 0,0
+Xsg13g2_a21oi_1_3 \_032_ \_060_ \_059_ VDD VSS \_001_ sg13g2_a21oi_1
+* cell instance sg13g2_a21oi_1_4 r0 *1 0,0
+Xsg13g2_a21oi_1_4 \_027_ \_064_ \_026_ VDD VSS \_066_ sg13g2_a21oi_1
+* cell instance sg13g2_a21oi_1_5 r0 *1 0,0
+Xsg13g2_a21oi_1_5 \_023_ \_025_ \_065_ VDD VSS \_072_ sg13g2_a21oi_1
+* cell instance sg13g2_a21oi_1_6 r0 *1 0,0
+Xsg13g2_a21oi_1_6 \_037_ \_039_ cin VDD VSS \_005_ sg13g2_a21oi_1
+* cell instance sg13g2_a21oi_1_7 r0 *1 0,0
+Xsg13g2_a21oi_1_7 \_019_ \_067_ \_021_ VDD VSS cout sg13g2_a21oi_1
+* cell instance sg13g2_inv_1_0 r0 *1 0,0
+Xsg13g2_inv_1_0 \_057_ VDD VSS \_058_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_1 r0 *1 0,0
+Xsg13g2_inv_1_1 \_035_ VDD VSS \_036_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_2 r0 *1 0,0
+Xsg13g2_inv_1_2 \_055_ VDD VSS \_056_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_3 r0 *1 0,0
+Xsg13g2_inv_1_3 b[3] VDD VSS \_009_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_4 r0 *1 0,0
+Xsg13g2_inv_1_4 \_044_ VDD VSS \_045_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_5 r0 *1 0,0
+Xsg13g2_inv_1_5 a[3] VDD VSS \_008_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_6 r0 *1 0,0
+Xsg13g2_inv_1_6 \_046_ VDD VSS \_047_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_7 r0 *1 0,0
+Xsg13g2_inv_1_7 b[2] VDD VSS \_018_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_8 r0 *1 0,0
+Xsg13g2_inv_1_8 b[4] VDD VSS \_011_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_9 r0 *1 0,0
+Xsg13g2_inv_1_9 b[1] VDD VSS \_013_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_10 r0 *1 0,0
+Xsg13g2_inv_1_10 a[4] VDD VSS \_010_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_11 r0 *1 0,0
+Xsg13g2_inv_1_11 a[2] VDD VSS \_017_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_12 r0 *1 0,0
+Xsg13g2_inv_1_12 a[1] VDD VSS \_012_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_13 r0 *1 0,0
+Xsg13g2_inv_1_13 a[0] VDD VSS \_006_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_14 r0 *1 0,0
+Xsg13g2_inv_1_14 \_023_ VDD VSS \_024_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_15 r0 *1 0,0
+Xsg13g2_inv_1_15 b[0] VDD VSS \_007_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_16 r0 *1 0,0
+Xsg13g2_inv_1_16 \_029_ VDD VSS \_030_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_17 r0 *1 0,0
+Xsg13g2_inv_1_17 \_027_ VDD VSS \_028_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_18 r0 *1 0,0
+Xsg13g2_inv_1_18 \_021_ VDD VSS \_022_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_19 r0 *1 0,0
+Xsg13g2_inv_1_19 \_019_ VDD VSS \_020_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_20 r0 *1 0,0
+Xsg13g2_inv_1_20 b[6] VDD VSS \_015_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_21 r0 *1 0,0
+Xsg13g2_inv_1_21 \_074_ VDD VSS \_075_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_22 r0 *1 0,0
+Xsg13g2_inv_1_22 cin VDD VSS \_016_ sg13g2_inv_1
+* cell instance sg13g2_inv_1_23 r0 *1 0,0
+Xsg13g2_inv_1_23 a[6] VDD VSS \_014_ sg13g2_inv_1
+* cell instance sg13g2_nand2_1_0 r0 *1 0,0
+Xsg13g2_nand2_1_0 \_053_ \_056_ VDD VSS \_057_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_1 r0 *1 0,0
+Xsg13g2_nand2_1_1 \_033_ \_054_ VDD VSS \_055_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_2 r0 *1 0,0
+Xsg13g2_nand2_1_2 \_035_ \_046_ VDD VSS \_049_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_3 r0 *1 0,0
+Xsg13g2_nand2_1_3 \_035_ \_043_ VDD VSS \_044_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_4 r0 *1 0,0
+Xsg13g2_nand2_1_4 \_008_ \_009_ VDD VSS \_054_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_5 r0 *1 0,0
+Xsg13g2_nand2_1_5 a[3] b[3] VDD VSS \_033_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_6 r0 *1 0,0
+Xsg13g2_nand2_1_6 \_034_ \_050_ VDD VSS \_051_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_7 r0 *1 0,0
+Xsg13g2_nand2_1_7 \_042_ \_045_ VDD VSS \_046_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_8 r0 *1 0,0
+Xsg13g2_nand2_1_8 \_033_ \_057_ VDD VSS \_059_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_9 r0 *1 0,0
+Xsg13g2_nand2_1_9 \_010_ \_011_ VDD VSS \_060_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_10 r0 *1 0,0
+Xsg13g2_nand2_1_10 \_017_ \_018_ VDD VSS \_050_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_11 r0 *1 0,0
+Xsg13g2_nand2_1_11 \_032_ \_060_ VDD VSS \_061_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_12 r0 *1 0,0
+Xsg13g2_nand2_1_12 a[4] b[4] VDD VSS \_032_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_13 r0 *1 0,0
+Xsg13g2_nand2_1_13 a[1] b[1] VDD VSS \_035_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_14 r0 *1 0,0
+Xsg13g2_nand2_1_14 a[2] b[2] VDD VSS \_034_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_15 r0 *1 0,0
+Xsg13g2_nand2_1_15 \_012_ \_013_ VDD VSS \_043_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_16 r0 *1 0,0
+Xsg13g2_nand2_1_16 \_023_ \_025_ VDD VSS \_026_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_17 r0 *1 0,0
+Xsg13g2_nand2_1_17 \_027_ \_064_ VDD VSS \_065_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_18 r0 *1 0,0
+Xsg13g2_nand2_1_18 a[0] b[0] VDD VSS \_037_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_19 r0 *1 0,0
+Xsg13g2_nand2_1_19 \_006_ \_007_ VDD VSS \_039_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_20 r0 *1 0,0
+Xsg13g2_nand2_1_20 \_019_ \_022_ VDD VSS \_069_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_21 r0 *1 0,0
+Xsg13g2_nand2_1_21 \_063_ \_073_ VDD VSS \_000_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_22 r0 *1 0,0
+Xsg13g2_nand2_1_22 \_014_ \_015_ VDD VSS \_025_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_23 r0 *1 0,0
+Xsg13g2_nand2_1_23 \_037_ \_039_ VDD VSS \_040_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_24 r0 *1 0,0
+Xsg13g2_nand2_1_24 \_067_ \_068_ VDD VSS \_071_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_25 r0 *1 0,0
+Xsg13g2_nand2_1_25 \_070_ \_071_ VDD VSS sum[7] sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_26 r0 *1 0,0
+Xsg13g2_nand2_1_26 \_075_ \_000_ VDD VSS sum[5] sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_27 r0 *1 0,0
+Xsg13g2_nand2_1_27 a[6] b[6] VDD VSS \_023_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_28 r0 *1 0,0
+Xsg13g2_nand2_1_28 a[7] b[7] VDD VSS \_019_ sg13g2_nand2_1
+* cell instance sg13g2_nand2_1_29 r0 *1 0,0
+Xsg13g2_nand2_1_29 a[5] b[5] VDD VSS \_027_ sg13g2_nand2_1
+* cell instance sg13g2_nor2_1_0 r0 *1 0,0
+Xsg13g2_nor2_1_0 \_048_ \_051_ VDD VSS \_052_ sg13g2_nor2_1
+* cell instance sg13g2_nor2_1_1 r0 *1 0,0
+Xsg13g2_nor2_1_1 \_053_ \_056_ VDD VSS \_002_ sg13g2_nor2_1
+* cell instance sg13g2_nor2_1_2 r0 *1 0,0
+Xsg13g2_nor2_1_2 \_058_ \_002_ VDD VSS sum[3] sg13g2_nor2_1
+* cell instance sg13g2_nor2_1_3 r0 *1 0,0
+Xsg13g2_nor2_1_3 \_052_ \_003_ VDD VSS sum[2] sg13g2_nor2_1
+* cell instance sg13g2_nor2_1_4 r0 *1 0,0
+Xsg13g2_nor2_1_4 \_042_ \_045_ VDD VSS \_004_ sg13g2_nor2_1
+* cell instance sg13g2_nor2_1_5 r0 *1 0,0
+Xsg13g2_nor2_1_5 \_047_ \_004_ VDD VSS sum[1] sg13g2_nor2_1
+* cell instance sg13g2_nor2_1_6 r0 *1 0,0
+Xsg13g2_nor2_1_6 \_010_ \_011_ VDD VSS \_031_ sg13g2_nor2_1
+* cell instance sg13g2_nor2_1_7 r0 *1 0,0
+Xsg13g2_nor2_1_7 \_062_ \_001_ VDD VSS sum[4] sg13g2_nor2_1
+* cell instance sg13g2_nor2_1_8 r0 *1 0,0
+Xsg13g2_nor2_1_8 \_031_ \_062_ VDD VSS \_063_ sg13g2_nor2_1
+* cell instance sg13g2_nor2_1_9 r0 *1 0,0
+Xsg13g2_nor2_1_9 \_066_ \_072_ VDD VSS sum[6] sg13g2_nor2_1
+* cell instance sg13g2_nor2_1_10 r0 *1 0,0
+Xsg13g2_nor2_1_10 a[0] b[0] VDD VSS \_038_ sg13g2_nor2_1
+* cell instance sg13g2_nor2_1_11 r0 *1 0,0
+Xsg13g2_nor2_1_11 \_024_ \_066_ VDD VSS \_067_ sg13g2_nor2_1
+* cell instance sg13g2_nor2_1_12 r0 *1 0,0
+Xsg13g2_nor2_1_12 \_028_ \_029_ VDD VSS \_073_ sg13g2_nor2_1
+* cell instance sg13g2_nor2_1_13 r0 *1 0,0
+Xsg13g2_nor2_1_13 \_063_ \_073_ VDD VSS \_074_ sg13g2_nor2_1
+* cell instance sg13g2_nor2_1_14 r0 *1 0,0
+Xsg13g2_nor2_1_14 \_020_ \_021_ VDD VSS \_068_ sg13g2_nor2_1
+* cell instance sg13g2_nor2_1_15 r0 *1 0,0
+Xsg13g2_nor2_1_15 \_016_ \_040_ VDD VSS \_041_ sg13g2_nor2_1
+* cell instance sg13g2_nor2_1_16 r0 *1 0,0
+Xsg13g2_nor2_1_16 a[5] b[5] VDD VSS \_029_ sg13g2_nor2_1
+* cell instance sg13g2_nor2_1_17 r0 *1 0,0
+Xsg13g2_nor2_1_17 a[7] b[7] VDD VSS \_021_ sg13g2_nor2_1
+* cell instance sg13g2_nor2_1_18 r0 *1 0,0
+Xsg13g2_nor2_1_18 \_041_ \_005_ VDD VSS sum[0] sg13g2_nor2_1
+* cell instance sg13g2_o21ai_1_0 r0 *1 0,0
+Xsg13g2_o21ai_1_0 \_048_ \_051_ \_034_ VDD VSS \_053_ sg13g2_o21ai_1
+* cell instance sg13g2_o21ai_1_1 r0 *1 0,0
+Xsg13g2_o21ai_1_1 \_031_ \_062_ \_030_ VDD VSS \_064_ sg13g2_o21ai_1
+* cell instance sg13g2_o21ai_1_2 r0 *1 0,0
+Xsg13g2_o21ai_1_2 \_016_ \_038_ \_037_ VDD VSS \_042_ sg13g2_o21ai_1
+* cell instance sg13g2_o21ai_1_3 r0 *1 0,0
+Xsg13g2_o21ai_1_3 \_024_ \_066_ \_069_ VDD VSS \_070_ sg13g2_o21ai_1
+.ENDS add8
+
+* cell sg13g2_o21ai_1
+* pin A
+* pin B
+* pin C
+* pin VDD
+* pin VSS
+* pin Y
+.SUBCKT sg13g2_o21ai_1 A B C VDD VSS Y
+.ENDS sg13g2_o21ai_1
+
+* cell sg13g2_nor2_1
+* pin A
+* pin B
+* pin VDD
+* pin VSS
+* pin Y
+.SUBCKT sg13g2_nor2_1 A B VDD VSS Y
+.ENDS sg13g2_nor2_1
+
+* cell sg13g2_nand2_1
+* pin A
+* pin B
+* pin VDD
+* pin VSS
+* pin Y
+.SUBCKT sg13g2_nand2_1 A B VDD VSS Y
+.ENDS sg13g2_nand2_1
+
+* cell sg13g2_inv_1
+* pin A
+* pin VDD
+* pin VSS
+* pin Y
+.SUBCKT sg13g2_inv_1 A VDD VSS Y
+.ENDS sg13g2_inv_1
+
+* cell sg13g2_a21oi_1
+* pin A1
+* pin A2
+* pin B1
+* pin VDD
+* pin VSS
+* pin Y
+.SUBCKT sg13g2_a21oi_1 A1 A2 B1 VDD VSS Y
+.ENDS sg13g2_a21oi_1
