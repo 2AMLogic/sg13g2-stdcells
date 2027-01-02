@@ -5,7 +5,7 @@ import shutil
 
 import pytest
 
-from sim.characterize import add8_tie
+from sim.characterize import add8_ext, add8_tie
 
 CELLS = [f"sg13g2_{n}" for n in (
     "a21oi_1", "a22oi_1", "and2_1", "buf_1", "inv_1", "inv_2", "inv_4", "nand2_1", "nand2_2", "nand3_1",
@@ -165,3 +165,72 @@ def test_a_resumed_run_missing_a_current_receipt_publishes_nothing(tmp_path, mon
     with pytest.raises(add8_tie.ViewError, match="sg13g2_inv_1: a job evidence file is missing"):
         add8_tie.characterize(tmp_path, lib=lib, lef=lef, workdir=workdir, jobs_dir=jobs)
     assert not (lib.exists() or lef.exists() or jobs.exists())
+
+
+def test_a_gds_its_extraction_did_not_read_is_neither_characterized_nor_passed(tmp_path, monkeypatch):
+    """The tie-maze drawing of `nor3_1`, which the view does not take, under the tie-closure netlist."""
+    config, _, names = add8_tie.SOURCES[-1]
+    assert names == ("sg13g2_nor3_1",)
+    shutil.copyfile(add8_tie.ROOT / "layout/tie-maze/gds/sg13g2_nor3_1.gds", tmp_path / "sg13g2_nor3_1.gds")
+    monkeypatch.setattr(add8_tie, "SOURCES", (*add8_tie.SOURCES[:-1], (config, tmp_path, names)))
+    monkeypatch.setattr(add8_tie, "_rel", str)
+    assert add8_tie.extraction_problems() == ["sg13g2_nor3_1: the extraction read another GDS"]
+    assert "sg13g2_nor3_1: the extraction read another GDS" in add8_tie.check()
+    with pytest.raises(add8_tie.ViewError, match="sg13g2_nor3_1: the extraction read another GDS"):
+        add8_tie.characterize(tmp_path)
+
+
+#: The committed extractions, wherever a test points the module.
+COMMITTED = add8_tie.NETLISTS
+
+
+@pytest.fixture
+def tie_tree(tmp_path, monkeypatch):
+    """`extract` aimed at an empty tree laid out like the repo; returns its netlist directory."""
+    sources = []
+    for config, gds_dir, names in add8_tie.SOURCES:
+        mirror = tmp_path / config.relative_to(add8_tie.ROOT)
+        mirror.parent.mkdir(parents=True)
+        shutil.copyfile(config, mirror)
+        sources.append((mirror, tmp_path / gds_dir.relative_to(add8_tie.ROOT), names))
+    netlists = tmp_path / COMMITTED.relative_to(add8_tie.ROOT)
+    netlists.parent.mkdir(parents=True)
+    monkeypatch.setattr(add8_tie, "SOURCES", tuple(sources))
+    monkeypatch.setattr(add8_tie, "NETLISTS", netlists)
+    monkeypatch.setattr(add8_tie, "BENCH", netlists / "bench")
+    monkeypatch.setattr(add8_ext, "ROOT", tmp_path)
+    return netlists
+
+
+def test_extract_leaves_every_substrate_as_extracted_and_grounds_it_in_the_bench(
+        tmp_path, tie_tree, klt_extract, committed_command):
+    """One command per cell: the one its committed report and netlist record, with no
+    substrate flag. The simulated netlist is what klt wrote at `-o` plus the ground source."""
+    add8_tie.extract("/pdk")
+    names = [cell["name"] for cell, _, _ in add8_tie.layout_cells()]
+    assert sorted(names) == CELLS
+    assert [argv for argv, _ in klt_extract.calls] == [
+        committed_command(COMMITTED, name, [], "/pdk") for name in names]
+    assert all(kwargs == {"cwd": tmp_path, "capture_output": True, "text": True, "check": False}
+               for _, kwargs in klt_extract.calls)
+    written = {str(p.relative_to(tie_tree)): p.read_text() for p in tie_tree.rglob("*") if p.is_file()}
+    assert written == {
+        **{f"{name}.extract.json": klt_extract.stdout for name in names},
+        **{f"{name}.spice": klt_extract.netlist for name in names},
+        **{f"bench/{name}.spice": klt_extract.netlist + add8_tie.SUBSTRATE_TIE for name in names}}
+    reports = [json.loads((COMMITTED / f"{name}.extract.json").read_text()) for name in names]
+    assert {r["parasitics"]["substrate_dc_tie"]["mode"] for r in reports} == {"shunt"}
+
+
+def test_a_failed_extraction_stops_before_any_bench_is_written(tie_tree, klt_extract):
+    klt_extract.returncode, klt_extract.stdout, klt_extract.stderr = 1, "", "no such layer"
+    with pytest.raises(add8_tie.ViewError, match="klt extract failed on sg13g2_inv_1: no such layer"):
+        add8_tie.extract("/pdk")
+    assert len(klt_extract.calls) == 1 and list(tie_tree.iterdir()) == []
+
+
+def test_an_extraction_without_the_global_substrate_gets_no_bench(tie_tree, klt_extract):
+    klt_extract.netlist = ".SUBCKT c A VSS\n.ENDS c\n"
+    with pytest.raises(add8_tie.ViewError, match="sg13g2_inv_1: the extraction declares no global vsubs"):
+        add8_tie.extract("/pdk")
+    assert not list((tie_tree / "bench").iterdir())
