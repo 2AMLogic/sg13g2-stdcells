@@ -110,9 +110,12 @@ def gate_pitch() -> int:
     return pitches.pop()
 
 
-def bench_netlist(name: str) -> str:
-    """The text of the simulated netlist, derived from the extraction and nothing else."""
-    text = (NETLISTS / f"{name}.spice").read_text()
+def bench_netlist(name: str, netlists: Path | None = None) -> str:
+    """The text of the simulated netlist, derived from the extraction and nothing else.
+
+    ``netlists`` is the directory of another view's extractions (default: this view's).
+    """
+    text = ((netlists or NETLISTS) / f"{name}.spice").read_text()
     if ".GLOBAL vsubs" not in text:
         raise ViewError(f"{name}: the extraction declares no global vsubs to ground")
     return text + SUBSTRATE_TIE
@@ -130,26 +133,32 @@ def view_sources() -> dict[str, dict]:
             for cell, config, gds in layout_cells()}
 
 
-def extraction_problems() -> list[str]:
-    """Where a netlist is not the parasitic extraction of the cell's committed GDS."""
-    problems = []
-    for cell, _, gds in layout_cells():
+def extraction_problems(cells: list | None = None, netlists: Path | None = None) -> list[str]:
+    """Where a netlist is not the parasitic extraction of the cell's committed GDS.
+
+    The arguments name another view's cells (as `layout_cells`) and extractions, with its
+    simulated netlists in ``netlists``/bench (default: this view's).
+    """
+    problems, bench_dir = [], netlists / "bench" if netlists else BENCH
+    netlists = netlists or NETLISTS
+    for cell, _, gds in layout_cells() if cells is None else cells:
         name = cell["name"]
-        report = json.loads((NETLISTS / f"{name}.extract.json").read_text())
-        problems += report_digest_problems(name, report, sha256(gds), sha256(NETLISTS / f"{name}.spice"))
+        report = json.loads((netlists / f"{name}.extract.json").read_text())
+        problems += report_digest_problems(name, report, sha256(gds), sha256(netlists / f"{name}.spice"))
         parasitics = report.get("parasitics") or {}
         if not (parasitics.get("r_count") and parasitics.get("c_count")):
             problems.append(f"{name}: the extraction wrote no parasitic R and C")
-        bench = BENCH / f"{name}.spice"
-        if not bench.is_file() or bench.read_text() != bench_netlist(name):
+        bench = bench_dir / f"{name}.spice"
+        if not bench.is_file() or bench.read_text() != bench_netlist(name, netlists):
             problems.append(f"{name}: the simulated netlist is not the extraction with its substrate grounded")
     return problems
 
 
-def job_evidence(cell_dir: Path, name: str) -> tuple[dict, list[str]]:
+def job_evidence(cell_dir: Path, name: str, bench: Path | None = None) -> tuple[dict, list[str]]:
     """What one cell's job files show, and where they do not tie it to the committed netlist.
 
-    ``cell_dir`` holds the files named in ``EVIDENCE``. The worker's report gives
+    ``cell_dir`` holds the files named in ``EVIDENCE``; ``bench`` is the directory of the
+    simulated netlists (default: this view's). The worker's report gives
     the hashes of the testbench and of every file it included, as staged: those
     must be the kept testbench and the committed bench netlist, and nothing else. Files
     are matched by digest, because the paths klt reports depend on where the work
@@ -161,7 +170,7 @@ def job_evidence(cell_dir: Path, name: str) -> tuple[dict, list[str]]:
         return {}, [f"{name}: a job evidence file is missing"]
     report = json.loads(paths["sim-report.json"].read_text())
     receipt = json.loads(paths["batch-receipt.json"].read_text())
-    netlist = BENCH / f"{name}.spice"
+    netlist = (bench or BENCH) / f"{name}.spice"
     closure = report["environment"].get("netlist_closure") or []
     testbench, problems = sha256(paths["testbench.spice"]), []
     if not testbench == report["environment"].get("netlist_sha256") == receipt.get("netlist_sha256"):
@@ -214,7 +223,8 @@ def layout_views() -> tuple[str, dict[str, str]]:
     return header + LEF_NOTE + text, areas
 
 
-def current_evidence(cell_out: Path, staged: Path, name: str) -> tuple[dict, dict[str, bytes]]:
+def current_evidence(cell_out: Path, staged: Path, name: str,
+                     bench: Path | None = None) -> tuple[dict, dict[str, bytes]]:
     """One cell's evidence from this attempt's output only, and the bytes that were checked.
 
     ``staged`` is an empty directory. Every file of ``EVIDENCE`` must be there:
@@ -224,7 +234,7 @@ def current_evidence(cell_out: Path, staged: Path, name: str) -> tuple[dict, dic
             if (cell_out / source).is_file()}
     for k, content in kept.items():
         (staged / k).write_bytes(content)
-    evidence, problems = job_evidence(staged, name)
+    evidence, problems = job_evidence(staged, name, bench)
     if problems:
         raise ViewError("; ".join(problems))
     return evidence, kept
