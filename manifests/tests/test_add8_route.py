@@ -406,7 +406,7 @@ def setback_tree(tmp_path_factory):
     skip = shutil.ignore_patterns("__pycache__", "add8_ext", "add8_tie", "tests")
     for name in ("flow/add8-route", "layout/row-setback", "sim/characterize", "sim/harness"):
         shutil.copytree(REPO / name, repo / name, ignore=skip)
-    for path in [*(REPO / "layout").glob("*.py"), REPO / "sim/__init__.py"]:
+    for path in (REPO / "layout").glob("*.py"):
         shutil.copyfile(path, repo / path.relative_to(REPO))
     shutil.copytree(REPO / "design", repo / "design", ignore=skip)
     return repo

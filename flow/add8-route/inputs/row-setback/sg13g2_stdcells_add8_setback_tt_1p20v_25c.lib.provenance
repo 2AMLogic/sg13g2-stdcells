@@ -1,74 +1,158 @@
 {
+  "axes": {
+    "input_transition_ns": [
+      0.02,
+      0.05,
+      0.1,
+      0.2,
+      0.4
+    ],
+    "output_load_pf": [
+      0.001,
+      0.003,
+      0.01,
+      0.03,
+      0.1
+    ]
+  },
   "cells": {
     "sg13g2_a21oi_1": {
       "area_um2": "16.9344",
+      "extraction_klt_version": "0.10.16.dev180+g0710e2eb06af",
+      "extraction_report": "sim/characterize/add8_setback/sg13g2_a21oi_1.extract.json",
+      "extraction_report_sha256": "b4ecf08385c6d6a84ed3e7a71376c5ec235668db211c2b48febd709cc9764534",
       "gds": "layout/row-setback/gds/sg13g2_a21oi_1.gds",
       "gds_sha256": "fec523967d6f4a5c9566a8708fa6ee490e4f0a86750f9ccf0365aa64db218cd6",
+      "job_evidence": {
+        "batch_receipt_sha256": "0b2a525cf618852b0a6da601a9acca1f37e898472c8426d1a4f3bd25e639115c",
+        "job_id": "klt-sim-34a93983ca56",
+        "netlist_sha256": "a9a447393dd68bc3ab0f4c1d0d36249317b63e6bef0d71e625683d7fb52b2321",
+        "sim_report_sha256": "8a17ea678336d557d09ab0e3388a2ea9fba0627da5480397e235b45529ee552b",
+        "testbench_sha256": "6b0f5f5357d3c22dc9f1fac08b86826f230e0628a28339c08b5d10edccdb30e7"
+      },
       "layout_config": "layout/row-setback/config.json",
       "layout_config_sha256": "2c680fae13b25bd79831ce72e4dc5d911674cf493cd0a1bbe82477c28f7c5405",
-      "tables_from": "20261231-013907-cfcfe2e",
-      "tables_measured_on_gds": "layout/tie/gds/sg13g2_a21oi_1.gds",
-      "tables_measured_on_gds_sha256": "c2cf826daa0b4e9928258d1508bce596d43c0e1ca34ec8b428d6b3a9c46cead7"
+      "netlist": "sim/characterize/add8_setback/sg13g2_a21oi_1.spice",
+      "netlist_sha256": "e2853b1dfeaebab8c4dc273d1fc5575ff785135d88ab95ad8d078d899582a24b",
+      "simulated_netlist": "sim/characterize/add8_setback/bench/sg13g2_a21oi_1.spice",
+      "simulated_netlist_sha256": "a9a447393dd68bc3ab0f4c1d0d36249317b63e6bef0d71e625683d7fb52b2321"
     },
     "sg13g2_inv_1": {
       "area_um2": "7.056",
+      "extraction_klt_version": "0.10.16.dev180+g0710e2eb06af",
+      "extraction_report": "sim/characterize/add8_setback/sg13g2_inv_1.extract.json",
+      "extraction_report_sha256": "c2361ecc3f14723615228ec927a30454a8f127b8d42aad2fab4f67934edc55a1",
       "gds": "layout/row-setback/gds/sg13g2_inv_1.gds",
       "gds_sha256": "4ec84ff20cb63f2c9b9c0aaccd86a07e7b7729f6d63a8a3dd3247c02acc62722",
+      "job_evidence": {
+        "batch_receipt_sha256": "3a3b9b092c186d6c32ceb7416f375c14435a46e0c11093e7e6f747977f61de4b",
+        "job_id": "klt-sim-ca90a9ebf3cc",
+        "netlist_sha256": "33f3596e212c2188dd49ca8a06c5a31ef9e00a3f1255df406ca4120ff207e124",
+        "sim_report_sha256": "acee3fbe4b337e163771288a7ec8aec5f4bff841e3554d0a22763101581ec039",
+        "testbench_sha256": "6b7a5fcdd4c22b797a563447f5b1153e753bef6276bdd2c20afb877d2e020706"
+      },
       "layout_config": "layout/row-setback/config.json",
       "layout_config_sha256": "2c680fae13b25bd79831ce72e4dc5d911674cf493cd0a1bbe82477c28f7c5405",
-      "tables_from": "20261231-013907-cfcfe2e",
-      "tables_measured_on_gds": "layout/tie/gds/sg13g2_inv_1.gds",
-      "tables_measured_on_gds_sha256": "0ceae59f8f160fb996cffe2e5479004f5ca074fa5faec4bf18d3b00bcbd3ed97"
+      "netlist": "sim/characterize/add8_setback/sg13g2_inv_1.spice",
+      "netlist_sha256": "500947e75e7101d5e43dae88abddb4d557ab8a93211960a42b6f014bb4152b64",
+      "simulated_netlist": "sim/characterize/add8_setback/bench/sg13g2_inv_1.spice",
+      "simulated_netlist_sha256": "33f3596e212c2188dd49ca8a06c5a31ef9e00a3f1255df406ca4120ff207e124"
     },
     "sg13g2_nand2_1": {
       "area_um2": "9.8784",
+      "extraction_klt_version": "0.10.16.dev180+g0710e2eb06af",
+      "extraction_report": "sim/characterize/add8_setback/sg13g2_nand2_1.extract.json",
+      "extraction_report_sha256": "d58fa5fd9145c6d7919be0146b90555bebed49840cf3e06c8e9e324ffde23307",
       "gds": "layout/row-setback/gds/sg13g2_nand2_1.gds",
       "gds_sha256": "77fc4491d3f12960f36233202c9c8f803757fb7f52e244dfb8c8fdfc8d9aa6fd",
+      "job_evidence": {
+        "batch_receipt_sha256": "cd04b0059fa98f1f8a52e9721ef6dfce4ac36b89782cb1b940834e9351c8da2e",
+        "job_id": "klt-sim-ab28fb944365",
+        "netlist_sha256": "7ede2ce0ccbedc1c78069dbb58ea9e9118514105d4ef6d3730067281233164b0",
+        "sim_report_sha256": "fc16abcbe933cd79a10093effcb3a61bdc2aa055bed91821b3427c8f6955242f",
+        "testbench_sha256": "96ac0ed6aed0a0ba4aa5886da0521f14fad5cdf659e3065475e523a5b20bf57e"
+      },
       "layout_config": "layout/row-setback/config.json",
       "layout_config_sha256": "2c680fae13b25bd79831ce72e4dc5d911674cf493cd0a1bbe82477c28f7c5405",
-      "tables_from": "20261231-013907-cfcfe2e",
-      "tables_measured_on_gds": "layout/pilot/abuttable/gds/sg13g2_nand2_1.gds",
-      "tables_measured_on_gds_sha256": "12f5c03f36eda8245819d88932b902fb7cb243a664ecc76ecb41a589a55b09ba"
+      "netlist": "sim/characterize/add8_setback/sg13g2_nand2_1.spice",
+      "netlist_sha256": "6a16152e8f73feb95122a229c61e38c723f85cedef1186e19fe36e03aa418af1",
+      "simulated_netlist": "sim/characterize/add8_setback/bench/sg13g2_nand2_1.spice",
+      "simulated_netlist_sha256": "7ede2ce0ccbedc1c78069dbb58ea9e9118514105d4ef6d3730067281233164b0"
     },
     "sg13g2_nor2_1": {
       "area_um2": "14.112",
+      "extraction_klt_version": "0.10.16.dev180+g0710e2eb06af",
+      "extraction_report": "sim/characterize/add8_setback/sg13g2_nor2_1.extract.json",
+      "extraction_report_sha256": "2aee5d7c40fcf05f59aaca4f7e5a7be2cd9afb8850a5f3d87f9b842ef204c0bc",
       "gds": "layout/row-setback/gds/sg13g2_nor2_1.gds",
       "gds_sha256": "0d40b209a4714b21428dff4dd7103d5b06a30512eb0ae5c94d18786bddd74ebd",
+      "job_evidence": {
+        "batch_receipt_sha256": "392bd9b30881912ae4793b97fc6e5bfff06cc2614eba2c58f102e19807038ce7",
+        "job_id": "klt-sim-031fe051e0b7",
+        "netlist_sha256": "036a3460d88d5ab21718d53165932588b520d2de388b95128692276149b978b7",
+        "sim_report_sha256": "8a1033f18932b50746f463dd7d6838494b30e13c78d9b9476e5962ae54674e99",
+        "testbench_sha256": "8c40665f95a91d310e775ef76363e975f42616ad0703839660115d1642d1bca2"
+      },
       "layout_config": "layout/row-setback/config.json",
       "layout_config_sha256": "2c680fae13b25bd79831ce72e4dc5d911674cf493cd0a1bbe82477c28f7c5405",
-      "tables_from": "20261231-013907-cfcfe2e",
-      "tables_measured_on_gds": "layout/tie/gds/sg13g2_nor2_1.gds",
-      "tables_measured_on_gds_sha256": "592120c8c6212209bb201af323b6c7043e6fc3a845d49e4b5181162201a456c2"
+      "netlist": "sim/characterize/add8_setback/sg13g2_nor2_1.spice",
+      "netlist_sha256": "6030f3543edf3f37eadfd983562bad7794c8599a5118ef0b50e8806ef0feeac1",
+      "simulated_netlist": "sim/characterize/add8_setback/bench/sg13g2_nor2_1.spice",
+      "simulated_netlist_sha256": "036a3460d88d5ab21718d53165932588b520d2de388b95128692276149b978b7"
     },
     "sg13g2_o21ai_1": {
       "area_um2": "18.3456",
+      "extraction_klt_version": "0.10.16.dev180+g0710e2eb06af",
+      "extraction_report": "sim/characterize/add8_setback/sg13g2_o21ai_1.extract.json",
+      "extraction_report_sha256": "683e983239de1df8208e9859add23545ec01764020e242d17200c8a4068c342e",
       "gds": "layout/row-setback/o21ai/gds/sg13g2_o21ai_1.gds",
       "gds_sha256": "f8b7ca242c631d76a19751a24c71213a46ef54990e48521772f79bbf480c7435",
+      "job_evidence": {
+        "batch_receipt_sha256": "3bdc7393bb42682589e1b43e0637600a864be468a54c5a938be9a73f53615b3c",
+        "job_id": "klt-sim-3fa012ccc6b2",
+        "netlist_sha256": "6e05cfd622dd7db991db5de5824abe488465accf305abbd111bdc5d08029515e",
+        "sim_report_sha256": "d4663ec14f1bdcb5d056c2389a09fd71dbf3bf4d523c05249dfed9ffb8d83ef9",
+        "testbench_sha256": "d8baaefefe72bfd17fd710854417cc6b7f560877fe6c361c3c446854b6390d8b"
+      },
       "layout_config": "layout/row-setback/o21ai/config.json",
       "layout_config_sha256": "650081c633e44015158ed662472a30cfb329c610b43aec61052630d98d4dfd02",
-      "tables_from": "20261231-013907-cfcfe2e",
-      "tables_measured_on_gds": "layout/tie/gds/sg13g2_o21ai_1.gds",
-      "tables_measured_on_gds_sha256": "8cdef0111794192e8d631f9b22a5e82767d2af64bc60e5559edebb106eabe960"
+      "netlist": "sim/characterize/add8_setback/sg13g2_o21ai_1.spice",
+      "netlist_sha256": "4763372b890df46c3b8c5f4d439cae49342ac07f9366fdd9244b66b376699087",
+      "simulated_netlist": "sim/characterize/add8_setback/bench/sg13g2_o21ai_1.spice",
+      "simulated_netlist_sha256": "6e05cfd622dd7db991db5de5824abe488465accf305abbd111bdc5d08029515e"
     }
   },
+  "commands": [
+    "PDK_ROOT=<root> python3 -m sim.characterize.add8_setback extract",
+    "python3 -m sim.characterize.add8_setback characterize --pdk-dir <IHP-Open-PDK>/ihp-sg13g2",
+    "python3 flow/add8-route/setback_views.py"
+  ],
+  "corner": {
+    "name": "tt",
+    "process": "mos_tt",
+    "supply_v": 1.2,
+    "temperature_c": 25.0
+  },
+  "evidence_record": "sim/characterize/records/20270102-052513-ab3b347.md",
+  "evidence_record_sha256": "d2f994bff1dca81a7297a2d673fff7997044d217f2c195cad3c9f052e12e6813",
   "lef_sha256": "7b4b2299c7c1fcc6edf6c81d5e82747fb3b32b24308d367b25528a76cebebef1",
-  "liberty_sha256": "2bba98c852a1d74e1899ff35efc0c5a0173eb52e20a5955deb12113ca297a14a",
-  "library": "sg13g2_stdcells_add8_tie_tt_1p20v_25c",
-  "tables_source": {
-    "corner": {
-      "name": "tt",
-      "process": "mos_tt",
-      "supply_v": 1.2,
-      "temperature_c": 25.0
-    },
-    "evidence_record": "20261231-013907-cfcfe2e",
-    "klt_version": "klt 0.10.4.dev57+gc10ca4b5f898",
-    "liberty": "flow/add8-route/inputs/sg13g2_stdcells_add8_tie_tt_1p20v_25c.lib",
-    "liberty_sha256": "570b88cd16f260bbee6d72d5fa0e14f6f57dbe92b39e3ebf0080adf56d429fe1",
-    "pdk": {
-      "name": "IHP-Open-PDK",
-      "revision": "5cccb161f7492697cfa52eb14dc03beb00bdca9e"
-    }
+  "liberty_sha256": "61b42623d08caa9ac0ca7a2b06a4558e4520fa6b66cfa9c59486382691ab26c6",
+  "library": "sg13g2_stdcells_add8_setback_tt_1p20v_25c",
+  "pdk": {
+    "name": "IHP-Open-PDK",
+    "revision": "5cccb161f7492697cfa52eb14dc03beb00bdca9e"
   },
-  "timing_basis": "Timing, power, leakage and pin capacitance are retained from the tie-column view (characterized on the earlier drawings named per cell). They were NOT measured on these masters. Only `area` is from these masters. Not evidence of their timing."
+  "raw_liberty": "sim/characterize/add8_setback/five_cells.lib",
+  "raw_liberty_sha256": "a6ae307ff3811d04f020147bf16287dcf04b0f89ed07a6961182cffe0f2f3a33",
+  "settle_ns": 3.0,
+  "timing_basis": "Every table, leakage value and pin capacitance was measured on the lumped parasitic extraction of these masters, each cell alone. `area` is the LEF macro's.",
+  "tools": {
+    "characterization_klt": "0.10.4.dev57+gc10ca4b5f898",
+    "extraction_klt": [
+      "0.10.16.dev180+g0710e2eb06af"
+    ],
+    "simulator": [
+      "ngspice-47"
+    ]
+  }
 }
