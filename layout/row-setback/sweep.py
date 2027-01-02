@@ -106,12 +106,6 @@ def bound(cells):
     return left, right, -(-(REACH_NM + max(left, 0) + max(right, 0)) // SITE)
 
 
-def offsets(cells, a, b):
-    """B's left edge from A's, in sites."""
-    wa, wb, k = cells[a][1] // SITE, cells[b][1] // SITE, bound(cells)[2]
-    return range(-(wb + k), wa + k + 1)
-
-
 def expected_count(cells, sheet):
     """The number of placements `sheet` has to hold, from the widths alone."""
     if sheet in SIDE:
@@ -133,6 +127,8 @@ def cases(sheet, cells):
                 "origin_b": (x + offset * SITE, y + dy)}
 
     one.tile = 0
+    # K is one number for the sheet: the drawings are scanned here, not per pair
+    k = bound(cells)[2] if cells and sheet not in SIDE else None
     for a in cells:
         for b in cells:
             if sheet in SIDE:
@@ -140,7 +136,8 @@ def cases(sheet, cells):
                 yield one(a, b, orient_a, orient_b, None, cells[a][1] // SITE, 0)
             else:
                 rail, orient_b = CROSS[sheet]
-                for offset in offsets(cells, a, b):
+                wa, wb = cells[a][1] // SITE, cells[b][1] // SITE
+                for offset in range(-(wb + k), wa + k + 1):  # B's left edge from A's, in sites
                     yield one(a, b, "N", orient_b, rail, offset, H if rail == "vdd" else -H)
 
 

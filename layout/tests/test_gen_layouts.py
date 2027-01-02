@@ -9346,6 +9346,20 @@ class RowSetbackAbutment(unittest.TestCase):
         self.assertEqual(combos, {(r, "N", o) for r in ("vdd", "vss") for o in ("FS", "S")})
         self.assertEqual(clear, self.coverage["clear_sites"])
 
+    def test_a_sheet_measures_the_overhang_once(self):
+        """Issue #577: the clear sites are one number for a sheet, so listing a
+        cross-row sheet scans the drawn boxes once, not once per ordered pair;
+        a side sheet, and a sheet of no cells, not at all."""
+        for sheet in self.sweep.SHEETS:
+            with self.subTest(sheet=sheet):
+                with patch.object(self.sweep, "bound", wraps=self.sweep.bound) as bound:
+                    found = list(self.sweep.cases(sheet, self.cells))
+                    scans = bound.call_count
+                    self.assertEqual(list(self.sweep.cases(sheet, {})), [])
+                    self.assertEqual(bound.call_count, scans)
+                self.assertEqual(scans, 0 if sheet in self.sweep.SIDE else 1)
+                self.assertEqual(len(found), self.sweep.expected_count(self.cells, sheet))
+
     def test_the_sheets_are_clean_and_the_counts_are_recorded(self):
         files = {sheet: self.sweep.gds(sheet) for sheet in self.sweep.SHEETS}
         self.assertEqual(self.sweep.coverage(files), self.coverage)
@@ -9443,6 +9457,7 @@ class RowSetbackAll(unittest.TestCase):
 
     report = RowSetbackAbutment.report
     clean = RowSetbackAbutment.clean
+    test_a_sheet_measures_the_overhang_once = RowSetbackAbutment.test_a_sheet_measures_the_overhang_once
 
     @classmethod
     def setUpClass(cls):
