@@ -149,9 +149,10 @@ The same netlist and floorplan, on the five masters of
 [`layout/row-setback/`](../layout/row-setback/RECORD.md) (issue #571), frozen
 with their LEF and a five-cell Liberty in
 [`add8-route/inputs/row-setback/`](add8-route/inputs/row-setback/).
-`add8-route/setback_views.py [--check]` builds that directory. **The Liberty's
-timing and power tables are retained from the tie-column view, not measured on
-these masters**; only `area` is new, and its sidecar says so. One router
+`add8-route/setback_views.py [--check]` builds that directory. The Liberty is
+characterized from the parasitic extraction of these masters (issue #589,
+[`sim/characterize/add8_setback/`](../sim/characterize/add8_setback/RECORD.md));
+its sidecar links each GDS by SHA-256 to the record and the tables. One router
 setting differs from the default path: `pin_access` takes OpenROAD's default
 number of access points, because `-min_access_points 1` finds no valid access
 pattern for `nand2_1` (`DRT-0085`). Without `--views`, the run above is
@@ -188,6 +189,11 @@ Record: [`records/20270102-285e9d1`](records/20270102-285e9d1/RECORD.md). Routin
 each of the five masters reports alone, clears in the routed block. The no-grid stream
 of `20270101-9f0018d` is the control: `power_connectivity` `mismatch`, and 11 VDD and 14
 VSS islands. No IR drop, extraction, timing or power; not a spec verdict.
+
+Both records above read the earlier Liberty of this directory (in git at `4566616`),
+whose tables were the tie-column view's. The route has not been repeated with the
+characterized one. A new record quotes the timing basis from the sidecar of the
+Liberty it read (`timing_basis` in `route.json`).
 
 ## Post-route verification (T1 item 7, issue #176)
 

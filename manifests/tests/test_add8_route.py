@@ -3,6 +3,8 @@ import importlib.util
 import json
 import re
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -381,20 +383,117 @@ def load(name):
     return module
 
 
+SETBACK_LIB = "sg13g2_stdcells_add8_setback_tt_1p20v_25c.lib"
+
+
 def test_setback_inputs_are_what_the_generator_writes():
-    """The LEF and Liberty follow from the frozen masters; the tables are retained."""
+    """The LEF and Liberty follow from the frozen masters and klt's output for them."""
     views = load("setback_views")
     files = views.build()
     assert {p.name: p.read_bytes() for p in views.OUT.iterdir()} == files
-    sidecar = json.loads(files[views.LIBERTY_NAME + ".provenance"])
+    sidecar = json.loads(files[SETBACK_LIB + ".provenance"])
     assert {n: c["gds_sha256"] for n, c in sidecar["cells"].items()} == route.SETBACK_GDS
-    old = views.cell_blocks(views.BASE_LIBERTY.read_text())
-    new = views.cell_blocks(files[views.LIBERTY_NAME].decode())
-    assert sorted(new) == sorted(route.SETBACK_GDS)
-    strip = views.gen_abstracts.strip_areas
-    for name, block in new.items():
-        assert strip(f"library (x) {{\n{block}}}\n") == strip(f"library (x) {{\n{old[name]}}}\n")
-        assert sidecar["cells"][name]["area_um2"] in block
+    text = files[SETBACK_LIB].decode()
+    assert views.gen_abstracts.strip_areas(text) == views.add8_setback.RAW_LIB.read_text()
+    assert views.gen_abstracts.liberty_areas(text) == {
+        n: [c["area_um2"]] for n, c in sidecar["cells"].items()}
+    assert re.search(r"^library \((\w+)\)", text, re.MULTILINE)[1] == sidecar["library"] == SETBACK_LIB[:-4]
+    for comment in re.findall(r"cell\(s\): ([^.]+)\.", text):
+        assert sorted(comment.split(", ")) == sorted(route.SETBACK_GDS)
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_record_takes_the_timing_basis_from_the_sidecar_it_read(tmp_path, monkeypatch, legacy):
+    """Tables kept from the tie-column view pass the input check; the record must not call them measured."""
+    current = json.loads((route.VIEW_SETS["row-setback"][0] / f"{SETBACK_LIB}.provenance").read_text())
+    kept = "Retained from the tie-column view. NOT measured on these masters."
+
+    def damage(inputs, variant):
+        if not legacy:
+            return
+        # The pair before issue #589: another Liberty, and a sidecar that hashes it correctly.
+        liberty = inputs / "row-setback" / SETBACK_LIB
+        liberty.write_bytes((inputs / "sg13g2_stdcells_add8_tie_tt_1p20v_25c.lib").read_bytes())
+        sidecar = {"cells": current["cells"], "lef_sha256": current["lef_sha256"],
+                   "liberty_sha256": route.sha256(liberty), "timing_basis": kept}
+        Path(f"{liberty}.provenance").write_text(json.dumps(sidecar))
+
+    data, summary = run_main(tmp_path, monkeypatch, damage, views=("row-setback",))
+    used, other = (kept, current["timing_basis"]) if legacy else (current["timing_basis"], kept)
+    text = " ".join(summary.split())
+    assert data["timing_basis"] == used
+    assert used in text and other not in text
+    assert ("parasitic extraction of these masters" in text) is (not legacy)
+
+
+@pytest.fixture(scope="module")
+def setback_tree(tmp_path_factory):
+    """A copy of what `setback_views.py --check` reads."""
+    repo = tmp_path_factory.mktemp("setback") / "repo"
+    skip = shutil.ignore_patterns("__pycache__", "add8_ext", "add8_tie", "tests")
+    for name in ("flow/add8-route", "layout/row-setback", "sim/characterize", "sim/harness"):
+        shutil.copytree(REPO / name, repo / name, ignore=skip)
+    for path in (REPO / "layout").glob("*.py"):
+        shutil.copyfile(path, repo / path.relative_to(REPO))
+    shutil.copytree(REPO / "design", repo / "design", ignore=skip)
+    return repo
+
+
+def setback_check(repo):
+    return subprocess.run([sys.executable, str(repo / "flow/add8-route/setback_views.py"), "--check"],
+                          capture_output=True, text=True, cwd=repo)
+
+
+def test_an_unchanged_setback_copy_is_fresh(setback_tree):
+    done = setback_check(setback_tree)
+    assert (done.returncode, done.stdout) == (0, "pass\n"), done.stderr
+
+
+def first_table_value(data):
+    """`data`, a Liberty, with the first digit of its first delay value changed."""
+    at = data.index(b'"', data.index(b"values (", data.index(b"cell_rise"))) + 3
+    return data[:at] + (b"9" if data[at:at + 1] != b"9" else b"8") + data[at + 1:]
+
+
+def first_digest(data):
+    """`data` with the first recorded SHA-256 changed in one character."""
+    at = re.search(rb'_sha256": "', data).end()
+    return data[:at] + (b"1" if data[at:at + 1] == b"0" else b"0") + data[at + 1:]
+
+
+SETBACK_INPUTS = "flow/add8-route/inputs/row-setback"
+EVIDENCE = "sim/characterize/add8_setback"
+
+
+@pytest.mark.parametrize("name,edit", [
+    ("layout/row-setback/gds/sg13g2_inv_1.gds", lambda data: data + b"\0"),
+    ("layout/row-setback/o21ai/gds/sg13g2_o21ai_1.gds", lambda data: data + b"\0"),
+    (f"{SETBACK_INPUTS}/sg13g2_o21ai_1.gds", lambda data: data + b"\0"),
+    (f"{EVIDENCE}/sg13g2_o21ai_1.spice", lambda data: data + b"\n"),
+    (f"{EVIDENCE}/bench/sg13g2_o21ai_1.spice", lambda data: data.replace(b"vsubs 0 DC 0", b"vsubs 0 DC 1")),
+    (f"{EVIDENCE}/sg13g2_nor2_1.extract.json", lambda data: data + b"\n"),
+    (f"{EVIDENCE}/jobs/sg13g2_inv_1/testbench.spice", lambda data: data + b"\n"),
+    (f"{EVIDENCE}/run.json", first_digest),
+    (f"{EVIDENCE}/five_cells.lib", first_table_value),
+    (f"{EVIDENCE}/comparison.md", lambda data: data + b"\n"),
+    (f"{SETBACK_INPUTS}/{SETBACK_LIB}", first_table_value),
+    (f"{SETBACK_INPUTS}/{SETBACK_LIB}.provenance", first_digest),
+    ("RECORD", first_digest),
+])
+def test_an_edited_setback_link_is_stale(setback_tree, name, edit):
+    if name == "RECORD":
+        run = json.loads((setback_tree / EVIDENCE / "run.json").read_text())
+        name = f"sim/characterize/records/{run['evidence_record']}.md"
+    path = setback_tree / name
+    committed = path.read_bytes()
+    assert edit(committed) != committed
+    path.write_bytes(edit(committed))
+    try:
+        done = setback_check(setback_tree)
+    finally:
+        path.write_bytes(committed)
+    # A reported problem, not a crash.
+    assert done.returncode == 1 and done.stdout and not done.stderr, done.stderr
 
 
 def test_setback_inputs_are_checked(tmp_path, monkeypatch):
@@ -410,13 +509,15 @@ def test_setback_inputs_are_checked(tmp_path, monkeypatch):
             patch.setattr(copy, name, changed)
             with pytest.raises(SystemExit, match="differs from the one"):
                 copy.check_setback_inputs(benchmark)
-    sidecar = json.loads(copy.PROVENANCE.read_text())
-    sidecar["cells"]["sg13g2_inv_1"]["gds_sha256"] = "0" * 64
-    changed = tmp_path / "provenance"
-    changed.write_text(json.dumps(sidecar))
+    committed, changed = copy.PROVENANCE.read_text(), tmp_path / "provenance"
     monkeypatch.setattr(copy, "PROVENANCE", changed)
-    with pytest.raises(SystemExit, match="five masters"):
-        copy.check_setback_inputs(benchmark)
+    for edit, message in ((lambda s: s["cells"]["sg13g2_inv_1"].update(gds_sha256="0" * 64), "five masters"),
+                          (lambda s: s.pop("timing_basis"), "where the Liberty's tables come from")):
+        sidecar = json.loads(committed)
+        edit(sidecar)
+        changed.write_text(json.dumps(sidecar))
+        with pytest.raises(SystemExit, match=message):
+            copy.check_setback_inputs(benchmark)
 
 
 GRID_DEF = """ROW R0 CoreSite 2100 3360 N DO 10 BY 1 STEP 420 0 ;

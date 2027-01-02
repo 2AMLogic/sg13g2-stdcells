@@ -33,6 +33,7 @@ import re
 import shutil
 import subprocess
 import sys
+import textwrap
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -298,6 +299,8 @@ def check_setback_inputs(benchmark: dict) -> None:
     for path, key in ((CELL_LEF, "lef_sha256"), (LIBERTY, "liberty_sha256")):
         if sha256(path) != sidecar[key]:
             raise SystemExit(f"{path.name} differs from the one its sidecar records")
+    if not sidecar.get("timing_basis"):
+        raise SystemExit(f"{PROVENANCE.name} does not say where the Liberty's tables come from")
 
 
 def blocked(blocker: str) -> dict:
@@ -691,6 +694,9 @@ def render(data: dict) -> str:
     option = " --views row-setback" if setback else ""
     note = ""
     if setback:
+        # The sidecar's own words: an earlier Liberty of these masters also passes the
+        # input check, and its tables were not measured on them.
+        basis = textwrap.fill(f"Timing basis, as the Liberty's sidecar states it: {data['timing_basis']}", 88)
         note = f"""
 ## Masters and views
 
@@ -701,9 +707,10 @@ core 36.54 x 33.60 um; `o21ai_1` is 0.84 um wider, so utilisation rises.
 One router setting differs: `pin_access` takes OpenROAD's default number of
 access points instead of `-min_access_points 1`, which finds no valid access
 pattern for `nand2_1` on these masters (`DRT-0085`).
-**Timing data is retained, not measured:** the Liberty's tables are those of the
-tie-column view (characterized on the earlier drawings); only cell `area` is
-new. The placer and router read it, but no timing figure here follows from it.
+
+{basis}
+The sidecar names the characterization record. The placer and router read the
+Liberty, but no timing figure here follows from it.
 """
     stream = (f"`add8.gds` (sha256 `{s['gds_sha256']}`): routed DEF with each LEF macro replaced by "
               f"its drawn {title} cell; every LEF pin rectangle lies on that cell's Metal1."
@@ -852,7 +859,8 @@ def main(argv=None) -> int:
     if VIEWS == "row-setback":
         routed_def = record / "add8.routed.def"
         grid = power_grid(log, routed_def.read_text() if routed_def.is_file() else None, CELL_LEF.read_text())
-        checks = {"supply_checks": supply_checks(record, stream, masters)}
+        checks = {"timing_basis": provenance["timing_basis"],
+                  "supply_checks": supply_checks(record, stream, masters)}
 
     data = {
         "issue": ISSUE,
