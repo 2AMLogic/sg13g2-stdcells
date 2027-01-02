@@ -144,8 +144,6 @@ def test_synthesis_does_not_hand_abc_the_callers_tmpdir(tmp_path, monkeypatch):
 
 # --- configured comparisons (issue #518): parsers, selection and failures, no EDA tools ----
 
-import shutil  # noqa: E402
-
 def _cell(name, pins, *, area=None, groups=""):
     """One Liberty cell in the PDKs' layout: `pins` are (name, direction, function or None)."""
     body = f"    area : {area};\n" if area is not None else ""
